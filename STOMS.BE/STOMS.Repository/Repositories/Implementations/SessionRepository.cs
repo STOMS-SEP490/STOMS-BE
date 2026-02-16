@@ -1,0 +1,204 @@
+﻿using Microsoft.EntityFrameworkCore;
+using STOMS.Repository.DBContext;
+using STOMS.Repository.Models;
+using STOMS.Repository.Repositories.Interfaces;
+using System;
+using System.Collections.Generic;
+using System.Linq;
+using System.Text;
+using System.Threading.Tasks;
+
+namespace STOMS.Repository.Repositories.Implementations
+{
+    public class SessionRepository : EntityRepository<Session>, ISessionRepository
+    {
+        private readonly STOMSContext _dbContext;
+
+        public SessionRepository(STOMSContext dbContext) : base(dbContext)
+        {
+            _dbContext = dbContext;
+        }
+
+        public override async Task<(IReadOnlyList<Session> Items, int Total)>
+GetPagedWithDetailsAsync(
+    Session? filter,
+    int pageNumber,
+    int pageSize)
+        {
+            var query = _dbContext.Sessions
+                .AsNoTracking()
+
+                // ===== Include navigation =====
+
+
+                .Include(x => x.Assignments)
+                .Include(x => x.Attendances)
+                .Include(x => x.Contracts)
+                .Include(x => x.TaskReports)
+                .Include(x => x.TeamSessions)
+
+                .AsQueryable();
+
+            if (filter != null)
+            {
+                // ===== SessionId =====
+                if (filter.SessionId > 0)
+                {
+                    query = query.Where(x =>
+                        x.SessionId == filter.SessionId);
+                }
+
+                // ===== Request =====
+                if (filter.RequestId > 0)
+                {
+                    query = query.Where(x =>
+                        x.RequestId == filter.RequestId);
+                }
+
+                // ===== SessionNo =====
+                if (filter.SessionNo > 0)
+                {
+                    query = query.Where(x =>
+                        x.SessionNo == filter.SessionNo);
+                }
+
+                // ===== Status =====
+                if (!string.IsNullOrWhiteSpace(
+                        filter.Status))
+                {
+                    query = query.Where(x =>
+                        x.Status.ToLower() ==
+                        filter.Status.ToLower());
+                }
+
+                // ===== Notes =====
+                if (!string.IsNullOrWhiteSpace(
+                        filter.Notes))
+                {
+                    query = query.Where(x =>
+                        x.Notes.ToLower() ==
+                        filter.Notes.ToLower());
+                }
+
+                // ===== SubjectSession =====
+                if (filter.SubjectSessionId.HasValue &&
+                    filter.SubjectSessionId > 0)
+                {
+                    query = query.Where(x =>
+                        x.SubjectSessionId ==
+                        filter.SubjectSessionId);
+                }
+
+                // ===== EventSession =====
+                if (filter.EventSessionId.HasValue &&
+                    filter.EventSessionId > 0)
+                {
+                    query = query.Where(x =>
+                        x.EventSessionId ==
+                        filter.EventSessionId);
+                }
+
+                // ===== Borrowing =====
+                if (filter.BorrowingId.HasValue &&
+                    filter.BorrowingId > 0)
+                {
+                    query = query.Where(x =>
+                        x.BorrowingId ==
+                        filter.BorrowingId);
+                }
+
+                // ===== Reservation =====
+                if (filter.ReservationId.HasValue &&
+                    filter.ReservationId > 0)
+                {
+                    query = query.Where(x =>
+                        x.ReservationId ==
+                        filter.ReservationId);
+                }
+
+                // ===== TeachersRequired =====
+                if (filter.TeachersRequired.HasValue &&
+                    filter.TeachersRequired > 0)
+                {
+                    query = query.Where(x =>
+                        x.TeachersRequired ==
+                        filter.TeachersRequired);
+                }
+
+                // ===== TasRequired =====
+                if (filter.TasRequired.HasValue &&
+                    filter.TasRequired > 0)
+                {
+                    query = query.Where(x =>
+                        x.TasRequired ==
+                        filter.TasRequired);
+                }
+
+                // ===== Location =====
+                if (!string.IsNullOrWhiteSpace(
+                        filter.Location))
+                {
+                    query = query.Where(x =>
+                        x.Location.ToLower()
+                            .Contains(
+                                filter.Location.ToLower()));
+                }
+
+                // ===== IsOnline =====
+                if (filter.IsOnline.HasValue)
+                {
+                    query = query.Where(x =>
+                        x.IsOnline ==
+                        filter.IsOnline);
+                }
+
+                // ===== StartAt =====
+                if (filter.StartAt != default)
+                {
+                    query = query.Where(x =>
+                        x.StartAt.Date ==
+                        filter.StartAt.Date);
+                }
+
+                // ===== EndAt =====
+                if (filter.EndAt != default)
+                {
+                    query = query.Where(x =>
+                        x.EndAt.Date ==
+                        filter.EndAt.Date);
+                }
+
+                // ===== CreatedAt =====
+                if (filter.CreatedAt.HasValue)
+                {
+                    query = query.Where(x =>
+                        x.CreatedAt.HasValue &&
+                        x.CreatedAt.Value.Date ==
+                        filter.CreatedAt.Value.Date);
+                }
+
+                // ===== UpdatedAt =====
+                if (filter.UpdatedAt.HasValue)
+                {
+                    query = query.Where(x =>
+                        x.UpdatedAt.HasValue &&
+                        x.UpdatedAt.Value.Date ==
+                        filter.UpdatedAt.Value.Date);
+                }
+            }
+
+            // ===== Total =====
+            var total = await query.CountAsync();
+
+            // ===== Paging =====
+            var items = await query
+                .OrderByDescending(x => x.CreatedAt)
+                .Skip((pageNumber - 1) * pageSize)
+                .Take(pageSize)
+                .ToListAsync();
+
+            return (items, total);
+        }
+
+    }
+}

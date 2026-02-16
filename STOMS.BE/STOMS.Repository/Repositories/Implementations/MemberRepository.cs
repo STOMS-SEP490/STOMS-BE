@@ -1,0 +1,134 @@
+﻿using Microsoft.EntityFrameworkCore;
+using STOMS.Repository.DBContext;
+using STOMS.Repository.Models;
+using STOMS.Repository.Repositories.Interfaces;
+using System;
+using System.Collections.Generic;
+using System.Linq;
+using System.Text;
+using System.Threading.Tasks;
+
+namespace STOMS.Repository.Repositories.Implementations
+{
+    public class MemberRepository : EntityRepository<Member>, IMemberRepository
+    {
+        private readonly STOMSContext _dbContext;
+
+        public MemberRepository(STOMSContext dbContext) : base(dbContext)
+        {
+            _dbContext = dbContext;
+        }
+
+        public override async Task<(IReadOnlyList<Member> Items, int Total)>
+GetPagedWithDetailsAsync(
+    Member? filter,
+    int pageNumber,
+    int pageSize)
+        {
+            var query = _dbContext.Members
+                .AsNoTracking()
+                .Include(x => x.User)
+                .Include(x => x.Team)
+                .Include(x => x.Assignments)
+                .AsQueryable();
+
+            if (filter != null)
+            {
+                // ===== ID =====
+                if (filter.MemberId > 0)
+                {
+                    query = query.Where(x =>
+                        x.MemberId == filter.MemberId);
+                }
+
+                if (filter.UserId > 0)
+                {
+                    query = query.Where(x =>
+                        x.UserId == filter.UserId);
+                }
+
+                if (filter.TeamId > 0)
+                {
+                    query = query.Where(x =>
+                        x.TeamId == filter.TeamId);
+                }
+
+                // ===== String contains =====
+                if (!string.IsNullOrWhiteSpace(filter.FullName))
+                {
+                    query = query.Where(x =>
+                        x.FullName.ToLower()
+                        .Contains(filter.FullName.ToLower()));
+                }
+
+                if (!string.IsNullOrWhiteSpace(filter.Phone))
+                {
+                    query = query.Where(x =>
+                        x.Phone.Contains(filter.Phone));
+                }
+
+                if (!string.IsNullOrWhiteSpace(filter.Address))
+                {
+                    query = query.Where(x =>
+                        x.Address.ToLower()
+                        .Contains(filter.Address.ToLower()));
+                }
+
+                if (!string.IsNullOrWhiteSpace(filter.Cin))
+                {
+                    query = query.Where(x =>
+                        x.Cin.Contains(filter.Cin));
+                }
+
+                if (!string.IsNullOrWhiteSpace(filter.BankCode))
+                {
+                    query = query.Where(x =>
+                        x.BankCode.Contains(filter.BankCode));
+                }
+
+                if (!string.IsNullOrWhiteSpace(filter.BankName))
+                {
+                    query = query.Where(x =>
+                        x.BankName.ToLower()
+                        .Contains(filter.BankName.ToLower()));
+                }
+
+                if (!string.IsNullOrWhiteSpace(filter.TaxNumber))
+                {
+                    query = query.Where(x =>
+                        x.TaxNumber.Contains(filter.TaxNumber));
+                }
+
+                // ===== Date =====
+                if (filter.CreatedAt.HasValue)
+                {
+                    query = query.Where(x =>
+                        x.CreatedAt.HasValue &&
+                        x.CreatedAt.Value.Date ==
+                        filter.CreatedAt.Value.Date);
+                }
+
+                if (filter.UpdatedAt.HasValue)
+                {
+                    query = query.Where(x =>
+                        x.UpdatedAt.HasValue &&
+                        x.UpdatedAt.Value.Date ==
+                        filter.UpdatedAt.Value.Date);
+                }
+            }
+
+            // ===== Total =====
+            var total = await query.CountAsync();
+
+            // ===== Paging + Sort =====
+            var items = await query
+                .OrderByDescending(x => x.CreatedAt)
+                .Skip((pageNumber - 1) * pageSize)
+                .Take(pageSize)
+                .ToListAsync();
+
+            return (items, total);
+        }
+
+    }
+}

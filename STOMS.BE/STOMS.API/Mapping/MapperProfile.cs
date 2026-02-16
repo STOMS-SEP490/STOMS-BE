@@ -1,0 +1,217 @@
+﻿using AutoMapper;
+using STOMS.API.Models.RequestModel;
+using STOMS.API.Models.ResponseModel;
+using STOMS.Repository.Models;
+using STOMS.Service.BussinessModel;
+using STOMS.Service.Services.Common;
+
+namespace STOMS.API.Mapping
+{
+    public class MapperProfile : Profile
+    {
+        public MapperProfile()
+        {
+            // Assignment
+            CreateMap<AssignmentCreateRequest, AssignmentBM>().ReverseMap();
+            CreateMap<AssignmentFilterRequest, AssignmentBM>().ReverseMap();
+            CreateMap<AssignmentUpdateRequest, AssignmentBM>().ReverseMap();
+            CreateMap<AssignmentBM, AssignmentResponse>().ReverseMap();
+
+            // Attachment
+            CreateMap<AttachmentFilterRequest, AttachmentBM>().ReverseMap();
+            CreateMap<AttachmentCreateRequest, AttachmentBM>().ReverseMap();
+            CreateMap<AttachmentUpdateRequest, AttachmentBM>().ReverseMap();
+            CreateMap<AttachmentBM, AttachmentResponse>().ReverseMap();
+
+            // Attendance
+            CreateMap<AttendanceCreateRequest, AttendanceBM>().ReverseMap();
+            CreateMap<AttendanceUpdateRequest, AttendanceBM>().ReverseMap();
+            CreateMap<AttendanceFilterRequest, AttendanceBM>().ReverseMap();
+            CreateMap<AttendanceBM, AttendanceResponse>().ReverseMap();
+
+            // AuditLog
+            CreateMap<AuditLogFilterRequest, AuditLogBM>().ReverseMap();
+            CreateMap<AuditLogBM, AuditLogResponse>().ReverseMap();
+
+            // AuthSession
+            CreateMap<AuthSessionFilterRequest, AuthSessionBM>().ReverseMap();
+            CreateMap<AuthSessionBM, AuthSessionResponse>().ReverseMap();
+
+            // Borrowing
+            CreateMap<BorrowingCreateRequest, BorrowingBM>().ReverseMap();
+            CreateMap<BorrowingUpdateRequest, BorrowingBM>().ReverseMap();
+            CreateMap<BorrowingFilterRequest, BorrowingBM>().ReverseMap();
+            CreateMap<BorrowingBM, BorrowingResponse>().ReverseMap();
+
+            // Category
+            CreateMap<CategoryCreateRequest, CategoryBM>().ReverseMap();
+            CreateMap<CategoryUpdateRequest, CategoryBM>().ReverseMap();
+            CreateMap<CategoryFilterRequest, CategoryBM>().ReverseMap();
+            CreateMap<CategoryBM, CategoryResponse>().ReverseMap();
+
+            // Contract
+            CreateMap<ContractCreateRequest, ContractBM>().ReverseMap();
+            CreateMap<ContractUpdateRequest, ContractBM>().ReverseMap();
+            CreateMap<ContractFilterRequest, ContractBM>().ReverseMap();
+            CreateMap<ContractBM, ContractResponse>().ReverseMap();
+
+            // Course
+            CreateMap<CourseCreateRequest, CourseBM>().ReverseMap();
+            CreateMap<CourseUpdateRequest, CourseBM>().ReverseMap();
+            CreateMap<CourseFilterRequest, CourseBM>().ReverseMap();
+            CreateMap<CourseBM, CourseResponse>().ReverseMap();
+
+            // CourseSubject
+            CreateMap<CourseSubjectCreateRequest, CourseSubjectBM>().ReverseMap();
+            CreateMap<CourseSubjectFilterRequest, CourseSubjectBM>().ReverseMap();
+            CreateMap<CourseSubjectBM, CourseSubjectResponse>().ReverseMap();
+
+            // Equipment
+            CreateMap<EquipmentCreateRequest, EquipmentBM>().ReverseMap();
+            CreateMap<EquipmentUpdateRequest, EquipmentBM>().ReverseMap();
+            CreateMap<EquipmentFilterRequest, EquipmentBM>().ReverseMap();
+            CreateMap<EquipmentBM, EquipmentResponse>().ReverseMap();
+
+            // Equipment Borrowing
+            CreateMap<EquipmentBorrowingCreateRequest, EquipmentBorrowingBM>().ReverseMap();
+            CreateMap<EquipmentBorrowingUpdateRequest, EquipmentBorrowingBM>().ReverseMap();
+            CreateMap<EquipmentBorrowingFilterRequest, EquipmentBorrowingBM>().ReverseMap();
+            CreateMap<EquipmentBorrowingBM, EquipmentBorrowingResponse>().ReverseMap();
+
+            // Equipment Reservation
+            CreateMap<EquipmentReservationCreateRequest, EquipmentReservationBM>().ReverseMap();
+            CreateMap<EquipmentReservationFilterRequest, EquipmentReservationBM>().ReverseMap();
+            CreateMap<EquipmentReservationBM, EquipmentReservationResponse>().ReverseMap();
+
+            // Event
+            CreateMap<EventCreateRequest, EventBM>().ReverseMap();
+            CreateMap<EventUpdateRequest, EventBM>().ReverseMap();
+            CreateMap<EventFilterRequest, EventBM>().ReverseMap();
+            CreateMap<EventBM, EventResponse>().ReverseMap();
+
+            // Event Session
+            CreateMap<EventSessionCreateRequest, EventSessionBM>().ReverseMap();
+            CreateMap<EventSessionUpdateRequest, EventSessionBM>().ReverseMap();
+            CreateMap<EventSessionFilterRequest, EventSessionBM>().ReverseMap();
+            CreateMap<EventSessionBM, EventSessionResponse>().ReverseMap();
+
+            // Event Session Skill
+            CreateMap<EventSessionSkillCreateRequest, EventSessionSkillBM>().ReverseMap();
+            CreateMap<EventSessionSkillFilterRequest, EventSessionSkillBM>().ReverseMap();
+            CreateMap<EventSessionSkillBM, EventSessionSkillResponse>().ReverseMap();
+
+            // Event Session Topic
+            CreateMap<EventSessionTopicCreateRequest, EventSessionTopicBM>().ReverseMap();
+            CreateMap<EventSessionTopicFilterRequest, EventSessionTopicBM>().ReverseMap();
+            CreateMap<EventSessionTopicBM, EventSessionTopicResponse>().ReverseMap();
+
+            // Subject
+            CreateMap<SubjectCreateRequest, SubjectBM>().ReverseMap();
+            CreateMap<SubjectUpdateRequest, SubjectBM>().ReverseMap();
+            CreateMap<SubjectFilterRequest, SubjectBM>().ReverseMap();
+            CreateMap<SubjectBM, SubjectResponse>().ReverseMap();
+
+            // Subject Session
+            CreateMap<SubjectSessionCreateRequest, SubjectSessionBM>().ReverseMap();
+            CreateMap<SubjectSessionFilterRequest, SubjectSessionBM>().ReverseMap();
+            CreateMap<SubjectSessionBM, SubjectSessionResponse>().ReverseMap();
+
+            // Subject Skill
+            CreateMap<SubjectSkillCreateRequest, SubjectSkillBM>().ReverseMap();
+            CreateMap<SubjectSkillFilterRequest, SubjectSkillBM>().ReverseMap();
+            CreateMap<SubjectSkillBM, SubjectSkillResponse>().ReverseMap();
+
+            // Team
+            CreateMap<TeamCreateRequest, TeamBM>().ReverseMap();
+            CreateMap<TeamUpdateRequest, TeamBM>().ReverseMap();
+            CreateMap<TeamFilterRequest, TeamBM>().ReverseMap();
+            CreateMap<TeamBM, TeamResponse>().ReverseMap();
+
+            // Team Session
+            CreateMap<TeamSessionCreateRequest, TeamSessionBM>().ReverseMap();
+            CreateMap<TeamSessionFilterRequest, TeamSessionBM>().ReverseMap();
+            CreateMap<TeamSessionBM, TeamSessionResponse>().ReverseMap();
+
+            // Team Topic
+            CreateMap<TeamTopicCreateRequest, TeamTopicBM>().ReverseMap();
+            CreateMap<TeamTopicFilterRequest, TeamTopicBM>().ReverseMap();
+            CreateMap<TeamTopicBM, TeamTopicResponse>().ReverseMap();
+
+            // Topic
+            CreateMap<TopicCreateRequest, TopicBM>().ReverseMap();
+            CreateMap<TopicUpdateRequest, TopicBM>().ReverseMap();
+            CreateMap<TopicFilterRequest, TopicBM>().ReverseMap();
+            CreateMap<TopicBM, TopicResponse>().ReverseMap();
+
+            // Skill
+            CreateMap<SkillCreateRequest, SkillBM>().ReverseMap();
+            CreateMap<SkillUpdateRequest, SkillBM>().ReverseMap();
+            CreateMap<SkillFilterRequest, SkillBM>().ReverseMap();
+            CreateMap<SkillBM, SkillResponse>().ReverseMap();
+
+            // Session
+            CreateMap<SessionCreateRequest, SessionBM>().ReverseMap();
+            CreateMap<SessionUpdateRequest, SessionBM>().ReverseMap();
+            CreateMap<SessionFilterRequest, SessionBM>().ReverseMap();
+            CreateMap<SessionBM, SessionResponse>().ReverseMap();
+
+            // TaskReport
+            CreateMap<TaskReportCreateRequest, TaskReportBM>().ReverseMap();
+            CreateMap<TaskReportUpdateRequest, TaskReportBM>().ReverseMap();
+            CreateMap<TaskReportFilterRequest, TaskReportBM>().ReverseMap();
+            CreateMap<TaskReportBM, TaskReportResponse>().ReverseMap();
+
+            // Notification
+            CreateMap<NotificationCreateRequest, NotificationBM>().ReverseMap();
+            CreateMap<NotificationUpdateRequest, NotificationBM>().ReverseMap();
+            CreateMap<NotificationFilterRequest, NotificationBM>().ReverseMap();
+            CreateMap<NotificationBM, NotificationResponse>().ReverseMap();
+
+            // Request
+            CreateMap<RequestCreateRequest, RequestBM>().ReverseMap();
+            CreateMap<RequestUpdateRequest, RequestBM>().ReverseMap();
+            CreateMap<RequestFilterRequest, RequestBM>().ReverseMap();
+            CreateMap<RequestBM, RequestResponse>().ReverseMap();
+
+            // Reservation
+            CreateMap<ReservationCreateRequest, ReservationBM>().ReverseMap();
+            CreateMap<ReservationUpdateRequest, ReservationBM>().ReverseMap();
+            CreateMap<ReservationFilterRequest, ReservationBM>().ReverseMap();
+            CreateMap<ReservationBM, ReservationResponse>().ReverseMap();
+
+            // Role
+            CreateMap<RoleFilterRequest, RoleBM>().ReverseMap();
+            CreateMap<RoleBM, RoleResponse>().ReverseMap();
+
+            // Transaction
+            CreateMap<TransactionCreateRequest, TransactionBM>().ReverseMap();
+            CreateMap<TransactionUpdateRequest, TransactionBM>().ReverseMap();
+            CreateMap<TransactionFilterRequest, TransactionBM>().ReverseMap();
+            CreateMap<TransactionBM, TransactionResponse>().ReverseMap();
+
+            // Member
+            CreateMap<MemberCreateRequest, MemberBM>().ReverseMap();
+            CreateMap<MemberUpdateRequest, MemberBM>().ReverseMap();
+            CreateMap<MemberFilterRequest, MemberBM>().ReverseMap();
+            CreateMap<MemberBM, MemberResponse>().ReverseMap();
+
+            // User
+            CreateMap<UserCreateRequest, UserBM>().ReverseMap();
+            CreateMap<UserUpdateRequest, UserBM>().ReverseMap();
+            CreateMap<UserFilterRequest, UserBM>().ReverseMap();
+            CreateMap<UserBM, UserResponse>().ReverseMap();
+
+            // User Device
+            CreateMap<UserDeviceFilterRequest, UserDeviceBM>().ReverseMap();
+            CreateMap<UserDeviceBM, UserDeviceResponse>().ReverseMap();
+
+            // User Skill
+            CreateMap<UserSkillCreateRequest, UserSkillBM>().ReverseMap();
+            CreateMap<UserSkillFilterRequest, UserSkillBM>().ReverseMap();
+            CreateMap<UserSkillBM, UserSkillResponse>().ReverseMap();
+
+            CreateMap(typeof(PagedResult<>), typeof(PagedResponse<>));
+
+        }
+    }
+}

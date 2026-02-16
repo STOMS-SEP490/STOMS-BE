@@ -1,0 +1,48 @@
+﻿using AutoMapper;
+using STOMS.Repository.Models;
+using STOMS.Service.BussinessModel;
+namespace STOMS.Service.Services.Helpers
+{
+    public class ServiceMappingProfile : Profile
+    {
+        public ServiceMappingProfile()
+        {
+            CreateMap<Assignment, AssignmentBM>().ReverseMap();
+            CreateMap<Attachment, AttachmentBM>().ReverseMap();
+            CreateMap<Attendance, AttendanceBM>().ReverseMap();
+            CreateMap<AuditLog, AuditLogBM>().ReverseMap();
+            CreateMap<AuthSession, AuthSessionBM>().ReverseMap();
+            CreateMap<Borrowing, BorrowingBM>().ReverseMap();
+            CreateMap<Category, CategoryBM>().ReverseMap();
+            CreateMap<Contract, ContractBM>().ReverseMap();
+            CreateMap<Course, CourseBM>().ReverseMap();
+            CreateMap<CourseSubject, CourseSubjectBM>().ReverseMap();
+            CreateMap<Equipment, EquipmentBM>().ReverseMap();
+            CreateMap<EquipmentBorrowing, EquipmentBorrowingBM>().ReverseMap();
+            CreateMap<EquipmentReservation, EquipmentReservationBM>().ReverseMap();
+            CreateMap<Event, EventBM>().ReverseMap();
+            CreateMap<EventSession, EventSessionBM>().ReverseMap();
+            CreateMap<EventSessionSkill, EventSessionSkillBM>().ReverseMap();
+            CreateMap<EventSessionTopic, EventSessionTopicBM>().ReverseMap();
+            CreateMap<Member, MemberBM>().ReverseMap();
+            CreateMap<Notification, NotificationBM>().ReverseMap();
+            CreateMap<Request, RequestBM>().ReverseMap();
+            CreateMap<Reservation, ReservationBM>().ReverseMap();
+            CreateMap<Role, RoleBM>().ReverseMap();
+            CreateMap<Session, SessionBM>().ReverseMap();
+            CreateMap<Skill, SkillBM>().ReverseMap();
+            CreateMap<Subject, SubjectBM>().ReverseMap();
+            CreateMap<SubjectSession, SubjectSessionBM>().ReverseMap();
+            CreateMap<SubjectSkill, SubjectSkillBM>().ReverseMap();
+            CreateMap<TaskReport, TaskReportBM>().ReverseMap();
+            CreateMap<Team, TeamBM>().ReverseMap();
+            CreateMap<TeamSession, TeamSessionBM>().ReverseMap();
+            CreateMap<TeamTopic, TeamTopicBM>().ReverseMap();
+            CreateMap<Topic, TopicBM>().ReverseMap();
+            CreateMap<Transaction, TransactionBM>().ReverseMap();
+            CreateMap<User, UserBM>().ReverseMap();
+            CreateMap<UserDevice, UserDeviceBM>().ReverseMap();
+            CreateMap<UserSkill, UserSkillBM>().ReverseMap();
+        }
+    }
+}
