@@ -1,0 +1,94 @@
+using AutoMapper;
+using Microsoft.AspNetCore.Mvc;
+using STOMS.API.Models.RequestModel;
+using STOMS.API.Models.ResponseModel;
+using STOMS.Service.BussinessModel;
+using STOMS.Service.Services.Interfaces;
+
+namespace STOMS.API.Controllers
+{
+    [ApiController]
+    [Route("api/events")]
+    public class EventController : ControllerBase
+    {
+        private readonly IEventService _service;
+        private readonly IMapper _mapper;
+
+        public EventController(
+            IEventService service,
+            IMapper mapper)
+        {
+            _service = service;
+            _mapper = mapper;
+        }
+
+        // GET: api/events/filter
+        [HttpGet("filter")]
+        public async Task<ActionResult<PagedResponse<EventResponse>>> GetFilter([FromQuery] EventFilterRequest request)
+        {
+            var filter = _mapper.Map<EventBM>(request);
+
+            var paged = await _service.GetPagedFilteredAsync(
+                filter,
+                request.PageNumber,
+                request.PageSize);
+
+            return Ok(_mapper.Map<PagedResponse<EventResponse>>(paged));
+        }
+
+        // GET: api/events/1
+        [HttpGet("{id:long}")]
+        public async Task<ActionResult<EventResponse>> GetById(long id)
+        {
+            var item = await _service.GetByIdAsync(id, includeDetails: true);
+
+            if (item == null)
+                return NotFound();
+
+            return Ok(_mapper.Map<EventResponse>(item));
+        }
+
+        // POST: api/events
+        [HttpPost]
+        public async Task<ActionResult<EventResponse>> Create(EventCreateRequest request)
+        {
+            var created = await _service.CreateAsync(
+                _mapper.Map<EventBM>(request));
+
+            var response = _mapper.Map<EventResponse>(created);
+
+            return CreatedAtAction(
+                nameof(GetById),
+                new { id = response.EventId },
+                response);
+        }
+
+        // PUT: api/events/5
+        [HttpPut("{id:long}")]
+        public async Task<ActionResult<EventResponse>> Update(
+            long id,
+            EventUpdateRequest request)
+        {
+            var updated = await _service.UpdateAsync(
+                id,
+                _mapper.Map<EventBM>(request));
+
+            if (updated == null)
+                return NotFound();
+
+            return Ok(_mapper.Map<EventResponse>(updated));
+        }
+
+        // DELETE: api/events/5
+        [HttpDelete("{id:long}")]
+        public async Task<IActionResult> Delete(long id)
+        {
+            var ok = await _service.DeleteAsync(id);
+
+            if (!ok)
+                return NotFound();
+
+            return NoContent();
+        }
+    }
+}

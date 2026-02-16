@@ -1,0 +1,94 @@
+using AutoMapper;
+using Microsoft.AspNetCore.Mvc;
+using STOMS.API.Models.RequestModel;
+using STOMS.API.Models.ResponseModel;
+using STOMS.Service.BussinessModel;
+using STOMS.Service.Services.Interfaces;
+
+namespace STOMS.API.Controllers
+{
+    [ApiController]
+    [Route("api/notifications")]
+    public class NotificationController : ControllerBase
+    {
+        private readonly INotificationService _service;
+        private readonly IMapper _mapper;
+
+        public NotificationController(
+            INotificationService service,
+            IMapper mapper)
+        {
+            _service = service;
+            _mapper = mapper;
+        }
+
+        // GET: api/notifications/filter
+        [HttpGet("filter")]
+        public async Task<ActionResult<PagedResponse<NotificationResponse>>> GetFilter([FromQuery] NotificationFilterRequest request)
+        {
+            var filter = _mapper.Map<NotificationBM>(request);
+
+            var paged = await _service.GetPagedFilteredAsync(
+                filter,
+                request.PageNumber,
+                request.PageSize);
+
+            return Ok(_mapper.Map<PagedResponse<NotificationResponse>>(paged));
+        }
+
+        // GET: api/notifications/1
+        [HttpGet("{id:long}")]
+        public async Task<ActionResult<NotificationResponse>> GetById(long id)
+        {
+            var item = await _service.GetByIdAsync(id, includeDetails: true);
+
+            if (item == null)
+                return NotFound();
+
+            return Ok(_mapper.Map<NotificationResponse>(item));
+        }
+
+        // POST: api/notifications
+        [HttpPost]
+        public async Task<ActionResult<NotificationResponse>> Create(NotificationCreateRequest request)
+        {
+            var created = await _service.CreateAsync(
+                _mapper.Map<NotificationBM>(request));
+
+            var response = _mapper.Map<NotificationResponse>(created);
+
+            return CreatedAtAction(
+                nameof(GetById),
+                new { id = response.NotificationId },
+                response);
+        }
+
+        // PUT: api/notifications/5
+        [HttpPut("{id:long}")]
+        public async Task<ActionResult<NotificationResponse>> Update(
+            long id,
+            NotificationUpdateRequest request)
+        {
+            var updated = await _service.UpdateAsync(
+                id,
+                _mapper.Map<NotificationBM>(request));
+
+            if (updated == null)
+                return NotFound();
+
+            return Ok(_mapper.Map<NotificationResponse>(updated));
+        }
+
+        // DELETE: api/notifications/5
+        [HttpDelete("{id:long}")]
+        public async Task<IActionResult> Delete(long id)
+        {
+            var ok = await _service.DeleteAsync(id);
+
+            if (!ok)
+                return NotFound();
+
+            return NoContent();
+        }
+    }
+}

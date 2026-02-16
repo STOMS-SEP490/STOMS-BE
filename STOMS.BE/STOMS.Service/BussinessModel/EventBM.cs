@@ -1,0 +1,23 @@
+﻿
+namespace STOMS.Service.BussinessModel;
+
+public  class EventBM
+{
+    public long EventId { get; set; }
+
+    public string EventName { get; set; }
+
+    public string Status { get; set; }
+
+    public string Description { get; set; }
+
+    public TimeSpan? Duration { get; set; }
+
+    public DateTime? CreatedAt { get; set; }
+
+    public DateTime? UpdatedAt { get; set; }
+
+    public IReadOnlyList<EventSessionBM> EventSessions { get; set; } 
+
+    public IReadOnlyList<RequestBM> Requests { get; set; } 
+}

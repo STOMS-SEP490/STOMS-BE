@@ -8,6 +8,14 @@
 
   <ItemGroup>
     <ProjectReference Include="..\STOMS.Repository\STOMS.Repository.csproj" />
-  </ItemGroup>
+	  <PackageReference Include="AutoMapper" Version="15.0.1" />
+	  <PackageReference Include="Microsoft.AspNetCore.Http.Features" Version="5.0.17" />
+	  <PackageReference Include="Microsoft.AspNetCore.Http.Abstractions" Version="2.1.1" />
+	  <PackageReference Include="System.IdentityModel.Tokens.Jwt" Version="8.0.1" />
+	  <PackageReference Include="Microsoft.IdentityModel.Tokens" Version="8.0.1" />
 
+  </ItemGroup>
+	<ItemGroup>
+		<FrameworkReference Include="Microsoft.AspNetCore.App" />
+	</ItemGroup>
 </Project>

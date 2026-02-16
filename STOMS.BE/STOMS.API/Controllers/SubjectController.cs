@@ -1,0 +1,94 @@
+using AutoMapper;
+using Microsoft.AspNetCore.Mvc;
+using STOMS.API.Models.RequestModel;
+using STOMS.API.Models.ResponseModel;
+using STOMS.Service.BussinessModel;
+using STOMS.Service.Services.Interfaces;
+
+namespace STOMS.API.Controllers
+{
+    [ApiController]
+    [Route("api/subjects")]
+    public class SubjectController : ControllerBase
+    {
+        private readonly ISubjectService _service;
+        private readonly IMapper _mapper;
+
+        public SubjectController(
+            ISubjectService service,
+            IMapper mapper)
+        {
+            _service = service;
+            _mapper = mapper;
+        }
+
+        // GET: api/subjects/filter
+        [HttpGet("filter")]
+        public async Task<ActionResult<PagedResponse<SubjectResponse>>> GetFilter([FromQuery] SubjectFilterRequest request)
+        {
+            var filter = _mapper.Map<SubjectBM>(request);
+
+            var paged = await _service.GetPagedFilteredAsync(
+                filter,
+                request.PageNumber,
+                request.PageSize);
+
+            return Ok(_mapper.Map<PagedResponse<SubjectResponse>>(paged));
+        }
+
+        // GET: api/subjects/1
+        [HttpGet("{id:long}")]
+        public async Task<ActionResult<SubjectResponse>> GetById(long id)
+        {
+            var item = await _service.GetByIdAsync(id, includeDetails: true);
+
+            if (item == null)
+                return NotFound();
+
+            return Ok(_mapper.Map<SubjectResponse>(item));
+        }
+
+        // POST: api/subjects
+        [HttpPost]
+        public async Task<ActionResult<SubjectResponse>> Create(SubjectCreateRequest request)
+        {
+            var created = await _service.CreateAsync(
+                _mapper.Map<SubjectBM>(request));
+
+            var response = _mapper.Map<SubjectResponse>(created);
+
+            return CreatedAtAction(
+                nameof(GetById),
+                new { id = response.SubjectId },
+                response);
+        }
+
+        // PUT: api/subjects/5
+        [HttpPut("{id:long}")]
+        public async Task<ActionResult<SubjectResponse>> Update(
+            long id,
+            SubjectUpdateRequest request)
+        {
+            var updated = await _service.UpdateAsync(
+                id,
+                _mapper.Map<SubjectBM>(request));
+
+            if (updated == null)
+                return NotFound();
+
+            return Ok(_mapper.Map<SubjectResponse>(updated));
+        }
+
+        // DELETE: api/subjects/5
+        [HttpDelete("{id:long}")]
+        public async Task<IActionResult> Delete(long id)
+        {
+            var ok = await _service.DeleteAsync(id);
+
+            if (!ok)
+                return NotFound();
+
+            return NoContent();
+        }
+    }
+}

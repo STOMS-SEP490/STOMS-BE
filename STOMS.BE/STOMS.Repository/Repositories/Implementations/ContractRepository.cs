@@ -1,0 +1,113 @@
+﻿using Microsoft.EntityFrameworkCore;
+using STOMS.Repository.DBContext;
+using STOMS.Repository.Models;
+using STOMS.Repository.Repositories.Interfaces;
+using System;
+using System.Collections.Generic;
+using System.Linq;
+using System.Text;
+using System.Threading.Tasks;
+
+namespace STOMS.Repository.Repositories.Implementations
+{
+    public class ContractRepository : EntityRepository<Contract>, IContractRepository
+    {
+        private readonly STOMSContext _dbContext;
+
+        public ContractRepository(STOMSContext dbContext) : base(dbContext)
+        {
+            _dbContext = dbContext;
+        }
+
+        public override async Task<(IReadOnlyList<Contract> Items, int Total)>
+    GetPagedWithDetailsAsync(
+        Contract? filter,
+        int pageNumber,
+        int pageSize)
+        {
+            var query = _dbContext.Contracts
+                .AsNoTracking()
+                .Include(x => x.CreatedByUserId)
+                .Include(x => x.Session)
+                .AsQueryable();
+
+            if (filter != null)
+            {
+                // Filter theo ContractId
+                if (filter.ContractId > 0)
+                {
+                    query = query.Where(x =>
+                        x.ContractId == filter.ContractId);
+                }
+
+                // Filter theo CreatedByUserId
+                if (filter.CreatedByUserId > 0)
+                {
+                    query = query.Where(x =>
+                        x.CreatedByUserId ==
+                        filter.CreatedByUserId);
+                }
+
+                // Filter theo SessionId
+                if (filter.SessionId > 0)
+                {
+                    query = query.Where(x =>
+                        x.SessionId == filter.SessionId);
+                }
+
+                // Filter theo ContractCode
+                if (!string.IsNullOrWhiteSpace(filter.ContractCode))
+                {
+                    query = query.Where(x =>
+                        x.ContractCode.ToLower()
+                        .Contains(filter.ContractCode.ToLower()));
+                }
+
+                // Filter theo Amount
+                if (filter.Amount.HasValue)
+                {
+                    query = query.Where(x =>
+                        x.Amount == filter.Amount);
+                }
+
+                // Filter theo IsPaid
+                if (filter.IsPaid.HasValue)
+                {
+                    query = query.Where(x =>
+                        x.IsPaid == filter.IsPaid);
+                }
+
+                // Filter theo CreatedAt
+                if (filter.CreatedAt.HasValue)
+                {
+                    query = query.Where(x =>
+                        x.CreatedAt.HasValue &&
+                        x.CreatedAt.Value.Date ==
+                        filter.CreatedAt.Value.Date);
+                }
+
+                // Filter theo UpdatedAt
+                if (filter.UpdatedAt.HasValue)
+                {
+                    query = query.Where(x =>
+                        x.UpdatedAt.HasValue &&
+                        x.UpdatedAt.Value.Date ==
+                        filter.UpdatedAt.Value.Date);
+                }
+            }
+
+            // Tổng record
+            var total = await query.CountAsync();
+
+            // Paging + sort mới nhất
+            var items = await query
+                .OrderByDescending(x => x.CreatedAt)
+                .Skip((pageNumber - 1) * pageSize)
+                .Take(pageSize)
+                .ToListAsync();
+
+            return (items, total);
+        }
+
+    }
+}

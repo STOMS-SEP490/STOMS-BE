@@ -1,6 +1,12 @@
 ﻿using CloudinaryDotNet;
+using Microsoft.AspNetCore.Cors.Infrastructure;
 using Microsoft.EntityFrameworkCore;
+using STOMS.API.Mapping;
 using STOMS.Repository.DBContext;
+using STOMS.Repository.UnitOfWork;
+using STOMS.Service.Services.Helpers;
+using STOMS.Service.Services.Implementations;
+using STOMS.Service.Services.Interfaces;
 using System.Security.Principal;
 
 var builder = WebApplication.CreateBuilder(args);
@@ -38,6 +44,13 @@ builder.Services.AddDbContext<STOMSContext>(options =>
 // Add SignalR
 builder.Services.AddSignalR();
 
+//IgnoreCycles
+builder.Services.AddSwaggerGen();
+builder.Services.AddControllers().AddJsonOptions(options =>
+{
+    options.JsonSerializerOptions.ReferenceHandler = System.Text.Json.Serialization.ReferenceHandler.IgnoreCycles;
+});
+
 // Add CORS
 builder.Services.AddCors(options =>
 {
@@ -57,6 +70,51 @@ builder.Services.AddCors(options =>
         });
 });
 
+// AutoMapper
+builder.Services.AddAutoMapper(cfg =>
+{
+    cfg.AddProfile(new ServiceMappingProfile());
+    cfg.AddProfile(new MapperProfile());
+});
+
+// Services
+builder.Services.AddScoped<IAssignmentService, AssignmentService>();
+builder.Services.AddScoped<IAttachmentService, AttachmentService>();
+builder.Services.AddScoped<IAttendanceService, AttendanceService>();
+builder.Services.AddScoped<IAuditLogService, AuditLogService>();
+builder.Services.AddScoped<IAuthSessionService, AuthSessionService>();
+builder.Services.AddScoped<IBorrowingService, BorrowingService>();
+builder.Services.AddScoped<ICategoryService, CategoryService>();
+builder.Services.AddScoped<IContractService, ContractService>();
+builder.Services.AddScoped<ICourseService, CourseService>();
+builder.Services.AddScoped<ICourseSubjectService, CourseSubjectService>();
+builder.Services.AddScoped<IEquipmentBorrowingService, EquipmentBorrowingService>();
+builder.Services.AddScoped<IEquipmentReservationService, EquipmentReservationService>();
+builder.Services.AddScoped<IEquipmentService, EquipmentService>();
+builder.Services.AddScoped<IEventService, EventService>();
+builder.Services.AddScoped<IEventSessionService, EventSessionService>();
+builder.Services.AddScoped<IEventSessionSkillService, EventSessionSkillService>();
+builder.Services.AddScoped<IEventSessionTopicService, EventSessionTopicService>();
+builder.Services.AddScoped<IMemberService, MemberService>();
+builder.Services.AddScoped<INotificationService, NotificationService>();
+builder.Services.AddScoped<IRequestService, RequestService>();
+builder.Services.AddScoped<IReservationService, ReservationService>();
+builder.Services.AddScoped<IRoleService, RoleService>();
+builder.Services.AddScoped<ISessionService, SessionService>();
+builder.Services.AddScoped<ISkillService, SkillService>();
+builder.Services.AddScoped<ISubjectService, SubjectService>();
+builder.Services.AddScoped<ISubjectSessionService, SubjectSessionService>();
+builder.Services.AddScoped<ISubjectSkillService, SubjectSkillService>();
+builder.Services.AddScoped<ITaskReportService, TaskReportService>();
+builder.Services.AddScoped<ITeamService, TeamService>();
+builder.Services.AddScoped<ITeamSessionService, TeamSessionService>();
+builder.Services.AddScoped<ITeamTopicService, TeamTopicService>();
+builder.Services.AddScoped<ITopicService, TopicService>();
+builder.Services.AddScoped<ITransactionService, TransactionService>();
+builder.Services.AddScoped<IUserDeviceService, UserDeviceService>();
+builder.Services.AddScoped<IUserService, UserService>();
+builder.Services.AddScoped<IUserSkillService, UserSkillService>();
+builder.Services.AddScoped<IUnitOfWork, UnitOfWork>();
 
 
 var app = builder.Build();
@@ -67,7 +125,7 @@ app.UseSwaggerUI();
 
 app.UseCors("AllowFrontend");
 
-app.UseHttpsRedirection();
+//app.UseHttpsRedirection();
 
 app.UseAuthorization();
 
