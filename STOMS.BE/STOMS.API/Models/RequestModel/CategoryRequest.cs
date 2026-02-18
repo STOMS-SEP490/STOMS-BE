@@ -4,7 +4,6 @@ namespace STOMS.API.Models.RequestModel;
 
 public class CategoryFilterRequest
 {
-    public long? CategoryId { get; set; }
 
     public string? CategoryName { get; set; }
 

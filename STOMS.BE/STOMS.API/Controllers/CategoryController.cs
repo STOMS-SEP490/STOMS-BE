@@ -83,10 +83,10 @@ namespace STOMS.API.Controllers
         [HttpDelete("{id:long}")]
         public async Task<IActionResult> Delete(long id)
         {
-            var ok = await _service.DeleteAsync(id);
+            //var ok = await _service.DeleteAsync(id);
 
-            if (!ok)
-                return NotFound();
+            //if (!ok)
+            //    return NotFound();
 
             return NoContent();
         }
