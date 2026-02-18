@@ -1,4 +1,5 @@
-﻿using AutoMapper;
+using AutoMapper;
+using Microsoft.EntityFrameworkCore;
 using STOMS.Repository.Models;
 using STOMS.Repository.Repositories.Interfaces;
 using STOMS.Repository.UnitOfWork;
@@ -24,5 +25,97 @@ namespace STOMS.Service.Services.Implementations
 
         protected override IEntityRepository<Subject> GetRepository()
             => UnitOfWork.SubjectRepository;
+
+        public override async Task<SubjectBM> CreateAsync(SubjectBM model)
+        {
+            if (!string.IsNullOrWhiteSpace(model.SubjectCode) &&
+                await UnitOfWork.DbContext.Subjects.AnyAsync(s => s.SubjectCode == model.SubjectCode))
+                throw new ArgumentException("SubjectCode đã tồn tại");
+
+            if (model.TopicId is 0 or null)
+                model.TopicId = null;
+            else
+            {
+                var topicExists = await UnitOfWork.TopicRepository.GetByIdAsync(model.TopicId.Value) != null;
+                if (!topicExists)
+                    throw new ArgumentException("Topic không tồn tại");
+            }
+
+            var subjectSessions = model.SubjectSessions?.ToList();
+            if (subjectSessions == null || subjectSessions.Count == 0)
+                throw new ArgumentException("SubjectSessions là bắt buộc");
+            if (subjectSessions.Count != model.NumberOfSession)
+                throw new ArgumentException("Số lượng SubjectSessions phải bằng NumberOfSession");
+            foreach (var s in subjectSessions)
+                if (!s.Duration.HasValue)
+                    throw new ArgumentException("Duration là bắt buộc");
+
+            await using var transaction = await UnitOfWork.DbContext.Database.BeginTransactionAsync();
+            try
+            {
+                model.SubjectSessions = null;
+                var created = await base.CreateAsync(model);
+                if (created == null)
+                    return null;
+
+                for (int i = 0; i < subjectSessions.Count; i++)
+                {
+                    var sessionBm = subjectSessions[i];
+                    var session = _mapper.Map<SubjectSession>(sessionBm);
+                    session.SubjectId = created.SubjectId;
+                    if (!session.SessionNo.HasValue)
+                        session.SessionNo = i + 1;
+                    if (string.IsNullOrEmpty(session.Title))
+                        session.Title = $"Buổi {session.SessionNo}";
+                    await UnitOfWork.SubjectSessionRepository.AddAsync(session);
+                }
+
+                await UnitOfWork.SaveChangesAsync();
+                await transaction.CommitAsync();
+                return await GetByIdAsync(created.SubjectId);
+            }
+            catch
+            {
+                await transaction.RollbackAsync();
+                throw;
+            }
+        }
+
+        public override async Task<SubjectBM> UpdateAsync(long id, SubjectBM model)
+        {
+            var existing = await GetRepository().GetByIdAsync(id, trackChanges: true);
+            if (existing == null)
+                return default;
+
+            existing.Status = model.Status;
+            existing.Description = model.Description;
+            GetRepository().Update(existing);
+            await UnitOfWork.SaveChangesAsync();
+            return await GetByIdAsync(id);
+        }
+
+        public async Task<SubjectBM> DeactivateAsync(long id)
+        {
+            var existing = await GetRepository().GetByIdAsync(id, trackChanges: true);
+            if (existing == null)
+                return default;
+
+            existing.Status = "Inactive";
+            GetRepository().Update(existing);
+            await UnitOfWork.SaveChangesAsync();
+            return await GetByIdAsync(id);
+        }
+
+        public async Task<SubjectBM> ActivateAsync(long id)
+        {
+            var existing = await GetRepository().GetByIdAsync(id, trackChanges: true);
+            if (existing == null)
+                return default;
+
+            existing.Status = "Active";
+            GetRepository().Update(existing);
+            await UnitOfWork.SaveChangesAsync();
+            return await GetByIdAsync(id);
+        }
     }
 }

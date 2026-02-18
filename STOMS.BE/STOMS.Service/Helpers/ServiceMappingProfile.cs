@@ -1,4 +1,4 @@
-﻿using AutoMapper;
+using AutoMapper;
 using STOMS.Repository.Models;
 using STOMS.Service.BussinessModel;
 namespace STOMS.Service.Services.Helpers
@@ -30,15 +30,32 @@ namespace STOMS.Service.Services.Helpers
             CreateMap<Reservation, ReservationBM>().ReverseMap();
             CreateMap<Role, RoleBM>().ReverseMap();
             CreateMap<Session, SessionBM>().ReverseMap();
-            CreateMap<Skill, SkillBM>().ReverseMap();
-            CreateMap<Subject, SubjectBM>().ReverseMap();
+            CreateMap<Skill, SkillBM>();
+            CreateMap<SkillBM, Skill>()
+                .ForMember(dest => dest.SkillId, opt => opt.Ignore())
+                .ForMember(dest => dest.EventSessionSkills, opt => opt.Ignore())
+                .ForMember(dest => dest.SubjectSkills, opt => opt.Ignore())
+                .ForMember(dest => dest.UserSkills, opt => opt.Ignore());
+            CreateMap<Subject, SubjectBM>();
+            CreateMap<SubjectBM, Subject>()
+                .ForMember(dest => dest.SubjectId, opt => opt.Ignore())
+                .ForMember(dest => dest.CourseSubjects, opt => opt.Ignore())
+                .ForMember(dest => dest.Requests, opt => opt.Ignore())
+                .ForMember(dest => dest.SubjectSessions, opt => opt.Ignore())
+                .ForMember(dest => dest.SubjectSkills, opt => opt.Ignore())
+                .ForMember(dest => dest.Topic, opt => opt.Ignore());
             CreateMap<SubjectSession, SubjectSessionBM>().ReverseMap();
             CreateMap<SubjectSkill, SubjectSkillBM>().ReverseMap();
             CreateMap<TaskReport, TaskReportBM>().ReverseMap();
             CreateMap<Team, TeamBM>().ReverseMap();
             CreateMap<TeamSession, TeamSessionBM>().ReverseMap();
             CreateMap<TeamTopic, TeamTopicBM>().ReverseMap();
-            CreateMap<Topic, TopicBM>().ReverseMap();
+            CreateMap<Topic, TopicBM>();
+            CreateMap<TopicBM, Topic>()
+                .ForMember(dest => dest.TopicId, opt => opt.Ignore())
+                .ForMember(dest => dest.EventSessionTopics, opt => opt.Ignore())
+                .ForMember(dest => dest.Subjects, opt => opt.Ignore())
+                .ForMember(dest => dest.TeamTopics, opt => opt.Ignore());
             CreateMap<Transaction, TransactionBM>().ReverseMap();
             CreateMap<User, UserBM>().ReverseMap();
             CreateMap<UserDevice, UserDeviceBM>().ReverseMap();
