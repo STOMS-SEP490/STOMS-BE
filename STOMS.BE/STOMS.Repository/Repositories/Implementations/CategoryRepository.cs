@@ -26,17 +26,17 @@ namespace STOMS.Repository.Repositories.Implementations
         {
             var query = _dbContext.Categories
                 .AsNoTracking()
-                .Include(x => x.Equipment)
+                //.Include(x => x.Equipment)
                 .AsQueryable();
 
             if (filter != null)
             {
                 // Filter theo CategoryId
-                if (filter.CategoryId > 0)
-                {
-                    query = query.Where(x =>
-                        x.CategoryId == filter.CategoryId);
-                }
+                //if (filter.CategoryId > 0)
+                //{
+                //    query = query.Where(x =>
+                //        x.CategoryId == filter.CategoryId);
+                //}
 
                 // Filter theo CategoryName
                 if (!string.IsNullOrWhiteSpace(filter.CategoryName))
@@ -77,5 +77,12 @@ namespace STOMS.Repository.Repositories.Implementations
             return (items, total);
         }
 
+        public override async Task<Category> GetByIdWithDetailsAsync(long id)
+        {
+            return await _dbContext.Categories
+                .Include(x => x.Equipment)
+                .AsNoTracking()
+                .FirstOrDefaultAsync(x => x.CategoryId == id);
+        }
     }
 }

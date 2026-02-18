@@ -48,6 +48,7 @@ namespace STOMS.API.Mapping
             CreateMap<CategoryUpdateRequest, CategoryBM>().ReverseMap();
             CreateMap<CategoryFilterRequest, CategoryBM>().ReverseMap();
             CreateMap<CategoryBM, CategoryResponse>().ReverseMap();
+            CreateMap<EquipmentBM, CategoryEquipment>().ReverseMap();
 
             // Contract
             CreateMap<ContractCreateRequest, ContractBM>().ReverseMap();
