@@ -33,7 +33,11 @@ namespace STOMS.API.Controllers
                 request.PageNumber,
                 request.PageSize);
 
-            return Ok(_mapper.Map<PagedResponse<SubjectSessionResponse>>(paged));
+            var response = _mapper.Map<PagedResponse<SubjectSessionResponse>>(paged);
+            if (response.Items != null)
+                foreach (var item in response.Items)
+                    item.Subject = null;
+            return Ok(response);
         }
 
         // GET: api/subject-sessions/1

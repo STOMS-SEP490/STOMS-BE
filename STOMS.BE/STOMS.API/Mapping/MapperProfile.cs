@@ -1,4 +1,4 @@
-﻿using AutoMapper;
+using AutoMapper;
 using STOMS.API.Models.RequestModel;
 using STOMS.API.Models.ResponseModel;
 using STOMS.Repository.Models;
@@ -107,6 +107,7 @@ namespace STOMS.API.Mapping
             CreateMap<EventSessionTopicBM, EventSessionTopicResponse>().ReverseMap();
 
             // Subject
+            CreateMap<SubjectSessionItemRequest, SubjectSessionBM>();
             CreateMap<SubjectCreateRequest, SubjectBM>().ReverseMap();
             CreateMap<SubjectUpdateRequest, SubjectBM>().ReverseMap();
             CreateMap<SubjectFilterRequest, SubjectBM>().ReverseMap();

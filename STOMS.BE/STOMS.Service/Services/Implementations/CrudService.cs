@@ -57,7 +57,7 @@ public abstract class CrudService<TEntity, TBusinessModel> : ICrudService<TBusin
         };
     }
 
-    public async Task<TBusinessModel> CreateAsync(TBusinessModel model)
+    public virtual async Task<TBusinessModel> CreateAsync(TBusinessModel model)
     {
         var entity = _mapper.Map<TEntity>(model);
         await GetRepository().AddAsync(entity);
