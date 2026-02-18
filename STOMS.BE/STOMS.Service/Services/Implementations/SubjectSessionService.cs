@@ -1,4 +1,5 @@
-﻿using AutoMapper;
+using AutoMapper;
+using Microsoft.EntityFrameworkCore;
 using STOMS.Repository.Models;
 using STOMS.Repository.Repositories.Interfaces;
 using STOMS.Repository.UnitOfWork;
@@ -24,5 +25,37 @@ namespace STOMS.Service.Services.Implementations
 
         protected override IEntityRepository<SubjectSession> GetRepository()
             => UnitOfWork.SubjectSessionRepository;
+
+        public override async Task<SubjectSessionBM> CreateAsync(SubjectSessionBM model)
+        {
+            if (model.SubjectId == null || model.SubjectId <= 0)
+                throw new ArgumentException("SubjectId là bắt buộc");
+            var subject = await UnitOfWork.SubjectRepository.GetByIdAsync(model.SubjectId.Value, trackChanges: true);
+            if (subject == null)
+                throw new ArgumentException("Subject không tồn tại");
+
+            var existingCount = await UnitOfWork.DbContext.SubjectSessions
+                .CountAsync(s => s.SubjectId == model.SubjectId);
+            if (existingCount > 0)
+            {
+                var maxSessionNo = await UnitOfWork.DbContext.SubjectSessions
+                    .Where(s => s.SubjectId == model.SubjectId)
+                    .MaxAsync(s => (int?)s.SessionNo) ?? 0;
+                model.SessionNo = maxSessionNo + 1;
+            }
+            else if (!model.SessionNo.HasValue || model.SessionNo <= 0)
+            {
+                model.SessionNo = 1;
+            }
+
+            var created = await base.CreateAsync(model);
+            if (created == null)
+                return default;
+
+            subject.NumberOfSession += 1;
+            UnitOfWork.SubjectRepository.Update(subject);
+            await UnitOfWork.SaveChangesAsync();
+            return await GetByIdAsync(created.SubjectSessionId);
+        }
     }
 }

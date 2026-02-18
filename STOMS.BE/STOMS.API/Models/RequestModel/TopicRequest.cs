@@ -1,4 +1,4 @@
-﻿
+
 namespace STOMS.API.Models.RequestModel;
 
 public class TopicFilterRequest
@@ -26,7 +26,7 @@ public class TopicCreateRequest
 
 public class TopicUpdateRequest
 {
+    public string TopicName { get; set; }
 
     public string Description { get; set; }
-
 }
