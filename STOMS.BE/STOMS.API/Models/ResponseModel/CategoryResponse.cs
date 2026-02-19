@@ -14,11 +14,11 @@ public class CategoryResponse
 
     public DateTime? CreatedAt { get; set; }
 
-    public IReadOnlyList<CategoryEquipment> Equipment { get; set; }
+    public IReadOnlyList<CategoryEquipmentItem> Equipment { get; set; }
 
 
 }
-public class CategoryEquipment
+public class CategoryEquipmentItem
 {
     public long EquipmentId { get; set; }
 

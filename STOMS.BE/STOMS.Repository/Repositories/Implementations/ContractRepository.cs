@@ -27,19 +27,12 @@ namespace STOMS.Repository.Repositories.Implementations
         {
             var query = _dbContext.Contracts
                 .AsNoTracking()
-                .Include(x => x.CreatedByUserId)
-                .Include(x => x.Session)
+                //.Include(x => x.CreatedByUserId)
+                //.Include(x => x.Session)
                 .AsQueryable();
 
             if (filter != null)
             {
-                // Filter theo ContractId
-                if (filter.ContractId > 0)
-                {
-                    query = query.Where(x =>
-                        x.ContractId == filter.ContractId);
-                }
-
                 // Filter theo CreatedByUserId
                 if (filter.CreatedByUserId > 0)
                 {
@@ -109,5 +102,14 @@ namespace STOMS.Repository.Repositories.Implementations
             return (items, total);
         }
 
+        public override async Task<Contract> GetByIdWithDetailsAsync(long id)
+        {
+            return await _dbContext.Contracts
+                .Include(x => x.Session)
+                .Include(x => x.CreatedByUser)
+                .ThenInclude(x => x.Member)
+                .AsNoTracking()
+                .FirstOrDefaultAsync(x => x.ContractId == id);
+        }
     }
 }

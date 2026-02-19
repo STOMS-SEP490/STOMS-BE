@@ -48,11 +48,11 @@ namespace STOMS.API.Mapping
             CreateMap<CategoryUpdateRequest, CategoryBM>().ReverseMap();
             CreateMap<CategoryFilterRequest, CategoryBM>().ReverseMap();
             CreateMap<CategoryBM, CategoryResponse>().ReverseMap();
-            CreateMap<EquipmentBM, CategoryEquipment>().ReverseMap();
+            CreateMap<EquipmentBM, CategoryEquipmentItem>().ReverseMap();
 
             // Contract
             CreateMap<ContractCreateRequest, ContractBM>().ReverseMap();
-            CreateMap<ContractUpdateRequest, ContractBM>().ReverseMap();
+            CreateMap<ContractInfoUpdateRequest, ContractBM>().ReverseMap();
             CreateMap<ContractFilterRequest, ContractBM>().ReverseMap();
             CreateMap<ContractBM, ContractResponse>().ReverseMap();
 
@@ -156,6 +156,8 @@ namespace STOMS.API.Mapping
             CreateMap<SessionUpdateRequest, SessionBM>().ReverseMap();
             CreateMap<SessionFilterRequest, SessionBM>().ReverseMap();
             CreateMap<SessionBM, SessionResponse>().ReverseMap();
+            CreateMap<SessionBM, SessionContractItemResponse>();
+
 
             // TaskReport
             CreateMap<TaskReportCreateRequest, TaskReportBM>().ReverseMap();
@@ -196,12 +198,16 @@ namespace STOMS.API.Mapping
             CreateMap<MemberUpdateRequest, MemberBM>().ReverseMap();
             CreateMap<MemberFilterRequest, MemberBM>().ReverseMap();
             CreateMap<MemberBM, MemberResponse>().ReverseMap();
+            CreateMap<MemberBM, MemberContractItemResponse>();
+
 
             // User
             CreateMap<UserCreateRequest, UserBM>().ReverseMap();
             CreateMap<UserUpdateRequest, UserBM>().ReverseMap();
             CreateMap<UserFilterRequest, UserBM>().ReverseMap();
             CreateMap<UserBM, UserResponse>().ReverseMap();
+            CreateMap<UserBM, UserContractItemResponse>();
+
 
             // User Device
             CreateMap<UserDeviceFilterRequest, UserDeviceBM>().ReverseMap();

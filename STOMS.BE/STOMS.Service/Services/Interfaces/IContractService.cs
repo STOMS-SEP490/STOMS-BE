@@ -10,6 +10,6 @@ namespace STOMS.Service.Services.Interfaces
 {
     public interface IContractService : ICrudService<ContractBM>
     {
-
+        Task<ContractBM> MarkAsPaidAsync(long id);
     }
 }

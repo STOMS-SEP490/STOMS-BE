@@ -1,10 +1,11 @@
 ﻿
+using STOMS.Repository.Models;
+using System.ComponentModel.DataAnnotations;
+
 namespace STOMS.API.Models.RequestModel;
 
 public class ContractFilterRequest
 {
-    public long? ContractId { get; set; }
-
     public long? CreatedByUserId { get; set; }
 
     public long? SessionId { get; set; }
@@ -22,28 +23,31 @@ public class ContractFilterRequest
     public int PageNumber { get; set; } = 1;
     public int PageSize { get; set; } = 10;
 }
-
 public class ContractCreateRequest
 {
+    [Required(ErrorMessage = "CreatedByUserId là bắt buộc")]
+    [Range(1, long.MaxValue, ErrorMessage = "CreatedByUserId phải > 0")]
     public long CreatedByUserId { get; set; }
 
+    [Required(ErrorMessage = "SessionId là bắt buộc")]
+    [Range(1, long.MaxValue, ErrorMessage = "SessionId phải > 0")]
     public long SessionId { get; set; }
 
-    public double? Amount { get; set; }
+    [Required(ErrorMessage = "Amount là bắt buộc")]
+    [Range(0, double.MaxValue, ErrorMessage = "Amount phải ≥ 0")]
+    public double Amount { get; set; }
 
+    [Required(ErrorMessage = "ContractCode là bắt buộc")]
+    [StringLength(255, ErrorMessage = "ContractCode tối đa 255 ký tự")]
     public string ContractCode { get; set; }
-
-    public bool? IsPaid { get; set; }
-
-    public DateTime? UpdatedAt { get; set; }
 }
-
-public class ContractUpdateRequest
+public class ContractInfoUpdateRequest
 {
-    public double? Amount { get; set; }
+    [Required(ErrorMessage = "Amount là bắt buộc")]
+    [Range(0, double.MaxValue, ErrorMessage = "Amount phải ≥ 0")]
+    public double Amount { get; set; }
 
+    [Required(ErrorMessage = "ContractCode là bắt buộc")]
+    [StringLength(255, ErrorMessage = "ContractCode tối đa 255 ký tự")]
     public string ContractCode { get; set; }
-
-    public bool? IsPaid { get; set; }
-
 }
