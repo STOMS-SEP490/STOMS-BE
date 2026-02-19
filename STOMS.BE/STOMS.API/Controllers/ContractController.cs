@@ -67,7 +67,7 @@ namespace STOMS.API.Controllers
         [HttpPut("{id:long}")]
         public async Task<ActionResult<ContractResponse>> Update(
             long id,
-            ContractUpdateRequest request)
+            ContractInfoUpdateRequest request)
         {
             var updated = await _service.UpdateAsync(
                 id,
@@ -78,17 +78,31 @@ namespace STOMS.API.Controllers
 
             return Ok(_mapper.Map<ContractResponse>(updated));
         }
+        // PUT: api/contracts/5/contract-status
 
-        // DELETE: api/contracts/5
-        [HttpDelete("{id:long}")]
-        public async Task<IActionResult> Delete(long id)
+        [HttpPut("{id:long}/contract-status")]
+        public async Task<ActionResult<ContractResponse>> UpdatePaymentStatus(long id)
         {
-            var ok = await _service.DeleteAsync(id);
+            // Gọi service mark paid
+            var updated = await _service.MarkAsPaidAsync(id);
 
-            if (!ok)
+            if (updated == null)
                 return NotFound();
 
-            return NoContent();
+            return Ok(_mapper.Map<ContractResponse>(updated));
         }
+
+
+        // DELETE: api/contracts/5
+        //[HttpDelete("{id:long}")]
+        //public async Task<IActionResult> Delete(long id)
+        //{
+        //    var ok = await _service.DeleteAsync(id);
+
+        //    if (!ok)
+        //        return NotFound();
+
+        //    return NoContent();
+        //}
     }
 }

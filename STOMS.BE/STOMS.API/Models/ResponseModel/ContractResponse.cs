@@ -21,7 +21,51 @@ public class ContractResponse
 
     public DateTime? UpdatedAt { get; set; }
 
-    public UserResponse CreatedByUser { get; set; }
+    public UserContractItemResponse CreatedByUser { get; set; }
 
-    public SessionResponse Session { get; set; }
+    public SessionContractItemResponse Session { get; set; }
+}
+
+public class UserContractItemResponse
+{
+    public string Email { get; set; }
+    public long RoleId { get; set; }
+    public MemberContractItemResponse Member { get; set; }
+}
+
+public class MemberContractItemResponse
+{
+    public long MemberId { get; set; }
+    public string AvatarUrl { get; set; }
+
+    public string FullName { get; set; }
+
+    public string Phone { get; set; }
+
+    public string Address { get; set; }
+
+    public string Cin { get; set; }
+
+    public string BankCode { get; set; }
+
+    public string BankName { get; set; }
+
+    public string TaxNumber { get; set; }
+
+}
+
+public class SessionContractItemResponse
+{
+    public int SessionNo { get; set; }
+
+    public DateTime StartAt { get; set; }
+
+    public DateTime EndAt { get; set; }
+    public string Status { get; set; }
+
+    public string Location { get; set; }
+
+    public bool? IsOnline { get; set; }
+
+
 }
