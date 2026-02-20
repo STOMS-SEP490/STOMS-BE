@@ -17,7 +17,21 @@ namespace STOMS.Service.Services.Helpers
             CreateMap<Contract, ContractBM>().ReverseMap();
             CreateMap<Course, CourseBM>().ReverseMap();
             CreateMap<CourseSubject, CourseSubjectBM>().ReverseMap();
-            CreateMap<Equipment, EquipmentBM>().ReverseMap();
+            CreateMap<Equipment, EquipmentBM>()
+    .ForMember(dest => dest.EquipmentBorrowings,
+        opt => opt.MapFrom(src =>
+            src.EquipmentBorrowings
+                .Where(b => b.Status.ToUpper() == "BORROWED")
+        ))
+    .ForMember(dest => dest.UpcomingReservations,
+        opt => opt.MapFrom(src =>
+            src.EquipmentReservations
+                .Where(r =>
+                    r.Reservation != null &&
+                    r.Reservation.StartAt >= DateTime.Now)
+                .Select(r => r.Reservation)
+        ));
+            CreateMap<EquipmentBM, Equipment>();
             CreateMap<EquipmentBorrowing, EquipmentBorrowingBM>().ReverseMap();
             CreateMap<EquipmentReservation, EquipmentReservationBM>().ReverseMap();
             CreateMap<Event, EventBM>().ReverseMap();
