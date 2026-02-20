@@ -69,20 +69,27 @@ namespace STOMS.API.Mapping
 
             // Equipment
             CreateMap<EquipmentCreateRequest, EquipmentBM>().ReverseMap();
-            CreateMap<EquipmentUpdateRequest, EquipmentBM>().ReverseMap();
+            CreateMap<EquipmentInfoUpdateRequest, EquipmentBM>().ReverseMap();
             CreateMap<EquipmentFilterRequest, EquipmentBM>().ReverseMap();
-            CreateMap<EquipmentBM, EquipmentResponse>().ReverseMap();
-
+            CreateMap<EquipmentBM, EquipmentResponse>()
+                .ForMember(dest => dest.CurrentBorrowings,
+                    opt => opt.MapFrom(src => src.EquipmentBorrowings))
+                .ForMember(dest => dest.UpcomingReservations,
+                    opt => opt.MapFrom(src => src.UpcomingReservations));
             // Equipment Borrowing
             CreateMap<EquipmentBorrowingCreateRequest, EquipmentBorrowingBM>().ReverseMap();
             CreateMap<EquipmentBorrowingUpdateRequest, EquipmentBorrowingBM>().ReverseMap();
             CreateMap<EquipmentBorrowingFilterRequest, EquipmentBorrowingBM>().ReverseMap();
             CreateMap<EquipmentBorrowingBM, EquipmentBorrowingResponse>().ReverseMap();
+            CreateMap<EquipmentBorrowingBM, EquipmentBorrowingItemResponse>();
+
 
             // Equipment Reservation
             CreateMap<EquipmentReservationCreateRequest, EquipmentReservationBM>().ReverseMap();
             CreateMap<EquipmentReservationFilterRequest, EquipmentReservationBM>().ReverseMap();
             CreateMap<EquipmentReservationBM, EquipmentReservationResponse>().ReverseMap();
+            CreateMap<EquipmentReservationBM, EquipmentReservationInfoResponse>();
+
 
             // Event
             CreateMap<EventCreateRequest, EventBM>().ReverseMap();
@@ -182,6 +189,7 @@ namespace STOMS.API.Mapping
             CreateMap<ReservationUpdateRequest, ReservationBM>().ReverseMap();
             CreateMap<ReservationFilterRequest, ReservationBM>().ReverseMap();
             CreateMap<ReservationBM, ReservationResponse>().ReverseMap();
+            CreateMap<ReservationBM, EquipmentReservationInfoResponse>();
 
             // Role
             CreateMap<RoleFilterRequest, RoleBM>().ReverseMap();

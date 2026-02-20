@@ -26,5 +26,6 @@ public  class EquipmentBM
 
     public  IReadOnlyList<EquipmentBorrowingBM> EquipmentBorrowings { get; set; } 
 
-    public  IReadOnlyList<EquipmentReservationBM> EquipmentReservations { get; set; } 
+    public  IReadOnlyList<EquipmentReservationBM> EquipmentReservations { get; set; }
+    public ICollection<ReservationBM> UpcomingReservations { get; set; }
 }

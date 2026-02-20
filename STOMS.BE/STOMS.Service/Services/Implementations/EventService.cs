@@ -25,27 +25,5 @@ namespace STOMS.Service.Services.Implementations
 
         protected override IEntityRepository<Event> GetRepository()
             => UnitOfWork.EventRepository;
-
-        public async Task<PagedResult<EventBM>> GetPagedFilteredAsync(EventBM filter, int pageNumber, int pageSize)
-        {
-            var repo = UnitOfWork.EventRepository;
-            var repositoryFilter = _mapper.Map<Event>(filter);
-
-            var (entities, total) =
-                await repo.GetPagedWithDetailsAsync(repositoryFilter, pageNumber, pageSize);
-
-            var items = _mapper.Map<IReadOnlyList<EventBM>>(entities);
-            var totalPages = (int)Math.Ceiling((double)total / pageSize);
-
-            return new PagedResult<EventBM>
-            {
-                PageNumber = pageNumber,
-                PageSize = pageSize,
-                TotalItems = total,
-                TotalPages = totalPages,
-                Items = items
-            };
-        }
-
     }
 }
