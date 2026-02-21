@@ -1,4 +1,4 @@
-﻿
+
 namespace STOMS.API.Models.RequestModel;
 
 public class RequestFilterRequest
@@ -101,4 +101,14 @@ public class RequestUpdateRequest
     public long? ApprovedByUserId { get; set; }
 
     public DateTime? UpdatedAt { get; set; }
+}
+
+public class RequestCancelRequest
+{
+    public string? Reason { get; set; }
+}
+
+public class RequestApproveRequest
+{
+    public long? ApprovedByUserId { get; set; }
 }

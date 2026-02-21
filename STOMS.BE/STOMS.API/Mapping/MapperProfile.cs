@@ -138,6 +138,7 @@ namespace STOMS.API.Mapping
 
             // Team Session
             CreateMap<TeamSessionCreateRequest, TeamSessionBM>().ReverseMap();
+            CreateMap<TeamSessionUpdateRequest, TeamSessionBM>().ReverseMap();
             CreateMap<TeamSessionFilterRequest, TeamSessionBM>().ReverseMap();
             CreateMap<TeamSessionBM, TeamSessionResponse>().ReverseMap();
 
