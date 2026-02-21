@@ -463,7 +463,7 @@ public partial class STOMSContext : DbContext
                 .HasColumnType("timestamp without time zone")
                 .HasColumnName("checkin_at");
             entity.Property(e => e.CheckoutAt)
-                .HasDefaultValueSql("CURRENT_TIMESTAMP")
+                //.HasDefaultValueSql("CURRENT_TIMESTAMP")
                 .HasColumnType("timestamp without time zone")
                 .HasColumnName("checkout_at");
             entity.Property(e => e.EquipmentId).HasColumnName("equipment_id");

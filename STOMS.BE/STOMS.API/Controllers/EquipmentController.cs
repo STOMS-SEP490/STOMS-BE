@@ -64,7 +64,7 @@ namespace STOMS.API.Controllers
         }
 
         // PUT: api/equipments/5
-        [HttpPut("{id:long}")]
+        [HttpPut("{id:long}/info")]
         public async Task<ActionResult<EquipmentResponse>> UpdateInfo(
             long id,
             EquipmentInfoUpdateRequest request)
