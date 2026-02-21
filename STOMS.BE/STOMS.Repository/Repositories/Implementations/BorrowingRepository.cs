@@ -7,6 +7,7 @@ using System.Collections.Generic;
 using System.Linq;
 using System.Text;
 using System.Threading.Tasks;
+using static Microsoft.EntityFrameworkCore.DbLoggerCategory;
 
 namespace STOMS.Repository.Repositories.Implementations
 {
@@ -28,15 +29,17 @@ namespace STOMS.Repository.Repositories.Implementations
             var query = _dbContext.Borrowings
                 .AsNoTracking()
                 .Include(x => x.BorrowedByMember)
+                         .ThenInclude(x => x.Team)
                 .Include(x => x.LentByMember)
+                         .ThenInclude(x => x.Team)
                 .AsQueryable();
 
             if (filter != null)
             {
                 // Filter theo BorrowingId
-                if (filter.BorrowingId > 0)
-                    query = query.Where(x =>
-                        x.BorrowingId == filter.BorrowingId);
+                //if (filter.BorrowingId > 0)
+                //    query = query.Where(x =>
+                //        x.BorrowingId == filter.BorrowingId);
 
                 // Filter theo Status
                 if (!string.IsNullOrWhiteSpace(filter.Status))
@@ -106,5 +109,23 @@ namespace STOMS.Repository.Repositories.Implementations
             return (items, total);
         }
 
+        public override async Task<Borrowing> GetByIdWithDetailsAsync(long id)
+        {
+            return await _dbContext.Borrowings
+                .AsNoTracking()
+                .Include(x => x.BorrowedByMember)
+                    .ThenInclude(x => x.Team)
+                .Include(x => x.LentByMember)
+                    .ThenInclude(x => x.Team)
+
+                .Include(x => x.EquipmentBorrowings)
+                    .ThenInclude(x => x.Equipment)
+
+                .Include(x => x.EquipmentBorrowings)
+                    .ThenInclude(x => x.ReceivedByMember)
+                        .ThenInclude(x => x.Team)
+
+                .FirstOrDefaultAsync(x => x.BorrowingId == id);
+        }
     }
 }

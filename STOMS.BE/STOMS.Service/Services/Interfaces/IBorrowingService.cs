@@ -10,6 +10,6 @@ namespace STOMS.Service.Services.Interfaces
 {
     public interface IBorrowingService : ICrudService<BorrowingBM>
     {
-
+        Task<BorrowingBM> UpdateStatusAsync(long id, string status);
     }
 }
