@@ -110,7 +110,7 @@ public abstract class CrudService<TEntity, TBusinessModel> : ICrudService<TBusin
         return true;
     }
 
-    public async Task<bool> DeleteAsync(long id)
+    public virtual async Task<bool> DeleteAsync(long id)
     {
         var repo = GetRepository();
         // Use tracking = true for delete operations

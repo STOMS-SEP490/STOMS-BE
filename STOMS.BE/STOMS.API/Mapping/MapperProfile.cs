@@ -192,7 +192,9 @@ namespace STOMS.API.Mapping
             CreateMap<NotificationBM, NotificationResponse>().ReverseMap();
 
             // Request
-            CreateMap<RequestCreateRequest, RequestBM>().ReverseMap();
+            CreateMap<RequestSessionCreateItem, SessionBM>();
+            CreateMap<RequestCreateRequest, RequestBM>()
+                .ForMember(dest => dest.SessionsRequired, opt => opt.MapFrom(src => src.Sessions.Count));
             CreateMap<RequestUpdateRequest, RequestBM>().ReverseMap();
             CreateMap<RequestFilterRequest, RequestBM>().ReverseMap();
             CreateMap<RequestBM, RequestResponse>().ReverseMap();
