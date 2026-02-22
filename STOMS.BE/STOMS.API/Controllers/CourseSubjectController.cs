@@ -33,7 +33,14 @@ namespace STOMS.API.Controllers
                 request.PageNumber,
                 request.PageSize);
 
-            return Ok(_mapper.Map<PagedResponse<CourseSubjectResponse>>(paged));
+            var response = _mapper.Map<PagedResponse<CourseSubjectResponse>>(paged);
+            if (response?.Items != null)
+                foreach (var item in response.Items)
+                {
+                    item.Course = null;
+                    item.Subject = null;
+                }
+            return Ok(response);
         }
 
         // GET: api/course-subjects/1
@@ -61,6 +68,39 @@ namespace STOMS.API.Controllers
                 nameof(GetById),
                 new { id = response.CourseId },
                 response);
+        }
+
+        // POST: api/course-subjects/bulk
+        [HttpPost("bulk")]
+        public async Task<ActionResult<IReadOnlyList<CourseSubjectResponse>>> CreateManyForCourse(CourseSubjectBulkCreateRequest request)
+        {
+            if (request?.SubjectIds == null || request.SubjectIds.Count == 0)
+                return Ok(Array.Empty<CourseSubjectResponse>());
+
+            var created = await _service.CreateManyForCourseAsync(request.CourseId, request.SubjectIds);
+            var response = created.Select(_mapper.Map<CourseSubjectResponse>).ToList();
+            return Ok(response);
+        }
+
+        // DELETE: api/course-subjects/course/1/subjects — gỡ từ 1 đến nhiều môn khỏi khóa (body: { "subjectIds": [1, 2, 3] })
+        [HttpDelete("course/{courseId:long}/subjects")]
+        public async Task<IActionResult> RemoveSubjectsFromCourse(long courseId, [FromBody] CourseSubjectBulkRemoveRequest request)
+        {
+            var subjectIds = request?.SubjectIds ?? new List<long>();
+            if (subjectIds.Count == 0)
+                return BadRequest("subjectIds không được rỗng");
+            var removed = await _service.RemoveSubjectsFromCourseAsync(courseId, subjectIds);
+            return NoContent();
+        }
+
+        // DELETE: api/course-subjects/course/1/subject/2 — gỡ một môn khỏi khóa (xóa CourseSubject)
+        [HttpDelete("course/{courseId:long}/subject/{subjectId:long}")]
+        public async Task<IActionResult> RemoveSubjectFromCourse(long courseId, long subjectId)
+        {
+            var ok = await _service.RemoveSubjectFromCourseAsync(courseId, subjectId);
+            if (!ok)
+                return NotFound();
+            return NoContent();
         }
 
         // DELETE: api/course-subjects/5

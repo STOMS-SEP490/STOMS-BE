@@ -117,5 +117,28 @@ namespace STOMS.Service.Services.Implementations
             await UnitOfWork.SaveChangesAsync();
             return await GetByIdAsync(id);
         }
+
+        public async Task<SubjectBM> AssignTopicAsync(long subjectId, long? topicId)
+        {
+            var existing = await GetRepository().GetByIdAsync(subjectId, trackChanges: true);
+            if (existing == null)
+                return default;
+
+            if (topicId is null or 0)
+            {
+                existing.TopicId = null;
+            }
+            else
+            {
+                var topicExists = await UnitOfWork.TopicRepository.GetByIdAsync(topicId.Value) != null;
+                if (!topicExists)
+                    throw new ArgumentException("Topic không tồn tại");
+                existing.TopicId = topicId;
+            }
+
+            GetRepository().Update(existing);
+            await UnitOfWork.SaveChangesAsync();
+            return await GetByIdAsync(subjectId);
+        }
     }
 }

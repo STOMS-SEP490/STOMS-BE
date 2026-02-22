@@ -12,5 +12,6 @@ namespace STOMS.Service.Services.Interfaces
     {
         Task<SubjectBM> DeactivateAsync(long id);
         Task<SubjectBM> ActivateAsync(long id);
+        Task<SubjectBM> AssignTopicAsync(long subjectId, long? topicId);
     }
 }

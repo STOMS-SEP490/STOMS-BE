@@ -1,4 +1,4 @@
-﻿using STOMS.Service.BussinessModel;
+using STOMS.Service.BussinessModel;
 using STOMS.Service.Services.Common;
 using System;
 using System.Collections.Generic;
@@ -10,6 +10,8 @@ namespace STOMS.Service.Services.Interfaces
 {
     public interface IUserService : ICrudService<UserBM>
     {
-
+        Task<IReadOnlyList<UserBM>> CreateBulkAsync(long roleId, IReadOnlyList<string> emails);
+        Task<UserBM?> SetActiveAsync(long userId, bool isActive);
+        Task<IReadOnlyList<UserBM>> AssignRoleAsync(long roleId, IReadOnlyList<long> userIds);
     }
 }

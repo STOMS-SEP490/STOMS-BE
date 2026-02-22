@@ -33,7 +33,11 @@ namespace STOMS.API.Controllers
                 request.PageNumber,
                 request.PageSize);
 
-            return Ok(_mapper.Map<PagedResponse<CourseResponse>>(paged));
+            var response = _mapper.Map<PagedResponse<CourseResponse>>(paged);
+            if (response?.Items != null)
+                foreach (var item in response.Items)
+                    item.CourseSubjects = null;
+            return Ok(response);
         }
 
         // GET: api/courses/1
@@ -61,6 +65,30 @@ namespace STOMS.API.Controllers
                 nameof(GetById),
                 new { id = response.CourseId },
                 response);
+        }
+
+        // PUT: api/courses/5/deactivate
+        [HttpPut("{id:long}/deactivate")]
+        public async Task<ActionResult<CourseResponse>> Deactivate(long id)
+        {
+            var updated = await _service.DeactivateAsync(id);
+
+            if (updated == null)
+                return NotFound();
+
+            return Ok(_mapper.Map<CourseResponse>(updated));
+        }
+
+        // PUT: api/courses/5/activate
+        [HttpPut("{id:long}/activate")]
+        public async Task<ActionResult<CourseResponse>> Activate(long id)
+        {
+            var updated = await _service.ActivateAsync(id);
+
+            if (updated == null)
+                return NotFound();
+
+            return Ok(_mapper.Map<CourseResponse>(updated));
         }
 
         // PUT: api/courses/5

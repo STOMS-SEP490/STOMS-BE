@@ -67,6 +67,18 @@ namespace STOMS.API.Controllers
                 response);
         }
 
+        // PUT: api/subject-sessions/5
+        [HttpPut("{id:long}")]
+        public async Task<ActionResult<SubjectSessionResponse>> Update(long id, SubjectSessionUpdateRequest request)
+        {
+            var updated = await _service.UpdateAsync(id, _mapper.Map<SubjectSessionBM>(request));
+
+            if (updated == null)
+                return NotFound();
+
+            return Ok(_mapper.Map<SubjectSessionResponse>(updated));
+        }
+
         // DELETE: api/subject-sessions/5
         [HttpDelete("{id:long}")]
         public async Task<IActionResult> Delete(long id)
