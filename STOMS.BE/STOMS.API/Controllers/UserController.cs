@@ -62,6 +62,29 @@ namespace STOMS.API.Controllers
                 response);
         }
 
+        // POST: api/users/bulk — tạo 1 hoặc nhiều user (cùng RoleId, mật khẩu stoms123 đã hash). Body: Quantity, RoleId, Emails (số phần tử = Quantity).
+        [HttpPost("bulk")]
+        public async Task<ActionResult<IReadOnlyList<UserResponse>>> CreateBulk(UserBulkCreateRequest request)
+        {
+            if (request == null)
+                return BadRequest("Request không hợp lệ");
+            if (request.Emails == null || request.Emails.Count == 0)
+                return BadRequest("Emails không được rỗng");
+            if (request.Quantity <= 0 || request.Quantity != request.Emails.Count)
+                return BadRequest("Số lượng user (Quantity) phải bằng số email trong danh sách Emails");
+
+            try
+            {
+                var created = await _service.CreateBulkAsync(request.RoleId, request.Emails);
+                var response = created.Select(_mapper.Map<UserResponse>).ToList();
+                return Ok(response);
+            }
+            catch (ArgumentException ex)
+            {
+                return BadRequest(ex.Message);
+            }
+        }
+
         // PUT: api/users/5
         [HttpPut("{id:long}")]
         public async Task<ActionResult<UserResponse>> Update(
@@ -76,6 +99,45 @@ namespace STOMS.API.Controllers
                 return NotFound();
 
             return Ok(_mapper.Map<UserResponse>(updated));
+        }
+
+        // PUT: api/users/5/activate — đặt IsActive = true
+        [HttpPut("{id:long}/activate")]
+        public async Task<ActionResult<UserResponse>> Activate(long id)
+        {
+            var updated = await _service.SetActiveAsync(id, isActive: true);
+            if (updated == null)
+                return NotFound();
+            return Ok(_mapper.Map<UserResponse>(updated));
+        }
+
+        // PUT: api/users/5/deactivate — đặt IsActive = false
+        [HttpPut("{id:long}/deactivate")]
+        public async Task<ActionResult<UserResponse>> Deactivate(long id)
+        {
+            var updated = await _service.SetActiveAsync(id, isActive: false);
+            if (updated == null)
+                return NotFound();
+            return Ok(_mapper.Map<UserResponse>(updated));
+        }
+
+        // PUT: api/users/assign-role — gán 1 role cho 1 hoặc nhiều user. Body: RoleId, UserIds.
+        [HttpPut("assign-role")]
+        public async Task<ActionResult<IReadOnlyList<UserResponse>>> AssignRole(UserAssignRoleRequest request)
+        {
+            if (request == null || request.UserIds == null || request.UserIds.Count == 0)
+                return BadRequest("UserIds không được rỗng");
+
+            try
+            {
+                var updated = await _service.AssignRoleAsync(request.RoleId, request.UserIds);
+                var response = updated.Select(_mapper.Map<UserResponse>).ToList();
+                return Ok(response);
+            }
+            catch (ArgumentException ex)
+            {
+                return BadRequest(ex.Message);
+            }
         }
 
         // DELETE: api/users/5

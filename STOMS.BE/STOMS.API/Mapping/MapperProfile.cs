@@ -67,6 +67,11 @@ namespace STOMS.API.Mapping
             CreateMap<CourseUpdateRequest, CourseBM>().ReverseMap();
             CreateMap<CourseFilterRequest, CourseBM>().ReverseMap();
             CreateMap<CourseBM, CourseResponse>().ReverseMap();
+            CreateMap<CourseSubjectItemRequest, CourseSubjectBM>()
+                .ForMember(dest => dest.CourseId, opt => opt.Ignore())
+                .ForMember(dest => dest.Course, opt => opt.Ignore())
+                .ForMember(dest => dest.Subject, opt => opt.Ignore())
+                .ForMember(dest => dest.CreatedAt, opt => opt.Ignore());
 
             // CourseSubject
             CreateMap<CourseSubjectCreateRequest, CourseSubjectBM>().ReverseMap();
@@ -83,20 +88,25 @@ namespace STOMS.API.Mapping
                 .ForMember(dest => dest.UpcomingReservations,
                     opt => opt.MapFrom(src => src.UpcomingReservations));
 
-            CreateMap<EquipmentBM, EquipmentBorrowingDetailResponse>();
+            CreateMap<EquipmentBM, EquipmentBorrowingDetailResponse>()
+                .ForMember(dest => dest.CategoryId,
+                    opt => opt.MapFrom(src => src.Category.CategoryId))
+                .ForMember(dest => dest.CategoryName,
+                    opt => opt.MapFrom(src => src.Category.CategoryName));
 
             // Equipment Borrowing
-            CreateMap<EquipmentBorrowingCreateRequest, EquipmentBorrowingBM>().ReverseMap();
+            CreateMap<EquipmentBorrowingCreateRequest, EquipmentBorrowingBM>();
             CreateMap<BorrowingEquipmentCreateItem, EquipmentBorrowingBM>().ReverseMap();
             CreateMap<EquipmentBorrowingUpdateRequest, EquipmentBorrowingBM>().ReverseMap();
             CreateMap<EquipmentBorrowingFilterRequest, EquipmentBorrowingBM>().ReverseMap();
             CreateMap<EquipmentBorrowingBM, EquipmentBorrowingResponse>().ReverseMap();
             CreateMap<EquipmentBorrowingBM, EquipmentBorrowingItemResponse>();
             CreateMap<EquipmentBorrowingBM, BorrowingEquipmentItemResponse>();
-
+            CreateMap<EquipmentBorrowingUpdateRequest, EquipmentBorrowingUpdateBM>();
+            CreateMap<EquipmentBorrowingUpdateItem, EquipmentBorrowingUpdateItemBM>();
 
             // Equipment Reservation
-            CreateMap<EquipmentReservationCreateRequest, EquipmentReservationBM>().ReverseMap();
+             CreateMap<EquipmentReservationCreateRequest, EquipmentReservationBM>().ReverseMap();
             CreateMap<EquipmentReservationFilterRequest, EquipmentReservationBM>().ReverseMap();
             CreateMap<EquipmentReservationBM, EquipmentReservationResponse>().ReverseMap();
             CreateMap<EquipmentReservationBM, EquipmentReservationInfoResponse>();
@@ -133,6 +143,7 @@ namespace STOMS.API.Mapping
 
             // Subject Session
             CreateMap<SubjectSessionCreateRequest, SubjectSessionBM>().ReverseMap();
+            CreateMap<SubjectSessionUpdateRequest, SubjectSessionBM>().ReverseMap();
             CreateMap<SubjectSessionFilterRequest, SubjectSessionBM>().ReverseMap();
             CreateMap<SubjectSessionBM, SubjectSessionResponse>().ReverseMap();
 

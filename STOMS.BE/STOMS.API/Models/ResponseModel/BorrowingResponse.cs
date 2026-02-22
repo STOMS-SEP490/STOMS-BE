@@ -76,5 +76,7 @@ public class EquipmentBorrowingDetailResponse
     public string EquipmentName { get; set; }
 
     public string EquipmentCode { get; set; }
+    public long CategoryId { get; set; }
+    public string CategoryName { get; set; }
 
 }

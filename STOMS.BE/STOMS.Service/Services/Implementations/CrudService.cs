@@ -124,7 +124,7 @@ public abstract class CrudService<TEntity, TBusinessModel> : ICrudService<TBusin
         return true;
     }
 
-    public async Task<PagedResult<TBusinessModel>>GetPagedFilteredAsync(TBusinessModel filter, int pageNumber,int pageSize)
+    public virtual async Task<PagedResult<TBusinessModel>> GetPagedFilteredAsync(TBusinessModel filter, int pageNumber, int pageSize)
     {
         // Lấy generic repo
         var repo = GetRepository();

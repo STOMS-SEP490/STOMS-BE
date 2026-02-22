@@ -57,5 +57,25 @@ namespace STOMS.Service.Services.Implementations
             await UnitOfWork.SaveChangesAsync();
             return await GetByIdAsync(created.SubjectSessionId);
         }
+
+        public override async Task<SubjectSessionBM> UpdateAsync(long id, SubjectSessionBM model)
+        {
+            var existing = await GetRepository().GetByIdAsync(id, trackChanges: true);
+            if (existing == null)
+                return default;
+
+            if (model.Title != null)
+                existing.Title = model.Title;
+            if (model.Description != null)
+                existing.Description = model.Description;
+            if (model.Duration.HasValue)
+                existing.Duration = model.Duration;
+
+            existing.UpdatedAt = DateTime.SpecifyKind(DateTime.UtcNow, DateTimeKind.Unspecified);
+
+            GetRepository().Update(existing);
+            await UnitOfWork.SaveChangesAsync();
+            return await GetByIdAsync(id);
+        }
     }
 }

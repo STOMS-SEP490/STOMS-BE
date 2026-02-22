@@ -24,3 +24,14 @@ public  class EquipmentBorrowingBM
 
     public  MemberBM ReceivedByMember { get; set; }
 }
+
+public class EquipmentBorrowingUpdateBM
+{
+    public long ReceivedByMemberId { get; set; }
+    public List<EquipmentBorrowingUpdateItemBM> Items { get; set; }
+}
+public class EquipmentBorrowingUpdateItemBM
+{
+    public long EquipmentBorrowingId { get; set; }
+    public string Status { get; set; }  
+}
