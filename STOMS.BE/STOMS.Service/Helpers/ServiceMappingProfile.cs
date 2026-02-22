@@ -58,7 +58,11 @@ namespace STOMS.Service.Services.Helpers
                 .ForMember(dest => dest.SubjectSessions, opt => opt.Ignore())
                 .ForMember(dest => dest.SubjectSkills, opt => opt.Ignore())
                 .ForMember(dest => dest.Topic, opt => opt.Ignore());
-            CreateMap<SubjectSession, SubjectSessionBM>().ReverseMap();
+            CreateMap<SubjectSession, SubjectSessionBM>();
+            CreateMap<SubjectSessionBM, SubjectSession>()
+                .ForMember(dest => dest.SubjectSessionId, opt => opt.Ignore())
+                .ForMember(dest => dest.Sessions, opt => opt.Ignore())
+                .ForMember(dest => dest.Subject, opt => opt.Ignore());
             CreateMap<SubjectSkill, SubjectSkillBM>().ReverseMap();
             CreateMap<TaskReport, TaskReportBM>().ReverseMap();
             CreateMap<Team, TeamBM>().ReverseMap();

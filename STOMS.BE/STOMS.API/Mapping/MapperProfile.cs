@@ -67,6 +67,11 @@ namespace STOMS.API.Mapping
             CreateMap<CourseUpdateRequest, CourseBM>().ReverseMap();
             CreateMap<CourseFilterRequest, CourseBM>().ReverseMap();
             CreateMap<CourseBM, CourseResponse>().ReverseMap();
+            CreateMap<CourseSubjectItemRequest, CourseSubjectBM>()
+                .ForMember(dest => dest.CourseId, opt => opt.Ignore())
+                .ForMember(dest => dest.Course, opt => opt.Ignore())
+                .ForMember(dest => dest.Subject, opt => opt.Ignore())
+                .ForMember(dest => dest.CreatedAt, opt => opt.Ignore());
 
             // CourseSubject
             CreateMap<CourseSubjectCreateRequest, CourseSubjectBM>().ReverseMap();
@@ -133,6 +138,7 @@ namespace STOMS.API.Mapping
 
             // Subject Session
             CreateMap<SubjectSessionCreateRequest, SubjectSessionBM>().ReverseMap();
+            CreateMap<SubjectSessionUpdateRequest, SubjectSessionBM>().ReverseMap();
             CreateMap<SubjectSessionFilterRequest, SubjectSessionBM>().ReverseMap();
             CreateMap<SubjectSessionBM, SubjectSessionResponse>().ReverseMap();
 

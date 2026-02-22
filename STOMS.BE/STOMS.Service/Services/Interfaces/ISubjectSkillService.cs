@@ -1,4 +1,4 @@
-﻿using STOMS.Service.BussinessModel;
+using STOMS.Service.BussinessModel;
 using STOMS.Service.Services.Common;
 using System;
 using System.Collections.Generic;
@@ -10,6 +10,8 @@ namespace STOMS.Service.Services.Interfaces
 {
     public interface ISubjectSkillService : ICrudService<SubjectSkillBM>
     {
-
+        Task<IReadOnlyList<SubjectSkillBM>> CreateManyForSubjectAsync(long subjectId, IEnumerable<long> skillIds);
+        Task<bool> RemoveSkillFromSubjectAsync(long subjectId, long skillId);
+        Task<int> RemoveSkillsFromSubjectAsync(long subjectId, IEnumerable<long> skillIds);
     }
 }

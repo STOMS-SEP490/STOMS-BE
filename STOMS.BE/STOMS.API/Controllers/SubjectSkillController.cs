@@ -33,7 +33,14 @@ namespace STOMS.API.Controllers
                 request.PageNumber,
                 request.PageSize);
 
-            return Ok(_mapper.Map<PagedResponse<SubjectSkillResponse>>(paged));
+            var response = _mapper.Map<PagedResponse<SubjectSkillResponse>>(paged);
+            if (response?.Items != null)
+                foreach (var item in response.Items)
+                {
+                    item.Skill = null;
+                    item.Subject = null;
+                }
+            return Ok(response);
         }
 
         // GET: api/subject-skills/1
@@ -61,6 +68,39 @@ namespace STOMS.API.Controllers
                 nameof(GetById),
                 new { id = response.SubjectId },
                 response);
+        }
+
+        // POST: api/subject-skills/bulk — gán nhiều skill cho một subject
+        [HttpPost("bulk")]
+        public async Task<ActionResult<IReadOnlyList<SubjectSkillResponse>>> CreateManyForSubject(SubjectSkillBulkCreateRequest request)
+        {
+            if (request?.SkillIds == null || request.SkillIds.Count == 0)
+                return Ok(Array.Empty<SubjectSkillResponse>());
+
+            var created = await _service.CreateManyForSubjectAsync(request.SubjectId, request.SkillIds);
+            var response = created.Select(_mapper.Map<SubjectSkillResponse>).ToList();
+            return Ok(response);
+        }
+
+        // DELETE: api/subject-skills/subject/1/skills — gỡ từ 1 đến nhiều skill khỏi môn (body: { "skillIds": [1, 2, 3] })
+        [HttpDelete("subject/{subjectId:long}/skills")]
+        public async Task<IActionResult> RemoveSkillsFromSubject(long subjectId, [FromBody] SubjectSkillBulkRemoveRequest request)
+        {
+            var skillIds = request?.SkillIds ?? new List<long>();
+            if (skillIds.Count == 0)
+                return BadRequest("skillIds không được rỗng");
+            await _service.RemoveSkillsFromSubjectAsync(subjectId, skillIds);
+            return NoContent();
+        }
+
+        // DELETE: api/subject-skills/subject/1/skill/2 — gỡ một skill khỏi môn
+        [HttpDelete("subject/{subjectId:long}/skill/{skillId:long}")]
+        public async Task<IActionResult> RemoveSkillFromSubject(long subjectId, long skillId)
+        {
+            var ok = await _service.RemoveSkillFromSubjectAsync(subjectId, skillId);
+            if (!ok)
+                return NotFound();
+            return NoContent();
         }
 
         // DELETE: api/subject-skills/5

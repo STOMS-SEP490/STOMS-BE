@@ -1,4 +1,4 @@
-﻿
+
 namespace STOMS.API.Models.RequestModel;
 
 public class CourseFilterRequest
@@ -19,14 +19,21 @@ public class CourseFilterRequest
 }
 
 
+public class CourseSubjectItemRequest
+{
+    public long SubjectId { get; set; }
+}
+
 public class CourseCreateRequest
 {
-
     public string CourseCode { get; set; }
 
     public string CourseName { get; set; }
 
     public string Status { get; set; }
+
+    /// <summary>Tuỳ chọn. Có thể null hoặc rỗng — không bắt buộc khi tạo course.</summary>
+    public List<CourseSubjectItemRequest>? CourseSubjects { get; set; }
 }
 
 public class CourseUpdateRequest

@@ -65,3 +65,8 @@ public class SubjectUpdateRequest
     public string Description { get; set; }
 
 }
+
+public class SubjectAssignTopicRequest
+{
+    public long? TopicId { get; set; }
+}
