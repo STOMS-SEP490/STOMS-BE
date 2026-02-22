@@ -59,23 +59,23 @@ namespace STOMS.Service.Services.Implementations
 
             // Check người mượn có tồn tại không 
             var borrowedMemberExists = await UnitOfWork.DbContext.Members
-    .AnyAsync(x => x.MemberId == model.BorrowedByMemberId);
+                 .AnyAsync(x => x.MemberId == model.BorrowedByMemberId);
 
             if (!borrowedMemberExists)
                 throw new ArgumentException("BorrowedByMember không tồn tại");
             
             // Check người cho mượn có tồn tại không 
             var lentMemberExists = await UnitOfWork.DbContext.Members
-    .AnyAsync(x => x.MemberId == model.LentByMemberId);
+            .AnyAsync(x => x.MemberId == model.LentByMemberId);
 
             if (!lentMemberExists)
                 throw new ArgumentException("LentByMember không tồn tại");
             
             // Check thiết bị đó có tồn tại không?
             var existingEquipmentIds = await UnitOfWork.DbContext.Equipment
-    .Where(e => equipmentIds.Contains(e.EquipmentId))
-    .Select(e => e.EquipmentId)
-    .ToListAsync();
+                                .Where(e => equipmentIds.Contains(e.EquipmentId))
+                                .Select(e => e.EquipmentId)
+                                .ToListAsync();
 
             var notFoundIds = equipmentIds.Except(existingEquipmentIds).ToList();
 
@@ -90,7 +90,7 @@ namespace STOMS.Service.Services.Implementations
             var borrowedEquipments = await UnitOfWork.DbContext.EquipmentBorrowings
                                     .Where(x =>
                                         equipmentIds.Contains(x.EquipmentId) &&
-                                        x.Status == "BORROWED")
+                                        x.Status == EquipmentBorrowingStatus.BORROWED.ToString())
                                     .Select(x => new
                                     {
                                         x.Equipment.EquipmentId,
@@ -181,7 +181,7 @@ namespace STOMS.Service.Services.Implementations
             {
                 var entity = new Borrowing
                 {
-                    Status = "BORROWED",
+                    Status = BorrowingStatus.BORROWED.ToString(),
                     Description = model.Description,
                     Note = model.Note,
                     BorrowedByMemberId = model.BorrowedByMemberId,
@@ -195,7 +195,7 @@ namespace STOMS.Service.Services.Implementations
                     entity.EquipmentBorrowings.Add(new EquipmentBorrowing
                     {
                         EquipmentId = item.EquipmentId,
-                        Status = "BORROWED",
+                        Status = EquipmentBorrowingStatus.BORROWED.ToString(),
                         CheckinAt = DateTime.Now,
                         CheckoutAt = null
                     });

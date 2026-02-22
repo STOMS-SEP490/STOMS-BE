@@ -4,6 +4,7 @@ using STOMS.API.Models.RequestModel;
 using STOMS.API.Models.ResponseModel;
 using STOMS.Service.BussinessModel;
 using STOMS.Service.Services.Interfaces;
+using static Microsoft.EntityFrameworkCore.DbLoggerCategory;
 
 namespace STOMS.API.Controllers
 {
@@ -64,31 +65,43 @@ namespace STOMS.API.Controllers
         }
 
         // PUT: api/equipment-borrowings/5
-        [HttpPut("{id:long}")]
-        public async Task<ActionResult<EquipmentBorrowingResponse>> Update(
-            long id,
-            EquipmentBorrowingUpdateRequest request)
+        //[HttpPut("{id:long}/handover-condition")]
+        //public async Task<ActionResult<EquipmentBorrowingResponse>> Update(
+        //    long id,
+        //    EquipmentBorrowingUpdateRequest request)
+        //{
+        //    var updated = await _service.UpdateAsync(
+        //        id,
+        //        _mapper.Map<EquipmentBorrowingBM>(request));
+
+        //    if (updated == null)
+        //        return NotFound();
+
+        //    return Ok(_mapper.Map<EquipmentBorrowingResponse>(updated));
+        //}
+
+        [HttpPut("/api/equipment-borrowings/{borrowingId:long}/handover")]
+        public async Task<ActionResult<BorrowingResponse>> UpdateHandover(
+    long borrowingId,
+    [FromBody] EquipmentBorrowingUpdateRequest request)
         {
-            var updated = await _service.UpdateAsync(
-                id,
-                _mapper.Map<EquipmentBorrowingBM>(request));
+            if (request == null || request.Items == null || !request.Items.Any())
+                return BadRequest("Danh sách cập nhật không hợp lệ");
 
-            if (updated == null)
-                return NotFound();
+            var result = await _service.UpdateEquipmentBorrowingsAsync(borrowingId, _mapper.Map<EquipmentBorrowingUpdateBM>(request));
 
-            return Ok(_mapper.Map<EquipmentBorrowingResponse>(updated));
+            return Ok(_mapper.Map<BorrowingResponse>(result));
         }
-
         // DELETE: api/equipment-borrowings/5
-        [HttpDelete("{id:long}")]
-        public async Task<IActionResult> Delete(long id)
-        {
-            var ok = await _service.DeleteAsync(id);
+        //[HttpDelete("{id:long}")]
+        //public async Task<IActionResult> Delete(long id)
+        //{
+        //    var ok = await _service.DeleteAsync(id);
 
-            if (!ok)
-                return NotFound();
+        //    if (!ok)
+        //        return NotFound();
 
-            return NoContent();
-        }
+        //    return NoContent();
+        //}
     }
 }
