@@ -1,4 +1,4 @@
-﻿
+
 
 namespace STOMS.API.Models.RequestModel;
 
@@ -21,7 +21,6 @@ public class TeamSessionFilterRequest
 
 public class TeamSessionCreateRequest
 {
-
     public long TeamId { get; set; }
 
     public long SessionId { get; set; }
@@ -29,5 +28,15 @@ public class TeamSessionCreateRequest
     public int TeachersRequired { get; set; }
 
     public int TasRequired { get; set; }
+}
 
+public class TeamSessionUpdateRequest
+{
+    public long TeamId { get; set; }
+
+    public long SessionId { get; set; }
+
+    public int TeachersRequired { get; set; }
+
+    public int TasRequired { get; set; }
 }

@@ -63,6 +63,18 @@ namespace STOMS.API.Controllers
                 response);
         }
 
+        // PUT: api/team-sessions/5
+        [HttpPut("{id:long}")]
+        public async Task<ActionResult<TeamSessionResponse>> Update(long id, TeamSessionUpdateRequest request)
+        {
+            var updated = await _service.UpdateAsync(id, _mapper.Map<TeamSessionBM>(request));
+
+            if (updated == null)
+                return NotFound();
+
+            return Ok(_mapper.Map<TeamSessionResponse>(updated));
+        }
+
         // DELETE: api/team-sessions/5
         [HttpDelete("{id:long}")]
         public async Task<IActionResult> Delete(long id)

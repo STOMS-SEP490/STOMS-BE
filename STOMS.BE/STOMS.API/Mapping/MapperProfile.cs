@@ -38,20 +38,27 @@ namespace STOMS.API.Mapping
             CreateMap<AuthSessionBM, AuthSessionResponse>().ReverseMap();
 
             // Borrowing
-            CreateMap<BorrowingCreateRequest, BorrowingBM>().ReverseMap();
-            CreateMap<BorrowingUpdateRequest, BorrowingBM>().ReverseMap();
+            CreateMap<BorrowingCreateRequest, BorrowingBM>()
+                .ForMember(dest => dest.EquipmentBorrowings,
+        opt => opt.MapFrom(src => src.EquipmentItems));
+            CreateMap<BorrowingInfoUpdateRequest, BorrowingBM>();
+            CreateMap<BorrowingStatusUpdateRequest, BorrowingBM>();
+
             CreateMap<BorrowingFilterRequest, BorrowingBM>().ReverseMap();
-            CreateMap<BorrowingBM, BorrowingResponse>().ReverseMap();
+            CreateMap<BorrowingBM, BorrowingResponse>()
+                .ForMember(dest => dest.BorrowingEquipmentDetail,
+        opt => opt.MapFrom(src => src.EquipmentBorrowings));
 
             // Category
             CreateMap<CategoryCreateRequest, CategoryBM>().ReverseMap();
             CreateMap<CategoryUpdateRequest, CategoryBM>().ReverseMap();
             CreateMap<CategoryFilterRequest, CategoryBM>().ReverseMap();
             CreateMap<CategoryBM, CategoryResponse>().ReverseMap();
+            CreateMap<EquipmentBM, CategoryEquipmentItem>().ReverseMap();
 
             // Contract
             CreateMap<ContractCreateRequest, ContractBM>().ReverseMap();
-            CreateMap<ContractUpdateRequest, ContractBM>().ReverseMap();
+            CreateMap<ContractInfoUpdateRequest, ContractBM>().ReverseMap();
             CreateMap<ContractFilterRequest, ContractBM>().ReverseMap();
             CreateMap<ContractBM, ContractResponse>().ReverseMap();
 
@@ -73,20 +80,32 @@ namespace STOMS.API.Mapping
 
             // Equipment
             CreateMap<EquipmentCreateRequest, EquipmentBM>().ReverseMap();
-            CreateMap<EquipmentUpdateRequest, EquipmentBM>().ReverseMap();
+            CreateMap<EquipmentInfoUpdateRequest, EquipmentBM>().ReverseMap();
             CreateMap<EquipmentFilterRequest, EquipmentBM>().ReverseMap();
-            CreateMap<EquipmentBM, EquipmentResponse>().ReverseMap();
+            CreateMap<EquipmentBM, EquipmentResponse>()
+                .ForMember(dest => dest.CurrentBorrowings,
+                    opt => opt.MapFrom(src => src.EquipmentBorrowings))
+                .ForMember(dest => dest.UpcomingReservations,
+                    opt => opt.MapFrom(src => src.UpcomingReservations));
+
+            CreateMap<EquipmentBM, EquipmentBorrowingDetailResponse>();
 
             // Equipment Borrowing
             CreateMap<EquipmentBorrowingCreateRequest, EquipmentBorrowingBM>().ReverseMap();
+            CreateMap<BorrowingEquipmentCreateItem, EquipmentBorrowingBM>().ReverseMap();
             CreateMap<EquipmentBorrowingUpdateRequest, EquipmentBorrowingBM>().ReverseMap();
             CreateMap<EquipmentBorrowingFilterRequest, EquipmentBorrowingBM>().ReverseMap();
             CreateMap<EquipmentBorrowingBM, EquipmentBorrowingResponse>().ReverseMap();
+            CreateMap<EquipmentBorrowingBM, EquipmentBorrowingItemResponse>();
+            CreateMap<EquipmentBorrowingBM, BorrowingEquipmentItemResponse>();
+
 
             // Equipment Reservation
             CreateMap<EquipmentReservationCreateRequest, EquipmentReservationBM>().ReverseMap();
             CreateMap<EquipmentReservationFilterRequest, EquipmentReservationBM>().ReverseMap();
             CreateMap<EquipmentReservationBM, EquipmentReservationResponse>().ReverseMap();
+            CreateMap<EquipmentReservationBM, EquipmentReservationInfoResponse>();
+
 
             // Event
             CreateMap<EventCreateRequest, EventBM>().ReverseMap();
@@ -133,9 +152,11 @@ namespace STOMS.API.Mapping
             CreateMap<TeamUpdateRequest, TeamBM>().ReverseMap();
             CreateMap<TeamFilterRequest, TeamBM>().ReverseMap();
             CreateMap<TeamBM, TeamResponse>().ReverseMap();
+            CreateMap<TeamBM, TeamBorrowingResponse>().ReverseMap();
 
             // Team Session
             CreateMap<TeamSessionCreateRequest, TeamSessionBM>().ReverseMap();
+            CreateMap<TeamSessionUpdateRequest, TeamSessionBM>().ReverseMap();
             CreateMap<TeamSessionFilterRequest, TeamSessionBM>().ReverseMap();
             CreateMap<TeamSessionBM, TeamSessionResponse>().ReverseMap();
 
@@ -161,6 +182,8 @@ namespace STOMS.API.Mapping
             CreateMap<SessionUpdateRequest, SessionBM>().ReverseMap();
             CreateMap<SessionFilterRequest, SessionBM>().ReverseMap();
             CreateMap<SessionBM, SessionResponse>().ReverseMap();
+            CreateMap<SessionBM, SessionContractItemResponse>();
+
 
             // TaskReport
             CreateMap<TaskReportCreateRequest, TaskReportBM>().ReverseMap();
@@ -185,6 +208,7 @@ namespace STOMS.API.Mapping
             CreateMap<ReservationUpdateRequest, ReservationBM>().ReverseMap();
             CreateMap<ReservationFilterRequest, ReservationBM>().ReverseMap();
             CreateMap<ReservationBM, ReservationResponse>().ReverseMap();
+            CreateMap<ReservationBM, EquipmentReservationInfoResponse>();
 
             // Role
             CreateMap<RoleFilterRequest, RoleBM>().ReverseMap();
@@ -201,12 +225,17 @@ namespace STOMS.API.Mapping
             CreateMap<MemberUpdateRequest, MemberBM>().ReverseMap();
             CreateMap<MemberFilterRequest, MemberBM>().ReverseMap();
             CreateMap<MemberBM, MemberResponse>().ReverseMap();
+            CreateMap<MemberBM, MemberContractItemResponse>();
+            CreateMap<MemberBM, MemberBorrowingResponse>();
+
 
             // User
             CreateMap<UserCreateRequest, UserBM>().ReverseMap();
             CreateMap<UserUpdateRequest, UserBM>().ReverseMap();
             CreateMap<UserFilterRequest, UserBM>().ReverseMap();
             CreateMap<UserBM, UserResponse>().ReverseMap();
+            CreateMap<UserBM, UserContractItemResponse>();
+
 
             // User Device
             CreateMap<UserDeviceFilterRequest, UserDeviceBM>().ReverseMap();

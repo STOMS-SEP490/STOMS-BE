@@ -40,9 +40,9 @@ GetPagedWithDetailsAsync(
                 .AsNoTracking()
 
                 // ===== Include navigation =====
-                .Include(x => x.CourseSubjects)
-                .Include(x => x.SubjectSessions)
-                .Include(x => x.SubjectSkills)
+                //.Include(x => x.CourseSubjects)
+                //.Include(x => x.SubjectSessions)
+                //.Include(x => x.SubjectSkills)
 
                 .AsQueryable();
 

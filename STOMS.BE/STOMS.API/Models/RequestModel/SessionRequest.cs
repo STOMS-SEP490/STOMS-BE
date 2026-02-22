@@ -1,4 +1,4 @@
-﻿
+
 namespace STOMS.API.Models.RequestModel;
 
 public class SessionFilterRequest
@@ -54,15 +54,15 @@ public class SessionCreateRequest
 
     public string Status { get; set; }
 
-    public long SubjectSessionId { get; set; }
+    public long? SubjectSessionId { get; set; }
 
-    public long EventSessionId { get; set; }
+    public long? EventSessionId { get; set; }
 
     public int TeachersRequired { get; set; }
 
     public int TasRequired { get; set; }
 
-    public string Location { get; set; }
+    public string? Location { get; set; }
 
     public bool? IsOnline { get; set; }
 
@@ -74,7 +74,6 @@ public class SessionCreateRequest
 
 public class SessionUpdateRequest
 {
-
     public int SessionNo { get; set; }
 
     public DateTime StartAt { get; set; }
@@ -85,15 +84,15 @@ public class SessionUpdateRequest
 
     public string Status { get; set; }
 
-    public long SubjectSessionId { get; set; }
+    public long? SubjectSessionId { get; set; }
 
-    public long EventSessionId { get; set; }
+    public long? EventSessionId { get; set; }
 
     public int TeachersRequired { get; set; }
 
     public int TasRequired { get; set; }
 
-    public string Location { get; set; }
+    public string? Location { get; set; }
 
     public bool? IsOnline { get; set; }
 

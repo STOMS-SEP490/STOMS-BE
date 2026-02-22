@@ -80,15 +80,15 @@ namespace STOMS.API.Controllers
         }
 
         // DELETE: api/categories/5
-        [HttpDelete("{id:long}")]
-        public async Task<IActionResult> Delete(long id)
-        {
-            var ok = await _service.DeleteAsync(id);
+        //[HttpDelete("{id:long}")]
+        //public async Task<IActionResult> Delete(long id)
+        //{
+        //    var ok = await _service.DeleteAsync(id);
 
-            if (!ok)
-                return NotFound();
+        //    if (!ok)
+        //        return NotFound();
 
-            return NoContent();
-        }
+        //    return NoContent();
+        //}
     }
 }

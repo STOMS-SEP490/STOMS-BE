@@ -27,18 +27,18 @@ namespace STOMS.Repository.Repositories.Implementations
         {
             var query = _dbContext.Equipment
                 .AsNoTracking()
-                .Include(x => x.EquipmentBorrowings)
-                .Include(x => x.EquipmentReservations)
+                //.Include(x => x.EquipmentBorrowings)
+                //.Include(x => x.EquipmentReservations)
                 .AsQueryable();
 
             if (filter != null)
             {
                 // Filter theo EquipmentId
-                if (filter.EquipmentId > 0)
-                {
-                    query = query.Where(x =>
-                        x.EquipmentId == filter.EquipmentId);
-                }
+                //if (filter.EquipmentId > 0)
+                //{
+                //    query = query.Where(x =>
+                //        x.EquipmentId == filter.EquipmentId);
+                //}
 
                 // Filter theo CategoryId
                 if (filter.CategoryId > 0)
@@ -111,5 +111,14 @@ namespace STOMS.Repository.Repositories.Implementations
             return (items, total);
         }
 
+        public override async Task<Equipment> GetByIdWithDetailsAsync(long id)
+        {
+            return await _dbContext.Equipment
+                .Include(e => e.EquipmentBorrowings)
+                .Include(e => e.EquipmentReservations)
+                    .ThenInclude(r => r.Reservation)
+                .AsNoTracking()
+                .FirstOrDefaultAsync(e => e.EquipmentId == id);
+        }
     }
 }

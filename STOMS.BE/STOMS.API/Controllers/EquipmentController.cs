@@ -63,11 +63,11 @@ namespace STOMS.API.Controllers
                 response);
         }
 
-        // PUT: api/equipment/5
-        [HttpPut("{id:long}")]
-        public async Task<ActionResult<EquipmentResponse>> Update(
+        // PUT: api/equipments/5
+        [HttpPut("{id:long}/info")]
+        public async Task<ActionResult<EquipmentResponse>> UpdateInfo(
             long id,
-            EquipmentUpdateRequest request)
+            EquipmentInfoUpdateRequest request)
         {
             var updated = await _service.UpdateAsync(
                 id,
@@ -79,16 +79,30 @@ namespace STOMS.API.Controllers
             return Ok(_mapper.Map<EquipmentResponse>(updated));
         }
 
-        // DELETE: api/equipment/5
-        [HttpDelete("{id:long}")]
-        public async Task<IActionResult> Delete(long id)
+        // PUT: api/equipments/5/status
+        [HttpPut("{id:long}/status")]
+        public async Task<ActionResult<EquipmentResponse>> UpdateStatus(
+            long id,
+            EquipmentStatusUpdateRequest request)
         {
-            var ok = await _service.DeleteAsync(id);
+            var updated = await _service.UpdateStatusAsync(id, request.Status);
 
-            if (!ok)
+            if (updated == null)
                 return NotFound();
 
-            return NoContent();
+            return Ok(_mapper.Map<EquipmentResponse>(updated));
         }
+
+        // DELETE: api/equipment/5
+        //[HttpDelete("{id:long}")]
+        //public async Task<IActionResult> Delete(long id)
+        //{
+        //    var ok = await _service.DeleteAsync(id);
+
+        //    if (!ok)
+        //        return NotFound();
+
+        //    return NoContent();
+        //}
     }
 }

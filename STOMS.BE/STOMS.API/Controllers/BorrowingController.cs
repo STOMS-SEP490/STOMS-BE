@@ -63,11 +63,11 @@ namespace STOMS.API.Controllers
                 response);
         }
 
-        // PUT: api/borrowings/5
-        [HttpPut("{id:long}")]
+        // PUT: api/borrowings/5/info
+        [HttpPut("{id:long}/info")]
         public async Task<ActionResult<BorrowingResponse>> Update(
             long id,
-            BorrowingUpdateRequest request)
+            BorrowingInfoUpdateRequest request)
         {
             var updated = await _service.UpdateAsync(
                 id,
@@ -79,16 +79,30 @@ namespace STOMS.API.Controllers
             return Ok(_mapper.Map<BorrowingResponse>(updated));
         }
 
-        // DELETE: api/borrowings/5
-        [HttpDelete("{id:long}")]
-        public async Task<IActionResult> Delete(long id)
+        // PUT: api/equipments/5/status
+        [HttpPut("{id:long}/status")]
+        public async Task<ActionResult<BorrowingResponse>> UpdateStatus(
+            long id,
+            BorrowingStatusUpdateRequest request)
         {
-            var ok = await _service.DeleteAsync(id);
+            var updated = await _service.UpdateStatusAsync(id, request.Status);
 
-            if (!ok)
+            if (updated == null)
                 return NotFound();
 
-            return NoContent();
+            return Ok(_mapper.Map<BorrowingResponse>(updated));
         }
+
+        // DELETE: api/borrowings/5
+        //[HttpDelete("{id:long}")]
+        //public async Task<IActionResult> Delete(long id)
+        //{
+        //    var ok = await _service.DeleteAsync(id);
+
+        //    if (!ok)
+        //        return NotFound();
+
+        //    return NoContent();
+        //}
     }
 }

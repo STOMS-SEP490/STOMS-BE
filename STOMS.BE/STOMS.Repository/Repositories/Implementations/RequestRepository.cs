@@ -1,4 +1,4 @@
-﻿using Microsoft.EntityFrameworkCore;
+using Microsoft.EntityFrameworkCore;
 using STOMS.Repository.DBContext;
 using STOMS.Repository.Models;
 using STOMS.Repository.Repositories.Interfaces;
@@ -199,5 +199,15 @@ GetPagedWithDetailsAsync(
             return (items, total);
         }
 
+        public override async Task<Request> GetByIdWithDetailsAsync(long id)
+        {
+            return await _dbContext.Requests
+                .Include(x => x.Attachments)
+                .Include(x => x.Sessions)
+                    .ThenInclude(s => s.TeamSessions)
+                .Include(x => x.TaskReports)
+                .AsNoTracking()
+                .FirstOrDefaultAsync(x => x.RequestId == id);
+        }
     }
 }

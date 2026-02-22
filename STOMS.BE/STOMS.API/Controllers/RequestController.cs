@@ -36,7 +36,7 @@ namespace STOMS.API.Controllers
             return Ok(_mapper.Map<PagedResponse<RequestResponse>>(paged));
         }
 
-        // GET: api/requests/1
+        // GET: api/requests/{id}
         [HttpGet("{id:long}")]
         public async Task<ActionResult<RequestResponse>> GetById(long id)
         {
@@ -63,7 +63,33 @@ namespace STOMS.API.Controllers
                 response);
         }
 
-        // PUT: api/requests/5
+        // PUT: api/requests/{id}/cancel
+        [HttpPut("{id:long}/cancel")]
+        public async Task<ActionResult<RequestResponse>> Cancel(long id, [FromBody] RequestCancelRequest? body = null)
+        {
+            var reason = body?.Reason;
+            var cancelled = await _service.CancelAsync(id, reason);
+
+            if (cancelled == null)
+                return NotFound();
+
+            return Ok(_mapper.Map<RequestResponse>(cancelled));
+        }
+
+        // PUT: api/requests/{id}/approve
+        [HttpPut("{id:long}/approve")]
+        public async Task<ActionResult<RequestResponse>> Approve(long id, [FromBody] RequestApproveRequest? body = null)
+        {
+            var approvedByUserId = body?.ApprovedByUserId;
+            var approved = await _service.ApproveAsync(id, approvedByUserId);
+
+            if (approved == null)
+                return NotFound();
+
+            return Ok(_mapper.Map<RequestResponse>(approved));
+        }
+
+        // PUT: api/requests/{id}
         [HttpPut("{id:long}")]
         public async Task<ActionResult<RequestResponse>> Update(
             long id,
@@ -79,7 +105,7 @@ namespace STOMS.API.Controllers
             return Ok(_mapper.Map<RequestResponse>(updated));
         }
 
-        // DELETE: api/requests/5
+        // DELETE: api/requests/{id}
         [HttpDelete("{id:long}")]
         public async Task<IActionResult> Delete(long id)
         {

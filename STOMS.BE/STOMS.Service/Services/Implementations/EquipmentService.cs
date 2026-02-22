@@ -1,8 +1,10 @@
 ﻿using AutoMapper;
+using Microsoft.EntityFrameworkCore;
 using STOMS.Repository.Models;
 using STOMS.Repository.Repositories.Interfaces;
 using STOMS.Repository.UnitOfWork;
 using STOMS.Service.BussinessModel;
+using STOMS.Service.Common;
 using STOMS.Service.Services.Common;
 using STOMS.Service.Services.Interfaces;
 using System;
@@ -26,26 +28,216 @@ namespace STOMS.Service.Services.Implementations
         protected override IEntityRepository<Equipment> GetRepository()
             => UnitOfWork.EquipmentRepository;
 
-        public async Task<PagedResult<EquipmentBM>> GetPagedFilteredAsync(EquipmentBM filter, int pageNumber, int pageSize)
+        public override async Task<EquipmentBM> CreateAsync(EquipmentBM model)
         {
-            var repo = UnitOfWork.EquipmentRepository;
-            var repositoryFilter = _mapper.Map<Equipment>(filter);
+            // Validate Required + Trim 
 
-            var (entities, total) =
-                await repo.GetPagedWithDetailsAsync(repositoryFilter, pageNumber, pageSize);
+            if (model.CategoryId <= 0)
+                throw new ArgumentException("CategoryId là bắt buộc");
 
-            var items = _mapper.Map<IReadOnlyList<EquipmentBM>>(entities);
-            var totalPages = (int)Math.Ceiling((double)total / pageSize);
+            if (string.IsNullOrWhiteSpace(model.EquipmentName))
+                throw new ArgumentException("EquipmentName là bắt buộc");
 
-            return new PagedResult<EquipmentBM>
+            if (string.IsNullOrWhiteSpace(model.EquipmentCode))
+                throw new ArgumentException("EquipmentCode là bắt buộc");
+
+            if (string.IsNullOrWhiteSpace(model.SponsoredBy))
+                throw new ArgumentException("SponsoredBy là bắt buộc");
+
+            model.EquipmentName = model.EquipmentName.Trim();
+            model.EquipmentCode = model.EquipmentCode.Trim();
+            model.SponsoredBy = model.SponsoredBy?.Trim();
+            model.Description = model.Description?.Trim();
+
+            // Validate Length ≤ 255
+
+            if (model.EquipmentName.Length > 255)
+                throw new ArgumentException("EquipmentName tối đa 255 ký tự");
+
+            if (model.EquipmentCode.Length > 255)
+                throw new ArgumentException("EquipmentCode tối đa 255 ký tự");
+
+            if (model.SponsoredBy.Length > 255)
+                throw new ArgumentException("SponsoredBy tối đa 255 ký tự");
+
+
+            // Validate Duplicate EquipmentCode
+
+            var codeExists = await UnitOfWork.DbContext.Equipment
+                .AnyAsync(x => x.EquipmentCode == model.EquipmentCode);
+
+            if (codeExists)
+                throw new ArgumentException("EquipmentCode đã tồn tại");
+
+            // Validate FK Category tồn tại
+
+            var categoryExists = await UnitOfWork.DbContext.Categories
+                .AnyAsync(x => x.CategoryId == model.CategoryId);
+
+            if (!categoryExists)
+                throw new ArgumentException("CategoryId không tồn tại");
+
+            // Default value
+
+            model.CreatedAt = DateTime.Now; 
+            model.Status = EquipmentStatus.AVAILABLE.ToString();
+           
+            // Transaction
+
+            await using var transaction =
+                await UnitOfWork.DbContext.Database.BeginTransactionAsync();
+
+            try
             {
-                PageNumber = pageNumber,
-                PageSize = pageSize,
-                TotalItems = total,
-                TotalPages = totalPages,
-                Items = items
-            };
+                var created = await base.CreateAsync(model);
+
+                if (created == null)
+                    return null;
+
+                await UnitOfWork.SaveChangesAsync();
+                await transaction.CommitAsync();
+
+                return await GetByIdAsync(created.EquipmentId);
+            }
+            catch
+            {
+                await transaction.RollbackAsync();
+                throw;
+            }
         }
 
+        public override async Task<EquipmentBM> UpdateAsync(long id, EquipmentBM model)
+        {
+            // Lấy equipment hiện tại
+            var existing = await UnitOfWork.DbContext.Equipment
+                .FirstOrDefaultAsync(x => x.EquipmentId == id);
+
+            if (existing == null)
+                throw new ArgumentException("Equipment không tồn tại");
+
+            // Validate Required + Trim 
+
+            if (model.CategoryId <= 0)
+                throw new ArgumentException("CategoryId là bắt buộc");
+
+            if (string.IsNullOrWhiteSpace(model.EquipmentName))
+                throw new ArgumentException("EquipmentName là bắt buộc");
+
+            if (string.IsNullOrWhiteSpace(model.EquipmentCode))
+                throw new ArgumentException("EquipmentCode là bắt buộc");
+
+            if (string.IsNullOrWhiteSpace(model.SponsoredBy))
+                throw new ArgumentException("SponsoredBy là bắt buộc");
+
+            model.EquipmentName = model.EquipmentName.Trim();
+            model.EquipmentCode = model.EquipmentCode.Trim();
+            model.SponsoredBy = model.SponsoredBy.Trim();
+            model.HandoverMinute = model.HandoverMinute?.Trim();
+            model.Description = model.Description?.Trim();
+
+            // Validate Length
+
+            if (model.EquipmentName.Length > 255)
+                throw new ArgumentException("EquipmentName tối đa 255 ký tự");
+
+            if (model.EquipmentCode.Length > 255)
+                throw new ArgumentException("EquipmentCode tối đa 255 ký tự");
+
+            if (model.SponsoredBy.Length > 255)
+                throw new ArgumentException("SponsoredBy tối đa 255 ký tự");
+
+            // Validate Duplicate EquipmentCode (trừ chính nó)
+
+            var duplicate = await UnitOfWork.DbContext.Equipment
+                .AnyAsync(x =>
+                    x.EquipmentId != id &&
+                    x.EquipmentCode == model.EquipmentCode);
+
+            if (duplicate)
+                throw new ArgumentException("EquipmentCode đã tồn tại");
+
+            // Validate FK Category tồn tại
+
+            var categoryExists = await UnitOfWork.DbContext.Categories
+                .AnyAsync(x => x.CategoryId == model.CategoryId);
+
+            if (!categoryExists)
+                throw new ArgumentException("CategoryId không tồn tại");
+
+            // Transaction
+
+            await using var transaction =
+                await UnitOfWork.DbContext.Database.BeginTransactionAsync();
+
+            try
+            {
+                // Map dữ liệu update
+                existing.CategoryId = model.CategoryId;
+                existing.EquipmentName = model.EquipmentName;
+                existing.EquipmentCode = model.EquipmentCode;
+                existing.SponsoredBy = model.SponsoredBy;
+                existing.HandoverMinute = model.HandoverMinute;
+                existing.Description = model.Description;
+
+                UnitOfWork.EquipmentRepository.Update(existing);
+
+                await UnitOfWork.SaveChangesAsync();
+                await transaction.CommitAsync();
+
+                return await GetByIdAsync(existing.EquipmentId);
+            }
+            catch
+            {
+                await transaction.RollbackAsync();
+                throw;
+            }
+        }
+
+        public async Task<EquipmentBM> UpdateStatusAsync(long id, string status)
+        {
+            // Lấy equipment hiện tại
+            var existing = await UnitOfWork.DbContext.Equipment
+                .FirstOrDefaultAsync(x => x.EquipmentId == id);
+
+            if (existing == null)
+                throw new ArgumentException("Equipment không tồn tại");
+
+            // Validate Required + Trim
+
+            if (string.IsNullOrWhiteSpace(status))
+                throw new ArgumentException("Status là bắt buộc");
+
+            status = status.Trim().ToUpper();
+
+            if (status.Length > 50)
+                throw new ArgumentException("Status tối đa 50 ký tự");
+
+            // Validate Status hợp lệ 
+
+            if (!EquipmentStatusHelper.IsValid(status))
+                throw new ArgumentException("Status không hợp lệ");
+
+            // Transaction
+
+            await using var transaction =
+                await UnitOfWork.DbContext.Database.BeginTransactionAsync();
+
+            try
+            {
+                existing.Status = status;
+
+                UnitOfWork.EquipmentRepository.Update(existing);
+
+                await UnitOfWork.SaveChangesAsync();
+                await transaction.CommitAsync();
+
+                return await GetByIdAsync(existing.EquipmentId);
+            }
+            catch
+            {
+                await transaction.RollbackAsync();
+                throw;
+            }
+        }
     }
 }

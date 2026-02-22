@@ -24,8 +24,32 @@ public class EquipmentResponse
 
     public DateTime? CreatedAt { get; set; }
 
-    public IReadOnlyList<EquipmentBorrowingResponse> EquipmentBorrowings { get; set; }
+    public IReadOnlyList<EquipmentBorrowingItemResponse> CurrentBorrowings { get; set; }
 
-    public IReadOnlyList<EquipmentReservationResponse> EquipmentReservations { get; set; }
+    public IReadOnlyList<EquipmentReservationInfoResponse> UpcomingReservations { get; set; }
+
+}
+
+public class EquipmentBorrowingItemResponse
+{
+    public long EquipmentBorrowingId { get; set; }
+
+    public string Status { get; set; }
+
+    public DateTime? CheckoutAt { get; set; }
+
+    public DateTime? CheckinAt { get; set; }
+
+    public long? ReceivedByMemberId { get; set; }
+
+}
+
+public class EquipmentReservationInfoResponse
+{
+    public long ReservationId { get; set; }
+    public DateTime? StartAt { get; set; }
+    public DateTime? EndAt { get; set; }
+    public DateTime? CreatedAt { get; set; }
+    public long? CreatedByUserId { get; set; }
 
 }
