@@ -30,17 +30,15 @@ public class EquipmentBorrowingCreateRequest
 
     public long EquipmentId { get; set; }
 
-    public string Status { get; set; }
-
-    public DateTime? CheckinAt { get; set; }
 
 }
 public class EquipmentBorrowingUpdateRequest
 {
-
-    public string Status { get; set; }
-
-    public DateTime? CheckinAt { get; set; }
-
-    public long? ReceivedByMemberId { get; set; }
+    public long ReceivedByMemberId { get; set; }
+    public List<EquipmentBorrowingUpdateItem> Items { get; set; }
+}
+public class EquipmentBorrowingUpdateItem
+{
+    public long EquipmentBorrowingId { get; set; }
+    public string Status { get; set; }   // RETURNED / DAMAGED / LOST
 }

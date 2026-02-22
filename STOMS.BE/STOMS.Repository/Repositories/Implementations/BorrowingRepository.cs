@@ -120,6 +120,8 @@ namespace STOMS.Repository.Repositories.Implementations
 
                 .Include(x => x.EquipmentBorrowings)
                     .ThenInclude(x => x.Equipment)
+                                        .ThenInclude(x => x.Category)
+
 
                 .Include(x => x.EquipmentBorrowings)
                     .ThenInclude(x => x.ReceivedByMember)
