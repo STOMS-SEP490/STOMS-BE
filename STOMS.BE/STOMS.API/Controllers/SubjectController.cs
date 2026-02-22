@@ -91,6 +91,18 @@ namespace STOMS.API.Controllers
             return Ok(_mapper.Map<SubjectResponse>(updated));
         }
 
+        // PUT: api/subjects/5/topic
+        [HttpPut("{id:long}/topic")]
+        public async Task<ActionResult<SubjectResponse>> AssignTopic(long id, SubjectAssignTopicRequest request)
+        {
+            var updated = await _service.AssignTopicAsync(id, request?.TopicId);
+
+            if (updated == null)
+                return NotFound();
+
+            return Ok(_mapper.Map<SubjectResponse>(updated));
+        }
+
         // PUT: api/subjects/5
         [HttpPut("{id:long}")]
         public async Task<ActionResult<SubjectResponse>> Update(

@@ -1,4 +1,4 @@
-﻿
+
 namespace STOMS.API.Models.RequestModel;
 
 public class UserFilterRequest
@@ -49,4 +49,24 @@ public class UserUpdateRequest
 
     public long RoleId { get; set; }
 
+}
+
+/// <summary>Tạo 1 hoặc hàng loạt user. Số email phải bằng Số lượng. Mật khẩu mặc định stoms123 (đã hash).</summary>
+public class UserBulkCreateRequest
+{
+    /// <summary>Số lượng user cần tạo (phải bằng số phần tử trong Emails).</summary>
+    public int Quantity { get; set; }
+
+    public long RoleId { get; set; }
+
+    /// <summary>Danh sách email, số phần tử phải bằng Quantity.</summary>
+    public List<string> Emails { get; set; } = new();
+}
+
+/// <summary>Gán 1 role cho 1 hoặc nhiều user.</summary>
+public class UserAssignRoleRequest
+{
+    public long RoleId { get; set; }
+    /// <summary>Danh sách UserId cần gán role.</summary>
+    public List<long> UserIds { get; set; } = new();
 }

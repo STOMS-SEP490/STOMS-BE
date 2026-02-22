@@ -1,4 +1,4 @@
-﻿using Microsoft.EntityFrameworkCore;
+using Microsoft.EntityFrameworkCore;
 using STOMS.Repository.DBContext;
 using STOMS.Repository.Models;
 using STOMS.Repository.Repositories.Interfaces;
@@ -19,24 +19,16 @@ namespace STOMS.Repository.Repositories.Implementations
             _dbContext = dbContext;
         }
 
-        public override async Task<(IReadOnlyList<User> Items, int Total)>
-GetPagedWithDetailsAsync(
-    User? filter,
-    int pageNumber,
-    int pageSize)
+        public override async Task<(IReadOnlyList<User> Items, int Total)> GetPagedWithDetailsAsync(User? filter, int pageNumber, int pageSize)
         {
+            return await GetPagedWithDetailsAsync(filter, pageNumber, pageSize, isActiveFilter: null);
+        }
+
+        public async Task<(IReadOnlyList<User> Items, int Total)> GetPagedWithDetailsAsync(User? filter, int pageNumber, int pageSize, bool? isActiveFilter)
+        {
+            // GetFilter không trả chi tiết Role, UserDevices, UserSkills, Member (chỉ dữ liệu user)
             var query = _dbContext.Users
                 .AsNoTracking()
-
-                // ===== Include navigation =====
-                .Include(x => x.Role)
-
-                .Include(x => x.Member)
-
-                .Include(x => x.UserSkills)
-
-                .Include(x => x.Notifications)
-                .Include(x => x.UserDevices)
                 .AsQueryable();
 
             if (filter != null)
@@ -65,10 +57,7 @@ GetPagedWithDetailsAsync(
                         x.RoleId == filter.RoleId);
                 }
 
-                // ===== IsActive =====
-                query = query.Where(x =>
-                    x.IsActive == filter.IsActive);
-
+                // ===== IsActive ===== (bỏ qua ở đây; dùng isActiveFilter bên dưới)
                 // ===== CreatedAt =====
                 if (filter.CreatedAt.HasValue)
                 {
@@ -95,6 +84,12 @@ GetPagedWithDetailsAsync(
                         x.LockedAt.Value.Date ==
                         filter.LockedAt.Value.Date);
                 }
+            }
+
+            // IsActive: chỉ lọc khi client gửi giá trị; không gửi thì lấy cả true và false
+            if (isActiveFilter.HasValue)
+            {
+                query = query.Where(x => x.IsActive == isActiveFilter.Value);
             }
 
             // ===== Total =====

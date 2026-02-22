@@ -1,4 +1,4 @@
-﻿using STOMS.Repository.Models;
+using STOMS.Repository.Models;
 using System;
 using System.Collections.Generic;
 using System.Linq;
@@ -9,5 +9,6 @@ namespace STOMS.Repository.Repositories.Interfaces
 {
     public interface IUserRepository : IEntityRepository<User>
     {
+        Task<(IReadOnlyList<User> Items, int Total)> GetPagedWithDetailsAsync(User? filter, int pageNumber, int pageSize, bool? isActiveFilter);
     }
 }

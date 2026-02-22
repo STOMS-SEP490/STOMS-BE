@@ -1,4 +1,4 @@
-﻿
+
 namespace STOMS.Service.BussinessModel;
 
 public class UserBM
@@ -9,7 +9,8 @@ public class UserBM
 
     public string PasswordHash { get; set; }
 
-    public bool IsActive { get; set; }
+    /// <summary>Trong filter: null = lấy cả true và false; có giá trị = lọc theo IsActive.</summary>
+    public bool? IsActive { get; set; }
 
     public DateTime? CreatedAt { get; set; }
 

@@ -1,4 +1,4 @@
-﻿
+
 
 namespace STOMS.API.Models.RequestModel;
 
@@ -26,7 +26,6 @@ public class SubjectSessionFilterRequest
 
 public class SubjectSessionCreateRequest
 {
-
     public string Title { get; set; }
 
     public string Description { get; set; }
@@ -38,4 +37,13 @@ public class SubjectSessionCreateRequest
     public int SessionNo { get; set; }
 
     public DateTime UpdatedAt { get; set; }
+}
+
+public class SubjectSessionUpdateRequest
+{
+    public string Title { get; set; }
+
+    public string Description { get; set; }
+
+    public TimeSpan? Duration { get; set; }
 }

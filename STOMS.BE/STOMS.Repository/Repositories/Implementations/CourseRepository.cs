@@ -1,4 +1,4 @@
-﻿using Microsoft.EntityFrameworkCore;
+using Microsoft.EntityFrameworkCore;
 using STOMS.Repository.DBContext;
 using STOMS.Repository.Models;
 using STOMS.Repository.Repositories.Interfaces;
@@ -19,6 +19,13 @@ namespace STOMS.Repository.Repositories.Implementations
             _dbContext = dbContext;
         }
 
+        public override async Task<Course> GetByIdWithDetailsAsync(long id)
+        {
+            return await _dbContext.Courses
+                .Include(x => x.CourseSubjects)
+                .FirstOrDefaultAsync(x => x.CourseId == id);
+        }
+
         public override async Task<(IReadOnlyList<Course> Items, int Total)>
     GetPagedWithDetailsAsync(
         Course? filter,
@@ -27,7 +34,6 @@ namespace STOMS.Repository.Repositories.Implementations
         {
             var query = _dbContext.Courses
                 .AsNoTracking()
-                .Include(x => x.CourseSubjects)
                 .Include(x => x.Requests)
                 .AsQueryable();
 
