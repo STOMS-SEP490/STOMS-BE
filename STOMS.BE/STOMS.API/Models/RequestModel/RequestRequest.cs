@@ -136,3 +136,16 @@ public class RequestApproveRequest
 {
     public long? ApprovedByUserId { get; set; }
 }
+
+public class RequestRejectRequest
+{
+    /// <summary>
+    /// Lý do từ chối yêu cầu.
+    /// </summary>
+    public string? Reason { get; set; }
+
+    /// <summary>
+    /// User thực hiện từ chối (lưu vào ApprovedByUserId – ai duyệt/từ chối).
+    /// </summary>
+    public long? ApprovedByUserId { get; set; }
+}

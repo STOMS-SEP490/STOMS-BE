@@ -27,6 +27,10 @@ namespace STOMS.Service.Services.Implementations
         protected override IEntityRepository<Request> GetRepository()
             => UnitOfWork.RequestRepository;
 
+        /// <summary>
+        /// Sinh RequestCode dạng YC-{S|C|E}-{refCode}-{6 số ngẫu nhiên}.
+        /// Dùng random + kiểm tra trùng (AnyAsync), tránh COUNT(*) để tăng tốc.
+        /// </summary>
         private async Task<string> GenerateRequestCodeAsync(RequestBM model)
         {
             string typePrefix;
@@ -55,12 +59,26 @@ namespace STOMS.Service.Services.Implementations
             }
 
             var prefix = $"YC-{typePrefix}-{refCode}-";
+            const int maxRetries = 5;
+
+            for (var i = 0; i < maxRetries; i++)
+            {
+                var seq = Random.Shared.Next(100000, 1000000).ToString(); // 6 chữ số, thread-safe
+                var code = prefix + seq;
+
+                var exists = await UnitOfWork.DbContext.Requests
+                    .AsNoTracking()
+                    .AnyAsync(r => r.RequestCode == code);
+
+                if (!exists)
+                    return code;
+            }
+
+            // Fallback hiếm khi xảy ra: dùng count như cũ
             var count = await UnitOfWork.DbContext.Requests
                 .AsNoTracking()
                 .CountAsync(r => r.RequestCode != null && r.RequestCode.StartsWith(prefix));
-            var seq = (count + 1).ToString("D4");
-
-            return prefix + seq;
+            return prefix + (count + 1).ToString("D6");
         }
 
         public override async Task<RequestBM> CreateAsync(RequestBM model)
@@ -130,10 +148,21 @@ namespace STOMS.Service.Services.Implementations
                 });
             }
 
-            await UnitOfWork.RequestRepository.AddAsync(entity);
-            await UnitOfWork.SaveChangesAsync();
+            await using var transaction =
+                await UnitOfWork.DbContext.Database.BeginTransactionAsync();
 
-            return _mapper.Map<RequestBM>(entity);
+            try
+            {
+                await UnitOfWork.RequestRepository.AddAsync(entity);
+                await UnitOfWork.SaveChangesAsync();
+                await transaction.CommitAsync();
+                return _mapper.Map<RequestBM>(entity);
+            }
+            catch
+            {
+                await transaction.RollbackAsync();
+                throw;
+            }
         }
 
         public async Task<RequestBM?> CancelAsync(long id, string? reason = null)
@@ -149,10 +178,21 @@ namespace STOMS.Service.Services.Implementations
                 entity.Reason = reason;
             entity.UpdatedAt = DateTime.Now;
 
-            repo.Update(entity);
-            await UnitOfWork.SaveChangesAsync();
+            await using var transaction =
+                await UnitOfWork.DbContext.Database.BeginTransactionAsync();
 
-            return _mapper.Map<RequestBM>(entity);
+            try
+            {
+                repo.Update(entity);
+                await UnitOfWork.SaveChangesAsync();
+                await transaction.CommitAsync();
+                return _mapper.Map<RequestBM>(entity);
+            }
+            catch
+            {
+                await transaction.RollbackAsync();
+                throw;
+            }
         }
 
         public override async Task<RequestBM> UpdateAsync(long id, RequestBM model)
@@ -173,10 +213,21 @@ namespace STOMS.Service.Services.Implementations
             entity.ApprovedByUserId = null;
             entity.UpdatedAt = DateTime.Now;
 
-            repo.Update(entity);
-            await UnitOfWork.SaveChangesAsync();
+            await using var transaction =
+                await UnitOfWork.DbContext.Database.BeginTransactionAsync();
 
-            return _mapper.Map<RequestBM>(entity);
+            try
+            {
+                repo.Update(entity);
+                await UnitOfWork.SaveChangesAsync();
+                await transaction.CommitAsync();
+                return _mapper.Map<RequestBM>(entity);
+            }
+            catch
+            {
+                await transaction.RollbackAsync();
+                throw;
+            }
         }
 
         public async Task<RequestBM?> ApproveAsync(long id, long? approvedByUserId = null)
@@ -201,10 +252,57 @@ namespace STOMS.Service.Services.Implementations
             entity.ApprovedByUserId = approvedByUserId;
             entity.UpdatedAt = DateTime.Now;
 
-            UnitOfWork.RequestRepository.Update(entity);
-            await UnitOfWork.SaveChangesAsync();
+            await using var transaction =
+                await UnitOfWork.DbContext.Database.BeginTransactionAsync();
 
-            return _mapper.Map<RequestBM>(entity);
+            try
+            {
+                UnitOfWork.RequestRepository.Update(entity);
+                await UnitOfWork.SaveChangesAsync();
+                await transaction.CommitAsync();
+                return _mapper.Map<RequestBM>(entity);
+            }
+            catch
+            {
+                await transaction.RollbackAsync();
+                throw;
+            }
+        }
+
+        public async Task<RequestBM?> RejectAsync(long id, string? reason = null, long? approvedByUserId = null)
+        {
+            var repo = UnitOfWork.RequestRepository;
+            var entity = await repo.GetByIdAsync(id, trackChanges: true);
+
+            if (entity == null)
+                return null;
+
+            if (entity.Status != RequestStatus.Pending)
+                throw new ArgumentException(
+                    "Chỉ có thể từ chối yêu cầu đang ở trạng thái Pending.");
+
+            entity.Status = RequestStatus.Rejected;
+            if (!string.IsNullOrWhiteSpace(reason))
+                entity.Reason = reason;
+            entity.ApprovedAt = null;
+            entity.ApprovedByUserId = approvedByUserId; // Người từ chối (ApprovedByUserId = ai duyệt/từ chối)
+            entity.UpdatedAt = DateTime.Now;
+
+            await using var transaction =
+                await UnitOfWork.DbContext.Database.BeginTransactionAsync();
+
+            try
+            {
+                repo.Update(entity);
+                await UnitOfWork.SaveChangesAsync();
+                await transaction.CommitAsync();
+                return _mapper.Map<RequestBM>(entity);
+            }
+            catch
+            {
+                await transaction.RollbackAsync();
+                throw;
+            }
         }
     }
 }

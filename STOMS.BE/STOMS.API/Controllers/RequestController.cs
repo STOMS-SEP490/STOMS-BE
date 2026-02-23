@@ -89,6 +89,27 @@ namespace STOMS.API.Controllers
             return Ok(_mapper.Map<RequestResponse>(approved));
         }
 
+        // PUT: api/requests/{id}/reject
+        [HttpPut("{id:long}/reject")]
+        public async Task<ActionResult<RequestResponse>> Reject(long id, [FromBody] RequestRejectRequest? body = null)
+        {
+            var reason = body?.Reason;
+            var approvedByUserId = body?.ApprovedByUserId;
+            try
+            {
+                var rejected = await _service.RejectAsync(id, reason, approvedByUserId);
+
+                if (rejected == null)
+                    return NotFound();
+
+                return Ok(_mapper.Map<RequestResponse>(rejected));
+            }
+            catch (ArgumentException ex)
+            {
+                return BadRequest(ex.Message);
+            }
+        }
+
         // PUT: api/requests/{id}
         [HttpPut("{id:long}")]
         public async Task<ActionResult<RequestResponse>> Update(
