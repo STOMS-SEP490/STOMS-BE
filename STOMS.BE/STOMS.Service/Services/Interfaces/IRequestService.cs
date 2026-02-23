@@ -12,5 +12,6 @@ namespace STOMS.Service.Services.Interfaces
     {
         Task<RequestBM?> CancelAsync(long id, string? reason = null);
         Task<RequestBM?> ApproveAsync(long id, long? approvedByUserId = null);
+        Task<RequestBM?> RejectAsync(long id, string? reason = null, long? approvedByUserId = null);
     }
 }
