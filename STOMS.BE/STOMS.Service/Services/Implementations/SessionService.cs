@@ -37,7 +37,20 @@ namespace STOMS.Service.Services.Implementations
                 throw new System.ArgumentException(
                     "Không thể xóa phiên khi yêu cầu đã hoàn thành. Hãy xóa cả yêu cầu nếu cần.");
 
-            return await base.DeleteAsync(id);
+            await using var transaction =
+                await UnitOfWork.DbContext.Database.BeginTransactionAsync();
+
+            try
+            {
+                var result = await base.DeleteAsync(id);
+                await transaction.CommitAsync();
+                return result;
+            }
+            catch
+            {
+                await transaction.RollbackAsync();
+                throw;
+            }
         }
     }
 }
