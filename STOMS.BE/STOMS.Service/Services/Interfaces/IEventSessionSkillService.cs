@@ -1,15 +1,12 @@
-﻿using STOMS.Service.BussinessModel;
+using STOMS.Service.BussinessModel;
 using STOMS.Service.Services.Common;
-using System;
-using System.Collections.Generic;
-using System.Linq;
-using System.Text;
 using System.Threading.Tasks;
 
 namespace STOMS.Service.Services.Interfaces
 {
     public interface IEventSessionSkillService : ICrudService<EventSessionSkillBM>
     {
-
+        Task<EventSessionSkillBM?> GetByCompositeKeyAsync(long eventSessionId, long skillId);
+        Task<bool> DeleteByCompositeKeyAsync(long eventSessionId, long skillId);
     }
 }
