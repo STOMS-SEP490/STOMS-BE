@@ -10,6 +10,7 @@ namespace STOMS.Service.Common
     {
         BORROWED,
         PARTIAL_RETURNED,
-        RETURNED
+        RETURNED,
+        OVERDUE
     }
 }

@@ -8,6 +8,8 @@ public class EquipmentReservationFilterRequest
 
     public long? EquipmentId { get; set; }
 
+    public bool IsTemporarilyCancelled { get; set; }
+
     public DateTime? CreatedAt { get; set; }
     
     public int PageNumber { get; set; } = 1;

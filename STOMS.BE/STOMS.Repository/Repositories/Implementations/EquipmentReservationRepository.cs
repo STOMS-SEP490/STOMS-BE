@@ -39,6 +39,9 @@ namespace STOMS.Repository.Repositories.Implementations
                         x.ReservationId == filter.ReservationId);
                 }
 
+                query = query.Where(x =>
+    x.IsTemporarilyCancelled == filter.IsTemporarilyCancelled);
+
                 // Filter theo EquipmentId
                 if (filter.EquipmentId > 0)
                 {

@@ -141,6 +141,7 @@ namespace STOMS.Service.Services.Implementations
             var overlappingReservations = await UnitOfWork.DbContext.EquipmentReservations
                             .Where(er =>
                                 equipmentIds.Contains(er.EquipmentId) &&
+                                er.IsTemporarilyCancelled != true &&
                                 borrowEnd > er.Reservation.StartAt &&
                                 borrowStart < er.Reservation.EndAt)
                             .Select(er => new

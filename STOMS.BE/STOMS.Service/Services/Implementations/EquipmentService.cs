@@ -178,6 +178,7 @@ namespace STOMS.Service.Services.Implementations
                 existing.SponsoredBy = model.SponsoredBy;
                 existing.HandoverMinute = model.HandoverMinute;
                 existing.Description = model.Description;
+                existing.ImgLink = model.ImgLink;
 
                 UnitOfWork.EquipmentRepository.Update(existing);
 
@@ -214,8 +215,41 @@ namespace STOMS.Service.Services.Implementations
 
             // Validate Status hợp lệ 
 
-            if (!EquipmentStatusHelper.IsValid(status))
-                throw new ArgumentException("Status không hợp lệ");
+            var allowedManualStatuses = new[]
+                 {
+                    "AVAILABLE",
+                    "DAMAGED",
+                    "LOST",
+                    "UNAVAILABLE"
+                };
+
+            if (!allowedManualStatuses.Contains(status))
+                throw new ArgumentException("Không được phép cập nhật trạng thái này");
+
+
+            var now = DateTime.Now;
+
+            var futureReservations = await UnitOfWork.DbContext.EquipmentReservations
+                .Include(er => er.Reservation)
+                .Where(er =>
+                    er.EquipmentId == id &&
+                    er.Reservation.EndAt >= now)
+                .ToListAsync();
+
+            if (status is "DAMAGED" or "LOST" or "UNAVAILABLE")
+            {
+                foreach (var item in futureReservations)
+                {
+                    item.IsTemporarilyCancelled = true;
+                }
+            }
+            else if (status == "AVAILABLE")
+            {
+                foreach (var item in futureReservations)
+                {
+                    item.IsTemporarilyCancelled = false;
+                }
+            }
 
             // Transaction
 
