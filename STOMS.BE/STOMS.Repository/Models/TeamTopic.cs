@@ -11,6 +11,8 @@ public partial class TeamTopic
 
     public long TopicId { get; set; }
 
+    public bool IsActive { get; set; }
+
     public DateTime? CreatedAt { get; set; }
 
     public virtual Team Team { get; set; }

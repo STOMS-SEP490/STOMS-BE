@@ -336,6 +336,8 @@ public partial class STOMSContext : DbContext
 
             entity.ToTable("contracts");
 
+            entity.HasIndex(e => e.ContractCode, "contracts_contract_code_key").IsUnique();
+
             entity.Property(e => e.ContractId).HasColumnName("contract_id");
             entity.Property(e => e.Amount).HasColumnName("amount");
             entity.Property(e => e.ContractCode)
@@ -377,10 +379,10 @@ public partial class STOMSContext : DbContext
                 .IsRequired()
                 .HasMaxLength(200)
                 .HasColumnName("course_name");
-            entity.Property(e => e.Status)
-                .IsRequired()
-                .HasMaxLength(20)
-                .HasColumnName("status");
+            entity.Property(e => e.Description).HasColumnName("description");
+            entity.Property(e => e.IsActive)
+                .HasDefaultValue(true)
+                .HasColumnName("is_active");
             entity.Property(e => e.UpdatedAt)
                 .HasDefaultValueSql("CURRENT_TIMESTAMP")
                 .HasColumnType("timestamp without time zone")
@@ -393,12 +395,17 @@ public partial class STOMSContext : DbContext
 
             entity.ToTable("course_subjects");
 
+            entity.HasIndex(e => e.IsActive, "idx_course_subjects_is_active");
+
             entity.Property(e => e.CourseId).HasColumnName("course_id");
             entity.Property(e => e.SubjectId).HasColumnName("subject_id");
             entity.Property(e => e.CreatedAt)
                 .HasDefaultValueSql("CURRENT_TIMESTAMP")
                 .HasColumnType("timestamp without time zone")
                 .HasColumnName("created_at");
+            entity.Property(e => e.IsActive)
+                .HasDefaultValue(true)
+                .HasColumnName("is_active");
 
             entity.HasOne(d => d.Course).WithMany(p => p.CourseSubjects)
                 .HasForeignKey(d => d.CourseId)
@@ -414,6 +421,8 @@ public partial class STOMSContext : DbContext
             entity.HasKey(e => e.EquipmentId).HasName("equipment_pkey");
 
             entity.ToTable("equipment");
+
+            entity.HasIndex(e => e.EquipmentCode, "equipment_equipment_code_key").IsUnique();
 
             entity.HasIndex(e => e.CategoryId, "idx_equipment_category_id");
 
@@ -436,6 +445,9 @@ public partial class STOMSContext : DbContext
                 .IsRequired()
                 .HasMaxLength(500)
                 .HasColumnName("handover_minute");
+            entity.Property(e => e.ImgLink)
+                .HasMaxLength(1000)
+                .HasColumnName("img_link");
             entity.Property(e => e.SponsoredBy)
                 .IsRequired()
                 .HasMaxLength(255)
@@ -463,7 +475,7 @@ public partial class STOMSContext : DbContext
                 .HasColumnType("timestamp without time zone")
                 .HasColumnName("checkin_at");
             entity.Property(e => e.CheckoutAt)
-                //.HasDefaultValueSql("CURRENT_TIMESTAMP")
+                .HasDefaultValueSql("CURRENT_TIMESTAMP")
                 .HasColumnType("timestamp without time zone")
                 .HasColumnName("checkout_at");
             entity.Property(e => e.EquipmentId).HasColumnName("equipment_id");
@@ -494,12 +506,17 @@ public partial class STOMSContext : DbContext
 
             entity.ToTable("equipment_reservations");
 
+            entity.HasIndex(e => e.IsTemporarilyCancelled, "idx_equipment_reservations_temp_cancel");
+
             entity.Property(e => e.ReservationId).HasColumnName("reservation_id");
             entity.Property(e => e.EquipmentId).HasColumnName("equipment_id");
             entity.Property(e => e.CreatedAt)
                 .HasDefaultValueSql("CURRENT_TIMESTAMP")
                 .HasColumnType("timestamp without time zone")
                 .HasColumnName("created_at");
+            entity.Property(e => e.IsTemporarilyCancelled)
+                .HasDefaultValue(false)
+                .HasColumnName("is_temporarily_cancelled");
 
             entity.HasOne(d => d.Equipment).WithMany(p => p.EquipmentReservations)
                 .HasForeignKey(d => d.EquipmentId)
@@ -516,7 +533,7 @@ public partial class STOMSContext : DbContext
 
             entity.ToTable("events");
 
-            entity.HasIndex(e => e.EventName, "events_event_name_key").IsUnique();
+            entity.HasIndex(e => e.EventCode, "events_event_code_key").IsUnique();
 
             entity.Property(e => e.EventId).HasColumnName("event_id");
             entity.Property(e => e.CreatedAt)
@@ -527,13 +544,15 @@ public partial class STOMSContext : DbContext
                 .IsRequired()
                 .HasColumnName("description");
             entity.Property(e => e.Duration).HasColumnName("duration");
+            entity.Property(e => e.EventCode)
+                .HasMaxLength(50)
+                .HasColumnName("event_code");
             entity.Property(e => e.EventName)
                 .HasMaxLength(50)
                 .HasColumnName("event_name");
-            entity.Property(e => e.Status)
-                .IsRequired()
-                .HasMaxLength(20)
-                .HasColumnName("status");
+            entity.Property(e => e.IsActive)
+                .HasDefaultValue(true)
+                .HasColumnName("is_active");
             entity.Property(e => e.UpdatedAt)
                 .HasDefaultValueSql("CURRENT_TIMESTAMP")
                 .HasColumnType("timestamp without time zone")
@@ -577,12 +596,17 @@ public partial class STOMSContext : DbContext
 
             entity.ToTable("event_session_skills");
 
+            entity.HasIndex(e => e.IsActive, "idx_event_session_skills_is_active");
+
             entity.Property(e => e.EventSessionId).HasColumnName("event_session_id");
             entity.Property(e => e.SkillId).HasColumnName("skill_id");
             entity.Property(e => e.CreatedAt)
                 .HasDefaultValueSql("CURRENT_TIMESTAMP")
                 .HasColumnType("timestamp without time zone")
                 .HasColumnName("created_at");
+            entity.Property(e => e.IsActive)
+                .HasDefaultValue(true)
+                .HasColumnName("is_active");
 
             entity.HasOne(d => d.EventSession).WithMany(p => p.EventSessionSkills)
                 .HasForeignKey(d => d.EventSessionId)
@@ -599,12 +623,17 @@ public partial class STOMSContext : DbContext
 
             entity.ToTable("event_session_topics");
 
+            entity.HasIndex(e => e.IsActive, "idx_event_session_topics_is_active");
+
             entity.Property(e => e.EventSessionId).HasColumnName("event_session_id");
             entity.Property(e => e.TopicId).HasColumnName("topic_id");
             entity.Property(e => e.CreatedAt)
                 .HasDefaultValueSql("CURRENT_TIMESTAMP")
                 .HasColumnType("timestamp without time zone")
                 .HasColumnName("created_at");
+            entity.Property(e => e.IsActive)
+                .HasDefaultValue(true)
+                .HasColumnName("is_active");
 
             entity.HasOne(d => d.EventSession).WithMany(p => p.EventSessionTopics)
                 .HasForeignKey(d => d.EventSessionId)
@@ -713,6 +742,8 @@ public partial class STOMSContext : DbContext
             entity.HasKey(e => e.RequestId).HasName("requests_pkey");
 
             entity.ToTable("requests");
+
+            entity.HasIndex(e => e.RequestCode, "requests_request_code_key").IsUnique();
 
             entity.Property(e => e.RequestId).HasColumnName("request_id");
             entity.Property(e => e.ApprovedAt)
@@ -891,12 +922,17 @@ public partial class STOMSContext : DbContext
 
             entity.ToTable("skills");
 
+            entity.HasIndex(e => e.IsActive, "idx_skills_is_active");
+
             entity.Property(e => e.SkillId).HasColumnName("skill_id");
             entity.Property(e => e.CreatedAt)
                 .HasDefaultValueSql("CURRENT_TIMESTAMP")
                 .HasColumnType("timestamp without time zone")
                 .HasColumnName("created_at");
             entity.Property(e => e.Description).HasColumnName("description");
+            entity.Property(e => e.IsActive)
+                .HasDefaultValue(true)
+                .HasColumnName("is_active");
             entity.Property(e => e.SkillName)
                 .IsRequired()
                 .HasMaxLength(200)
@@ -919,11 +955,10 @@ public partial class STOMSContext : DbContext
             entity.Property(e => e.Description)
                 .IsRequired()
                 .HasColumnName("description");
+            entity.Property(e => e.IsActive)
+                .HasDefaultValue(true)
+                .HasColumnName("is_active");
             entity.Property(e => e.NumberOfSession).HasColumnName("number_of_session");
-            entity.Property(e => e.Status)
-                .IsRequired()
-                .HasMaxLength(20)
-                .HasColumnName("status");
             entity.Property(e => e.SubjectCode)
                 .HasMaxLength(50)
                 .HasColumnName("subject_code");
@@ -982,12 +1017,17 @@ public partial class STOMSContext : DbContext
 
             entity.ToTable("subject_skills");
 
+            entity.HasIndex(e => e.IsActive, "idx_subject_skills_is_active");
+
             entity.Property(e => e.SubjectId).HasColumnName("subject_id");
             entity.Property(e => e.SkillId).HasColumnName("skill_id");
             entity.Property(e => e.CreatedAt)
                 .HasDefaultValueSql("CURRENT_TIMESTAMP")
                 .HasColumnType("timestamp without time zone")
                 .HasColumnName("created_at");
+            entity.Property(e => e.IsActive)
+                .HasDefaultValue(true)
+                .HasColumnName("is_active");
 
             entity.HasOne(d => d.Skill).WithMany(p => p.SubjectSkills)
                 .HasForeignKey(d => d.SkillId)
@@ -1104,6 +1144,8 @@ public partial class STOMSContext : DbContext
 
             entity.ToTable("team_topics");
 
+            entity.HasIndex(e => e.IsActive, "idx_team_topics_is_active");
+
             entity.HasIndex(e => e.TeamId, "idx_team_topics_team_id");
 
             entity.HasIndex(e => e.TopicId, "idx_team_topics_topic_id");
@@ -1114,6 +1156,9 @@ public partial class STOMSContext : DbContext
                 .HasDefaultValueSql("CURRENT_TIMESTAMP")
                 .HasColumnType("timestamp without time zone")
                 .HasColumnName("created_at");
+            entity.Property(e => e.IsActive)
+                .HasDefaultValue(true)
+                .HasColumnName("is_active");
 
             entity.HasOne(d => d.Team).WithMany(p => p.TeamTopics)
                 .HasForeignKey(d => d.TeamId)
@@ -1130,6 +1175,8 @@ public partial class STOMSContext : DbContext
 
             entity.ToTable("topics");
 
+            entity.HasIndex(e => e.IsActive, "idx_topics_is_active");
+
             entity.HasIndex(e => e.TopicName, "topics_topic_name_key").IsUnique();
 
             entity.Property(e => e.TopicId).HasColumnName("topic_id");
@@ -1140,6 +1187,9 @@ public partial class STOMSContext : DbContext
             entity.Property(e => e.Description)
                 .IsRequired()
                 .HasColumnName("description");
+            entity.Property(e => e.IsActive)
+                .HasDefaultValue(true)
+                .HasColumnName("is_active");
             entity.Property(e => e.TopicName)
                 .IsRequired()
                 .HasMaxLength(50)
@@ -1272,12 +1322,17 @@ public partial class STOMSContext : DbContext
 
             entity.ToTable("user_skills");
 
+            entity.HasIndex(e => e.IsActive, "idx_user_skills_is_active");
+
             entity.Property(e => e.UserId).HasColumnName("user_id");
             entity.Property(e => e.SkillId).HasColumnName("skill_id");
             entity.Property(e => e.CreatedAt)
                 .HasDefaultValueSql("CURRENT_TIMESTAMP")
                 .HasColumnType("timestamp without time zone")
                 .HasColumnName("created_at");
+            entity.Property(e => e.IsActive)
+                .HasDefaultValue(true)
+                .HasColumnName("is_active");
 
             entity.HasOne(d => d.Skill).WithMany(p => p.UserSkills)
                 .HasForeignKey(d => d.SkillId)

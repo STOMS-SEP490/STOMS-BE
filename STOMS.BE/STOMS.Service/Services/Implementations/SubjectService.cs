@@ -87,7 +87,7 @@ namespace STOMS.Service.Services.Implementations
             if (existing == null)
                 return default;
 
-            existing.Status = model.Status;
+            existing.IsActive = model.IsActive;
             existing.Description = model.Description;
             GetRepository().Update(existing);
             await UnitOfWork.SaveChangesAsync();
@@ -100,7 +100,7 @@ namespace STOMS.Service.Services.Implementations
             if (existing == null)
                 return default;
 
-            existing.Status = "Inactive";
+            existing.IsActive = false;
             GetRepository().Update(existing);
             await UnitOfWork.SaveChangesAsync();
             return await GetByIdAsync(id);
@@ -112,7 +112,7 @@ namespace STOMS.Service.Services.Implementations
             if (existing == null)
                 return default;
 
-            existing.Status = "Active";
+            existing.IsActive = true;
             GetRepository().Update(existing);
             await UnitOfWork.SaveChangesAsync();
             return await GetByIdAsync(id);

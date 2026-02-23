@@ -75,13 +75,10 @@ GetPagedWithDetailsAsync(
                                 filter.SubjectName.ToLower()));
                 }
 
-                // ===== Status =====
-                if (!string.IsNullOrWhiteSpace(
-                        filter.Status))
+                // ===== IsActive =====
+                if (filter.IsActive)
                 {
-                    query = query.Where(x =>
-                        x.Status.ToLower() ==
-                        filter.Status.ToLower());
+                    query = query.Where(x => x.IsActive);
                 }
 
                 // ===== Description =====
