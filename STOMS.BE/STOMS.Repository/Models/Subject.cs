@@ -13,7 +13,7 @@ public partial class Subject
 
     public string SubjectName { get; set; }
 
-    public string Status { get; set; }
+    public bool IsActive { get; set; }
 
     public string Description { get; set; }
 

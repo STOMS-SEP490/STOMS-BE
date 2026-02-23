@@ -13,6 +13,8 @@ public partial class Skill
 
     public string Description { get; set; }
 
+    public bool IsActive { get; set; }
+
     public DateTime? CreatedAt { get; set; }
 
     public virtual ICollection<EventSessionSkill> EventSessionSkills { get; set; } = new List<EventSessionSkill>();

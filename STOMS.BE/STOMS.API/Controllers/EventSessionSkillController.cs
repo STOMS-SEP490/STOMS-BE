@@ -36,11 +36,11 @@ namespace STOMS.API.Controllers
             return Ok(_mapper.Map<PagedResponse<EventSessionSkillResponse>>(paged));
         }
 
-        // GET: api/event-session-skills/1
-        [HttpGet("{id:long}")]
-        public async Task<ActionResult<EventSessionSkillResponse>> GetById(long id)
+        // GET: api/event-session-skills/event-session/{eventSessionId}/skill/{skillId}
+        [HttpGet("event-session/{eventSessionId:long}/skill/{skillId:long}")]
+        public async Task<ActionResult<EventSessionSkillResponse>> GetByCompositeKey(long eventSessionId, long skillId)
         {
-            var item = await _service.GetByIdAsync(id, includeDetails: true);
+            var item = await _service.GetByCompositeKeyAsync(eventSessionId, skillId);
 
             if (item == null)
                 return NotFound();
@@ -58,12 +58,12 @@ namespace STOMS.API.Controllers
             var response = _mapper.Map<EventSessionSkillResponse>(created);
 
             return CreatedAtAction(
-                nameof(GetById),
-                new { id = response.EventSessionId },
+                nameof(GetByCompositeKey),
+                new { eventSessionId = response.EventSessionId, skillId = response.SkillId },
                 response);
         }
 
-        // DELETE: api/event-session-skills/5
+        // DELETE: api/event-session-skills/{id}
         [HttpDelete("{id:long}")]
         public async Task<IActionResult> Delete(long id)
         {

@@ -23,6 +23,8 @@ public partial class Equipment
 
     public string Description { get; set; }
 
+    public string ImgLink { get; set; }
+
     public DateTime? CreatedAt { get; set; }
 
     public virtual Category Category { get; set; }

@@ -11,6 +11,8 @@ public partial class EventSessionSkill
 
     public long SkillId { get; set; }
 
+    public bool IsActive { get; set; }
+
     public DateTime? CreatedAt { get; set; }
 
     public virtual EventSession EventSession { get; set; }

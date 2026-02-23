@@ -11,6 +11,8 @@ public partial class UserSkill
 
     public long SkillId { get; set; }
 
+    public bool IsActive { get; set; }
+
     public DateTime? CreatedAt { get; set; }
 
     public virtual Skill Skill { get; set; }

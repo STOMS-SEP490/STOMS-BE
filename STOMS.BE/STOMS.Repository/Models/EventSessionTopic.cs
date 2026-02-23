@@ -11,6 +11,8 @@ public partial class EventSessionTopic
 
     public long TopicId { get; set; }
 
+    public bool IsActive { get; set; }
+
     public DateTime? CreatedAt { get; set; }
 
     public virtual EventSession EventSession { get; set; }
