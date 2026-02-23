@@ -1,13 +1,11 @@
-﻿using AutoMapper;
+using AutoMapper;
+using Microsoft.EntityFrameworkCore;
 using STOMS.Repository.Models;
 using STOMS.Repository.Repositories.Interfaces;
 using STOMS.Repository.UnitOfWork;
 using STOMS.Service.BussinessModel;
+using STOMS.Service.Common;
 using STOMS.Service.Services.Interfaces;
-using System;
-using System.Collections.Generic;
-using System.Linq;
-using System.Text;
 using System.Threading.Tasks;
 
 namespace STOMS.Service.Services.Implementations
@@ -24,5 +22,22 @@ namespace STOMS.Service.Services.Implementations
 
         protected override IEntityRepository<Session> GetRepository()
             => UnitOfWork.SessionRepository;
+
+        public override async Task<bool> DeleteAsync(long id)
+        {
+            var session = await UnitOfWork.DbContext.Sessions
+                .AsNoTracking()
+                .Include(s => s.Request)
+                .FirstOrDefaultAsync(s => s.SessionId == id);
+
+            if (session == null)
+                return false;
+
+            if (session.Request?.Status == RequestStatus.Completed)
+                throw new System.ArgumentException(
+                    "Không thể xóa phiên khi yêu cầu đã hoàn thành. Hãy xóa cả yêu cầu nếu cần.");
+
+            return await base.DeleteAsync(id);
+        }
     }
 }
