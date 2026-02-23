@@ -10,6 +10,8 @@ public class EquipmentReservationResponse
 
     public long EquipmentId { get; set; }
 
+    public bool IsTemporarilyCancelled { get; set; }
+
     public DateTime? CreatedAt { get; set; }
 
     public EquipmentResponse Equipment { get; set; }

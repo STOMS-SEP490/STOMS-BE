@@ -21,6 +21,7 @@ public class EquipmentResponse
     public string Status { get; set; }
 
     public string Description { get; set; }
+    public string? ImgLink { get; set; }
 
     public DateTime? CreatedAt { get; set; }
 
