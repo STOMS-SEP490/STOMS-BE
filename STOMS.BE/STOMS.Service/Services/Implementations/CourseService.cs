@@ -70,7 +70,7 @@ namespace STOMS.Service.Services.Implementations
             if (existing == null)
                 return default;
 
-            existing.Status = "Inactive";
+            existing.IsActive = false;
             existing.UpdatedAt = DateTime.SpecifyKind(DateTime.UtcNow, DateTimeKind.Unspecified);
             GetRepository().Update(existing);
             await UnitOfWork.SaveChangesAsync();
@@ -83,7 +83,7 @@ namespace STOMS.Service.Services.Implementations
             if (existing == null)
                 return default;
 
-            existing.Status = "Active";
+            existing.IsActive = true;
             existing.UpdatedAt = DateTime.SpecifyKind(DateTime.UtcNow, DateTimeKind.Unspecified);
             GetRepository().Update(existing);
             await UnitOfWork.SaveChangesAsync();

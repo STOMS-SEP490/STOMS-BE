@@ -63,11 +63,9 @@ namespace STOMS.Repository.Repositories.Implementations
                 }
 
                 // Filter theo Status
-                if (!string.IsNullOrWhiteSpace(filter.Status))
+                if (filter.IsActive)
                 {
-                    query = query.Where(x =>
-                        x.Status.ToLower() ==
-                        filter.Status.ToLower());
+                    query = query.Where(x => x.IsActive);
                 }
 
                 // Filter theo UpdatedAt

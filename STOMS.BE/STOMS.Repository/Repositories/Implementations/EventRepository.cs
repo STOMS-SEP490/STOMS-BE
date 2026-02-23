@@ -46,11 +46,10 @@ GetPagedWithDetailsAsync(
                         x.EventName.Contains(filter.EventName));
                 }
 
-                // Filter theo Status
-                if (!string.IsNullOrEmpty(filter.Status))
+                // Filter theo IsActive
+                if (filter.IsActive)
                 {
-                    query = query.Where(x =>
-                        x.Status == filter.Status);
+                    query = query.Where(x =>x.IsActive);
                 }
 
                 // Filter theo Description

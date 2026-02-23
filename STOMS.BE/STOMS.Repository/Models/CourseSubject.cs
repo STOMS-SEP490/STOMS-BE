@@ -11,6 +11,8 @@ public partial class CourseSubject
 
     public long SubjectId { get; set; }
 
+    public bool IsActive { get; set; }
+
     public DateTime? CreatedAt { get; set; }
 
     public virtual Course Course { get; set; }
