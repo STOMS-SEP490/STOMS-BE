@@ -1,13 +1,10 @@
-﻿using STOMS.Repository.Models;
-using System;
-using System.Collections.Generic;
-using System.Linq;
-using System.Text;
+using STOMS.Repository.Models;
 using System.Threading.Tasks;
 
 namespace STOMS.Repository.Repositories.Interfaces
 {
     public interface IEventSessionTopicRepository : IEntityRepository<EventSessionTopic>
     {
+        Task<EventSessionTopic?> GetByCompositeKeyAsync(long eventSessionId, long topicId, bool trackChanges = false);
     }
 }

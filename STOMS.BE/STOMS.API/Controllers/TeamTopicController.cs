@@ -36,11 +36,11 @@ namespace STOMS.API.Controllers
             return Ok(_mapper.Map<PagedResponse<TeamTopicResponse>>(paged));
         }
 
-        // GET: api/team-topics/1
-        [HttpGet("{id:long}")]
-        public async Task<ActionResult<TeamTopicResponse>> GetById(long id)
+        // GET: api/team-topics/team/{teamId}/topic/{topicId}
+        [HttpGet("team/{teamId:long}/topic/{topicId:long}")]
+        public async Task<ActionResult<TeamTopicResponse>> GetByCompositeKey(long teamId, long topicId)
         {
-            var item = await _service.GetByIdAsync(id, includeDetails: true);
+            var item = await _service.GetByCompositeKeyAsync(teamId, topicId);
 
             if (item == null)
                 return NotFound();
@@ -58,12 +58,12 @@ namespace STOMS.API.Controllers
             var response = _mapper.Map<TeamTopicResponse>(created);
 
             return CreatedAtAction(
-                nameof(GetById),
-                new { id = response.TeamId },
+                nameof(GetByCompositeKey),
+                new { teamId = response.TeamId, topicId = response.TopicId },
                 response);
         }
 
-        // DELETE: api/team-topics/5
+        // DELETE: api/team-topics/{id}
         [HttpDelete("{id:long}")]
         public async Task<IActionResult> Delete(long id)
         {

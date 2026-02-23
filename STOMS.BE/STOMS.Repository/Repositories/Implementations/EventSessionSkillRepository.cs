@@ -1,4 +1,4 @@
-﻿using Microsoft.EntityFrameworkCore;
+using Microsoft.EntityFrameworkCore;
 using STOMS.Repository.DBContext;
 using STOMS.Repository.Models;
 using STOMS.Repository.Repositories.Interfaces;
@@ -69,5 +69,17 @@ GetPagedWithDetailsAsync(
             return (items, total);
         }
 
+        public async Task<EventSessionSkill?> GetByCompositeKeyAsync(long eventSessionId, long skillId, bool trackChanges = false)
+        {
+            var query = _dbContext.EventSessionSkills
+                .Include(x => x.EventSession)
+                .Include(x => x.Skill)
+                .Where(x => x.EventSessionId == eventSessionId && x.SkillId == skillId);
+
+            if (!trackChanges)
+                query = query.AsNoTracking();
+
+            return await query.FirstOrDefaultAsync();
+        }
     }
 }
