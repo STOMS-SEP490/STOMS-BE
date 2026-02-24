@@ -204,6 +204,12 @@ namespace STOMS.API.Mapping
 
             // Request
             CreateMap<RequestSessionCreateItem, SessionBM>();
+            CreateMap<RequestAttachmentCreateItem, AttachmentBM>()
+                .ForMember(dest => dest.RequestId, opt => opt.Ignore())
+                .ForMember(dest => dest.AttachmentId, opt => opt.Ignore())
+                .ForMember(dest => dest.UploadedAt, opt => opt.Ignore())
+                .ForMember(dest => dest.Request, opt => opt.Ignore())
+                .ForMember(dest => dest.UploadedByUser, opt => opt.Ignore());
             CreateMap<RequestCreateRequest, RequestBM>()
                 .ForMember(dest => dest.SessionsRequired, opt => opt.MapFrom(src => src.Sessions.Count));
             CreateMap<RequestUpdateRequest, RequestBM>().ReverseMap();

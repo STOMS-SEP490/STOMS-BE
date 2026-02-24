@@ -81,6 +81,7 @@ namespace STOMS.Service.Services.Implementations
             var overlappingReservation = await UnitOfWork.DbContext.EquipmentReservations
                 .Where(er =>
                     er.EquipmentId == request.EquipmentId &&
+                    er.IsTemporarilyCancelled != true &&
                     borrowEnd > er.Reservation.StartAt &&
                     borrowStart < er.Reservation.EndAt)
                 .Select(er => new
@@ -245,18 +246,50 @@ namespace STOMS.Service.Services.Implementations
                             entity.Equipment.Status = EquipmentStatus.LOST.ToString();
                             break;
                     }
+                    var futureReservations = await UnitOfWork.DbContext.EquipmentReservations
+                                    .Include(er => er.Reservation)
+                                    .Where(er =>
+                                        er.EquipmentId == entity.EquipmentId &&
+                                        er.Reservation.EndAt >= now)
+                                    .ToListAsync();
+
+                    if (entity.Equipment.Status == EquipmentStatus.DAMAGED.ToString() ||
+                        entity.Equipment.Status == EquipmentStatus.LOST.ToString())
+                    {
+                        foreach (var er in futureReservations)
+                        {
+                            er.IsTemporarilyCancelled = true;
+                        }
+                    }
+                    else if (entity.Equipment.Status == EquipmentStatus.AVAILABLE.ToString())
+                    {
+                        foreach (var er in futureReservations)
+                        {
+                            er.IsTemporarilyCancelled = false;
+                        }
+                    }
                 }
 
-                // Tính lại BorrowingStatus
-                var statuses = borrowing.EquipmentBorrowings
-                    .Select(x => x.Status)
-                    .ToList();
 
-                if (statuses.Any(x => x == EquipmentBorrowingStatus.BORROWED.ToString()))
+
+                // Tính lại BorrowingStatus
+                var borrowingStatuses = borrowing.EquipmentBorrowings
+                 .Select(x => x.Status)
+                 .ToList();
+
+                var allProcessed = borrowingStatuses.All(x =>
+                    x == EquipmentBorrowingStatus.RETURNED.ToString() ||
+                    x == EquipmentBorrowingStatus.DAMAGED.ToString() ||
+                    x == EquipmentBorrowingStatus.LOST.ToString());
+
+                var anyBorrowed = borrowingStatuses.Any(x =>
+                    x == EquipmentBorrowingStatus.BORROWED.ToString());
+
+                if (anyBorrowed)
                 {
                     borrowing.Status = BorrowingStatus.BORROWED.ToString();
                 }
-                else if (statuses.All(x => x == EquipmentBorrowingStatus.RETURNED.ToString()))
+                else if (allProcessed)
                 {
                     borrowing.Status = BorrowingStatus.RETURNED.ToString();
                 }

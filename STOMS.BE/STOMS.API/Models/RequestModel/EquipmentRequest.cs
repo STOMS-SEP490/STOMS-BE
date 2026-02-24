@@ -49,6 +49,8 @@ public class EquipmentCreateRequest
     [StringLength(1000, ErrorMessage = "Description tối đa 1000 ký tự")]
     public string? Description { get; set; }
 
+    public string? ImgLink { get; set; }
+
 }
 public class EquipmentInfoUpdateRequest
 {
@@ -71,6 +73,8 @@ public class EquipmentInfoUpdateRequest
     public string HandoverMinute { get; set; }
     [StringLength(1000, ErrorMessage = "Description tối đa 1000 ký tự")]
     public string Description { get; set; }
+
+    public string? ImgLink { get; set; }
 
 }
 

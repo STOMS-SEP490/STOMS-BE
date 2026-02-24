@@ -27,7 +27,11 @@ public class RequestFilterRequest
 
     public string? Reason { get; set; }
 
+    /// <summary>Filter 1 status (giữ backward compatible).</summary>
     public string? Status { get; set; }
+
+    /// <summary>Filter nhiều status - FE gửi ?Statuses=Pending&amp;Statuses=Approved. Ưu tiên hơn Status nếu có.</summary>
+    public List<string>? Statuses { get; set; }
 
     public DateTime? ApprovedAt { get; set; }
 
@@ -44,6 +48,17 @@ public class RequestFilterRequest
 /// <summary>
 /// Session item when creating a Request. FE sends StartAt/EndAt (calculated on FE).
 /// </summary>
+/// <summary>
+/// Attachment item khi tạo Request - người tạo có thể thêm hoặc không.
+/// </summary>
+public class RequestAttachmentCreateItem
+{
+    public string FileName { get; set; } = string.Empty;
+    public string FileUrl { get; set; } = string.Empty;
+    /// <summary>Nếu null, dùng SalesUserId (người tạo).</summary>
+    public long? UploadedByUserId { get; set; }
+}
+
 public class RequestSessionCreateItem
 {
     public int SessionNo { get; set; }
@@ -98,6 +113,11 @@ public class RequestCreateRequest
     /// Bắt buộc có ít nhất 1 phiên.
     /// </summary>
     public List<RequestSessionCreateItem> Sessions { get; set; } = new();
+
+    /// <summary>
+    /// Attachments tùy chọn - người tạo có thể thêm file đính kèm khi tạo request.
+    /// </summary>
+    public List<RequestAttachmentCreateItem>? Attachments { get; set; }
 }
 
 

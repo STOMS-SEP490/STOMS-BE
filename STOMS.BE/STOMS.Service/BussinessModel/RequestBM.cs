@@ -1,4 +1,4 @@
-﻿
+
 namespace STOMS.Service.BussinessModel;
 
 public  class RequestBM
@@ -28,6 +28,9 @@ public  class RequestBM
     public string Reason { get; set; }
 
     public string Status { get; set; }
+
+    /// <summary>Filter nhiều status - ưu tiên hơn Status nếu có.</summary>
+    public List<string>? Statuses { get; set; }
 
     public DateTime? ApprovedAt { get; set; }
 
