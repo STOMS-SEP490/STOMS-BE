@@ -1,4 +1,5 @@
-﻿using AutoMapper;
+using AutoMapper;
+using Microsoft.EntityFrameworkCore;
 using STOMS.Repository.Models;
 using STOMS.Repository.Repositories.Interfaces;
 using STOMS.Repository.UnitOfWork;
@@ -24,5 +25,49 @@ namespace STOMS.Service.Services.Implementations
 
         protected override IEntityRepository<Team> GetRepository()
             => UnitOfWork.TeamRepository;
+
+        public async Task<TeamBM?> AssignLeaderAsync(long teamId, long leaderMemberId)
+        {
+            var team = await UnitOfWork.TeamRepository.GetByIdAsync(teamId, trackChanges: true);
+            if (team == null)
+                return null;
+
+            var member = await UnitOfWork.MemberRepository.GetByIdAsync(leaderMemberId);
+            if (member == null)
+                throw new ArgumentException($"Thành viên {leaderMemberId} không tồn tại.");
+
+            if (member.TeamId != teamId)
+                throw new ArgumentException($"Thành viên {leaderMemberId} phải thuộc team {teamId} trước khi được gán làm leader.");
+
+            team.LeaderMemberId = leaderMemberId;
+            team.UpdatedAt = DateTime.Now;
+            UnitOfWork.TeamRepository.Update(team);
+            await UnitOfWork.SaveChangesAsync();
+
+            return await GetByIdAsync(teamId, includeDetails: true);
+        }
+
+        public async Task AddMembersAsync(long teamId, IReadOnlyList<long> memberIds)
+        {
+            if (memberIds == null || memberIds.Count == 0)
+                return;
+
+            var team = await UnitOfWork.TeamRepository.GetByIdAsync(teamId);
+            if (team == null)
+                throw new ArgumentException($"Team {teamId} không tồn tại.");
+
+            foreach (var memberId in memberIds.Distinct())
+            {
+                var member = await UnitOfWork.MemberRepository.GetByIdAsync(memberId, trackChanges: true);
+                if (member == null)
+                    throw new ArgumentException($"Thành viên {memberId} không tồn tại.");
+
+                member.TeamId = teamId;
+                member.UpdatedAt = DateTime.Now;
+                UnitOfWork.MemberRepository.Update(member);
+            }
+
+            await UnitOfWork.SaveChangesAsync();
+        }
     }
 }
