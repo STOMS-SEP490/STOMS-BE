@@ -56,6 +56,7 @@ namespace STOMS.Service.Services.Implementations
             try
             {
                 var entity = _mapper.Map<EventSessionSkill>(model);
+                entity.IsActive = true;
                 await EventSessionSkillRepo.AddAsync(entity);
                 await UnitOfWork.SaveChangesAsync();
                 await transaction.CommitAsync();
@@ -79,10 +80,39 @@ namespace STOMS.Service.Services.Implementations
 
             try
             {
-                EventSessionSkillRepo.Delete(entity);
+                entity.IsActive = false;
+                EventSessionSkillRepo.Update(entity);
                 await UnitOfWork.SaveChangesAsync();
                 await transaction.CommitAsync();
                 return true;
+            }
+            catch
+            {
+                await transaction.RollbackAsync();
+                throw;
+            }
+        }
+
+        public async Task<EventSessionSkillBM?> ReactivateByCompositeKeyAsync(long eventSessionId, long skillId)
+        {
+            var entity = await UnitOfWork.DbContext.EventSessionSkills
+                .Include(x => x.EventSession)
+                .Include(x => x.Skill)
+                .FirstOrDefaultAsync(ess => ess.EventSessionId == eventSessionId && ess.SkillId == skillId && !ess.IsActive);
+
+            if (entity == null)
+                return null;
+
+            await using var transaction =
+                await UnitOfWork.DbContext.Database.BeginTransactionAsync();
+
+            try
+            {
+                entity.IsActive = true;
+                EventSessionSkillRepo.Update(entity);
+                await UnitOfWork.SaveChangesAsync();
+                await transaction.CommitAsync();
+                return (await GetByCompositeKeyAsync(eventSessionId, skillId))!;
             }
             catch
             {

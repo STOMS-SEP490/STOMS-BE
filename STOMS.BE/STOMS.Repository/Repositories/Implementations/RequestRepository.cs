@@ -140,13 +140,23 @@ GetPagedWithDetailsAsync(
                             filter.Reason.ToLower()));
                 }
 
-                // ===== Status =====
-                if (!string.IsNullOrWhiteSpace(
-                        filter.Status))
+                // ===== Status / Statuses (multi-select) =====
+                if (filter.Statuses != null && filter.Statuses.Count > 0)
+                {
+                    var statusesLower = filter.Statuses
+                        .Where(s => !string.IsNullOrWhiteSpace(s))
+                        .Select(s => s.Trim().ToLower())
+                        .ToList();
+                    if (statusesLower.Count > 0)
+                    {
+                        query = query.Where(x =>
+                            x.Status != null && statusesLower.Contains(x.Status.ToLower()));
+                    }
+                }
+                else if (!string.IsNullOrWhiteSpace(filter.Status))
                 {
                     query = query.Where(x =>
-                        x.Status.ToLower() ==
-                        filter.Status.ToLower());
+                        x.Status.ToLower() == filter.Status.ToLower());
                 }
 
                 // ===== ApprovedBy =====

@@ -56,6 +56,7 @@ namespace STOMS.Service.Services.Implementations
             try
             {
                 var entity = _mapper.Map<EventSessionTopic>(model);
+                entity.IsActive = true;
                 await EventSessionTopicRepo.AddAsync(entity);
                 await UnitOfWork.SaveChangesAsync();
                 await transaction.CommitAsync();
@@ -79,10 +80,39 @@ namespace STOMS.Service.Services.Implementations
 
             try
             {
-                EventSessionTopicRepo.Delete(entity);
+                entity.IsActive = false;
+                EventSessionTopicRepo.Update(entity);
                 await UnitOfWork.SaveChangesAsync();
                 await transaction.CommitAsync();
                 return true;
+            }
+            catch
+            {
+                await transaction.RollbackAsync();
+                throw;
+            }
+        }
+
+        public async Task<EventSessionTopicBM?> ReactivateByCompositeKeyAsync(long eventSessionId, long topicId)
+        {
+            var entity = await UnitOfWork.DbContext.EventSessionTopics
+                .Include(x => x.EventSession)
+                .Include(x => x.Topic)
+                .FirstOrDefaultAsync(est => est.EventSessionId == eventSessionId && est.TopicId == topicId && !est.IsActive);
+
+            if (entity == null)
+                return null;
+
+            await using var transaction =
+                await UnitOfWork.DbContext.Database.BeginTransactionAsync();
+
+            try
+            {
+                entity.IsActive = true;
+                EventSessionTopicRepo.Update(entity);
+                await UnitOfWork.SaveChangesAsync();
+                await transaction.CommitAsync();
+                return (await GetByCompositeKeyAsync(eventSessionId, topicId))!;
             }
             catch
             {

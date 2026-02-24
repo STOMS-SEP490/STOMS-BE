@@ -120,6 +120,21 @@ namespace STOMS.Service.Services.Implementations
             if (model.Sessions == null || !model.Sessions.Any())
                 throw new ArgumentException("Phải có ít nhất một phiên.");
 
+            var attachmentItems = model.Attachments?.ToList() ?? new List<AttachmentBM>();
+            foreach (var att in attachmentItems)
+            {
+                if (string.IsNullOrWhiteSpace(att.FileName))
+                    throw new ArgumentException("FileName của attachment không được để trống.");
+                if (string.IsNullOrWhiteSpace(att.FileUrl))
+                    throw new ArgumentException("FileUrl của attachment không được để trống.");
+                var uploaderId = att.UploadedByUserId > 0 ? att.UploadedByUserId : model.SalesUserId;
+                if (!uploaderId.HasValue || uploaderId <= 0)
+                    throw new ArgumentException("UploadedByUserId hoặc SalesUserId phải có giá trị cho attachment.");
+                var userExists = await UnitOfWork.DbContext.Users.AsNoTracking().AnyAsync(u => u.UserId == uploaderId);
+                if (!userExists)
+                    throw new ArgumentException($"User với Id {uploaderId} không tồn tại.");
+            }
+
             var entity = _mapper.Map<Request>(model);
             entity.RequestCode = await GenerateRequestCodeAsync(model);
             entity.SessionsRequired = model.Sessions.Count;
@@ -155,8 +170,24 @@ namespace STOMS.Service.Services.Implementations
             {
                 await UnitOfWork.RequestRepository.AddAsync(entity);
                 await UnitOfWork.SaveChangesAsync();
+
+                foreach (var att in attachmentItems)
+                {
+                    var uploaderId = att.UploadedByUserId > 0 ? att.UploadedByUserId : model.SalesUserId!.Value;
+                    var attachment = new Attachment
+                    {
+                        RequestId = entity.RequestId,
+                        UploadedByUserId = uploaderId,
+                        FileName = att.FileName,
+                        FileUrl = att.FileUrl,
+                        UploadedAt = DateTime.Now
+                    };
+                    await UnitOfWork.AttachmentRepository.AddAsync(attachment);
+                }
+                await UnitOfWork.SaveChangesAsync();
+
                 await transaction.CommitAsync();
-                return _mapper.Map<RequestBM>(entity);
+                return await GetByIdAsync(entity.RequestId, includeDetails: true);
             }
             catch
             {
@@ -304,5 +335,6 @@ namespace STOMS.Service.Services.Implementations
                 throw;
             }
         }
+
     }
 }

@@ -56,6 +56,7 @@ namespace STOMS.Service.Services.Implementations
             try
             {
                 var entity = _mapper.Map<TeamTopic>(model);
+                entity.IsActive = true;
                 await TeamTopicRepo.AddAsync(entity);
                 await UnitOfWork.SaveChangesAsync();
                 await transaction.CommitAsync();
@@ -79,10 +80,39 @@ namespace STOMS.Service.Services.Implementations
 
             try
             {
-                TeamTopicRepo.Delete(entity);
+                entity.IsActive = false;
+                TeamTopicRepo.Update(entity);
                 await UnitOfWork.SaveChangesAsync();
                 await transaction.CommitAsync();
                 return true;
+            }
+            catch
+            {
+                await transaction.RollbackAsync();
+                throw;
+            }
+        }
+
+        public async Task<TeamTopicBM?> ReactivateByCompositeKeyAsync(long teamId, long topicId)
+        {
+            var entity = await UnitOfWork.DbContext.TeamTopics
+                .Include(x => x.Team)
+                .Include(x => x.Topic)
+                .FirstOrDefaultAsync(tt => tt.TeamId == teamId && tt.TopicId == topicId && !tt.IsActive);
+
+            if (entity == null)
+                return null;
+
+            await using var transaction =
+                await UnitOfWork.DbContext.Database.BeginTransactionAsync();
+
+            try
+            {
+                entity.IsActive = true;
+                TeamTopicRepo.Update(entity);
+                await UnitOfWork.SaveChangesAsync();
+                await transaction.CommitAsync();
+                return (await GetByCompositeKeyAsync(teamId, topicId))!;
             }
             catch
             {

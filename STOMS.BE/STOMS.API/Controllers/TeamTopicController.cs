@@ -63,11 +63,23 @@ namespace STOMS.API.Controllers
                 response);
         }
 
-        // DELETE: api/team-topics/{id}
-        [HttpDelete("{id:long}")]
-        public async Task<IActionResult> Delete(long id)
+        // PATCH: api/team-topics/team/{teamId}/topic/{topicId}/reactivate - set IsActive = true
+        [HttpPatch("team/{teamId:long}/topic/{topicId:long}/reactivate")]
+        public async Task<ActionResult<TeamTopicResponse>> Reactivate(long teamId, long topicId)
         {
-            var ok = await _service.DeleteAsync(id);
+            var reactivated = await _service.ReactivateByCompositeKeyAsync(teamId, topicId);
+
+            if (reactivated == null)
+                return NotFound();
+
+            return Ok(_mapper.Map<TeamTopicResponse>(reactivated));
+        }
+
+        // DELETE: api/team-topics/{teamId}?topicId={topicId} - soft delete (IsActive = false)
+        [HttpDelete("{teamId:long}")]
+        public async Task<IActionResult> Delete(long teamId, [FromQuery] long topicId)
+        {
+            var ok = await _service.DeleteByCompositeKeyAsync(teamId, topicId);
 
             if (!ok)
                 return NotFound();
