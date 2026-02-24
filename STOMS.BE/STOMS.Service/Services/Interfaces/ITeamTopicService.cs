@@ -8,5 +8,6 @@ namespace STOMS.Service.Services.Interfaces
     {
         Task<TeamTopicBM?> GetByCompositeKeyAsync(long teamId, long topicId);
         Task<bool> DeleteByCompositeKeyAsync(long teamId, long topicId);
+        Task<TeamTopicBM?> ReactivateByCompositeKeyAsync(long teamId, long topicId);
     }
 }

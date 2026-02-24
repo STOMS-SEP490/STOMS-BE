@@ -63,11 +63,23 @@ namespace STOMS.API.Controllers
                 response);
         }
 
-        // DELETE: api/event-session-skills/{id}
-        [HttpDelete("{id:long}")]
-        public async Task<IActionResult> Delete(long id)
+        // PATCH: api/event-session-skills/event-session/{eventSessionId}/skill/{skillId}/reactivate - set IsActive = true
+        [HttpPatch("event-session/{eventSessionId:long}/skill/{skillId:long}/reactivate")]
+        public async Task<ActionResult<EventSessionSkillResponse>> Reactivate(long eventSessionId, long skillId)
         {
-            var ok = await _service.DeleteAsync(id);
+            var reactivated = await _service.ReactivateByCompositeKeyAsync(eventSessionId, skillId);
+
+            if (reactivated == null)
+                return NotFound();
+
+            return Ok(_mapper.Map<EventSessionSkillResponse>(reactivated));
+        }
+
+        // DELETE: api/event-session-skills/{eventSessionId}?skillId={skillId} - soft delete (IsActive = false)
+        [HttpDelete("{eventSessionId:long}")]
+        public async Task<IActionResult> Delete(long eventSessionId, [FromQuery] long skillId)
+        {
+            var ok = await _service.DeleteByCompositeKeyAsync(eventSessionId, skillId);
 
             if (!ok)
                 return NotFound();
