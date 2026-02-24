@@ -1,4 +1,4 @@
-﻿using Microsoft.EntityFrameworkCore;
+using Microsoft.EntityFrameworkCore;
 using STOMS.Repository.DBContext;
 using STOMS.Repository.Models;
 using STOMS.Repository.Repositories.Interfaces;
@@ -17,6 +17,17 @@ namespace STOMS.Repository.Repositories.Implementations
         public TeamRepository(STOMSContext dbContext) : base(dbContext)
         {
             _dbContext = dbContext;
+        }
+
+        public override async Task<Team> GetByIdWithDetailsAsync(long id)
+        {
+            return await _dbContext.Teams
+                .Include(x => x.TeamSessions)
+                .Include(x => x.TeamTopics)
+                .Include(x => x.Members)
+                .Include(x => x.LeaderMember)
+                .AsNoTracking()
+                .FirstOrDefaultAsync(x => x.TeamId == id);
         }
 
         public override async Task<(IReadOnlyList<Team> Items, int Total)>

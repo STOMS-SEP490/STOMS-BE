@@ -1,4 +1,4 @@
-﻿
+
 
 namespace STOMS.API.Models.RequestModel;
 
@@ -32,4 +32,16 @@ public class TeamUpdateRequest
     public string TeamName { get; set; }
 
     public long? LeaderMemberId { get; set; }
+}
+
+public class TeamLeaderAssignRequest
+{
+    public long LeaderMemberId { get; set; }
+}
+
+public class TeamMemberAddRequest
+{
+    public long TeamId { get; set; }
+
+    public IReadOnlyList<long> MemberIds { get; set; } = Array.Empty<long>();
 }
