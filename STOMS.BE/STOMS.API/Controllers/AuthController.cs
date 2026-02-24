@@ -209,7 +209,7 @@ namespace STOMS.API.Controllers
 
         // PUT: api/auth/reset-password
         [HttpPut("reset-password")]
-        [Authorize]
+        [Authorize(Roles = "1")]
         public async Task<IActionResult> ResetPassword(ResetPasswordRequest request)
         {
             if (request == null)
@@ -283,7 +283,7 @@ namespace STOMS.API.Controllers
 
         // GET: api/auth/audit-logs
         [HttpGet("audit-logs")]
-        [Authorize]
+        [Authorize(Roles = "1")]
         public async Task<ActionResult<PagedResponse<AuditLogResponse>>> GetAuditLogs([FromQuery] AuditLogFilterRequest request)
         {
             var userId = GetUserIdFromClaims();
