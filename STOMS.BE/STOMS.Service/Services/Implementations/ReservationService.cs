@@ -549,7 +549,7 @@ namespace STOMS.Service.Services.Implementations
                         x.CreatedAt.Value.Date == date);
                 }
 
-                // ⭐ filter theo EquipmentReservation
+                // filter theo EquipmentReservation
                 if (filter.IsTemporarilyCancelled.HasValue)
                 {
                     query = query.Where(x =>
@@ -572,11 +572,6 @@ namespace STOMS.Service.Services.Implementations
                     StartAt = x.StartAt,
                     EndAt = x.EndAt,
                     CreatedAt = x.CreatedAt,
-
-                    // nếu muốn biết reservation này có equipment bị cancel hay không
-                    IsTemporarilyCancelled =
-                        x.EquipmentReservations.Any(er => er.IsTemporarilyCancelled),
-
                     CreatedByMember = x.CreatedByMember == null ? null : new MemberBM
                     {
                         MemberId = x.CreatedByMember.MemberId,
