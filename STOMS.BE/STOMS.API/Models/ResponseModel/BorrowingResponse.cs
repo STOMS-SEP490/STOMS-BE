@@ -79,4 +79,6 @@ public class EquipmentBorrowingDetailResponse
     public long CategoryId { get; set; }
     public string CategoryName { get; set; }
 
+    public string Status { get; set; }
+    public string? ImgLink { get; set; }
 }
