@@ -5,6 +5,7 @@ using STOMS.Repository.Repositories.Interfaces;
 using STOMS.Repository.UnitOfWork;
 using STOMS.Service.BussinessModel;
 using STOMS.Service.Common;
+using STOMS.Service.Services.Helpers;
 using STOMS.Service.Services.Interfaces;
 using System;
 using System.Collections.Generic;
@@ -30,7 +31,7 @@ namespace STOMS.Service.Services.Implementations
 
         public override async Task<EquipmentBorrowingBM> CreateAsync(EquipmentBorrowingBM request)
         {
-            var now = DateTime.Now;
+            var now = VietnamTimeHelper.Now();
 
             // 1. Kiểm tra Borrowing tồn tại
             var borrowing = await UnitOfWork.DbContext.Borrowings
@@ -141,7 +142,7 @@ namespace STOMS.Service.Services.Implementations
 
         public async Task<BorrowingBM> UpdateEquipmentBorrowingsAsync(long borrowingId, EquipmentBorrowingUpdateBM request)
         {
-            var now = DateTime.Now;
+            var now = VietnamTimeHelper.Now();
 
             await using var transaction =
                 await UnitOfWork.DbContext.Database.BeginTransactionAsync();

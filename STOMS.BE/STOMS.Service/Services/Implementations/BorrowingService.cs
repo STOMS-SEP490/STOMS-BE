@@ -5,6 +5,7 @@ using STOMS.Repository.Repositories.Interfaces;
 using STOMS.Repository.UnitOfWork;
 using STOMS.Service.BussinessModel;
 using STOMS.Service.Common;
+using STOMS.Service.Services.Helpers;
 using STOMS.Service.Services.Interfaces;
 using System;
 using System.Collections.Generic;
@@ -46,7 +47,7 @@ namespace STOMS.Service.Services.Implementations
             model.Description = model.Description?.Trim();
             model.Note = model.Note?.Trim();
 
-            if (model.ReturnedDueDate.Value <= DateTime.Now)
+            if (model.ReturnedDueDate.Value <= VietnamTimeHelper.Now())
                 throw new ArgumentException("ReturnedDueDate không hợp lệ");
 
             var equipmentIds = model.EquipmentBorrowings
@@ -134,7 +135,7 @@ namespace STOMS.Service.Services.Implementations
 
             // 4. Check Reservation - Hybrid Smart Logic
 
-            var borrowStart = DateTime.Now;
+            var borrowStart = VietnamTimeHelper.Now();
             var borrowEnd = model.ReturnedDueDate.Value;
 
             // Lấy tất cả reservation có overlap
@@ -188,7 +189,7 @@ namespace STOMS.Service.Services.Implementations
                     BorrowedByMemberId = model.BorrowedByMemberId,
                     LentByMemberId = model.LentByMemberId,
                     ReturnedDueDate = model.ReturnedDueDate,
-                    CreatedAt = DateTime.Now
+                    CreatedAt = VietnamTimeHelper.Now()
                 };
 
                 foreach (var item in model.EquipmentBorrowings)
@@ -197,7 +198,7 @@ namespace STOMS.Service.Services.Implementations
                     {
                         EquipmentId = item.EquipmentId,
                         Status = (short)EquipmentBorrowingStatus.Borrowed,
-                        CheckinAt = DateTime.Now,
+                        CheckinAt = VietnamTimeHelper.Now(),
                         CheckoutAt = null
                     });
                 }

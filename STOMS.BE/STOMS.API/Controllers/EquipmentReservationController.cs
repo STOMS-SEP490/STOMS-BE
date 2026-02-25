@@ -23,56 +23,56 @@ namespace STOMS.API.Controllers
         }
 
         // GET: api/equipment-reservations/filter
-        [HttpGet("filter")]
-        public async Task<ActionResult<PagedResponse<EquipmentReservationResponse>>> GetFilter([FromQuery] EquipmentReservationFilterRequest request)
-        {
-            var filter = _mapper.Map<EquipmentReservationBM>(request);
+        //[HttpGet("filter")]
+        //public async Task<ActionResult<PagedResponse<EquipmentReservationResponse>>> GetFilter([FromQuery] EquipmentReservationFilterRequest request)
+        //{
+        //    var filter = _mapper.Map<EquipmentReservationBM>(request);
 
-            var paged = await _service.GetPagedFilteredAsync(
-                filter,
-                request.PageNumber,
-                request.PageSize);
+        //    var paged = await _service.GetPagedFilteredAsync(
+        //        filter,
+        //        request.PageNumber,
+        //        request.PageSize);
 
-            return Ok(_mapper.Map<PagedResponse<EquipmentReservationResponse>>(paged));
-        }
+        //    return Ok(_mapper.Map<PagedResponse<EquipmentReservationResponse>>(paged));
+        //}
 
         // GET: api/equipment-reservations/1
-        [HttpGet("{id:long}")]
-        public async Task<ActionResult<EquipmentReservationResponse>> GetById(long id)
-        {
-            var item = await _service.GetByIdAsync(id, includeDetails: true);
+        //[HttpGet("{id:long}")]
+        //public async Task<ActionResult<EquipmentReservationResponse>> GetById(long id)
+        //{
+        //    var item = await _service.GetByIdAsync(id, includeDetails: true);
 
-            if (item == null)
-                return NotFound();
+        //    if (item == null)
+        //        return NotFound();
 
-            return Ok(_mapper.Map<EquipmentReservationResponse>(item));
-        }
+        //    return Ok(_mapper.Map<EquipmentReservationResponse>(item));
+        //}
 
         // POST: api/equipment-reservations
-        [HttpPost]
-        public async Task<ActionResult<EquipmentReservationResponse>> Create(EquipmentReservationCreateRequest request)
-        {
-            var created = await _service.CreateAsync(
-                _mapper.Map<EquipmentReservationBM>(request));
+        //[HttpPost]
+        //public async Task<ActionResult<EquipmentReservationResponse>> Create(EquipmentReservationCreateRequest request)
+        //{
+        //    var created = await _service.CreateAsync(
+        //        _mapper.Map<EquipmentReservationBM>(request));
 
-            var response = _mapper.Map<EquipmentReservationResponse>(created);
+        //    var response = _mapper.Map<EquipmentReservationResponse>(created);
 
-            return CreatedAtAction(
-                nameof(GetById),
-                new { id = response.ReservationId },
-                response);
-        }
+        //    return CreatedAtAction(
+        //        nameof(GetById),
+        //        new { id = response.ReservationId },
+        //        response);
+        //}
 
         // DELETE: api/equipment-reservations/5
-        [HttpDelete("{id:long}")]
-        public async Task<IActionResult> Delete(long id)
-        {
-            var ok = await _service.DeleteAsync(id);
+        //[HttpDelete("{id:long}")]
+        //public async Task<IActionResult> Delete(long id)
+        //{
+        //    var ok = await _service.DeleteAsync(id);
 
-            if (!ok)
-                return NotFound();
+        //    if (!ok)
+        //        return NotFound();
 
-            return NoContent();
-        }
+        //    return NoContent();
+        //}
     }
 }

@@ -6,6 +6,7 @@ using STOMS.Repository.UnitOfWork;
 using STOMS.Service.BussinessModel;
 using STOMS.Service.Common;
 using STOMS.Service.Services.Common;
+using STOMS.Service.Services.Helpers;
 using STOMS.Service.Services.Interfaces;
 using System;
 using System.Collections.Generic;
@@ -79,7 +80,7 @@ namespace STOMS.Service.Services.Implementations
 
             // Default value
 
-            model.CreatedAt = DateTime.Now;
+            model.CreatedAt = VietnamTimeHelper.Now();
             model.Status = EquipmentStatus.Available;
            
             // Transaction
@@ -227,9 +228,21 @@ namespace STOMS.Service.Services.Implementations
             {
                 throw new ArgumentException("Trạng thái không hợp lệ");
             }
+            // chỉ cho phép 1,3,4,5
+            var allowedStatuses = new[]
+            {
+                EquipmentStatus.Available,
+                EquipmentStatus.Damaged,
+                EquipmentStatus.Lost,
+                EquipmentStatus.Unavailable
+            };
 
+            if (!allowedStatuses.Contains(newStatus))
+            {
+                throw new ArgumentException("Không được phép chuyển sang trạng thái này");
+            }
 
-            var now = DateTime.Now;
+            var now = VietnamTimeHelper.Now();
 
             var futureReservations = await UnitOfWork.DbContext.EquipmentReservations
                 .Include(er => er.Reservation)
