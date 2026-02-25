@@ -1,43 +1,29 @@
 namespace STOMS.Service.Common;
 
 /// <summary>
-/// Constants for Request entity status values.
-/// Flow: Pending → Rejected | Approved → Assigning → Public → Completed
+/// Trạng thái yêu cầu (Request).
+/// Flow: PENDING → REJECTED | APPROVED → ASSIGNING → PUBLIC → COMPLETED
 /// </summary>
-public static class RequestStatus
+public enum RequestStatus
 {
-    /// <summary>
-    /// Initial state, awaiting approval.
-    /// </summary>
-    public const string Pending = "Pending";
+    /// <summary>Chờ duyệt.</summary>
+    PENDING,
 
-    /// <summary>
-    /// Request has been rejected.
-    /// </summary>
-    public const string Rejected = "Rejected";
+    /// <summary>Đã từ chối.</summary>
+    REJECTED,
 
-    /// <summary>
-    /// Request has been approved.
-    /// </summary>
-    public const string Approved = "Approved";
+    /// <summary>Đã duyệt.</summary>
+    APPROVED,
 
-    /// <summary>
-    /// Request is in assigning phase.
-    /// </summary>
-    public const string Assigning = "Assigning";
+    /// <summary>Đang phân bổ.</summary>
+    ASSIGNING,
 
-    /// <summary>
-    /// Request is public.
-    /// </summary>
-    public const string Public = "Public";
+    /// <summary>Công khai.</summary>
+    PUBLIC,
 
-    /// <summary>
-    /// Request has been completed.
-    /// </summary>
-    public const string Completed = "Completed";
+    /// <summary>Đã hoàn thành.</summary>
+    COMPLETED,
 
-    /// <summary>
-    /// Request has been cancelled.
-    /// </summary>
-    public const string Canceled = "Canceled";
+    /// <summary>Đã hủy.</summary>
+    CANCELLED
 }

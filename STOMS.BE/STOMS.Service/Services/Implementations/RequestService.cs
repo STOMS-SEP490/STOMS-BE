@@ -151,7 +151,7 @@ namespace STOMS.Service.Services.Implementations
                     StartAt = s.StartAt,
                     EndAt = s.EndAt,
                     Notes = s.Notes,
-                    Status = s.Status ?? "Pending",
+                    Status = s.Status ?? RequestStatus.PENDING.ToString(),
                     SubjectSessionId = s.SubjectSessionId,
                     EventSessionId = s.EventSessionId,
                     TeachersRequired = s.TeachersRequired ?? 0,
@@ -204,7 +204,7 @@ namespace STOMS.Service.Services.Implementations
             if (entity == null)
                 return null;
 
-            entity.Status = RequestStatus.Canceled;
+            entity.Status = RequestStatus.CANCELLED.ToString();
             if (!string.IsNullOrWhiteSpace(reason))
                 entity.Reason = reason;
             entity.UpdatedAt = DateTime.Now;
@@ -234,12 +234,12 @@ namespace STOMS.Service.Services.Implementations
             if (entity == null)
                 return null;
 
-            if (entity.Status == RequestStatus.Completed)
+            if (entity.Status == RequestStatus.COMPLETED.ToString())
                 throw new ArgumentException(
                     "Không thể chỉnh sửa yêu cầu đã hoàn thành.");
 
             _mapper.Map(model, entity);
-            entity.Status = RequestStatus.Pending;
+            entity.Status = RequestStatus.PENDING.ToString();
             entity.ApprovedAt = null;
             entity.ApprovedByUserId = null;
             entity.UpdatedAt = DateTime.Now;
@@ -278,7 +278,7 @@ namespace STOMS.Service.Services.Implementations
                 throw new ArgumentException(
                     "Phải gán đội cho tất cả các phiên trước khi duyệt.");
 
-            entity.Status = RequestStatus.Approved;
+            entity.Status = RequestStatus.APPROVED.ToString();
             entity.ApprovedAt = DateTime.Now;
             entity.ApprovedByUserId = approvedByUserId;
             entity.UpdatedAt = DateTime.Now;
@@ -308,11 +308,11 @@ namespace STOMS.Service.Services.Implementations
             if (entity == null)
                 return null;
 
-            if (entity.Status != RequestStatus.Pending)
+            if (entity.Status != RequestStatus.PENDING.ToString())
                 throw new ArgumentException(
                     "Chỉ có thể từ chối yêu cầu đang ở trạng thái Pending.");
 
-            entity.Status = RequestStatus.Rejected;
+            entity.Status = RequestStatus.REJECTED.ToString();
             if (!string.IsNullOrWhiteSpace(reason))
                 entity.Reason = reason;
             entity.ApprovedAt = null;
