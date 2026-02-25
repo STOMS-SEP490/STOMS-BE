@@ -1,11 +1,13 @@
 
+using STOMS.Service.Common;
+
 namespace STOMS.Service.BussinessModel;
 
 public  class RequestBM
 {
     public long RequestId { get; set; }
 
-    public long? SalesUserId { get; set; }
+    public long? ProgramCoordinatorId { get; set; }
 
     public long? SubjectId { get; set; }
 
@@ -27,20 +29,20 @@ public  class RequestBM
 
     public string Reason { get; set; }
 
-    public string Status { get; set; }
+    public RequestStatus Status { get; set; }
 
     /// <summary>Filter nhiều status - ưu tiên hơn Status nếu có.</summary>
-    public List<string>? Statuses { get; set; }
+    public List<RequestStatus>? Statuses { get; set; }
 
     public DateTime? ApprovedAt { get; set; }
 
-    public long? ApprovedByUserId { get; set; }
+    public long? ApprovedByMemberId { get; set; }
 
     public DateTime? CreatedAt { get; set; }
 
     public DateTime? UpdatedAt { get; set; }
 
-    public  UserBM ApprovedByUser { get; set; }
+    public  MemberBM ApprovedByMember { get; set; }
 
     public IReadOnlyList<AttachmentBM> Attachments { get; set; }
 
@@ -48,7 +50,7 @@ public  class RequestBM
 
     public  EventBM Event { get; set; }
 
-    public  UserBM SalesUser { get; set; }
+    public  MemberBM ProgramCoordinator { get; set; }
 
     public IReadOnlyList<SessionBM> Sessions { get; set; }
 

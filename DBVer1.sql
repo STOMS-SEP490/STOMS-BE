@@ -202,6 +202,7 @@ CREATE TABLE subjects (
 
   topic_id           bigint NULL REFERENCES topics(topic_id) ON DELETE SET NULL ON UPDATE CASCADE,
   number_of_session  integer NOT NULL,
+  
 
   created_at         timestamp DEFAULT CURRENT_TIMESTAMP,
   updated_at         timestamp DEFAULT CURRENT_TIMESTAMP
@@ -389,6 +390,7 @@ CREATE TABLE sessions (
   request_id          bigint NOT NULL REFERENCES requests(request_id) ON DELETE CASCADE ON UPDATE CASCADE,
 
   session_no          integer NOT NULL,
+  
   start_at            timestamp NOT NULL,
   end_at              timestamp NOT NULL,
 

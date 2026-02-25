@@ -1,4 +1,4 @@
-﻿
+
 
 namespace STOMS.API.Models.RequestModel;
 
@@ -8,7 +8,7 @@ public class AttachmentFilterRequest
 
     public long? RequestId { get; set; }
 
-    public long? UploadedByUserId { get; set; }
+    public long? UploadedByMemberId { get; set; }
 
     public string? FileName { get; set; }
 
@@ -23,7 +23,7 @@ public class AttachmentCreateRequest
 
     public long RequestId { get; set; }
 
-    public long UploadedByUserId { get; set; }
+    public long UploadedByMemberId { get; set; }
 
     public string FileName { get; set; }
 
@@ -35,7 +35,7 @@ public class AttachmentUpdateRequest
 
     public long RequestId { get; set; }
 
-    public long UploadedByUserId { get; set; }
+    public long UploadedByMemberId { get; set; }
 
     public string FileName { get; set; }
 

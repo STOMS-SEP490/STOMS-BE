@@ -1,4 +1,4 @@
-﻿
+
 using STOMS.Repository.Models;
 
 namespace STOMS.API.Models.ResponseModel;
@@ -26,6 +26,5 @@ public class UserResponse
     public RoleResponse Role { get; set; }
 
     public IReadOnlyList<UserDeviceResponse> UserDevices { get; set; }
-    public IReadOnlyList<UserSkillResponse> UserSkills { get; set; }
 
 }

@@ -9,7 +9,7 @@ public partial class TaskReport
 {
     public long TaskReportId { get; set; }
 
-    public long? UserId { get; set; }
+    public long? MemberId { get; set; }
 
     public long RequestId { get; set; }
 
@@ -25,11 +25,11 @@ public partial class TaskReport
 
     public DateTime? CreatedAt { get; set; }
 
+    public virtual Member Member { get; set; }
+
     public virtual Request Request { get; set; }
 
     public virtual Session Session { get; set; }
 
     public virtual ICollection<Transaction> Transactions { get; set; } = new List<Transaction>();
-
-    public virtual User User { get; set; }
 }

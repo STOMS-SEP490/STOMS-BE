@@ -1,11 +1,13 @@
-﻿
+
+using STOMS.Service.Common;
+
 namespace STOMS.Service.BussinessModel;
 
 public  class BorrowingBM
 {
     public long BorrowingId { get; set; }
 
-    public string Status { get; set; }
+    public BorrowingStatus Status { get; set; }
 
     public string Description { get; set; }
 

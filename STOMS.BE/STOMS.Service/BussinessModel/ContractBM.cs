@@ -1,11 +1,11 @@
-﻿
+
 namespace STOMS.Service.BussinessModel;
 
 public  class ContractBM
 {
     public long ContractId { get; set; }
 
-    public long CreatedByUserId { get; set; }
+    public long CreatedByMemberId { get; set; }
 
     public long SessionId { get; set; }
 
@@ -19,7 +19,7 @@ public  class ContractBM
 
     public DateTime? UpdatedAt { get; set; }
 
-    public  UserBM CreatedByUser { get; set; }
+    public  MemberBM CreatedByMember { get; set; }
 
     public  SessionBM Session { get; set; }
 }

@@ -1,4 +1,4 @@
-﻿
+
 namespace STOMS.API.Models.RequestModel;
 
 public class AssignmentCreateRequest
@@ -11,7 +11,7 @@ public class AssignmentCreateRequest
 
     public string Status { get; set; }
 
-    public long AssignedByUserId { get; set; }
+    public long AssignedByMemberId { get; set; }
 
 }
 public class AssignmentFilterRequest
@@ -26,7 +26,7 @@ public class AssignmentFilterRequest
 
     public string? Status { get; set; }
 
-    public long? AssignedByUserId { get; set; }
+    public long? AssignedByMemberId { get; set; }
 
     public DateTime? AssignedAt { get; set; }
 
@@ -34,7 +34,7 @@ public class AssignmentFilterRequest
 
     public DateTime? ApprovedAt { get; set; }
 
-    public long? ApprovedByUserId { get; set; }
+    public long? ApprovedByMemberId { get; set; }
 
     public int PageNumber { get; set; } = 1;
     public int PageSize { get; set; } = 10;
@@ -55,6 +55,6 @@ public class AssignmentUpdateRequest
 
     public DateTime? ApprovedAt { get; set; }
 
-    public long? ApprovedByUserId { get; set; }
+    public long? ApprovedByMemberId { get; set; }
 
 }

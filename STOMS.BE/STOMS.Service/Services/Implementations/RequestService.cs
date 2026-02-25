@@ -127,12 +127,20 @@ namespace STOMS.Service.Services.Implementations
                     throw new ArgumentException("FileName của attachment không được để trống.");
                 if (string.IsNullOrWhiteSpace(att.FileUrl))
                     throw new ArgumentException("FileUrl của attachment không được để trống.");
-                var uploaderId = att.UploadedByUserId > 0 ? att.UploadedByUserId : model.SalesUserId;
-                if (!uploaderId.HasValue || uploaderId <= 0)
-                    throw new ArgumentException("UploadedByUserId hoặc SalesUserId phải có giá trị cho attachment.");
-                var userExists = await UnitOfWork.DbContext.Users.AsNoTracking().AnyAsync(u => u.UserId == uploaderId);
-                if (!userExists)
-                    throw new ArgumentException($"User với Id {uploaderId} không tồn tại.");
+
+                // Ưu tiên UploadedByMemberId, fallback sang ProgramCoordinatorId
+                var uploaderMemberId = att.UploadedByMemberId > 0
+                    ? att.UploadedByMemberId
+                    : model.ProgramCoordinatorId;
+
+                if (!uploaderMemberId.HasValue || uploaderMemberId <= 0)
+                    throw new ArgumentException("UploadedByMemberId hoặc ProgramCoordinatorId phải có giá trị cho attachment.");
+
+                var memberExists = await UnitOfWork.DbContext.Members
+                    .AsNoTracking()
+                    .AnyAsync(m => m.MemberId == uploaderMemberId.Value);
+                if (!memberExists)
+                    throw new ArgumentException($"Member với Id {uploaderMemberId} không tồn tại.");
             }
 
             var entity = _mapper.Map<Request>(model);
@@ -145,13 +153,15 @@ namespace STOMS.Service.Services.Implementations
                 if (s.EndAt <= s.StartAt)
                     throw new ArgumentException($"Phiên {s.SessionNo}: Giờ kết thúc phải sau giờ bắt đầu.");
 
+                var sessionStatus = s.Status;
+
                 entity.Sessions.Add(new Session
                 {
                     SessionNo = s.SessionNo,
                     StartAt = s.StartAt,
                     EndAt = s.EndAt,
                     Notes = s.Notes,
-                    Status = s.Status ?? "Pending",
+                    Status = (short)sessionStatus,
                     SubjectSessionId = s.SubjectSessionId,
                     EventSessionId = s.EventSessionId,
                     TeachersRequired = s.TeachersRequired ?? 0,
@@ -173,11 +183,14 @@ namespace STOMS.Service.Services.Implementations
 
                 foreach (var att in attachmentItems)
                 {
-                    var uploaderId = att.UploadedByUserId > 0 ? att.UploadedByUserId : model.SalesUserId!.Value;
+                    var uploaderMemberId = att.UploadedByMemberId > 0
+                        ? att.UploadedByMemberId
+                        : model.ProgramCoordinatorId!.Value;
+
                     var attachment = new Attachment
                     {
                         RequestId = entity.RequestId,
-                        UploadedByUserId = uploaderId,
+                        UploadedByMemberId = uploaderMemberId,
                         FileName = att.FileName,
                         FileUrl = att.FileUrl,
                         UploadedAt = DateTime.Now
@@ -204,7 +217,7 @@ namespace STOMS.Service.Services.Implementations
             if (entity == null)
                 return null;
 
-            entity.Status = RequestStatus.Canceled;
+            entity.Status = (short)RequestStatus.Cancelled;
             if (!string.IsNullOrWhiteSpace(reason))
                 entity.Reason = reason;
             entity.UpdatedAt = DateTime.Now;
@@ -234,14 +247,14 @@ namespace STOMS.Service.Services.Implementations
             if (entity == null)
                 return null;
 
-            if (entity.Status == RequestStatus.Completed)
+            if (entity.Status == (short)RequestStatus.Completed)
                 throw new ArgumentException(
                     "Không thể chỉnh sửa yêu cầu đã hoàn thành.");
 
             _mapper.Map(model, entity);
-            entity.Status = RequestStatus.Pending;
+            entity.Status = (short)RequestStatus.Pending;
             entity.ApprovedAt = null;
-            entity.ApprovedByUserId = null;
+            entity.ApprovedByMemberId = null;
             entity.UpdatedAt = DateTime.Now;
 
             await using var transaction =
@@ -261,7 +274,7 @@ namespace STOMS.Service.Services.Implementations
             }
         }
 
-        public async Task<RequestBM?> ApproveAsync(long id, long? approvedByUserId = null)
+        public async Task<RequestBM?> ApproveAsync(long id, long? approvedByMemberId = null)
         {
             var entity = await UnitOfWork.DbContext.Requests
                 .Include(r => r.Sessions)
@@ -278,9 +291,18 @@ namespace STOMS.Service.Services.Implementations
                 throw new ArgumentException(
                     "Phải gán đội cho tất cả các phiên trước khi duyệt.");
 
-            entity.Status = RequestStatus.Approved;
+            entity.Status = (short)RequestStatus.Approved;
             entity.ApprovedAt = DateTime.Now;
-            entity.ApprovedByUserId = approvedByUserId;
+
+            if (approvedByMemberId.HasValue)
+            {
+                var memberExists = await UnitOfWork.DbContext.Members
+                    .AsNoTracking()
+                    .AnyAsync(m => m.MemberId == approvedByMemberId.Value);
+                if (!memberExists)
+                    throw new ArgumentException($"Member với Id {approvedByMemberId} không tồn tại.");
+            }
+            entity.ApprovedByMemberId = approvedByMemberId;
             entity.UpdatedAt = DateTime.Now;
 
             await using var transaction =
@@ -300,7 +322,7 @@ namespace STOMS.Service.Services.Implementations
             }
         }
 
-        public async Task<RequestBM?> RejectAsync(long id, string? reason = null, long? approvedByUserId = null)
+        public async Task<RequestBM?> RejectAsync(long id, string? reason = null, long? approvedByMemberId = null)
         {
             var repo = UnitOfWork.RequestRepository;
             var entity = await repo.GetByIdAsync(id, trackChanges: true);
@@ -308,15 +330,24 @@ namespace STOMS.Service.Services.Implementations
             if (entity == null)
                 return null;
 
-            if (entity.Status != RequestStatus.Pending)
+            if (entity.Status != (short)RequestStatus.Pending)
                 throw new ArgumentException(
                     "Chỉ có thể từ chối yêu cầu đang ở trạng thái Pending.");
 
-            entity.Status = RequestStatus.Rejected;
+            entity.Status = (short)RequestStatus.Rejected;
             if (!string.IsNullOrWhiteSpace(reason))
                 entity.Reason = reason;
             entity.ApprovedAt = null;
-            entity.ApprovedByUserId = approvedByUserId; // Người từ chối (ApprovedByUserId = ai duyệt/từ chối)
+
+            if (approvedByMemberId.HasValue)
+            {
+                var memberExists = await UnitOfWork.DbContext.Members
+                    .AsNoTracking()
+                    .AnyAsync(m => m.MemberId == approvedByMemberId.Value);
+                if (!memberExists)
+                    throw new ArgumentException($"Member với Id {approvedByMemberId} không tồn tại.");
+            }
+            entity.ApprovedByMemberId = approvedByMemberId; // Người duyệt/từ chối
             entity.UpdatedAt = DateTime.Now;
 
             await using var transaction =

@@ -9,7 +9,7 @@ public partial class Notification
 {
     public long NotificationId { get; set; }
 
-    public long UserId { get; set; }
+    public long MemberId { get; set; }
 
     public string Type { get; set; }
 
@@ -21,5 +21,5 @@ public partial class Notification
 
     public DateTime? ReadAt { get; set; }
 
-    public virtual User User { get; set; }
+    public virtual Member Member { get; set; }
 }

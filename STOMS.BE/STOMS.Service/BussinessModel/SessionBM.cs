@@ -1,4 +1,6 @@
-﻿
+
+using STOMS.Service.Common;
+
 namespace STOMS.Service.BussinessModel;
 
 public  class SessionBM
@@ -15,7 +17,7 @@ public  class SessionBM
 
     public string Notes { get; set; }
 
-    public string Status { get; set; }
+    public SessionStatus Status { get; set; }
 
     public long? SubjectSessionId { get; set; }
 

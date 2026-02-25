@@ -1,4 +1,4 @@
-﻿using AutoMapper;
+using AutoMapper;
 using Microsoft.EntityFrameworkCore;
 using STOMS.Repository.Models;
 using STOMS.Repository.Repositories.Interfaces;
@@ -40,7 +40,7 @@ namespace STOMS.Service.Services.Implementations
             if (borrowing == null)
                 throw new ArgumentException("Phiếu mượn không tồn tại");
 
-            if (borrowing.Status == BorrowingStatus.RETURNED.ToString())
+            if (borrowing.Status == (short)BorrowingStatus.Returned)
                 throw new ArgumentException("Phiếu mượn không còn hiệu lực");
 
             if (borrowing.ReturnedDueDate <= now)
@@ -64,13 +64,13 @@ namespace STOMS.Service.Services.Implementations
             var isBorrowed = await UnitOfWork.DbContext.EquipmentBorrowings
                 .AnyAsync(x =>
                     x.EquipmentId == request.EquipmentId &&
-                    x.Status == EquipmentBorrowingStatus.BORROWED.ToString());
+                    x.Status == (short)EquipmentBorrowingStatus.Borrowed);
 
             if (isBorrowed)
                 throw new ArgumentException("Thiết bị đang được mượn");
 
             // 5. Check trạng thái AVAILABLE
-            if (equipment.Status != EquipmentStatus.AVAILABLE.ToString())
+            if (equipment.Status != (short)EquipmentStatus.Available)
                 throw new ArgumentException("Thiết bị không khả dụng");
 
             // 6. Check Reservation (giống Create)
@@ -118,14 +118,14 @@ namespace STOMS.Service.Services.Implementations
                 {
                     BorrowingId = borrowing.BorrowingId,
                     EquipmentId = request.EquipmentId,
-                    Status = EquipmentBorrowingStatus.BORROWED.ToString(),
+                    Status = (short)EquipmentBorrowingStatus.Borrowed,
                     CheckinAt = now,
                     CheckoutAt = null
                 };
 
                 UnitOfWork.DbContext.EquipmentBorrowings.Add(newEquipmentBorrowing);
 
-                equipment.Status = EquipmentStatus.BORROWED.ToString();
+                equipment.Status = (short)EquipmentStatus.Borrowed;
 
                 await UnitOfWork.SaveChangesAsync();
                 await transaction.CommitAsync();
@@ -164,7 +164,7 @@ namespace STOMS.Service.Services.Implementations
                 if (borrowing == null)
                     throw new ArgumentException("Phiếu mượn không tồn tại");
 
-                if (borrowing.Status == BorrowingStatus.RETURNED.ToString())
+                if (borrowing.Status == (short)BorrowingStatus.Returned)
                     throw new ArgumentException("Phiếu mượn đã hoàn tất");
 
                 if (!borrowing.EquipmentBorrowings.Any())
@@ -207,43 +207,38 @@ namespace STOMS.Service.Services.Implementations
                         .First(x => x.EquipmentBorrowingId == item.EquipmentBorrowingId);
 
                     // Không cho update nếu đã xử lý
-                    if (entity.Status != EquipmentBorrowingStatus.BORROWED.ToString())
+                    if (entity.Status != (short)EquipmentBorrowingStatus.Borrowed)
                         throw new ArgumentException(
                             $"Thiết bị {entity.Equipment.EquipmentCode} đã được xử lý trước đó");
 
-                    // Validate enum
-                    if (!Enum.TryParse<EquipmentBorrowingStatus>(
-                        item.Status,
-                        true,
-                        out var newStatus))
-                        throw new ArgumentException("Trạng thái không hợp lệ");
+                    var newStatus = item.Status;
 
                     // Không cho set lại BORROWED
-                    if (newStatus == EquipmentBorrowingStatus.BORROWED)
+                    if (newStatus == EquipmentBorrowingStatus.Borrowed)
                         throw new ArgumentException("Không thể cập nhật trạng thái về BORROWED");
 
-                    entity.Status = newStatus.ToString();
+                    entity.Status = (short)newStatus;
                     entity.CheckoutAt = now;
                     entity.ReceivedByMemberId = request.ReceivedByMemberId;
 
                     // Validate Equipment đang BORROWED
-                    if (entity.Equipment.Status != EquipmentStatus.BORROWED.ToString())
+                    if (entity.Equipment.Status != (short)EquipmentStatus.Borrowed)
                         throw new ArgumentException(
                             $"Trạng thái thiết bị {entity.EquipmentId} không hợp lệ");
 
                     // Cập nhật Equipment tương ứng
                     switch (newStatus)
                     {
-                        case EquipmentBorrowingStatus.RETURNED:
-                            entity.Equipment.Status = EquipmentStatus.AVAILABLE.ToString();
+                        case EquipmentBorrowingStatus.Returned:
+                            entity.Equipment.Status = (short)EquipmentStatus.Available;
                             break;
 
-                        case EquipmentBorrowingStatus.DAMAGED:
-                            entity.Equipment.Status = EquipmentStatus.DAMAGED.ToString();
+                        case EquipmentBorrowingStatus.Damaged:
+                            entity.Equipment.Status = (short)EquipmentStatus.Damaged;
                             break;
 
-                        case EquipmentBorrowingStatus.LOST:
-                            entity.Equipment.Status = EquipmentStatus.LOST.ToString();
+                        case EquipmentBorrowingStatus.Lost:
+                            entity.Equipment.Status = (short)EquipmentStatus.Lost;
                             break;
                     }
                     var futureReservations = await UnitOfWork.DbContext.EquipmentReservations
@@ -253,8 +248,8 @@ namespace STOMS.Service.Services.Implementations
                                         er.Reservation.EndAt >= now)
                                     .ToListAsync();
 
-                    if (entity.Equipment.Status == EquipmentStatus.DAMAGED.ToString() ||
-                        entity.Equipment.Status == EquipmentStatus.LOST.ToString())
+                    if (entity.Equipment.Status == (short)EquipmentStatus.Damaged ||
+                        entity.Equipment.Status == (short)EquipmentStatus.Lost)
                     {
                         foreach (var er in futureReservations)
                         {
@@ -268,28 +263,28 @@ namespace STOMS.Service.Services.Implementations
 
                 // Tính lại BorrowingStatus
                 var borrowingStatuses = borrowing.EquipmentBorrowings
-                 .Select(x => x.Status)
+                 .Select(x => (EquipmentBorrowingStatus)x.Status)
                  .ToList();
 
                 var allProcessed = borrowingStatuses.All(x =>
-                    x == EquipmentBorrowingStatus.RETURNED.ToString() ||
-                    x == EquipmentBorrowingStatus.DAMAGED.ToString() ||
-                    x == EquipmentBorrowingStatus.LOST.ToString());
+                    x == EquipmentBorrowingStatus.Returned ||
+                    x == EquipmentBorrowingStatus.Damaged ||
+                    x == EquipmentBorrowingStatus.Lost);
 
                 var anyBorrowed = borrowingStatuses.Any(x =>
-                    x == EquipmentBorrowingStatus.BORROWED.ToString());
+                    x == EquipmentBorrowingStatus.Borrowed);
 
                 if (anyBorrowed)
                 {
-                    borrowing.Status = BorrowingStatus.BORROWED.ToString();
+                    borrowing.Status = (short)BorrowingStatus.Borrowed;
                 }
                 else if (allProcessed)
                 {
-                    borrowing.Status = BorrowingStatus.RETURNED.ToString();
+                    borrowing.Status = (short)BorrowingStatus.Returned;
                 }
                 else
                 {
-                    borrowing.Status = BorrowingStatus.PARTIAL_RETURNED.ToString();
+                    borrowing.Status = (short)BorrowingStatus.PartialReturned;
                 }
 
                 await UnitOfWork.DbContext.SaveChangesAsync();

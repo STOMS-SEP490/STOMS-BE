@@ -1,4 +1,4 @@
-﻿using Microsoft.EntityFrameworkCore;
+using Microsoft.EntityFrameworkCore;
 using STOMS.Repository.DBContext;
 using STOMS.Repository.Models;
 using STOMS.Repository.Repositories.Interfaces;
@@ -26,7 +26,7 @@ GetPagedWithDetailsAsync(
         {
             var query = _dbContext.Notifications
                 .AsNoTracking()
-                .Include(x => x.User)
+                .Include(x => x.Member)
                 .AsQueryable();
 
             if (filter != null)
@@ -38,10 +38,10 @@ GetPagedWithDetailsAsync(
                         x.NotificationId == filter.NotificationId);
                 }
 
-                if (filter.UserId > 0)
+                if (filter.MemberId > 0)
                 {
                     query = query.Where(x =>
-                        x.UserId == filter.UserId);
+                        x.MemberId == filter.MemberId);
                 }
 
                 // ===== String =====

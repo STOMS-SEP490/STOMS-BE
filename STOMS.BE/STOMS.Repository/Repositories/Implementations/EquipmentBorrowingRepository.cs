@@ -1,4 +1,4 @@
-﻿using Microsoft.EntityFrameworkCore;
+using Microsoft.EntityFrameworkCore;
 using STOMS.Repository.DBContext;
 using STOMS.Repository.Models;
 using STOMS.Repository.Repositories.Interfaces;
@@ -55,12 +55,11 @@ namespace STOMS.Repository.Repositories.Implementations
                         x.EquipmentId == filter.EquipmentId);
                 }
 
-                // Filter theo Status
-                if (!string.IsNullOrWhiteSpace(filter.Status))
+                // Filter theo Status (SMALLINT enum)
+                if (filter.Status > 0)
                 {
                     query = query.Where(x =>
-                        x.Status.ToLower()
-                        .Contains(filter.Status.ToLower()));
+                        x.Status == filter.Status);
                 }
 
                 // Filter theo CheckoutAt

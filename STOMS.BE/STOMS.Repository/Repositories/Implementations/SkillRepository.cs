@@ -1,4 +1,4 @@
-﻿using Microsoft.EntityFrameworkCore;
+using Microsoft.EntityFrameworkCore;
 using STOMS.Repository.DBContext;
 using STOMS.Repository.Models;
 using STOMS.Repository.Repositories.Interfaces;
@@ -31,7 +31,7 @@ GetPagedWithDetailsAsync(
                 // ===== Include navigation =====
                 .Include(x => x.EventSessionSkills)
                 .Include(x => x.SubjectSkills)
-                .Include(x => x.UserSkills)
+                .Include(x => x.MemberSkills)
 
                 .AsQueryable();
 

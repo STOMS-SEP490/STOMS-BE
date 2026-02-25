@@ -1,4 +1,4 @@
-﻿
+
 
 namespace STOMS.API.Models.RequestModel;
 
@@ -22,7 +22,7 @@ public class TransactionFilterRequest
 
     public string? ApprovalStatus { get; set; }
 
-    public long? ApprovedByUserId { get; set; }
+    public long? ApprovedByMemberId { get; set; }
 
     public DateTime? ApprovedAt { get; set; }
 
@@ -58,7 +58,7 @@ public class TransactionUpdateRequest
 
     public string ApprovalStatus { get; set; }
 
-    public long? ApprovedByUserId { get; set; }
+    public long? ApprovedByMemberId { get; set; }
 
     public string RejectedReason { get; set; }
 
