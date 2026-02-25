@@ -11,7 +11,7 @@ public partial class Member
 
     public long UserId { get; set; }
 
-    public long TeamId { get; set; }
+    public long? TeamId { get; set; }
 
     public string AvatarUrl { get; set; }
 

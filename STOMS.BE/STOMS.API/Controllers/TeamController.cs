@@ -79,6 +79,44 @@ namespace STOMS.API.Controllers
             return Ok(_mapper.Map<TeamResponse>(updated));
         }
 
+        // PUT: api/teams/5/leader
+        [HttpPut("{id:long}/leader")]
+        public async Task<ActionResult<TeamResponse>> AssignLeader(
+            long id,
+            TeamLeaderAssignRequest request)
+        {
+            try
+            {
+                var updated = await _service.AssignLeaderAsync(id, request.LeaderMemberId);
+                if (updated == null)
+                    return NotFound();
+
+                return Ok(_mapper.Map<TeamResponse>(updated));
+            }
+            catch (ArgumentException ex)
+            {
+                return BadRequest(new { message = ex.Message });
+            }
+        }
+
+        // POST: api/team-members
+        [HttpPost("/api/team-members")]
+        public async Task<IActionResult> AddMembers([FromBody] TeamMemberAddRequest request)
+        {
+            if (request?.MemberIds == null || request.MemberIds.Count == 0)
+                return BadRequest(new { message = "Danh sách MemberIds là bắt buộc và không được để trống." });
+
+            try
+            {
+                await _service.AddMembersAsync(request.TeamId, request.MemberIds);
+                return NoContent();
+            }
+            catch (ArgumentException ex)
+            {
+                return BadRequest(new { message = ex.Message });
+            }
+        }
+
         // DELETE: api/teams/5
         [HttpDelete("{id:long}")]
         public async Task<IActionResult> Delete(long id)

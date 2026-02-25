@@ -27,6 +27,7 @@ GetPagedWithDetailsAsync(
         {
             var query = _dbContext.EventSessionTopics
                 .AsNoTracking()
+                .Where(x => x.IsActive)
                 .Include(x => x.EventSession)
                 .Include(x => x.Topic)
                 .AsQueryable();
@@ -75,7 +76,7 @@ GetPagedWithDetailsAsync(
             var query = _dbContext.EventSessionTopics
                 .Include(x => x.EventSession)
                 .Include(x => x.Topic)
-                .Where(x => x.EventSessionId == eventSessionId && x.TopicId == topicId);
+                .Where(x => x.EventSessionId == eventSessionId && x.TopicId == topicId && x.IsActive);
 
             if (!trackChanges)
                 query = query.AsNoTracking();

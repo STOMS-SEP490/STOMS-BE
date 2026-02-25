@@ -27,12 +27,10 @@ GetPagedWithDetailsAsync(
         {
             var query = _dbContext.TeamTopics
                 .AsNoTracking()
-
+                .Where(x => x.IsActive)
                 // ===== Include navigation =====
                 .Include(x => x.Team)
-
                 .Include(x => x.Topic)
-
                 .AsQueryable();
 
             if (filter != null)
@@ -81,7 +79,7 @@ GetPagedWithDetailsAsync(
             var query = _dbContext.TeamTopics
                 .Include(x => x.Team)
                 .Include(x => x.Topic)
-                .Where(x => x.TeamId == teamId && x.TopicId == topicId);
+                .Where(x => x.TeamId == teamId && x.TopicId == topicId && x.IsActive);
 
             if (!trackChanges)
                 query = query.AsNoTracking();

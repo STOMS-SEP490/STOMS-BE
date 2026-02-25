@@ -1,0 +1,346 @@
+using System.IdentityModel.Tokens.Jwt;
+using System.Security.Claims;
+using System.Security.Cryptography;
+using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.Caching.Memory;
+using STOMS.Repository.Models;
+using STOMS.Repository.UnitOfWork;
+using STOMS.Service.BussinessModel;
+using STOMS.Service.Services.Helpers;
+using STOMS.Service.Services.Interfaces;
+
+namespace STOMS.Service.Services.Implementations;
+
+public class AuthService : IAuthService
+{
+    private readonly IUnitOfWork _unitOfWork;
+    private readonly JwtHelper _jwtHelper;
+    private readonly IMemoryCache _cache;
+    private readonly IEmailService _emailService;
+
+    public AuthService(
+        IUnitOfWork unitOfWork,
+        JwtHelper jwtHelper,
+        IMemoryCache cache,
+        IEmailService emailService)
+    {
+        _unitOfWork = unitOfWork;
+        _jwtHelper = jwtHelper;
+        _cache = cache;
+        _emailService = emailService;
+    }
+
+    public async Task<AuthLoginResultBM> LoginAsync(
+        string email,
+        string password,
+        Guid? deviceUid,
+        string? platform,
+        string? deviceName,
+        string? fcmToken)
+    {
+        if (string.IsNullOrWhiteSpace(email) ||
+            string.IsNullOrWhiteSpace(password))
+            throw new ArgumentException("Email và mật khẩu không được rỗng");
+
+        email = email.Trim().ToLower();
+
+        var user = await _unitOfWork.DbContext.Users
+            .Include(u => u.Member)
+            .AsNoTracking()
+            .FirstOrDefaultAsync(x => x.Email.ToLower() == email);
+
+        if (user == null)
+            throw new ArgumentException("Email hoặc mật khẩu không đúng");
+
+        if (!user.IsActive || user.LockedAt.HasValue)
+            throw new ArgumentException("Tài khoản đã bị khóa hoặc không hoạt động");
+
+        if (!BCrypt.Net.BCrypt.Verify(password, user.PasswordHash))
+            throw new ArgumentException("Email hoặc mật khẩu không đúng");
+
+        var actualDeviceUid = deviceUid ?? Guid.NewGuid();
+        var now = VietnamTimeHelper.Now();
+
+        var userDevice = await _unitOfWork.DbContext.UserDevices
+            .FirstOrDefaultAsync(d => d.UserId == user.UserId && d.DeviceUid == actualDeviceUid);
+
+        if (userDevice == null)
+        {
+            userDevice = new UserDevice
+            {
+                UserId = user.UserId,
+                DeviceUid = actualDeviceUid,
+                Platform = platform ?? "unknown",
+                DeviceName = deviceName ?? "unknown",
+                FcmToken = fcmToken,
+                IsActive = true,
+                CreatedAt = now,
+                LastSeenAt = now
+            };
+            await _unitOfWork.DbContext.UserDevices.AddAsync(userDevice);
+        }
+        else
+        {
+            userDevice.Platform = platform ?? userDevice.Platform;
+            userDevice.DeviceName = deviceName ?? userDevice.DeviceName;
+            userDevice.FcmToken = fcmToken ?? userDevice.FcmToken;
+            userDevice.IsActive = true;
+            userDevice.LastSeenAt = now;
+        }
+
+        var claims = BuildUserClaims(user);
+
+        var accessToken = _jwtHelper.GenerateAccessToken(claims);
+        var tokenHandler = new JwtSecurityTokenHandler();
+        var jwtToken = tokenHandler.ReadJwtToken(accessToken);
+        var accessExpiresAtUtc = jwtToken.ValidTo;
+        var accessExpiresAt = VietnamTimeHelper.FromUtc(accessExpiresAtUtc);
+
+        var (refreshToken, refreshExpiresAtUtc) = _jwtHelper.GenerateRefreshToken();
+        var refreshExpiresAt = VietnamTimeHelper.FromUtc(refreshExpiresAtUtc);
+        var refreshTokenHash = BCrypt.Net.BCrypt.HashPassword(refreshToken);
+
+        var authSession = new AuthSession
+        {
+            UserId = user.UserId,
+            UserDeviceUid = actualDeviceUid,
+            RefreshTokenHash = refreshTokenHash,
+            ExpiresAt = refreshExpiresAt,
+            CreatedAt = now,
+            LastUsedAt = now
+        };
+
+        await _unitOfWork.DbContext.AuthSessions.AddAsync(authSession);
+        await _unitOfWork.SaveChangesAsync();
+
+        return new AuthLoginResultBM
+        {
+            AccessToken = accessToken,
+            AccessTokenExpiresAt = accessExpiresAt,
+            RefreshToken = refreshToken,
+            RefreshTokenExpiresAt = refreshExpiresAt,
+            DeviceUid = actualDeviceUid,
+            UserId = user.UserId,
+            MemberId = user.Member?.MemberId,
+            Email = user.Email,
+            RoleId = user.RoleId
+        };
+    }
+
+    public async Task<AuthTokensBM> RefreshAsync(string refreshToken, Guid deviceUid)
+    {
+        if (string.IsNullOrWhiteSpace(refreshToken))
+            throw new ArgumentException("RefreshToken không được rỗng");
+
+        var now = VietnamTimeHelper.Now();
+
+        var session = await _unitOfWork.DbContext.AuthSessions
+            .Include(s => s.User)
+            .ThenInclude(u => u.Member)
+            .FirstOrDefaultAsync(s =>
+                s.UserDeviceUid == deviceUid &&
+                s.RevokedAt == null &&
+                s.ExpiresAt.HasValue &&
+                s.ExpiresAt.Value > now);
+
+        if (session == null ||
+            !BCrypt.Net.BCrypt.Verify(refreshToken, session.RefreshTokenHash))
+        {
+            throw new ArgumentException("RefreshToken không hợp lệ hoặc đã hết hạn");
+        }
+
+        var user = session.User;
+        if (user == null || !user.IsActive || user.LockedAt.HasValue)
+        {
+            throw new ArgumentException("Tài khoản đã bị khóa hoặc không hoạt động");
+        }
+
+        var claims = BuildUserClaims(user);
+
+        var accessToken = _jwtHelper.GenerateAccessToken(claims);
+        var tokenHandler = new JwtSecurityTokenHandler();
+        var jwtToken = tokenHandler.ReadJwtToken(accessToken);
+        var accessExpiresAt = jwtToken.ValidTo;
+
+        var (newRefreshToken, newRefreshExpires) = _jwtHelper.GenerateRefreshToken();
+        session.RefreshTokenHash = BCrypt.Net.BCrypt.HashPassword(newRefreshToken);
+        session.ExpiresAt = VietnamTimeHelper.FromUtc(newRefreshExpires);
+        session.LastUsedAt = now;
+
+        await _unitOfWork.SaveChangesAsync();
+
+        return new AuthTokensBM
+        {
+            AccessToken = accessToken,
+            AccessTokenExpiresAt = accessExpiresAt,
+            RefreshToken = newRefreshToken,
+            RefreshTokenExpiresAt = newRefreshExpires
+        };
+    }
+
+    public async Task LogoutAsync(long userId, string refreshToken, Guid deviceUid)
+    {
+        if (string.IsNullOrWhiteSpace(refreshToken))
+            throw new ArgumentException("RefreshToken không được rỗng");
+
+        var now = VietnamTimeHelper.Now();
+
+        var session = await _unitOfWork.DbContext.AuthSessions
+            .FirstOrDefaultAsync(s =>
+                s.UserId == userId &&
+                s.UserDeviceUid == deviceUid &&
+                s.RevokedAt == null &&
+                s.ExpiresAt.HasValue &&
+                s.ExpiresAt.Value > now);
+
+        if (session == null ||
+            !BCrypt.Net.BCrypt.Verify(refreshToken, session.RefreshTokenHash))
+        {
+            throw new ArgumentException("Phiên đăng nhập không tồn tại hoặc đã hết hạn");
+        }
+
+        session.RevokedAt = now;
+        session.RevokeReason = "User logout";
+
+        await _unitOfWork.SaveChangesAsync();
+    }
+
+    public async Task ChangePasswordAsync(long userId, string currentPassword, string newPassword)
+    {
+        if (string.IsNullOrWhiteSpace(currentPassword) ||
+            string.IsNullOrWhiteSpace(newPassword))
+            throw new ArgumentException("Mật khẩu hiện tại và mật khẩu mới không được rỗng");
+
+        var user = await _unitOfWork.DbContext.Users
+            .FirstOrDefaultAsync(u => u.UserId == userId);
+
+        if (user == null)
+            throw new ArgumentException("User không tồn tại");
+
+        if (!BCrypt.Net.BCrypt.Verify(currentPassword, user.PasswordHash))
+            throw new ArgumentException("Mật khẩu hiện tại không đúng");
+
+        user.PasswordHash = BCrypt.Net.BCrypt.HashPassword(newPassword);
+        user.UpdatedAt = VietnamTimeHelper.Now();
+
+        await _unitOfWork.SaveChangesAsync();
+    }
+
+    public async Task ResetPasswordAsync(string email, string newPassword)
+    {
+        if (string.IsNullOrWhiteSpace(email) ||
+            string.IsNullOrWhiteSpace(newPassword))
+            throw new ArgumentException("Email và mật khẩu mới không được rỗng");
+
+        email = email.Trim().ToLower();
+
+        var user = await _unitOfWork.DbContext.Users
+            .FirstOrDefaultAsync(u => u.Email.ToLower() == email);
+
+        if (user == null)
+            throw new ArgumentException("User không tồn tại");
+
+        user.PasswordHash = BCrypt.Net.BCrypt.HashPassword(newPassword);
+        user.UpdatedAt = VietnamTimeHelper.Now();
+
+        await _unitOfWork.SaveChangesAsync();
+    }
+
+    private sealed class ResetPasswordOtpEntry
+    {
+        public string Email { get; set; } = default!;
+        public string OtpHash { get; set; } = default!;
+        public DateTime ExpiresAt { get; set; }
+    }
+
+    public async Task RequestResetPasswordOtpAsync(string email)
+    {
+        if (string.IsNullOrWhiteSpace(email))
+            throw new ArgumentException("Email không được rỗng");
+
+        email = email.Trim().ToLower();
+
+        var user = await _unitOfWork.DbContext.Users
+            .FirstOrDefaultAsync(u => u.Email.ToLower() == email);
+
+        if (user == null)
+            throw new ArgumentException("Email không tồn tại");
+
+        // Sinh OTP 6 chữ số
+        var otpNumber = RandomNumberGenerator.GetInt32(0, 1_000_000);
+        var otp = otpNumber.ToString("D6");
+
+        var now = VietnamTimeHelper.Now();
+        var expiresAt = now.AddMinutes(10);
+
+        var otpHash = BCrypt.Net.BCrypt.HashPassword(otp);
+
+        var cacheKey = $"resetpwd:{email}";
+        var entry = new ResetPasswordOtpEntry
+        {
+            Email = email,
+            OtpHash = otpHash,
+            ExpiresAt = expiresAt
+        };
+
+        _cache.Set(cacheKey, entry, expiresAt - now);
+
+        // Gửi email OTP qua EmailService; nếu fail thì vẫn giữ OTP trong cache
+        await _emailService.SendOtpEmailAsync(email, otp, 10);
+    }
+
+    public async Task ResetPasswordWithOtpAsync(string email, string otp, string newPassword)
+    {
+        if (string.IsNullOrWhiteSpace(email) ||
+            string.IsNullOrWhiteSpace(otp) ||
+            string.IsNullOrWhiteSpace(newPassword))
+            throw new ArgumentException("Email, OTP và mật khẩu mới không được rỗng");
+
+        email = email.Trim().ToLower();
+
+        var cacheKey = $"resetpwd:{email}";
+        if (!_cache.TryGetValue<ResetPasswordOtpEntry>(cacheKey, out var entry))
+            throw new ArgumentException("OTP không hợp lệ hoặc đã hết hạn");
+
+        var now = VietnamTimeHelper.Now();
+        if (entry.ExpiresAt <= now)
+        {
+            _cache.Remove(cacheKey);
+            throw new ArgumentException("OTP không hợp lệ hoặc đã hết hạn");
+        }
+
+        if (!BCrypt.Net.BCrypt.Verify(otp, entry.OtpHash))
+            throw new ArgumentException("OTP không hợp lệ hoặc đã hết hạn");
+
+        var user = await _unitOfWork.DbContext.Users
+            .FirstOrDefaultAsync(u => u.Email.ToLower() == email);
+
+        if (user == null)
+            throw new ArgumentException("User không tồn tại");
+
+        user.PasswordHash = BCrypt.Net.BCrypt.HashPassword(newPassword);
+        user.UpdatedAt = now;
+
+        await _unitOfWork.SaveChangesAsync();
+
+    }
+
+    private static List<Claim> BuildUserClaims(User user)
+    {
+        var claims = new List<Claim>
+        {
+            new Claim(JwtRegisteredClaimNames.Sub, user.UserId.ToString()),
+            new Claim("userId", user.UserId.ToString()),
+            new Claim(ClaimTypes.Email, user.Email),
+            new Claim("roleId", user.RoleId.ToString())
+        };
+
+        if (user.Member != null)
+        {
+            claims.Add(new Claim("memberId", user.Member.MemberId.ToString()));
+        }
+
+        return claims;
+    }
+}
+
