@@ -261,13 +261,7 @@ namespace STOMS.Service.Services.Implementations
                             er.IsTemporarilyCancelled = true;
                         }
                     }
-                    else if (entity.Equipment.Status == EquipmentStatus.AVAILABLE.ToString())
-                    {
-                        foreach (var er in futureReservations)
-                        {
-                            er.IsTemporarilyCancelled = false;
-                        }
-                    }
+                    
                 }
 
 

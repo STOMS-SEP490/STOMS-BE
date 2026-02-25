@@ -48,6 +48,21 @@ namespace STOMS.API.Controllers
             return Ok(_mapper.Map<ReservationResponse>(item));
         }
 
+        // GET: api/reservations/availability
+        [HttpGet("availability")]
+        public async Task<ActionResult<PagedResponse<EquipmentResponse>>>
+        GetAvailability([FromQuery] CheckAvailabilityRequest request)
+        {
+            var filter = _mapper.Map<CheckAvailabilityBM>(request);
+
+            var paged = await _service.GetPagedAvailabilityAsync(
+                filter,
+                request.PageNumber,
+                request.PageSize);
+
+            return Ok(_mapper.Map<PagedResponse<EquipmentResponse>>(paged));
+        }
+
         // POST: api/reservations
         [HttpPost]
         public async Task<ActionResult<ReservationResponse>> Create(ReservationCreateRequest request)
@@ -80,15 +95,15 @@ namespace STOMS.API.Controllers
         }
 
         // DELETE: api/reservations/5
-        [HttpDelete("{id:long}")]
-        public async Task<IActionResult> Delete(long id)
-        {
-            var ok = await _service.DeleteAsync(id);
+        //[HttpDelete("{id:long}")]
+        //public async Task<IActionResult> Delete(long id)
+        //{
+        //    var ok = await _service.DeleteAsync(id);
 
-            if (!ok)
-                return NotFound();
+        //    if (!ok)
+        //        return NotFound();
 
-            return NoContent();
-        }
+        //    return NoContent();
+        //}
     }
 }

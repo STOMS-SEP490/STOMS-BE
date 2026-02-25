@@ -27,8 +27,10 @@ GetPagedWithDetailsAsync(
         {
             var query = _dbContext.Reservations
                 .AsNoTracking()
-                .Include(x => x.EquipmentReservations)
-                .Include(x => x.Sessions)
+                //.Include(x => x.EquipmentReservations)
+                //.Include(x => x.Sessions)
+                .Include(x => x.CreatedByUser)
+                                 .ThenInclude(x => x.Member)
 
                 .AsQueryable();
 
@@ -55,7 +57,7 @@ GetPagedWithDetailsAsync(
                 {
                     query = query.Where(x =>
                         x.StartAt.HasValue &&
-                        x.StartAt.Value.Date ==
+                        x.StartAt.Value.Date >=
                         filter.StartAt.Value.Date);
                 }
 
@@ -64,7 +66,7 @@ GetPagedWithDetailsAsync(
                 {
                     query = query.Where(x =>
                         x.EndAt.HasValue &&
-                        x.EndAt.Value.Date ==
+                        x.EndAt.Value.Date <=
                         filter.EndAt.Value.Date);
                 }
 
@@ -91,5 +93,20 @@ GetPagedWithDetailsAsync(
             return (items, total);
         }
 
+        public override async Task<Reservation> GetByIdWithDetailsAsync(long id)
+        {
+            return await _dbContext.Reservations
+                   .AsNoTracking()
+                   .Include(x => x.CreatedByUser)
+                       .ThenInclude(x => x.Member)
+
+                   .Include(x => x.EquipmentReservations)
+                       .ThenInclude(er => er.Equipment)
+                           .ThenInclude(e => e.Category)   
+
+                   .Include(x => x.Sessions)
+
+                   .FirstOrDefaultAsync(e => e.ReservationId == id);
+        }
     }
 }

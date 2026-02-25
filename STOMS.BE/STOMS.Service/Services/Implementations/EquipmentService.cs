@@ -203,6 +203,11 @@ namespace STOMS.Service.Services.Implementations
             if (existing == null)
                 throw new ArgumentException("Equipment không tồn tại");
 
+            // ===== KHÔNG cho update nếu đang BORROWED =====
+            if (existing.Status.ToUpper() == EquipmentBorrowingStatus.BORROWED.ToString())
+                throw new InvalidOperationException(
+                    "Thiết bị đang được mượn. Vui lòng cập nhật thông qua Equipment Borrowing.");
+
             // Validate Required + Trim
 
             if (string.IsNullOrWhiteSpace(status))
@@ -224,7 +229,7 @@ namespace STOMS.Service.Services.Implementations
                 };
 
             if (!allowedManualStatuses.Contains(status))
-                throw new ArgumentException("Không được phép cập nhật trạng thái này");
+                throw new ArgumentException("Trạng thái không hợp lệ");
 
 
             var now = DateTime.Now;
@@ -243,15 +248,9 @@ namespace STOMS.Service.Services.Implementations
                     item.IsTemporarilyCancelled = true;
                 }
             }
-            else if (status == "AVAILABLE")
-            {
-                foreach (var item in futureReservations)
-                {
-                    item.IsTemporarilyCancelled = false;
-                }
-            }
+           
 
-            // Transaction
+            // Transaction  
 
             await using var transaction =
                 await UnitOfWork.DbContext.Database.BeginTransactionAsync();
