@@ -7,6 +7,8 @@ public class ReservationBM
 
     public long? CreatedByUserId { get; set; }
 
+    public long? SessionId { get; set; }
+
     public DateTime? StartAt { get; set; }
 
     public DateTime? EndAt { get; set; }

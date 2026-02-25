@@ -141,6 +141,22 @@ namespace STOMS.Service.Services.Implementations
                 .Select(x => x.EquipmentId)
                 .ToList();
 
+            // 2.1 Check session nếu có truyền SessionId
+
+            Session session = null;
+
+            if (model.SessionId.HasValue)
+            {
+                session = await UnitOfWork.DbContext.Sessions
+                    .FirstOrDefaultAsync(s => s.SessionId == model.SessionId.Value);
+
+                if (session == null)
+                    throw new ArgumentException("Session không tồn tại");
+
+                if (session.ReservationId != null)
+                    throw new ArgumentException("Session này đã có reservation");
+            }
+
             // Không được trùng thiết bị
             if (equipmentIds.Count != equipmentIds.Distinct().Count())
                 throw new ArgumentException("Danh sách thiết bị bị trùng");
@@ -278,6 +294,15 @@ namespace STOMS.Service.Services.Implementations
 
                 await UnitOfWork.SaveChangesAsync();
 
+                // SESSION gán RESERVATION
+                if (session != null)
+                {
+                    session.ReservationId = entity.ReservationId;
+                    session.UpdatedAt = now;
+                }
+                await UnitOfWork.SaveChangesAsync();
+
+
                 await transaction.CommitAsync();
 
                 return await GetByIdAsync(entity.ReservationId,true);
@@ -307,6 +332,19 @@ namespace STOMS.Service.Services.Implementations
             if (model.EndAt.Value <= model.StartAt.Value)
                 throw new ArgumentException("EndAt phải > StartAt");
 
+            if (model.EquipmentReservations == null || !model.EquipmentReservations.Any())
+                throw new ArgumentException("Phải có ít nhất 1 thiết bị");
+
+
+            var equipmentIds = model.EquipmentReservations
+                .Select(x => x.EquipmentId)
+                .ToList();
+
+
+            // Không được trùng
+            if (equipmentIds.Count != equipmentIds.Distinct().Count())
+                throw new ArgumentException("Danh sách thiết bị bị trùng");
+
 
             // 2. Check reservation tồn tại
 
@@ -318,18 +356,25 @@ namespace STOMS.Service.Services.Implementations
                 throw new ArgumentException("Reservation không tồn tại");
 
 
-            // Không cho sửa nếu đã bắt đầu
             if (reservation.StartAt <= now)
                 throw new ArgumentException("Reservation đã bắt đầu, không thể chỉnh sửa");
 
 
-            var equipmentIds = reservation.EquipmentReservations
-                .Select(x => x.EquipmentId)
-                .ToList();
+            // 3. Check equipment tồn tại
+
+            var existingEquipmentIds = await UnitOfWork.DbContext.Equipment
+                .Where(e => equipmentIds.Contains(e.EquipmentId))
+                .Select(e => e.EquipmentId)
+                .ToListAsync();
+
+            var notFound = equipmentIds.Except(existingEquipmentIds).ToList();
+
+            if (notFound.Any())
+                throw new ArgumentException(
+                    $"Thiết bị không tồn tại: {string.Join(", ", notFound)}");
 
 
-            // 3. Check Equipment.Status
-            // chỉ cho AVAILABLE hoặc BORROWED
+            // 4. Check Status
 
             var invalidEquipments = await UnitOfWork.DbContext.Equipment
                 .Where(e =>
@@ -354,7 +399,7 @@ namespace STOMS.Service.Services.Implementations
             }
 
 
-            // 4. Check Borrowing overlap
+            // 5. Borrowing overlap
 
             var borrowingConflicts = await UnitOfWork.DbContext.EquipmentBorrowings
                 .Where(b =>
@@ -380,7 +425,7 @@ namespace STOMS.Service.Services.Implementations
             }
 
 
-            // 5. Check Reservation overlap (exclude itself)
+            // 6. Reservation overlap (exclude itself)
 
             var reservationConflicts = await UnitOfWork.DbContext.EquipmentReservations
                 .Where(er =>
@@ -392,7 +437,6 @@ namespace STOMS.Service.Services.Implementations
                 .Select(er => new
                 {
                     er.Equipment.EquipmentCode,
-                    er.Equipment.EquipmentName,
                     er.Reservation.StartAt,
                     er.Reservation.EndAt
                 })
@@ -409,15 +453,35 @@ namespace STOMS.Service.Services.Implementations
             }
 
 
-            // 6. Update
+            // 7. Transaction
 
             await using var transaction =
                 await UnitOfWork.DbContext.Database.BeginTransactionAsync();
 
             try
             {
+                // update reservation info
                 reservation.StartAt = model.StartAt;
                 reservation.EndAt = model.EndAt;
+
+
+                // remove old equipments
+                UnitOfWork.DbContext.EquipmentReservations
+                    .RemoveRange(reservation.EquipmentReservations);
+
+
+                // add new equipments
+                foreach (var item in model.EquipmentReservations)
+                {
+                    reservation.EquipmentReservations.Add(
+                        new EquipmentReservation
+                        {
+                            EquipmentId = item.EquipmentId,
+                            IsTemporarilyCancelled = false,
+                            CreatedAt = now
+                        });
+                }
+
 
                 await UnitOfWork.SaveChangesAsync();
 
