@@ -1,4 +1,4 @@
-﻿using Microsoft.EntityFrameworkCore;
+using Microsoft.EntityFrameworkCore;
 using STOMS.Repository.DBContext;
 using STOMS.Repository.Models;
 using STOMS.Repository.Repositories.Interfaces;
@@ -44,13 +44,13 @@ GetPagedWithDetailsAsync(
                         filter.TaskReportId);
                 }
 
-                // ===== UserId =====
-                if (filter.UserId.HasValue &&
-                    filter.UserId > 0)
+                // ===== MemberId =====
+                if (filter.MemberId.HasValue &&
+                    filter.MemberId > 0)
                 {
                     query = query.Where(x =>
-                        x.UserId ==
-                        filter.UserId);
+                        x.MemberId ==
+                        filter.MemberId);
                 }
 
                 // ===== RequestId =====

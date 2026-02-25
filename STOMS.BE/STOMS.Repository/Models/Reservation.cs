@@ -9,7 +9,7 @@ public partial class Reservation
 {
     public long ReservationId { get; set; }
 
-    public long? CreatedByUserId { get; set; }
+    public long? CreatedByMemberId { get; set; }
 
     public DateTime? StartAt { get; set; }
 
@@ -17,7 +17,7 @@ public partial class Reservation
 
     public DateTime? CreatedAt { get; set; }
 
-    public virtual User CreatedByUser { get; set; }
+    public virtual Member CreatedByMember { get; set; }
 
     public virtual ICollection<EquipmentReservation> EquipmentReservations { get; set; } = new List<EquipmentReservation>();
 

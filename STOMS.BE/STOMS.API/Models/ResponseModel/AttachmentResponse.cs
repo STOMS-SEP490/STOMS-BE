@@ -1,4 +1,4 @@
-﻿
+
 
 using STOMS.Repository.Models;
 
@@ -10,7 +10,7 @@ public class AttachmentResponse
 
     public long RequestId { get; set; }
 
-    public long UploadedByUserId { get; set; }
+    public long UploadedByMemberId { get; set; }
 
     public string FileName { get; set; }
 

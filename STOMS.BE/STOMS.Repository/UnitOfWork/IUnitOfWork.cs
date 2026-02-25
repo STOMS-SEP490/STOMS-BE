@@ -48,7 +48,6 @@ public interface IUnitOfWork : IDisposable
     ITransactionRepository TransactionRepository { get; }
     IUserDeviceRepository UserDeviceRepository { get; }
     IUserRepository UserRepository { get; }
-    IUserSkillRepository UserSkillRepository { get; }
 
     Task<int> SaveChangesAsync();
 }

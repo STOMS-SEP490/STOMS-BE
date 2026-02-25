@@ -1,4 +1,4 @@
-﻿using Microsoft.EntityFrameworkCore;
+using Microsoft.EntityFrameworkCore;
 using STOMS.Repository.DBContext;
 using STOMS.Repository.Models;
 using STOMS.Repository.Repositories.Interfaces;
@@ -45,12 +45,13 @@ namespace STOMS.Repository.Repositories.Implementations
                     query = query.Where(x => x.StaffRole.ToLower()
                         .Contains(filter.StaffRole.ToLower()));
 
-                if (!string.IsNullOrWhiteSpace(filter.Status))
-                    query = query.Where(x => x.Status.ToLower() == filter.Status.ToLower());
-                ;
+                // Status (SMALLINT enum)
+                if (filter.Status > 0)
+                    query = query.Where(x => x.Status == filter.Status);
 
-                if (filter.AssignedByUserId > 0)
-                    query = query.Where(x => x.AssignedByUserId == filter.AssignedByUserId);
+                // AssignedByMemberId
+                if (filter.AssignedByMemberId > 0)
+                    query = query.Where(x => x.AssignedByMemberId == filter.AssignedByMemberId);
 
                 if (filter.AssignedAt.HasValue)
                     query = query.Where(x => x.AssignedAt.Value.Date
@@ -64,8 +65,9 @@ namespace STOMS.Repository.Repositories.Implementations
                     query = query.Where(x => x.ApprovedAt.Value.Date
                         == filter.ApprovedAt.Value.Date);
 
-                if (filter.ApprovedByUserId > 0)
-                    query = query.Where(x => x.ApprovedByUserId == filter.ApprovedByUserId);
+                // ApprovedByMemberId
+                if (filter.ApprovedByMemberId > 0)
+                    query = query.Where(x => x.ApprovedByMemberId == filter.ApprovedByMemberId);
             }
 
             var total = await query.CountAsync();

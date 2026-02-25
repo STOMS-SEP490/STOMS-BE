@@ -1,4 +1,4 @@
-﻿using AutoMapper;
+using AutoMapper;
 using Microsoft.EntityFrameworkCore;
 using STOMS.Repository.Models;
 using STOMS.Repository.Repositories.Interfaces;
@@ -79,8 +79,8 @@ namespace STOMS.Service.Services.Implementations
 
             // Default value
 
-            model.CreatedAt = DateTime.Now; 
-            model.Status = EquipmentStatus.AVAILABLE.ToString();
+            model.CreatedAt = DateTime.Now;
+            model.Status = EquipmentStatus.Available;
            
             // Transaction
 
@@ -204,7 +204,7 @@ namespace STOMS.Service.Services.Implementations
                 throw new ArgumentException("Equipment không tồn tại");
 
             // ===== KHÔNG cho update nếu đang BORROWED =====
-            if (existing.Status.ToUpper() == EquipmentBorrowingStatus.BORROWED.ToString())
+            if (existing.Status == (short)EquipmentStatus.Borrowed)
                 throw new InvalidOperationException(
                     "Thiết bị đang được mượn. Vui lòng cập nhật thông qua Equipment Borrowing.");
 
@@ -213,23 +213,20 @@ namespace STOMS.Service.Services.Implementations
             if (string.IsNullOrWhiteSpace(status))
                 throw new ArgumentException("Status là bắt buộc");
 
-            status = status.Trim().ToUpper();
+            status = status.Trim();
 
-            if (status.Length > 50)
-                throw new ArgumentException("Status tối đa 50 ký tự");
-
-            // Validate Status hợp lệ 
-
-            var allowedManualStatuses = new[]
-                 {
-                    "AVAILABLE",
-                    "DAMAGED",
-                    "LOST",
-                    "UNAVAILABLE"
-                };
-
-            if (!allowedManualStatuses.Contains(status))
+            // Cho phép FE gửi số hoặc tên enum (Available, Damaged, Lost, Unavailable)
+            EquipmentStatus newStatus;
+            if (short.TryParse(status, out var code))
+            {
+                if (!Enum.IsDefined(typeof(EquipmentStatus), (short)code))
+                    throw new ArgumentException("Trạng thái không hợp lệ");
+                newStatus = (EquipmentStatus)code;
+            }
+            else if (!Enum.TryParse<EquipmentStatus>(status, true, out newStatus))
+            {
                 throw new ArgumentException("Trạng thái không hợp lệ");
+            }
 
 
             var now = DateTime.Now;
@@ -241,7 +238,7 @@ namespace STOMS.Service.Services.Implementations
                     er.Reservation.EndAt >= now)
                 .ToListAsync();
 
-            if (status is "DAMAGED" or "LOST" or "UNAVAILABLE")
+            if (newStatus is EquipmentStatus.Damaged or EquipmentStatus.Lost or EquipmentStatus.Unavailable)
             {
                 foreach (var item in futureReservations)
                 {
@@ -257,7 +254,7 @@ namespace STOMS.Service.Services.Implementations
 
             try
             {
-                existing.Status = status;
+                existing.Status = (short)newStatus;
 
                 UnitOfWork.EquipmentRepository.Update(existing);
 

@@ -19,7 +19,7 @@ public partial class Session
 
     public string Notes { get; set; }
 
-    public string Status { get; set; }
+    public short Status { get; set; }
 
     public long? SubjectSessionId { get; set; }
 

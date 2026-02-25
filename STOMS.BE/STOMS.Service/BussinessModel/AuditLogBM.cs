@@ -1,4 +1,6 @@
-﻿
+
+
+using STOMS.Service.Common;
 
 namespace STOMS.Service.BussinessModel;
 
@@ -11,7 +13,7 @@ public  class AuditLogBM
 
     public string Action { get; set; }
 
-    public string EntityType { get; set; }
+    public AuditEntityType EntityType { get; set; }
 
     public long? EntityId { get; set; }
 

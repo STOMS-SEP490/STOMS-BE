@@ -1,11 +1,11 @@
-﻿
+
 namespace STOMS.Service.BussinessModel;
 
 public class ReservationBM
 {
     public long ReservationId { get; set; }
 
-    public long? CreatedByUserId { get; set; }
+    public long? CreatedByMemberId { get; set; }
 
     public long? SessionId { get; set; }
 
@@ -15,7 +15,7 @@ public class ReservationBM
 
     public DateTime? CreatedAt { get; set; }
 
-    public UserBM CreatedByUser { get; set; }
+    public MemberBM CreatedByMember { get; set; }
 
     public IReadOnlyList<EquipmentReservationBM> EquipmentReservations { get; set; }
 

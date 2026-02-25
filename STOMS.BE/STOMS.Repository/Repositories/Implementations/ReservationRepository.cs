@@ -1,4 +1,4 @@
-﻿using Microsoft.EntityFrameworkCore;
+using Microsoft.EntityFrameworkCore;
 using STOMS.Repository.DBContext;
 using STOMS.Repository.Models;
 using STOMS.Repository.Repositories.Interfaces;
@@ -29,9 +29,7 @@ GetPagedWithDetailsAsync(
                 .AsNoTracking()
                 //.Include(x => x.EquipmentReservations)
                 //.Include(x => x.Sessions)
-                .Include(x => x.CreatedByUser)
-                                 .ThenInclude(x => x.Member)
-
+                .Include(x => x.CreatedByMember)
                 .AsQueryable();
 
             if (filter != null)
@@ -43,13 +41,13 @@ GetPagedWithDetailsAsync(
                         x.ReservationId == filter.ReservationId);
                 }
 
-                // ===== CreatedByUser =====
-                if (filter.CreatedByUserId.HasValue &&
-                    filter.CreatedByUserId > 0)
+                // ===== CreatedByMember =====
+                if (filter.CreatedByMemberId.HasValue &&
+                    filter.CreatedByMemberId > 0)
                 {
                     query = query.Where(x =>
-                        x.CreatedByUserId ==
-                        filter.CreatedByUserId);
+                        x.CreatedByMemberId ==
+                        filter.CreatedByMemberId);
                 }
 
                 // ===== StartAt =====
@@ -97,15 +95,11 @@ GetPagedWithDetailsAsync(
         {
             return await _dbContext.Reservations
                    .AsNoTracking()
-                   .Include(x => x.CreatedByUser)
-                       .ThenInclude(x => x.Member)
-
+                   .Include(x => x.CreatedByMember)
                    .Include(x => x.EquipmentReservations)
                        .ThenInclude(er => er.Equipment)
-                           .ThenInclude(e => e.Category)   
-
+                           .ThenInclude(e => e.Category)
                    .Include(x => x.Sessions)
-
                    .FirstOrDefaultAsync(e => e.ReservationId == id);
         }
     }

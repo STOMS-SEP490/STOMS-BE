@@ -1,4 +1,6 @@
-﻿
+
+
+using STOMS.Service.Common;
 
 namespace STOMS.Service.BussinessModel;
 
@@ -10,7 +12,7 @@ public  class EquipmentBorrowingBM
 
     public long EquipmentId { get; set; }
 
-    public string Status { get; set; }
+    public EquipmentBorrowingStatus Status { get; set; }
 
     public DateTime? CheckoutAt { get; set; }
 
@@ -33,5 +35,5 @@ public class EquipmentBorrowingUpdateBM
 public class EquipmentBorrowingUpdateItemBM
 {
     public long EquipmentBorrowingId { get; set; }
-    public string Status { get; set; }  
+    public EquipmentBorrowingStatus Status { get; set; }  
 }

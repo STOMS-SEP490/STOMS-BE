@@ -5,9 +5,9 @@ using System.Collections.Generic;
 
 namespace STOMS.Repository.Models;
 
-public partial class UserSkill
+public partial class MemberSkill
 {
-    public long UserId { get; set; }
+    public long MemberId { get; set; }
 
     public long SkillId { get; set; }
 
@@ -15,7 +15,7 @@ public partial class UserSkill
 
     public DateTime? CreatedAt { get; set; }
 
-    public virtual Skill Skill { get; set; }
+    public virtual Member Member { get; set; }
 
-    public virtual User User { get; set; }
+    public virtual Skill Skill { get; set; }
 }

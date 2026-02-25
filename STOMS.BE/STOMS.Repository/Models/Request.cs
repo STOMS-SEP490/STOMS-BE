@@ -9,7 +9,7 @@ public partial class Request
 {
     public long RequestId { get; set; }
 
-    public long? SalesUserId { get; set; }
+    public long? ProgramCoordinatorId { get; set; }
 
     public long? SubjectId { get; set; }
 
@@ -31,17 +31,17 @@ public partial class Request
 
     public string Reason { get; set; }
 
-    public string Status { get; set; }
+    public short Status { get; set; }
 
     public DateTime? ApprovedAt { get; set; }
 
-    public long? ApprovedByUserId { get; set; }
+    public long? ApprovedByMemberId { get; set; }
 
     public DateTime? CreatedAt { get; set; }
 
     public DateTime? UpdatedAt { get; set; }
 
-    public virtual User ApprovedByUser { get; set; }
+    public virtual Member ApprovedByMember { get; set; }
 
     public virtual ICollection<Attachment> Attachments { get; set; } = new List<Attachment>();
 
@@ -49,7 +49,7 @@ public partial class Request
 
     public virtual Event Event { get; set; }
 
-    public virtual User SalesUser { get; set; }
+    public virtual Member ProgramCoordinator { get; set; }
 
     public virtual ICollection<Session> Sessions { get; set; } = new List<Session>();
 

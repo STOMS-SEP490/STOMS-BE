@@ -19,58 +19,58 @@ namespace STOMS.Repository.Repositories.Implementations
             _dbContext = dbContext;
         }
         public override async Task<(IReadOnlyList<EquipmentReservation> Items, int Total)>
-    GetPagedWithDetailsAsync(
-        EquipmentReservation? filter,
-        int pageNumber,
-        int pageSize)
-        {
-            var query = _dbContext.EquipmentReservations
-                .AsNoTracking()
-                .Include(x => x.Equipment)
-                .Include(x => x.Reservation)
-                .AsQueryable();
-
-            if (filter != null)
+        GetPagedWithDetailsAsync(
+            EquipmentReservation? filter,
+            int pageNumber,
+            int pageSize)
             {
-                // Filter theo ReservationId
-                if (filter.ReservationId > 0)
+                var query = _dbContext.EquipmentReservations
+                    .AsNoTracking()
+                    .Include(x => x.Equipment)
+                    .Include(x => x.Reservation)
+                    .AsQueryable();
+
+                if (filter != null)
                 {
+                    // Filter theo ReservationId
+                    if (filter.ReservationId > 0)
+                    {
+                        query = query.Where(x =>
+                            x.ReservationId == filter.ReservationId);
+                    }
+
                     query = query.Where(x =>
-                        x.ReservationId == filter.ReservationId);
+                                            x.IsTemporarilyCancelled == filter.IsTemporarilyCancelled);
+
+                    // Filter theo EquipmentId
+                    if (filter.EquipmentId > 0)
+                    {
+                        query = query.Where(x =>
+                            x.EquipmentId == filter.EquipmentId);
+                    }
+
+                    // Filter theo CreatedAt
+                    if (filter.CreatedAt.HasValue)
+                    {
+                        query = query.Where(x =>
+                            x.CreatedAt.HasValue &&
+                            x.CreatedAt.Value.Date ==
+                            filter.CreatedAt.Value.Date);
+                    }
                 }
 
-                query = query.Where(x =>
-    x.IsTemporarilyCancelled == filter.IsTemporarilyCancelled);
+                // Tổng record
+                var total = await query.CountAsync();
 
-                // Filter theo EquipmentId
-                if (filter.EquipmentId > 0)
-                {
-                    query = query.Where(x =>
-                        x.EquipmentId == filter.EquipmentId);
-                }
+                // Paging + sort mới nhất
+                var items = await query
+                    .OrderByDescending(x => x.CreatedAt)
+                    .Skip((pageNumber - 1) * pageSize)
+                    .Take(pageSize)
+                    .ToListAsync();
 
-                // Filter theo CreatedAt
-                if (filter.CreatedAt.HasValue)
-                {
-                    query = query.Where(x =>
-                        x.CreatedAt.HasValue &&
-                        x.CreatedAt.Value.Date ==
-                        filter.CreatedAt.Value.Date);
-                }
+                return (items, total);
             }
 
-            // Tổng record
-            var total = await query.CountAsync();
-
-            // Paging + sort mới nhất
-            var items = await query
-                .OrderByDescending(x => x.CreatedAt)
-                .Skip((pageNumber - 1) * pageSize)
-                .Take(pageSize)
-                .ToListAsync();
-
-            return (items, total);
         }
-
-    }
 }

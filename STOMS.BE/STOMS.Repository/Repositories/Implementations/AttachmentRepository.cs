@@ -1,4 +1,4 @@
-﻿using Microsoft.EntityFrameworkCore;
+using Microsoft.EntityFrameworkCore;
 using STOMS.Repository.DBContext;
 using STOMS.Repository.Models;
 using STOMS.Repository.Repositories.Interfaces;
@@ -40,9 +40,9 @@ namespace STOMS.Repository.Repositories.Implementations
                 if (filter.RequestId > 0)
                     query = query.Where(x => x.RequestId == filter.RequestId);
 
-                // Filter theo UploadedByUserId
-                if (filter.UploadedByUserId > 0)
-                    query = query.Where(x => x.UploadedByUserId == filter.UploadedByUserId);
+                // Filter theo UploadedByMemberId
+                if (filter.UploadedByMemberId > 0)
+                    query = query.Where(x => x.UploadedByMemberId == filter.UploadedByMemberId);
 
                 // Filter theo FileName (Contains + ignore case)
                 if (!string.IsNullOrWhiteSpace(filter.FileName))

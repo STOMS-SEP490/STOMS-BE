@@ -1,4 +1,6 @@
-﻿
+
+
+using STOMS.Service.Common;
 
 namespace STOMS.Service.BussinessModel;
 
@@ -16,7 +18,7 @@ public class EquipmentBM
 
     public string HandoverMinute { get; set; }
 
-    public string Status { get; set; }
+    public EquipmentStatus Status { get; set; }
 
     public string Description { get; set; }
     public string ImgLink { get; set; }

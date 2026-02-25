@@ -17,7 +17,9 @@ public partial class Event
 
     public string Description { get; set; }
 
-    public TimeSpan? Duration { get; set; }
+    public TimeSpan Duration { get; set; }
+
+    public int NumberOfSession { get; set; }
 
     public DateTime? CreatedAt { get; set; }
 

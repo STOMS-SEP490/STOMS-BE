@@ -1,4 +1,4 @@
-﻿
+
 using STOMS.Repository.Models;
 using System.ComponentModel.DataAnnotations;
 
@@ -8,7 +8,7 @@ public class ReservationFilterRequest
 {
     public long? ReservationId { get; set; }
 
-    public long? CreatedByUserId { get; set; }
+    public long? CreatedByMemberId { get; set; }
 
     public DateTime? StartAt { get; set; }
 
@@ -44,7 +44,7 @@ public class CheckAvailabilityRequest
 
 public class ReservationCreateRequest
 {
-    public long CreatedByUserId { get; set; }
+    public long CreatedByMemberId { get; set; }
 
     public long? SessionId { get; set; }
 

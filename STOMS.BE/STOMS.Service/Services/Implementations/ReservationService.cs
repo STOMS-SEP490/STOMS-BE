@@ -1,4 +1,4 @@
-﻿using AutoMapper;
+using AutoMapper;
 using Microsoft.EntityFrameworkCore;
 using STOMS.Repository.Models;
 using STOMS.Repository.Repositories.Interfaces;
@@ -48,10 +48,10 @@ namespace STOMS.Service.Services.Implementations
                 .AsNoTracking()
                 .AsQueryable();
 
-            // STATUS FILTER
+            // STATUS FILTER: chỉ lấy thiết bị AVAILABLE hoặc BORROWED
             query = query.Where(e =>
-                e.Status.ToUpper() == EquipmentStatus.AVAILABLE.ToString() ||
-                e.Status.ToUpper() == EquipmentStatus.BORROWED.ToString());
+                e.Status == (short)EquipmentStatus.Available ||
+                e.Status == (short)EquipmentStatus.Borrowed);
 
             // CATEGORY
             if (filter.CategoryId.HasValue && filter.CategoryId > 0)
@@ -81,7 +81,7 @@ namespace STOMS.Service.Services.Implementations
             // BORROWING OVERLAP
             query = query.Where(e =>
                 !e.EquipmentBorrowings.Any(b =>
-                    b.Status == EquipmentBorrowingStatus.BORROWED.ToString() &&
+                    b.Status == (short)EquipmentBorrowingStatus.Borrowed &&
                     b.CheckinAt < filter.EndAt &&
                     b.Borrowing.ReturnedDueDate > filter.StartAt));
 
@@ -97,7 +97,7 @@ namespace STOMS.Service.Services.Implementations
                     CategoryId = e.CategoryId,
                     EquipmentName = e.EquipmentName,
                     EquipmentCode = e.EquipmentCode,
-                    Status = e.Status,
+                    Status = (EquipmentStatus)e.Status,
                     ImgLink = e.ImgLink,
                     CreatedAt = e.CreatedAt
                 })
@@ -119,8 +119,8 @@ namespace STOMS.Service.Services.Implementations
 
             // 1. Validate Required
 
-            if (model.CreatedByUserId <= 0)
-                throw new ArgumentException("CreatedByUserId là bắt buộc");
+            if (model.CreatedByMemberId <= 0)
+                throw new ArgumentException("CreatedByMemberId là bắt buộc");
 
             if (!model.StartAt.HasValue)
                 throw new ArgumentException("StartAt là bắt buộc");
@@ -162,13 +162,13 @@ namespace STOMS.Service.Services.Implementations
                 throw new ArgumentException("Danh sách thiết bị bị trùng");
 
 
-            // 2. Check user tồn tại
+            // 2. Check member tồn tại
 
-            var userExists = await UnitOfWork.DbContext.Users
-                .AnyAsync(x => x.UserId == model.CreatedByUserId);
+            var createdByMember = await UnitOfWork.DbContext.Members
+                .FirstOrDefaultAsync(m => m.MemberId == model.CreatedByMemberId);
 
-            if (!userExists)
-                throw new ArgumentException("User không tồn tại");
+            if (createdByMember == null)
+                throw new ArgumentException("CreatedByMemberId không tồn tại.");
 
 
             // 3. Check thiết bị tồn tại
@@ -190,8 +190,8 @@ namespace STOMS.Service.Services.Implementations
             var invalidEquipments = await UnitOfWork.DbContext.Equipment
                 .Where(e =>
                     equipmentIds.Contains(e.EquipmentId) &&
-                    e.Status != EquipmentStatus.AVAILABLE.ToString() &&
-                    e.Status != EquipmentStatus.BORROWED.ToString())
+                    e.Status != (short)EquipmentStatus.Available &&
+                    e.Status != (short)EquipmentStatus.Borrowed)
                 .Select(e => new
                 {
                     e.EquipmentId,
@@ -216,7 +216,7 @@ namespace STOMS.Service.Services.Implementations
             var borrowingConflicts = await UnitOfWork.DbContext.EquipmentBorrowings
                 .Where(b =>
                     equipmentIds.Contains(b.EquipmentId) &&
-                    b.Status == EquipmentBorrowingStatus.BORROWED.ToString() &&
+                    b.Status == (short)EquipmentBorrowingStatus.Borrowed &&
                     b.CheckinAt < model.EndAt &&
                     (b.Borrowing.ReturnedDueDate > model.StartAt))
                 .Select(b => new
@@ -274,7 +274,7 @@ namespace STOMS.Service.Services.Implementations
             {
                 var entity = new Reservation
                 {
-                    CreatedByUserId = model.CreatedByUserId,
+                    CreatedByMemberId = createdByMember.MemberId,
                     StartAt = model.StartAt,
                     EndAt = model.EndAt,
                     CreatedAt = now
@@ -379,8 +379,8 @@ namespace STOMS.Service.Services.Implementations
             var invalidEquipments = await UnitOfWork.DbContext.Equipment
                 .Where(e =>
                     equipmentIds.Contains(e.EquipmentId) &&
-                    e.Status != EquipmentStatus.AVAILABLE.ToString() &&
-                    e.Status != EquipmentStatus.BORROWED.ToString())
+                    e.Status != (short)EquipmentStatus.Available &&
+                    e.Status != (short)EquipmentStatus.Borrowed)
                 .Select(e => new
                 {
                     e.EquipmentCode,
@@ -404,7 +404,7 @@ namespace STOMS.Service.Services.Implementations
             var borrowingConflicts = await UnitOfWork.DbContext.EquipmentBorrowings
                 .Where(b =>
                     equipmentIds.Contains(b.EquipmentId) &&
-                    b.Status == EquipmentBorrowingStatus.BORROWED.ToString() &&
+                    b.Status == (short)EquipmentBorrowingStatus.Borrowed &&
                     b.CheckinAt < model.EndAt &&
                     b.Borrowing.ReturnedDueDate > model.StartAt)
                 .Select(b => new

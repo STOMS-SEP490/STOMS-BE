@@ -11,13 +11,13 @@ public partial class Assignment
 
     public long SessionId { get; set; }
 
-    public long StaffMemberId { get; set; }
+    public long? StaffMemberId { get; set; }
 
     public string StaffRole { get; set; }
 
-    public string Status { get; set; }
+    public short Status { get; set; }
 
-    public long AssignedByUserId { get; set; }
+    public long? AssignedByMemberId { get; set; }
 
     public DateTime? AssignedAt { get; set; }
 
@@ -25,11 +25,11 @@ public partial class Assignment
 
     public DateTime? ApprovedAt { get; set; }
 
-    public long? ApprovedByUserId { get; set; }
+    public long? ApprovedByMemberId { get; set; }
 
-    public virtual User ApprovedByUser { get; set; }
+    public virtual Member ApprovedByMember { get; set; }
 
-    public virtual User AssignedByUser { get; set; }
+    public virtual Member AssignedByMember { get; set; }
 
     public virtual Session Session { get; set; }
 
