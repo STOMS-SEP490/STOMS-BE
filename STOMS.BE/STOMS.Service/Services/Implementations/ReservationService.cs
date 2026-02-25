@@ -6,6 +6,7 @@ using STOMS.Repository.UnitOfWork;
 using STOMS.Service.BussinessModel;
 using STOMS.Service.Common;
 using STOMS.Service.Services.Common;
+using STOMS.Service.Services.Helpers;
 using STOMS.Service.Services.Interfaces;
 using System;
 using System.Collections.Generic;
@@ -115,7 +116,7 @@ namespace STOMS.Service.Services.Implementations
 
         public override async Task<ReservationBM> CreateAsync(ReservationBM model)
         {
-            var now = DateTime.Now;
+            var now = VietnamTimeHelper.Now();
 
             // 1. Validate Required
 
@@ -316,7 +317,7 @@ namespace STOMS.Service.Services.Implementations
 
         public override async Task<ReservationBM> UpdateAsync(long id, ReservationBM model)
         {
-            var now = DateTime.Now;
+            var now = VietnamTimeHelper.Now();
 
             // 1. Validate Required
 
@@ -494,6 +495,99 @@ namespace STOMS.Service.Services.Implementations
                 await transaction.RollbackAsync();
                 throw;
             }
+        }
+
+        public async Task<PagedResult<ReservationBM>> GetPagedFilteredAsync(
+                                ReservationBM filter,
+                                int pageNumber,
+                                int pageSize)
+        {
+            var query = UnitOfWork.DbContext.Reservations
+                .AsNoTracking()
+                .Include(x => x.CreatedByMember)
+                .Include(x => x.EquipmentReservations)
+                .AsQueryable();
+
+            if (filter != null)
+            {
+                // ReservationId
+                if (filter.ReservationId > 0)
+                {
+                    query = query.Where(x =>
+                        x.ReservationId == filter.ReservationId);
+                }
+
+                // CreatedByMemberId
+                if (filter.CreatedByMemberId.HasValue &&
+                    filter.CreatedByMemberId > 0)
+                {
+                    query = query.Where(x =>
+                        x.CreatedByMemberId == filter.CreatedByMemberId);
+                }
+
+                // StartAt
+                if (filter.StartAt.HasValue)
+                {
+                    query = query.Where(x =>
+                        x.StartAt >= filter.StartAt);
+                }
+
+                // EndAt
+                if (filter.EndAt.HasValue)
+                {
+                    query = query.Where(x =>
+                        x.EndAt <= filter.EndAt);
+                }
+
+                // CreatedAt
+                if (filter.CreatedAt.HasValue)
+                {
+                    var date = filter.CreatedAt.Value.Date;
+
+                    query = query.Where(x =>
+                        x.CreatedAt.HasValue &&
+                        x.CreatedAt.Value.Date == date);
+                }
+
+                // filter theo EquipmentReservation
+                if (filter.IsTemporarilyCancelled.HasValue)
+                {
+                    query = query.Where(x =>
+                        x.EquipmentReservations.Any(er =>
+                            er.IsTemporarilyCancelled ==
+                            filter.IsTemporarilyCancelled.Value));
+                }
+            }
+
+            var totalItems = await query.CountAsync();
+
+            var items = await query
+                .OrderByDescending(x => x.CreatedAt)
+                .Skip((pageNumber - 1) * pageSize)
+                .Take(pageSize)
+                .Select(x => new ReservationBM
+                {
+                    ReservationId = x.ReservationId,
+                    CreatedByMemberId = x.CreatedByMemberId,
+                    StartAt = x.StartAt,
+                    EndAt = x.EndAt,
+                    CreatedAt = x.CreatedAt,
+                    CreatedByMember = x.CreatedByMember == null ? null : new MemberBM
+                    {
+                        MemberId = x.CreatedByMember.MemberId,
+                        FullName = x.CreatedByMember.FullName
+                    }
+                })
+                .ToListAsync();
+
+            return new PagedResult<ReservationBM>
+            {
+                PageNumber = pageNumber,
+                PageSize = pageSize,
+                TotalItems = totalItems,
+                TotalPages = (int)Math.Ceiling(totalItems / (double)pageSize),
+                Items = items
+            };
         }
     }
 }

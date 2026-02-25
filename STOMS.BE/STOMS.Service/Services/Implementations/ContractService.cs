@@ -5,6 +5,7 @@ using STOMS.Repository.Repositories.Interfaces;
 using STOMS.Repository.UnitOfWork;
 using STOMS.Service.BussinessModel;
 using STOMS.Service.Common;
+using STOMS.Service.Services.Helpers;
 using STOMS.Service.Services.Interfaces;
 using System;
 using System.Collections.Generic;
@@ -112,7 +113,7 @@ namespace STOMS.Service.Services.Implementations
 
             //  Default value
             model.IsPaid = false;
-            model.CreatedAt = DateTime.Now;
+            model.CreatedAt = VietnamTimeHelper.Now();
 
             // Transaction
             await using var transaction =
@@ -184,7 +185,7 @@ namespace STOMS.Service.Services.Implementations
                 // Map data update
                 existing.ContractCode = model.ContractCode;
                 existing.Amount = model.Amount;
-                existing.UpdatedAt = DateTime.Now;
+                existing.UpdatedAt = VietnamTimeHelper.Now();
 
                 UnitOfWork.ContractRepository.Update(existing);
 
@@ -220,7 +221,7 @@ namespace STOMS.Service.Services.Implementations
             {
 
                 contract.IsPaid = true;
-                contract.UpdatedAt = DateTime.Now;
+                contract.UpdatedAt = VietnamTimeHelper.Now();
 
                 UnitOfWork.ContractRepository.Update(contract);
 

@@ -15,5 +15,10 @@ namespace STOMS.Service.Services.Interfaces
            CheckAvailabilityBM filter,
            int pageNumber,
            int pageSize);
+
+        Task<PagedResult<ReservationBM>> GetPagedFilteredAsync(
+                                ReservationBM filter,
+                                int pageNumber,
+                                int pageSize);
     }
 }

@@ -5,6 +5,8 @@ public class ReservationBM
 {
     public long ReservationId { get; set; }
 
+    public bool? IsTemporarilyCancelled { get; set; }
+
     public long? CreatedByMemberId { get; set; }
 
     public long? SessionId { get; set; }
