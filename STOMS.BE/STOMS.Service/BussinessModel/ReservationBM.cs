@@ -19,3 +19,16 @@ public class ReservationBM
 
     public IReadOnlyList<SessionBM> Sessions { get; set; }
 }
+
+public class CheckAvailabilityBM
+{
+    public long? CategoryId { get; set; }
+
+    public string? EquipmentName { get; set; }
+
+    public string? EquipmentCode { get; set; }
+
+    public DateTime? StartAt { get; set; }
+
+    public DateTime? EndAt { get; set; }
+}

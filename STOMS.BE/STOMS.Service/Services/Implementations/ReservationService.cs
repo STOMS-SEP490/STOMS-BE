@@ -1,8 +1,11 @@
 ﻿using AutoMapper;
+using Microsoft.EntityFrameworkCore;
 using STOMS.Repository.Models;
 using STOMS.Repository.Repositories.Interfaces;
 using STOMS.Repository.UnitOfWork;
 using STOMS.Service.BussinessModel;
+using STOMS.Service.Common;
+using STOMS.Service.Services.Common;
 using STOMS.Service.Services.Interfaces;
 using System;
 using System.Collections.Generic;
@@ -24,5 +27,409 @@ namespace STOMS.Service.Services.Implementations
 
         protected override IEntityRepository<Reservation> GetRepository()
             => UnitOfWork.ReservationRepository;
+
+        public async Task<PagedResult<EquipmentBM>> GetPagedAvailabilityAsync(
+    CheckAvailabilityBM filter,
+    int pageNumber,
+    int pageSize)
+        {
+            if (!filter.StartAt.HasValue)
+                throw new ArgumentException("StartAt is required");
+
+            if (!filter.EndAt.HasValue)
+                throw new ArgumentException("EndAt is required");
+
+            if (filter.StartAt >= filter.EndAt)
+                throw new ArgumentException("EndAt must be greater than StartAt");
+
+         
+
+            var query = UnitOfWork.DbContext.Equipment
+                .AsNoTracking()
+                .AsQueryable();
+
+            // STATUS FILTER
+            query = query.Where(e =>
+                e.Status.ToUpper() == EquipmentStatus.AVAILABLE.ToString() ||
+                e.Status.ToUpper() == EquipmentStatus.BORROWED.ToString());
+
+            // CATEGORY
+            if (filter.CategoryId.HasValue && filter.CategoryId > 0)
+                query = query.Where(e => e.CategoryId == filter.CategoryId);
+
+            // NAME
+            if (!string.IsNullOrWhiteSpace(filter.EquipmentName))
+            {
+                var name = filter.EquipmentName.Trim().ToLower();
+                query = query.Where(e => e.EquipmentName.ToLower().Contains(name));
+            }
+
+            // CODE
+            if (!string.IsNullOrWhiteSpace(filter.EquipmentCode))
+            {
+                var code = filter.EquipmentCode.Trim().ToLower();
+                query = query.Where(e => e.EquipmentCode.ToLower().Contains(code));
+            }
+
+            // RESERVATION OVERLAP
+            query = query.Where(e =>
+                !e.EquipmentReservations.Any(er =>
+                    !er.IsTemporarilyCancelled &&
+                    er.Reservation.StartAt < filter.EndAt &&
+                    er.Reservation.EndAt > filter.StartAt));
+
+            // BORROWING OVERLAP
+            query = query.Where(e =>
+                !e.EquipmentBorrowings.Any(b =>
+                    b.Status == EquipmentBorrowingStatus.BORROWED.ToString() &&
+                    b.CheckinAt < filter.EndAt &&
+                    b.Borrowing.ReturnedDueDate > filter.StartAt));
+
+            var totalItems = await query.CountAsync();
+
+            var items = await query
+                .OrderBy(e => e.EquipmentName)
+                .Skip((pageNumber - 1) * pageSize)
+                .Take(pageSize)
+                .Select(e => new EquipmentBM
+                {
+                    EquipmentId = e.EquipmentId,
+                    CategoryId = e.CategoryId,
+                    EquipmentName = e.EquipmentName,
+                    EquipmentCode = e.EquipmentCode,
+                    Status = e.Status,
+                    ImgLink = e.ImgLink,
+                    CreatedAt = e.CreatedAt
+                })
+                .ToListAsync();
+
+            return new PagedResult<EquipmentBM>
+            {
+                PageNumber = pageNumber,
+                PageSize = pageSize,
+                TotalItems = totalItems,
+                TotalPages = (int)Math.Ceiling(totalItems / (double)pageSize),
+                Items = items
+            };
+        }
+
+        public override async Task<ReservationBM> CreateAsync(ReservationBM model)
+        {
+            var now = DateTime.Now;
+
+            // 1. Validate Required
+
+            if (model.CreatedByUserId <= 0)
+                throw new ArgumentException("CreatedByUserId là bắt buộc");
+
+            if (!model.StartAt.HasValue)
+                throw new ArgumentException("StartAt là bắt buộc");
+
+            if (!model.EndAt.HasValue)
+                throw new ArgumentException("EndAt là bắt buộc");
+
+            if (model.StartAt.Value < now)
+                throw new ArgumentException("StartAt phải >= thời điểm hiện tại");
+
+            if (model.EndAt.Value <= model.StartAt.Value)
+                throw new ArgumentException("EndAt phải > StartAt");
+
+            if (model.EquipmentReservations == null || !model.EquipmentReservations.Any())
+                throw new ArgumentException("Phải có ít nhất 1 thiết bị");
+
+            var equipmentIds = model.EquipmentReservations
+                .Select(x => x.EquipmentId)
+                .ToList();
+
+            // Không được trùng thiết bị
+            if (equipmentIds.Count != equipmentIds.Distinct().Count())
+                throw new ArgumentException("Danh sách thiết bị bị trùng");
+
+
+            // 2. Check user tồn tại
+
+            var userExists = await UnitOfWork.DbContext.Users
+                .AnyAsync(x => x.UserId == model.CreatedByUserId);
+
+            if (!userExists)
+                throw new ArgumentException("User không tồn tại");
+
+
+            // 3. Check thiết bị tồn tại
+
+            var existingEquipmentIds = await UnitOfWork.DbContext.Equipment
+                .Where(e => equipmentIds.Contains(e.EquipmentId))
+                .Select(e => e.EquipmentId)
+                .ToListAsync();
+
+            var notFoundIds = equipmentIds.Except(existingEquipmentIds).ToList();
+
+            if (notFoundIds.Any())
+                throw new ArgumentException(
+                    $"Thiết bị không tồn tại: {string.Join(", ", notFoundIds)}");
+
+
+            // 4. Check Equipment.Status = AVAILABLE || BORROWED
+
+            var invalidEquipments = await UnitOfWork.DbContext.Equipment
+                .Where(e =>
+                    equipmentIds.Contains(e.EquipmentId) &&
+                    e.Status != EquipmentStatus.AVAILABLE.ToString() &&
+                    e.Status != EquipmentStatus.BORROWED.ToString())
+                .Select(e => new
+                {
+                    e.EquipmentId,
+                    e.EquipmentCode,
+                    e.EquipmentName,
+                    e.Status
+                })
+                .ToListAsync();
+
+            if (invalidEquipments.Any())
+            {
+                var message = string.Join(", ",
+                    invalidEquipments.Select(x =>
+                        $"{x.EquipmentCode} - {x.EquipmentName} ({x.Status})"));
+
+                throw new ArgumentException($"Thiết bị không khả dụng: {message}");
+            }
+
+
+            // 5. Check Borrowing overlap
+
+            var borrowingConflicts = await UnitOfWork.DbContext.EquipmentBorrowings
+                .Where(b =>
+                    equipmentIds.Contains(b.EquipmentId) &&
+                    b.Status == EquipmentBorrowingStatus.BORROWED.ToString() &&
+                    b.CheckinAt < model.EndAt &&
+                    (b.Borrowing.ReturnedDueDate > model.StartAt))
+                .Select(b => new
+                {
+                    b.Equipment.EquipmentCode,
+                    b.Equipment.EquipmentName
+                })
+                .Distinct()
+                .ToListAsync();
+
+            if (borrowingConflicts.Any())
+            {
+                var message = string.Join(", ",
+                    borrowingConflicts.Select(x =>
+                        $"{x.EquipmentCode} - {x.EquipmentName}"));
+
+                throw new ArgumentException($"Thiết bị đang được mượn: {message}");
+            }
+
+
+            // 6. Check Reservation overlap (active only)
+
+            var reservationConflicts = await UnitOfWork.DbContext.EquipmentReservations
+                .Where(er =>
+                    equipmentIds.Contains(er.EquipmentId) &&
+                    er.IsTemporarilyCancelled == false &&
+                    er.Reservation.StartAt < model.EndAt &&
+                    er.Reservation.EndAt > model.StartAt)
+                .Select(er => new
+                {
+                    er.Equipment.EquipmentCode,
+                    er.Equipment.EquipmentName,
+                    er.Reservation.StartAt,
+                    er.Reservation.EndAt
+                })
+                .Distinct()
+                .ToListAsync();
+
+            if (reservationConflicts.Any())
+            {
+                var message = string.Join(", ",
+                    reservationConflicts.Select(x =>
+                        $"{x.EquipmentCode} ({x.StartAt:dd/MM HH:mm}-{x.EndAt:dd/MM HH:mm})"));
+
+                throw new ArgumentException($"Thiết bị đã có lịch đặt: {message}");
+            }
+
+
+            // 7. Transaction
+
+            await using var transaction =
+                await UnitOfWork.DbContext.Database.BeginTransactionAsync();
+
+            try
+            {
+                var entity = new Reservation
+                {
+                    CreatedByUserId = model.CreatedByUserId,
+                    StartAt = model.StartAt,
+                    EndAt = model.EndAt,
+                    CreatedAt = now
+                };
+
+                foreach (var item in model.EquipmentReservations)
+                {
+                    entity.EquipmentReservations.Add(new EquipmentReservation
+                    {
+                        EquipmentId = item.EquipmentId,
+                        IsTemporarilyCancelled = false,
+                        CreatedAt = now
+                    });
+                }
+
+                UnitOfWork.DbContext.Reservations.Add(entity);
+
+                await UnitOfWork.SaveChangesAsync();
+
+                await transaction.CommitAsync();
+
+                return await GetByIdAsync(entity.ReservationId,true);
+            }
+            catch
+            {
+                await transaction.RollbackAsync();
+                throw;
+            }
+        }
+
+        public override async Task<ReservationBM> UpdateAsync(long id, ReservationBM model)
+        {
+            var now = DateTime.Now;
+
+            // 1. Validate Required
+
+            if (!model.StartAt.HasValue)
+                throw new ArgumentException("StartAt là bắt buộc");
+
+            if (!model.EndAt.HasValue)
+                throw new ArgumentException("EndAt là bắt buộc");
+
+            if (model.StartAt.Value < now)
+                throw new ArgumentException("StartAt phải >= thời điểm hiện tại");
+
+            if (model.EndAt.Value <= model.StartAt.Value)
+                throw new ArgumentException("EndAt phải > StartAt");
+
+
+            // 2. Check reservation tồn tại
+
+            var reservation = await UnitOfWork.DbContext.Reservations
+                .Include(r => r.EquipmentReservations)
+                .FirstOrDefaultAsync(r => r.ReservationId == id);
+
+            if (reservation == null)
+                throw new ArgumentException("Reservation không tồn tại");
+
+
+            // Không cho sửa nếu đã bắt đầu
+            if (reservation.StartAt <= now)
+                throw new ArgumentException("Reservation đã bắt đầu, không thể chỉnh sửa");
+
+
+            var equipmentIds = reservation.EquipmentReservations
+                .Select(x => x.EquipmentId)
+                .ToList();
+
+
+            // 3. Check Equipment.Status
+            // chỉ cho AVAILABLE hoặc BORROWED
+
+            var invalidEquipments = await UnitOfWork.DbContext.Equipment
+                .Where(e =>
+                    equipmentIds.Contains(e.EquipmentId) &&
+                    e.Status != EquipmentStatus.AVAILABLE.ToString() &&
+                    e.Status != EquipmentStatus.BORROWED.ToString())
+                .Select(e => new
+                {
+                    e.EquipmentCode,
+                    e.EquipmentName,
+                    e.Status
+                })
+                .ToListAsync();
+
+            if (invalidEquipments.Any())
+            {
+                var message = string.Join(", ",
+                    invalidEquipments.Select(x =>
+                        $"{x.EquipmentCode} - {x.EquipmentName} ({x.Status})"));
+
+                throw new ArgumentException($"Thiết bị không khả dụng: {message}");
+            }
+
+
+            // 4. Check Borrowing overlap
+
+            var borrowingConflicts = await UnitOfWork.DbContext.EquipmentBorrowings
+                .Where(b =>
+                    equipmentIds.Contains(b.EquipmentId) &&
+                    b.Status == EquipmentBorrowingStatus.BORROWED.ToString() &&
+                    b.CheckinAt < model.EndAt &&
+                    b.Borrowing.ReturnedDueDate > model.StartAt)
+                .Select(b => new
+                {
+                    b.Equipment.EquipmentCode,
+                    b.Equipment.EquipmentName
+                })
+                .Distinct()
+                .ToListAsync();
+
+            if (borrowingConflicts.Any())
+            {
+                var message = string.Join(", ",
+                    borrowingConflicts.Select(x =>
+                        $"{x.EquipmentCode} - {x.EquipmentName}"));
+
+                throw new ArgumentException($"Thiết bị đang được mượn: {message}");
+            }
+
+
+            // 5. Check Reservation overlap (exclude itself)
+
+            var reservationConflicts = await UnitOfWork.DbContext.EquipmentReservations
+                .Where(er =>
+                    equipmentIds.Contains(er.EquipmentId) &&
+                    er.ReservationId != id &&
+                    er.IsTemporarilyCancelled == false &&
+                    er.Reservation.StartAt < model.EndAt &&
+                    er.Reservation.EndAt > model.StartAt)
+                .Select(er => new
+                {
+                    er.Equipment.EquipmentCode,
+                    er.Equipment.EquipmentName,
+                    er.Reservation.StartAt,
+                    er.Reservation.EndAt
+                })
+                .Distinct()
+                .ToListAsync();
+
+            if (reservationConflicts.Any())
+            {
+                var message = string.Join(", ",
+                    reservationConflicts.Select(x =>
+                        $"{x.EquipmentCode} ({x.StartAt:dd/MM HH:mm}-{x.EndAt:dd/MM HH:mm})"));
+
+                throw new ArgumentException($"Thiết bị đã có lịch đặt: {message}");
+            }
+
+
+            // 6. Update
+
+            await using var transaction =
+                await UnitOfWork.DbContext.Database.BeginTransactionAsync();
+
+            try
+            {
+                reservation.StartAt = model.StartAt;
+                reservation.EndAt = model.EndAt;
+
+                await UnitOfWork.SaveChangesAsync();
+
+                await transaction.CommitAsync();
+
+                return await GetByIdAsync(id, true);
+            }
+            catch
+            {
+                await transaction.RollbackAsync();
+                throw;
+            }
+        }
     }
 }
