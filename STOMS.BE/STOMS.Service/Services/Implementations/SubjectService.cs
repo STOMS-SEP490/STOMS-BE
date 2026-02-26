@@ -46,8 +46,8 @@ namespace STOMS.Service.Services.Implementations
             var subjectSessions = model.SubjectSessions?.ToList();
             if (subjectSessions == null || subjectSessions.Count == 0)
                 throw new ArgumentException("SubjectSessions là bắt buộc");
-            if (subjectSessions.Count != model.NumberOfSession)
-                throw new ArgumentException("Số lượng SubjectSessions phải bằng NumberOfSession");
+            // // NumberOfSession do DB tự tính / lấy từ số SubjectSessions, không bắt nhập
+            // model.NumberOfSession = subjectSessions.Count;
             foreach (var s in subjectSessions)
                 if (!s.Duration.HasValue)
                     throw new ArgumentException("Duration là bắt buộc");

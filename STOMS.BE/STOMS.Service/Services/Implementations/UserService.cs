@@ -60,23 +60,22 @@ namespace STOMS.Service.Services.Implementations
             };
         }
 
-        public async Task<IReadOnlyList<UserBM>> CreateBulkAsync(long roleId, IReadOnlyList<string> emails)
+        public async Task<IReadOnlyList<UserBM>> CreateBulkAsync(long roleId, IReadOnlyList<UserBulkItemBM> items)
         {
-            if (emails == null || emails.Count == 0)
+            if (items == null || items.Count == 0)
                 return Array.Empty<UserBM>();
 
             var roleExists = await UnitOfWork.RoleRepository.GetByIdAsync(roleId) != null;
             if (!roleExists)
                 throw new ArgumentException("RoleId không tồn tại");
 
-            // Một user lỗi (email trùng, rỗng, hoặc lỗi DB) → rollback toàn bộ, không tạo user nào.
             await using var transaction = await UnitOfWork.DbContext.Database.BeginTransactionAsync();
             try
             {
-                var entities = new List<User>();
-                foreach (var email in emails)
+                var userEntities = new List<(User user, UserBulkItemBM item)>();
+                foreach (var item in items)
                 {
-                    var trimmed = email?.Trim();
+                    var trimmed = item.Email?.Trim();
                     if (string.IsNullOrWhiteSpace(trimmed))
                         throw new ArgumentException("Email không được rỗng");
                     if (!EmailValidator.IsValid(trimmed))
@@ -86,7 +85,7 @@ namespace STOMS.Service.Services.Implementations
                     if (emailExists)
                         throw new ArgumentException($"Email đã tồn tại: {trimmed}");
 
-                    var entity = new User
+                    var userEntity = new User
                     {
                         Email = trimmed,
                         PasswordHash = DefaultPasswordHash,
@@ -94,19 +93,63 @@ namespace STOMS.Service.Services.Implementations
                         RoleId = roleId,
                         CreatedAt = DateTime.SpecifyKind(DateTime.UtcNow, DateTimeKind.Unspecified)
                     };
-                    await UnitOfWork.UserRepository.AddAsync(entity);
-                    entities.Add(entity);
+                    await UnitOfWork.UserRepository.AddAsync(userEntity);
+                    userEntities.Add((userEntity, item));
+                }
+
+                await UnitOfWork.SaveChangesAsync();
+
+                foreach (var (user, item) in userEntities)
+                {
+                    if (!HasMemberInfo(item))
+                        continue;
+                    var member = new Member
+                    {
+                        UserId = user.UserId,
+                        TeamId = item.TeamId,
+                        FullName = item.FullName ?? "",
+                        Phone = item.Phone ?? "",
+                        Address = item.Address ?? "",
+                        AvatarUrl = item.AvatarUrl,
+                        Cin = item.Cin ?? "",
+                        BankCode = item.BankCode ?? "",
+                        BankName = item.BankName ?? "",
+                        TaxNumber = item.TaxNumber ?? "",
+                        CreatedAt = DateTime.SpecifyKind(DateTime.UtcNow, DateTimeKind.Unspecified)
+                    };
+                    await UnitOfWork.MemberRepository.AddAsync(member);
                 }
 
                 await UnitOfWork.SaveChangesAsync();
                 await transaction.CommitAsync();
-                return entities.Select(e => _mapper.Map<UserBM>(e)).ToList();
+
+                var result = new List<UserBM>();
+                foreach (var (user, _) in userEntities)
+                {
+                    var withDetails = await GetByIdAsync(user.UserId, includeDetails: true);
+                    if (withDetails != null)
+                        result.Add(withDetails);
+                }
+                return result;
             }
             catch
             {
-                try { await transaction.RollbackAsync(); } catch { /* bỏ qua lỗi khi rollback */ }
+                try { await transaction.RollbackAsync(); } catch { /* bỏ qua */ }
                 throw;
             }
+        }
+
+        private static bool HasMemberInfo(UserBulkItemBM item)
+        {
+            return !string.IsNullOrWhiteSpace(item.FullName)
+                || !string.IsNullOrWhiteSpace(item.Phone)
+                || !string.IsNullOrWhiteSpace(item.Address)
+                || item.TeamId.HasValue
+                || !string.IsNullOrWhiteSpace(item.AvatarUrl)
+                || !string.IsNullOrWhiteSpace(item.Cin)
+                || !string.IsNullOrWhiteSpace(item.BankCode)
+                || !string.IsNullOrWhiteSpace(item.BankName)
+                || !string.IsNullOrWhiteSpace(item.TaxNumber);
         }
 
         public async Task<UserBM?> SetActiveAsync(long userId, bool isActive)
