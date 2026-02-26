@@ -28,7 +28,7 @@ namespace STOMS.Service.Services.Helpers
                         src.EquipmentReservations
                             .Where(r =>
                                 r.Reservation != null &&
-                                r.Reservation.EndAt >= DateTime.Now &&
+                                r.Reservation.EndAt >= VietnamTimeHelper.Now() &&
                                 r.IsTemporarilyCancelled == false)
                             .Select(r => r.Reservation)
                     ));

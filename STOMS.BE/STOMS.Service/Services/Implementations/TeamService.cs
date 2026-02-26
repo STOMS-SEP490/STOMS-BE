@@ -4,6 +4,7 @@ using STOMS.Repository.Models;
 using STOMS.Repository.Repositories.Interfaces;
 using STOMS.Repository.UnitOfWork;
 using STOMS.Service.BussinessModel;
+using STOMS.Service.Services.Helpers;
 using STOMS.Service.Services.Interfaces;
 using System;
 using System.Collections.Generic;
@@ -40,7 +41,7 @@ namespace STOMS.Service.Services.Implementations
                 throw new ArgumentException($"Thành viên {leaderMemberId} phải thuộc team {teamId} trước khi được gán làm leader.");
 
             team.LeaderMemberId = leaderMemberId;
-            team.UpdatedAt = DateTime.Now;
+            team.UpdatedAt = VietnamTimeHelper.Now();
             UnitOfWork.TeamRepository.Update(team);
             await UnitOfWork.SaveChangesAsync();
 
@@ -63,7 +64,7 @@ namespace STOMS.Service.Services.Implementations
                     throw new ArgumentException($"Thành viên {memberId} không tồn tại.");
 
                 member.TeamId = teamId;
-                member.UpdatedAt = DateTime.Now;
+                member.UpdatedAt = VietnamTimeHelper.Now();
                 UnitOfWork.MemberRepository.Update(member);
             }
 
