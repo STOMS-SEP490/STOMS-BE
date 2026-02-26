@@ -601,182 +601,414 @@ CREATE INDEX IF NOT EXISTS idx_course_subjects_is_active        ON course_subjec
 
 CREATE INDEX IF NOT EXISTS idx_equipment_reservations_temp_cancel
   ON equipment_reservations(is_temporarily_cancelled);
+  
+CREATE INDEX IF NOT EXISTS idx_subject_sessions_subject_id ON subject_sessions(subject_id);
+CREATE INDEX IF NOT EXISTS idx_event_sessions_event_id     ON event_sessions(event_id);
 
+CREATE INDEX IF NOT EXISTS idx_course_subjects_course_active  ON course_subjects(course_id, is_active);
+CREATE INDEX IF NOT EXISTS idx_course_subjects_subject_active ON course_subjects(subject_id, is_active);
 -- =========================================================
--- J) AGGREGATION FUNCTIONS + TRIGGERS (course/subject/event)
+-- J) AGGREGATION FUNCTIONS + TRIGGERS (CLEAN, DELTA ONLY)
 -- =========================================================
 
--- 1) SUBJECT aggregates from subject_sessions
-CREATE OR REPLACE FUNCTION fn_recalc_subject_aggregates(p_subject_id bigint)
-RETURNS void AS $$
-BEGIN
-  IF p_subject_id IS NULL THEN
-    RETURN;
-  END IF;
+-- ---------------------------------------------------------
+-- J.0) DROP old recalc-full objects (to avoid duplicates)
+-- ---------------------------------------------------------
+DROP TRIGGER IF EXISTS trg_subject_sessions_aiud ON subject_sessions;
+DROP TRIGGER IF EXISTS trg_course_subjects_aiud ON course_subjects;
+DROP TRIGGER IF EXISTS trg_event_sessions_aiud_recalc_event ON event_sessions;
+DROP TRIGGER IF EXISTS trg_event_sessions_aiud ON event_sessions;
 
-  UPDATE subjects s
-  SET
-    duration = (
-      SELECT COALESCE(SUM(ss.duration), interval '0')
-      FROM subject_sessions ss
-      WHERE ss.subject_id = p_subject_id
-    ),
-    number_of_session = (
-      SELECT COUNT(*)
-      FROM subject_sessions ss
-      WHERE ss.subject_id = p_subject_id
-    ),
-    updated_at = CURRENT_TIMESTAMP
-  WHERE s.subject_id = p_subject_id;
-END;
-$$ LANGUAGE plpgsql;
+DROP TRIGGER IF EXISTS trg_subjects_au_recalc_courses ON subjects;
+DROP TRIGGER IF EXISTS trg_subjects_au_delta_courses ON subjects;
 
-CREATE OR REPLACE FUNCTION trg_subject_sessions_recalc_subject()
+DROP FUNCTION IF EXISTS trg_subject_sessions_recalc_subject();
+DROP FUNCTION IF EXISTS fn_recalc_subject_aggregates(bigint);
+
+DROP FUNCTION IF EXISTS trg_course_subjects_recalc_course();
+DROP FUNCTION IF EXISTS fn_recalc_course_aggregates(bigint);
+
+DROP FUNCTION IF EXISTS trg_subjects_recalc_related_courses();
+
+DROP FUNCTION IF EXISTS trg_event_sessions_recalc_event();
+DROP FUNCTION IF EXISTS fn_recalc_event_aggregates(bigint);
+
+DROP FUNCTION IF EXISTS fn_recalc_all_aggregates_full();
+
+-- ---------------------------------------------------------
+-- J.1) SUBJECT aggregates from subject_sessions (DELTA)
+-- subjects.duration = sum(subject_sessions.duration)
+-- subjects.number_of_session = count(subject_sessions)
+-- ---------------------------------------------------------
+CREATE OR REPLACE FUNCTION trg_subject_sessions_subject_delta()
 RETURNS TRIGGER AS $$
+DECLARE
+  v_old_subject_id bigint;
+  v_new_subject_id bigint;
+  v_old_dur interval := COALESCE(OLD.duration, interval '0');
+  v_new_dur interval := COALESCE(NEW.duration, interval '0');
 BEGIN
-  PERFORM fn_recalc_subject_aggregates(COALESCE(NEW.subject_id, OLD.subject_id));
-  RETURN COALESCE(NEW, OLD);
+  IF TG_OP = 'INSERT' THEN
+    v_new_subject_id := NEW.subject_id;
+
+    IF v_new_subject_id IS NOT NULL THEN
+      UPDATE subjects
+      SET duration = COALESCE(duration, interval '0') + v_new_dur,
+          number_of_session = COALESCE(number_of_session, 0) + 1,
+          updated_at = CURRENT_TIMESTAMP
+      WHERE subject_id = v_new_subject_id;
+    END IF;
+
+    RETURN NEW;
+
+  ELSIF TG_OP = 'DELETE' THEN
+    v_old_subject_id := OLD.subject_id;
+
+    IF v_old_subject_id IS NOT NULL THEN
+      UPDATE subjects
+      SET duration = COALESCE(duration, interval '0') - v_old_dur,
+          number_of_session = GREATEST(COALESCE(number_of_session, 0) - 1, 0),
+          updated_at = CURRENT_TIMESTAMP
+      WHERE subject_id = v_old_subject_id;
+    END IF;
+
+    RETURN OLD;
+
+  ELSE -- UPDATE
+    v_old_subject_id := OLD.subject_id;
+    v_new_subject_id := NEW.subject_id;
+
+    -- A) vẫn cùng subject_id: chỉ chỉnh delta duration
+    IF v_old_subject_id IS NOT DISTINCT FROM v_new_subject_id THEN
+      IF v_new_subject_id IS NOT NULL THEN
+        UPDATE subjects
+        SET duration = COALESCE(duration, interval '0') + (v_new_dur - v_old_dur),
+            updated_at = CURRENT_TIMESTAMP
+        WHERE subject_id = v_new_subject_id;
+      END IF;
+
+    -- B) chuyển subject A -> B: trừ A, cộng B
+    ELSE
+      IF v_old_subject_id IS NOT NULL THEN
+        UPDATE subjects
+        SET duration = COALESCE(duration, interval '0') - v_old_dur,
+            number_of_session = GREATEST(COALESCE(number_of_session, 0) - 1, 0),
+            updated_at = CURRENT_TIMESTAMP
+        WHERE subject_id = v_old_subject_id;
+      END IF;
+
+      IF v_new_subject_id IS NOT NULL THEN
+        UPDATE subjects
+        SET duration = COALESCE(duration, interval '0') + v_new_dur,
+            number_of_session = COALESCE(number_of_session, 0) + 1,
+            updated_at = CURRENT_TIMESTAMP
+        WHERE subject_id = v_new_subject_id;
+      END IF;
+    END IF;
+
+    RETURN NEW;
+  END IF;
 END;
 $$ LANGUAGE plpgsql;
 
 CREATE TRIGGER trg_subject_sessions_aiud
-AFTER INSERT OR UPDATE OR DELETE
-ON subject_sessions
+AFTER INSERT OR UPDATE OR DELETE ON subject_sessions
 FOR EACH ROW
-EXECUTE FUNCTION trg_subject_sessions_recalc_subject();
+EXECUTE FUNCTION trg_subject_sessions_subject_delta();
 
--- 2) COURSE aggregates from subjects (through course_subjects where active)
-CREATE OR REPLACE FUNCTION fn_recalc_course_aggregates(p_course_id bigint)
-RETURNS void AS $$
+
+-- ---------------------------------------------------------
+-- J.2) EVENT aggregates from event_sessions (DELTA)
+-- events.duration = sum(event_sessions.duration)
+-- events.number_of_session = count(event_sessions)
+-- ---------------------------------------------------------
+CREATE OR REPLACE FUNCTION trg_event_sessions_event_delta()
+RETURNS TRIGGER AS $$
+DECLARE
+  v_old_event_id bigint;
+  v_new_event_id bigint;
+  v_old_dur interval := COALESCE(OLD.duration, interval '0');
+  v_new_dur interval := COALESCE(NEW.duration, interval '0');
 BEGIN
-  IF p_course_id IS NULL THEN
-    RETURN;
+  IF TG_OP = 'INSERT' THEN
+    v_new_event_id := NEW.event_id;
+
+    IF v_new_event_id IS NOT NULL THEN
+      UPDATE events
+      SET duration = COALESCE(duration, interval '0') + v_new_dur,
+          number_of_session = COALESCE(number_of_session, 0) + 1,
+          updated_at = CURRENT_TIMESTAMP
+      WHERE event_id = v_new_event_id;
+    END IF;
+
+    RETURN NEW;
+
+  ELSIF TG_OP = 'DELETE' THEN
+    v_old_event_id := OLD.event_id;
+
+    IF v_old_event_id IS NOT NULL THEN
+      UPDATE events
+      SET duration = COALESCE(duration, interval '0') - v_old_dur,
+          number_of_session = GREATEST(COALESCE(number_of_session, 0) - 1, 0),
+          updated_at = CURRENT_TIMESTAMP
+      WHERE event_id = v_old_event_id;
+    END IF;
+
+    RETURN OLD;
+
+  ELSE -- UPDATE
+    v_old_event_id := OLD.event_id;
+    v_new_event_id := NEW.event_id;
+
+    IF v_old_event_id IS NOT DISTINCT FROM v_new_event_id THEN
+      IF v_new_event_id IS NOT NULL THEN
+        UPDATE events
+        SET duration = COALESCE(duration, interval '0') + (v_new_dur - v_old_dur),
+            updated_at = CURRENT_TIMESTAMP
+        WHERE event_id = v_new_event_id;
+      END IF;
+
+    ELSE
+      IF v_old_event_id IS NOT NULL THEN
+        UPDATE events
+        SET duration = COALESCE(duration, interval '0') - v_old_dur,
+            number_of_session = GREATEST(COALESCE(number_of_session, 0) - 1, 0),
+            updated_at = CURRENT_TIMESTAMP
+        WHERE event_id = v_old_event_id;
+      END IF;
+
+      IF v_new_event_id IS NOT NULL THEN
+        UPDATE events
+        SET duration = COALESCE(duration, interval '0') + v_new_dur,
+            number_of_session = COALESCE(number_of_session, 0) + 1,
+            updated_at = CURRENT_TIMESTAMP
+        WHERE event_id = v_new_event_id;
+      END IF;
+    END IF;
+
+    RETURN NEW;
+  END IF;
+END;
+$$ LANGUAGE plpgsql;
+
+CREATE TRIGGER trg_event_sessions_aiud
+AFTER INSERT OR UPDATE OR DELETE ON event_sessions
+FOR EACH ROW
+EXECUTE FUNCTION trg_event_sessions_event_delta();
+
+
+-- ---------------------------------------------------------
+-- J.3) COURSE aggregates (DELTA)
+-- courses.* = sum(subjects.*) qua course_subjects.is_active = true
+--
+-- Cần 2 trigger:
+-- (A) subjects đổi aggregate => push delta sang courses đang active link
+-- (B) course_subjects đổi => add/remove toàn bộ aggregate của subject vào course
+-- ---------------------------------------------------------
+
+-- (A) Subject aggregate đổi => update tất cả courses đang active link đến subject
+CREATE OR REPLACE FUNCTION trg_subjects_delta_to_courses()
+RETURNS TRIGGER AS $$
+DECLARE
+  v_delta_dur interval := COALESCE(NEW.duration, interval '0') - COALESCE(OLD.duration, interval '0');
+  v_delta_cnt bigint   := COALESCE(NEW.number_of_session, 0) - COALESCE(OLD.number_of_session, 0);
+BEGIN
+  IF v_delta_dur = interval '0' AND v_delta_cnt = 0 THEN
+    RETURN NEW;
   END IF;
 
   UPDATE courses c
-  SET
-    duration = (
-      SELECT COALESCE(SUM(s.duration), interval '0')
-      FROM course_subjects cs
-      JOIN subjects s ON s.subject_id = cs.subject_id
-      WHERE cs.course_id = p_course_id
-        AND cs.is_active = true
-    ),
-    number_of_session = (
-      SELECT COALESCE(SUM(s.number_of_session), 0)
-      FROM course_subjects cs
-      JOIN subjects s ON s.subject_id = cs.subject_id
-      WHERE cs.course_id = p_course_id
-        AND cs.is_active = true
-    ),
-    updated_at = CURRENT_TIMESTAMP
-  WHERE c.course_id = p_course_id;
-END;
-$$ LANGUAGE plpgsql;
-
--- course_subjects change => recalc that course
-CREATE OR REPLACE FUNCTION trg_course_subjects_recalc_course()
-RETURNS TRIGGER AS $$
-BEGIN
-  PERFORM fn_recalc_course_aggregates(COALESCE(NEW.course_id, OLD.course_id));
-  RETURN COALESCE(NEW, OLD);
-END;
-$$ LANGUAGE plpgsql;
-
-CREATE TRIGGER trg_course_subjects_aiud
-AFTER INSERT OR UPDATE OR DELETE
-ON course_subjects
-FOR EACH ROW
-EXECUTE FUNCTION trg_course_subjects_recalc_course();
-
--- subject aggregates updated => recalc all related courses
-CREATE OR REPLACE FUNCTION trg_subjects_recalc_related_courses()
-RETURNS TRIGGER AS $$
-DECLARE
-  r_course_id bigint;
-BEGIN
-  FOR r_course_id IN
-    SELECT cs.course_id
-    FROM course_subjects cs
-    WHERE cs.subject_id = NEW.subject_id
-  LOOP
-    PERFORM fn_recalc_course_aggregates(r_course_id);
-  END LOOP;
+  SET duration = COALESCE(c.duration, interval '0') + v_delta_dur,
+      number_of_session = COALESCE(c.number_of_session, 0) + v_delta_cnt,
+      updated_at = CURRENT_TIMESTAMP
+  FROM course_subjects cs
+  WHERE cs.course_id = c.course_id
+    AND cs.subject_id = NEW.subject_id
+    AND cs.is_active = true;
 
   RETURN NEW;
 END;
 $$ LANGUAGE plpgsql;
 
-CREATE TRIGGER trg_subjects_au_recalc_courses
-AFTER UPDATE OF duration, number_of_session
-ON subjects
+CREATE TRIGGER trg_subjects_au_delta_courses
+AFTER UPDATE OF duration, number_of_session ON subjects
 FOR EACH ROW
-EXECUTE FUNCTION trg_subjects_recalc_related_courses();
+EXECUTE FUNCTION trg_subjects_delta_to_courses();
 
--- 3) EVENT aggregates from event_sessions:
--- duration = SUM(event_sessions.duration)
--- number_of_session = COUNT(event_sessions)
-CREATE OR REPLACE FUNCTION fn_recalc_event_aggregates(p_event_id bigint)
-RETURNS void AS $$
-BEGIN
-  IF p_event_id IS NULL THEN
-    RETURN;
-  END IF;
 
-  UPDATE events e
-  SET
-    duration = (
-      SELECT COALESCE(SUM(es.duration), interval '0')
-      FROM event_sessions es
-      WHERE es.event_id = p_event_id
-    ),
-    number_of_session = (
-      SELECT COUNT(*)
-      FROM event_sessions es
-      WHERE es.event_id = p_event_id
-    ),
-    updated_at = CURRENT_TIMESTAMP
-  WHERE e.event_id = p_event_id;
-END;
-$$ LANGUAGE plpgsql;
-
-CREATE OR REPLACE FUNCTION trg_event_sessions_recalc_event()
+-- (B) course_subjects thay đổi => add/remove aggregate của subject vào course
+CREATE OR REPLACE FUNCTION trg_course_subjects_delta_course()
 RETURNS TRIGGER AS $$
-BEGIN
-  PERFORM fn_recalc_event_aggregates(COALESCE(NEW.event_id, OLD.event_id));
-  RETURN COALESCE(NEW, OLD);
-END;
-$$ LANGUAGE plpgsql;
-
-CREATE TRIGGER trg_event_sessions_aiud_recalc_event
-AFTER INSERT OR UPDATE OR DELETE
-ON event_sessions
-FOR EACH ROW
-EXECUTE FUNCTION trg_event_sessions_recalc_event();
-
--- =========================================================
--- K) OPTIONAL: ONE-TIME BACKFILL (after bulk insert)
--- =========================================================
-CREATE OR REPLACE FUNCTION fn_recalc_all_aggregates()
-RETURNS void AS $$
 DECLARE
-  r_id bigint;
+  v_old_course_id bigint;
+  v_new_course_id bigint;
+  v_old_subject_id bigint;
+  v_new_subject_id bigint;
+  v_old_active boolean;
+  v_new_active boolean;
+
+  v_sub_dur interval;
+  v_sub_cnt bigint;
 BEGIN
-  FOR r_id IN SELECT subject_id FROM subjects LOOP
-    PERFORM fn_recalc_subject_aggregates(r_id);
-  END LOOP;
+  IF TG_OP = 'INSERT' THEN
+    v_new_course_id := NEW.course_id;
+    v_new_subject_id := NEW.subject_id;
+    v_new_active := COALESCE(NEW.is_active, false);
 
-  FOR r_id IN SELECT course_id FROM courses LOOP
-    PERFORM fn_recalc_course_aggregates(r_id);
-  END LOOP;
+    IF v_new_active AND v_new_course_id IS NOT NULL AND v_new_subject_id IS NOT NULL THEN
+      SELECT COALESCE(s.duration, interval '0'),
+             COALESCE(s.number_of_session, 0)
+      INTO v_sub_dur, v_sub_cnt
+      FROM subjects s
+      WHERE s.subject_id = v_new_subject_id;
 
-  FOR r_id IN SELECT event_id FROM events LOOP
-    PERFORM fn_recalc_event_aggregates(r_id);
-  END LOOP;
+      UPDATE courses
+      SET duration = COALESCE(duration, interval '0') + v_sub_dur,
+          number_of_session = COALESCE(number_of_session, 0) + v_sub_cnt,
+          updated_at = CURRENT_TIMESTAMP
+      WHERE course_id = v_new_course_id;
+    END IF;
+
+    RETURN NEW;
+
+  ELSIF TG_OP = 'DELETE' THEN
+    v_old_course_id := OLD.course_id;
+    v_old_subject_id := OLD.subject_id;
+    v_old_active := COALESCE(OLD.is_active, false);
+
+    IF v_old_active AND v_old_course_id IS NOT NULL AND v_old_subject_id IS NOT NULL THEN
+      SELECT COALESCE(s.duration, interval '0'),
+             COALESCE(s.number_of_session, 0)
+      INTO v_sub_dur, v_sub_cnt
+      FROM subjects s
+      WHERE s.subject_id = v_old_subject_id;
+
+      UPDATE courses
+      SET duration = COALESCE(duration, interval '0') - v_sub_dur,
+          number_of_session = GREATEST(COALESCE(number_of_session, 0) - v_sub_cnt, 0),
+          updated_at = CURRENT_TIMESTAMP
+      WHERE course_id = v_old_course_id;
+    END IF;
+
+    RETURN OLD;
+
+  ELSE -- UPDATE
+    v_old_course_id := OLD.course_id;
+    v_new_course_id := NEW.course_id;
+    v_old_subject_id := OLD.subject_id;
+    v_new_subject_id := NEW.subject_id;
+    v_old_active := COALESCE(OLD.is_active, false);
+    v_new_active := COALESCE(NEW.is_active, false);
+
+    -- Remove old effect if old link was active
+    IF v_old_active AND v_old_course_id IS NOT NULL AND v_old_subject_id IS NOT NULL THEN
+      SELECT COALESCE(s.duration, interval '0'),
+             COALESCE(s.number_of_session, 0)
+      INTO v_sub_dur, v_sub_cnt
+      FROM subjects s
+      WHERE s.subject_id = v_old_subject_id;
+
+      UPDATE courses
+      SET duration = COALESCE(duration, interval '0') - v_sub_dur,
+          number_of_session = GREATEST(COALESCE(number_of_session, 0) - v_sub_cnt, 0),
+          updated_at = CURRENT_TIMESTAMP
+      WHERE course_id = v_old_course_id;
+    END IF;
+
+    -- Add new effect if new link is active
+    IF v_new_active AND v_new_course_id IS NOT NULL AND v_new_subject_id IS NOT NULL THEN
+      SELECT COALESCE(s.duration, interval '0'),
+             COALESCE(s.number_of_session, 0)
+      INTO v_sub_dur, v_sub_cnt
+      FROM subjects s
+      WHERE s.subject_id = v_new_subject_id;
+
+      UPDATE courses
+      SET duration = COALESCE(duration, interval '0') + v_sub_dur,
+          number_of_session = COALESCE(number_of_session, 0) + v_sub_cnt,
+          updated_at = CURRENT_TIMESTAMP
+      WHERE course_id = v_new_course_id;
+    END IF;
+
+    RETURN NEW;
+  END IF;
 END;
 $$ LANGUAGE plpgsql;
 
-/*
-After importing seed data, run:
-  SELECT fn_recalc_all_aggregates();
-*/
+CREATE TRIGGER trg_course_subjects_aiud
+AFTER INSERT OR UPDATE OR DELETE ON course_subjects
+FOR EACH ROW
+EXECUTE FUNCTION trg_course_subjects_delta_course();
+
+
+-- ---------------------------------------------------------
+-- J.4) OPTIONAL: One-time backfill/reset totals (FAST)
+-- ---------------------------------------------------------
+CREATE OR REPLACE FUNCTION fn_recalc_all_aggregates_full()
+RETURNS void AS $$
+BEGIN
+  -- Subjects
+  UPDATE subjects s
+  SET duration = COALESCE(x.sum_dur, interval '0'),
+      number_of_session = COALESCE(x.cnt, 0),
+      updated_at = CURRENT_TIMESTAMP
+  FROM (
+    SELECT subject_id,
+           COALESCE(SUM(duration), interval '0') AS sum_dur,
+           COUNT(*) AS cnt
+    FROM subject_sessions
+    GROUP BY subject_id
+  ) x
+  WHERE s.subject_id = x.subject_id;
+
+  UPDATE subjects
+  SET duration = interval '0',
+      number_of_session = 0,
+      updated_at = CURRENT_TIMESTAMP
+  WHERE subject_id NOT IN (SELECT DISTINCT subject_id FROM subject_sessions WHERE subject_id IS NOT NULL);
+
+
+  -- Events
+  UPDATE events e
+  SET duration = COALESCE(x.sum_dur, interval '0'),
+      number_of_session = COALESCE(x.cnt, 0),
+      updated_at = CURRENT_TIMESTAMP
+  FROM (
+    SELECT event_id,
+           COALESCE(SUM(duration), interval '0') AS sum_dur,
+           COUNT(*) AS cnt
+    FROM event_sessions
+    GROUP BY event_id
+  ) x
+  WHERE e.event_id = x.event_id;
+
+  UPDATE events
+  SET duration = interval '0',
+      number_of_session = 0,
+      updated_at = CURRENT_TIMESTAMP
+  WHERE event_id NOT IN (SELECT DISTINCT event_id FROM event_sessions WHERE event_id IS NOT NULL);
+
+
+  -- Courses (only course_subjects.is_active = true)
+  UPDATE courses c
+  SET duration = COALESCE(x.sum_dur, interval '0'),
+      number_of_session = COALESCE(x.sum_cnt, 0),
+      updated_at = CURRENT_TIMESTAMP
+  FROM (
+    SELECT cs.course_id,
+           COALESCE(SUM(s.duration), interval '0') AS sum_dur,
+           COALESCE(SUM(s.number_of_session), 0) AS sum_cnt
+    FROM course_subjects cs
+    JOIN subjects s ON s.subject_id = cs.subject_id
+    WHERE cs.is_active = true
+    GROUP BY cs.course_id
+  ) x
+  WHERE c.course_id = x.course_id;
+
+  UPDATE courses
+  SET duration = interval '0',
+      number_of_session = 0,
+      updated_at = CURRENT_TIMESTAMP
+  WHERE course_id NOT IN (SELECT DISTINCT course_id FROM course_subjects WHERE is_active = true);
+END;
+$$ LANGUAGE plpgsql;
