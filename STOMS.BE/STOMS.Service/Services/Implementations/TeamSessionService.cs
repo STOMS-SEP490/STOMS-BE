@@ -83,5 +83,70 @@ namespace STOMS.Service.Services.Implementations
 
             return true;
         }
+
+        public async Task<IReadOnlyList<TeamSessionBM>> BulkCreateAsync(long sessionId, IReadOnlyList<TeamSessionBM> items)
+        {
+            if (items == null || !items.Any())
+                throw new ArgumentException("Danh sách team cho phiên không được để trống.");
+
+            // Đảm bảo tất cả items đều thuộc cùng một session
+            if (items.Any(x => x.SessionId != 0 && x.SessionId != sessionId))
+                throw new ArgumentException("Tất cả TeamSession phải thuộc cùng một session.");
+
+            var db = UnitOfWork.DbContext;
+
+            var session = await db.Sessions
+                .AsNoTracking()
+                .FirstOrDefaultAsync(s => s.SessionId == sessionId);
+
+            if (session == null)
+                throw new ArgumentException($"Session với Id {sessionId} không tồn tại.");
+
+            // Nếu phiên đã có TeamSession thì không cho tạo mới bằng bulk
+            var hasExisting = await db.TeamSessions
+                .AsNoTracking()
+                .AnyAsync(ts => ts.SessionId == sessionId);
+            if (hasExisting)
+                throw new ArgumentException("Phiên này đã có TeamSession. Vui lòng cập nhật hoặc xóa các phân công đội hiện tại trước khi gán lại.");
+
+            var sessionTeachersRequired = session.TeachersRequired ?? 0;
+            var sessionTasRequired = session.TasRequired ?? 0;
+
+            var totalTeachers = items.Sum(x => x.TeachersRequired ?? 0);
+            var totalTas = items.Sum(x => x.TasRequired ?? 0);
+
+            if (totalTeachers != sessionTeachersRequired || totalTas != sessionTasRequired)
+                throw new ArgumentException(
+                    $"Tổng TeachersRequired ({totalTeachers}) và TasRequired ({totalTas}) của các team phải bằng cấu hình phiên (TeachersRequired={sessionTeachersRequired}, TasRequired={sessionTasRequired}).");
+
+            var entities = items.Select(x => new TeamSession
+            {
+                TeamId = x.TeamId,
+                SessionId = sessionId,
+                TeachersRequired = x.TeachersRequired ?? 0,
+                TasRequired = x.TasRequired ?? 0
+            }).ToList();
+
+            await using var transaction = await db.Database.BeginTransactionAsync();
+
+            try
+            {
+                foreach (var entity in entities)
+                {
+                    await UnitOfWork.TeamSessionRepository.AddAsync(entity);
+                }
+
+                await UnitOfWork.SaveChangesAsync();
+                await transaction.CommitAsync();
+
+                // Map lại sang BM (không include details để tránh query dư)
+                return _mapper.Map<IReadOnlyList<TeamSessionBM>>(entities);
+            }
+            catch
+            {
+                await transaction.RollbackAsync();
+                throw;
+            }
+        }
     }
 }
