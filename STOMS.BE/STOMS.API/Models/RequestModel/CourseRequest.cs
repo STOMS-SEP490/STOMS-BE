@@ -9,7 +9,7 @@ public class CourseFilterRequest
 
     public string? CourseName { get; set; }
 
-    public string? Status { get; set; }
+    public bool? IsActive { get; set; }
 
     public DateTime? UpdatedAt { get; set; }
     
@@ -30,7 +30,8 @@ public class CourseCreateRequest
 
     public string CourseName { get; set; }
 
-    public string Status { get; set; }
+    /// <summary>Không bắt buộc. BE sẽ mặc định tạo IsActive = true.</summary>
+    public bool? IsActive { get; set; }
 
     /// <summary>Tuỳ chọn. Có thể null hoặc rỗng — không bắt buộc khi tạo course.</summary>
     public List<CourseSubjectItemRequest>? CourseSubjects { get; set; }
@@ -38,5 +39,5 @@ public class CourseCreateRequest
 
 public class CourseUpdateRequest
 {
-    public string Status { get; set; }
+    public bool IsActive { get; set; }
 }

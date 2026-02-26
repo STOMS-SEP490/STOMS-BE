@@ -1,4 +1,4 @@
-﻿
+
 namespace STOMS.Service.BussinessModel;
 
 public  class CourseBM
@@ -9,7 +9,7 @@ public  class CourseBM
 
     public string CourseName { get; set; }
 
-    public string Status { get; set; }
+    public bool IsActive { get; set; }
 
     public DateTime? UpdatedAt { get; set; }
 

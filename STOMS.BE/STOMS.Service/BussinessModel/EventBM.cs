@@ -1,13 +1,15 @@
-﻿
+
 namespace STOMS.Service.BussinessModel;
 
 public  class EventBM
 {
     public long EventId { get; set; }
 
+    public string EventCode { get; set; }
+
     public string EventName { get; set; }
 
-    public string Status { get; set; }
+    public bool IsActive { get; set; }
 
     public string Description { get; set; }
 

@@ -119,6 +119,7 @@ namespace STOMS.API.Mapping
             CreateMap<EventBM, EventResponse>().ReverseMap();
 
             // Event Session
+            CreateMap<EventSessionItemRequest, EventSessionBM>();
             CreateMap<EventSessionCreateRequest, EventSessionBM>().ReverseMap();
             CreateMap<EventSessionUpdateRequest, EventSessionBM>().ReverseMap();
             CreateMap<EventSessionFilterRequest, EventSessionBM>().ReverseMap();

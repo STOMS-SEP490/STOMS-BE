@@ -1,4 +1,4 @@
-﻿using Microsoft.EntityFrameworkCore;
+using Microsoft.EntityFrameworkCore;
 using STOMS.Repository.DBContext;
 using STOMS.Repository.Models;
 using STOMS.Repository.Repositories.Interfaces;
@@ -37,6 +37,13 @@ GetPagedWithDetailsAsync(
                 {
                     query = query.Where(x =>
                         x.EventId == filter.EventId);
+                }
+
+                // Filter theo EventCode (contains)
+                if (!string.IsNullOrEmpty(filter.EventCode))
+                {
+                    query = query.Where(x =>
+                        x.EventCode.Contains(filter.EventCode));
                 }
 
                 // Filter theo EventName (contains)
