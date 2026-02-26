@@ -1,0 +1,103 @@
+using AutoMapper;
+using Microsoft.AspNetCore.Mvc;
+using STOMS.API.Models.RequestModel;
+using STOMS.API.Models.ResponseModel;
+using STOMS.Service.BussinessModel;
+using STOMS.Service.Services.Interfaces;
+using System;
+using System.Collections.Generic;
+using System.Linq;
+
+namespace STOMS.API.Controllers;
+
+[ApiController]
+[Route("api/member-skills")]
+public class MemberSkillController : ControllerBase
+{
+    private readonly IMemberSkillService _service;
+    private readonly IMapper _mapper;
+
+    public MemberSkillController(IMemberSkillService service, IMapper mapper)
+    {
+        _service = service;
+        _mapper = mapper;
+    }
+
+    /// <summary>Lọc phân trang theo MemberId, SkillId (tùy chọn). Chỉ trả về thông tin MemberSkill, không kèm Member và Skill.</summary>
+    [HttpGet("filter")]
+    public async Task<ActionResult<PagedResponse<MemberSkillResponse>>> GetFilter([FromQuery] MemberSkillFilterRequest request)
+    {
+        var filter = _mapper.Map<MemberSkillBM>(request);
+        var paged = await _service.GetPagedFilteredAsync(filter, request.PageNumber, request.PageSize);
+        var response = _mapper.Map<PagedResponse<MemberSkillResponse>>(paged);
+        if (response?.Items != null)
+            foreach (var item in response.Items)
+            {
+                item.Member = null;
+                item.Skill = null;
+            }
+        return Ok(response);
+    }
+
+    /// <summary>Lấy theo cặp MemberId, SkillId.</summary>
+    [HttpGet("{memberId:long}/{skillId:long}")]
+    public async Task<ActionResult<MemberSkillResponse>> GetByCompositeKey(long memberId, long skillId)
+    {
+        var item = await _service.GetByCompositeKeyAsync(memberId, skillId);
+        if (item == null)
+            return NotFound();
+        return Ok(_mapper.Map<MemberSkillResponse>(item));
+    }
+
+    /// <summary>Tạo một MemberSkill (gán 1 skill cho member).</summary>
+    [HttpPost]
+    public async Task<ActionResult<MemberSkillResponse>> Create([FromBody] MemberSkillCreateRequest request)
+    {
+        var model = _mapper.Map<MemberSkillBM>(request);
+        var created = await _service.CreateAsync(model);
+        var response = _mapper.Map<MemberSkillResponse>(created);
+        return CreatedAtAction(
+            nameof(GetByCompositeKey),
+            new { memberId = response.MemberId, skillId = response.SkillId },
+            response);
+    }
+
+    /// <summary>Tạo nhiều MemberSkill: gán nhiều skill cho 1 member.</summary>
+    [HttpPost("bulk")]
+    public async Task<ActionResult<IReadOnlyList<MemberSkillResponse>>> CreateManyForMember([FromBody] MemberSkillBulkCreateRequest request)
+    {
+        if (request?.SkillIds == null || request.SkillIds.Count == 0)
+            return Ok(Array.Empty<MemberSkillResponse>());
+
+        var created = await _service.CreateManyForMemberAsync(request.MemberId, request.SkillIds);
+        var response = created.Select(_mapper.Map<MemberSkillResponse>).ToList();
+        return Ok(response);
+    }
+
+    [HttpDelete("{memberId:long}/{skillId:long}")]
+    public async Task<IActionResult> Delete(long memberId, long skillId)
+    {
+        var ok = await _service.DeleteAsync(memberId, skillId);
+        if (!ok)
+            return NotFound();
+        return NoContent();
+    }
+
+    [HttpPut("{memberId:long}/{skillId:long}/activate")]
+    public async Task<ActionResult<MemberSkillResponse>> Activate(long memberId, long skillId)
+    {
+        var result = await _service.ActivateAsync(memberId, skillId);
+        if (result == null)
+            return NotFound();
+        return Ok(_mapper.Map<MemberSkillResponse>(result));
+    }
+
+    [HttpPut("{memberId:long}/{skillId:long}/deactivate")]
+    public async Task<ActionResult<MemberSkillResponse>> Deactivate(long memberId, long skillId)
+    {
+        var result = await _service.DeactivateAsync(memberId, skillId);
+        if (result == null)
+            return NotFound();
+        return Ok(_mapper.Map<MemberSkillResponse>(result));
+    }
+}
