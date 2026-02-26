@@ -247,15 +247,13 @@ namespace STOMS.Service.Services.Implementations
                 if (s.EndAt <= s.StartAt)
                     throw new ArgumentException($"Phiên {s.SessionNo}: Giờ kết thúc phải sau giờ bắt đầu.");
 
-                var sessionStatus = s.Status;
-
                 entity.Sessions.Add(new Session
                 {
                     SessionNo = s.SessionNo,
                     StartAt = s.StartAt,
                     EndAt = s.EndAt,
                     Notes = s.Notes,
-                    Status = (short)sessionStatus,
+                    Status = (short)SessionStatus.Pending,
                     SubjectSessionId = s.SubjectSessionId,
                     EventSessionId = s.EventSessionId,
                     TeachersRequired = s.TeachersRequired ?? 0,
