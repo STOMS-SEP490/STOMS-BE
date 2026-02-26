@@ -213,8 +213,8 @@ namespace STOMS.Service.Services.Implementations
                     {
                         EquipmentId = item.EquipmentId,
                         Status = (short)EquipmentBorrowingStatus.Borrowed,
-                        CheckinAt = VietnamTimeHelper.Now(),
-                        CheckoutAt = null
+                        CheckinAt = null,
+                        CheckoutAt = VietnamTimeHelper.Now()
                     });
                 }
 

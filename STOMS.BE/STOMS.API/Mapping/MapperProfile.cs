@@ -231,7 +231,12 @@ namespace STOMS.API.Mapping
             CreateMap<ReservationFilterRequest, ReservationBM>().ReverseMap();
             CreateMap<ReservationBM, ReservationResponse>().ForMember(dest => dest.CreatedByUser, opt => opt.MapFrom(src => src.CreatedByMember))
                 .ForMember(dest => dest.EquipmentReservations, opt => opt.MapFrom(src => src.EquipmentReservations))
-                .ForMember(dest => dest.Sessions, opt => opt.MapFrom(src => src.Sessions));
+                .ForMember(dest => dest.Sessions, opt => opt.MapFrom(src => src.Sessions))
+                .ForMember(dest => dest.IsTemporarilyCancelled,
+                            opt => opt.MapFrom(src =>
+                                src.EquipmentReservations != null &&
+                                src.EquipmentReservations.Any(er => er.IsTemporarilyCancelled)
+                            ));
             CreateMap<ReservationBM, EquipmentReservationInfoResponse>();
             CreateMap<CheckAvailabilityRequest, CheckAvailabilityBM>();
             CreateMap<EquipmentReservationItemCreateRequest, EquipmentReservationBM>();

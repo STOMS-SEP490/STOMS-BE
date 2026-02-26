@@ -80,18 +80,18 @@ namespace STOMS.API.Controllers
         }
 
         // PUT: api/equipments/5/status
-        [HttpPut("{id:long}/status")]
-        public async Task<ActionResult<BorrowingResponse>> UpdateStatus(
-            long id,
-            BorrowingStatusUpdateRequest request)
-        {
-            var updated = await _service.UpdateStatusAsync(id, request.Status);
+        //[HttpPut("{id:long}/status")]
+        //public async Task<ActionResult<BorrowingResponse>> UpdateStatus(
+        //    long id,
+        //    BorrowingStatusUpdateRequest request)
+        //{
+        //    var updated = await _service.UpdateStatusAsync(id, request.Status);
 
-            if (updated == null)
-                return NotFound();
+        //    if (updated == null)
+        //        return NotFound();
 
-            return Ok(_mapper.Map<BorrowingResponse>(updated));
-        }
+        //    return Ok(_mapper.Map<BorrowingResponse>(updated));
+        //}
 
         // DELETE: api/borrowings/5
         //[HttpDelete("{id:long}")]

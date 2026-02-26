@@ -120,8 +120,8 @@ namespace STOMS.Service.Services.Implementations
                     BorrowingId = borrowing.BorrowingId,
                     EquipmentId = request.EquipmentId,
                     Status = (short)EquipmentBorrowingStatus.Borrowed,
-                    CheckinAt = now,
-                    CheckoutAt = null
+                    CheckinAt = null,
+                    CheckoutAt = now
                 };
 
                 UnitOfWork.DbContext.EquipmentBorrowings.Add(newEquipmentBorrowing);
@@ -219,7 +219,7 @@ namespace STOMS.Service.Services.Implementations
                         throw new ArgumentException("Không thể cập nhật trạng thái về BORROWED");
 
                     entity.Status = (short)newStatus;
-                    entity.CheckoutAt = now;
+                    entity.CheckinAt = now;
                     entity.ReceivedByMemberId = request.ReceivedByMemberId;
 
                     // Validate Equipment đang BORROWED
