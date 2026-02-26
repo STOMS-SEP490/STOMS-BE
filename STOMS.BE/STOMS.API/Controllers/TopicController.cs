@@ -79,6 +79,26 @@ namespace STOMS.API.Controllers
             return Ok(_mapper.Map<TopicResponse>(updated));
         }
 
+        // PUT: api/topics/5/activate
+        [HttpPut("{id:long}/activate")]
+        public async Task<ActionResult<TopicResponse>> Activate(long id)
+        {
+            var updated = await _service.ActivateAsync(id);
+            if (updated == null)
+                return NotFound();
+            return Ok(_mapper.Map<TopicResponse>(updated));
+        }
+
+        // PUT: api/topics/5/deactivate
+        [HttpPut("{id:long}/deactivate")]
+        public async Task<ActionResult<TopicResponse>> Deactivate(long id)
+        {
+            var updated = await _service.DeactivateAsync(id);
+            if (updated == null)
+                return NotFound();
+            return Ok(_mapper.Map<TopicResponse>(updated));
+        }
+
         // DELETE: api/topics/5
         [HttpDelete("{id:long}")]
         public async Task<IActionResult> Delete(long id)

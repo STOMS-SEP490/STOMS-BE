@@ -1,4 +1,4 @@
-﻿using AutoMapper;
+using AutoMapper;
 using STOMS.Repository.Models;
 using STOMS.Repository.Repositories.Interfaces;
 using STOMS.Repository.UnitOfWork;
@@ -24,5 +24,27 @@ namespace STOMS.Service.Services.Implementations
 
         protected override IEntityRepository<Topic> GetRepository()
             => UnitOfWork.TopicRepository;
+
+        public async Task<TopicBM?> ActivateAsync(long id)
+        {
+            var existing = await GetRepository().GetByIdAsync(id, trackChanges: true);
+            if (existing == null)
+                return default;
+            existing.IsActive = true;
+            GetRepository().Update(existing);
+            await UnitOfWork.SaveChangesAsync();
+            return await GetByIdAsync(id, includeDetails: true);
+        }
+
+        public async Task<TopicBM?> DeactivateAsync(long id)
+        {
+            var existing = await GetRepository().GetByIdAsync(id, trackChanges: true);
+            if (existing == null)
+                return default;
+            existing.IsActive = false;
+            GetRepository().Update(existing);
+            await UnitOfWork.SaveChangesAsync();
+            return await GetByIdAsync(id, includeDetails: true);
+        }
     }
 }

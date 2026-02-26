@@ -14,9 +14,9 @@ namespace STOMS.API.Controllers
         private readonly IMemberService _service;
         private readonly IMapper _mapper;
 
-        public MemberController(
-            IMemberService service,
-            IMapper mapper)
+        private const long MaxAvatarSizeBytes = 5 * 1024 * 1024; // 5 MB (phải trùng với giới hạn trong service)
+
+        public MemberController(IMemberService service, IMapper mapper)
         {
             _service = service;
             _mapper = mapper;
@@ -77,6 +77,28 @@ namespace STOMS.API.Controllers
                 return NotFound();
 
             return Ok(_mapper.Map<MemberResponse>(updated));
+        }
+
+        // PUT: api/members/5/avatar — upload ảnh avatar lên Cloudinary và cập nhật AvatarUrl
+        [HttpPut("{id:long}/avatar")]
+        [RequestSizeLimit(MaxAvatarSizeBytes)]
+        public async Task<ActionResult<MemberResponse>> UploadAvatar(long id, IFormFile file)
+        {
+            if (file == null)
+                return BadRequest("Vui lòng chọn file ảnh.");
+
+            try
+            {
+                await using var stream = file.OpenReadStream();
+                var updated = await _service.UploadAvatarAsync(id, stream, file.FileName, file.ContentType ?? "", file.Length);
+                if (updated == null)
+                    return NotFound();
+                return Ok(_mapper.Map<MemberResponse>(updated));
+            }
+            catch (ArgumentException ex)
+            {
+                return BadRequest(ex.Message);
+            }
         }
 
         // DELETE: api/members/5

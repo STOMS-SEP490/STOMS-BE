@@ -251,6 +251,13 @@ namespace STOMS.API.Mapping
             CreateMap<MemberUpdateRequest, MemberBM>().ReverseMap();
             CreateMap<MemberFilterRequest, MemberBM>().ReverseMap();
             CreateMap<MemberBM, MemberResponse>().ReverseMap();
+
+            // MemberSkill
+            CreateMap<MemberSkillFilterRequest, MemberSkillBM>()
+                .ForMember(dest => dest.MemberId, opt => opt.MapFrom(src => src.MemberId ?? 0))
+                .ForMember(dest => dest.SkillId, opt => opt.MapFrom(src => src.SkillId ?? 0));
+            CreateMap<MemberSkillCreateRequest, MemberSkillBM>().ReverseMap();
+            CreateMap<MemberSkillBM, MemberSkillResponse>().ReverseMap();
             CreateMap<MemberBM, MemberContractItemResponse>();
             CreateMap<MemberBM, MemberBorrowingResponse>();
             CreateMap<MemberBM, CreateByUserReservationResponse>();

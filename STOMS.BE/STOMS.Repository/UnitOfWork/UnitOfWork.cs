@@ -31,6 +31,7 @@ public class UnitOfWork : IUnitOfWork
     private IEventSessionSkillRepository _eventSessionSkillRepository;
     private IEventSessionTopicRepository _eventSessionTopicRepository;
     private IMemberRepository _memberRepository;
+    private IMemberSkillRepository _memberSkillRepository;
     private INotificationRepository _notificationRepository;
     private IRequestRepository _requestRepository;
     private IReservationRepository _reservationRepository;
@@ -125,6 +126,9 @@ public class UnitOfWork : IUnitOfWork
 
     public IMemberRepository MemberRepository
         => _memberRepository ??= new MemberRepository(_dbContext);
+
+    public IMemberSkillRepository MemberSkillRepository
+        => _memberSkillRepository ??= new MemberSkillRepository(_dbContext);
 
     public INotificationRepository NotificationRepository
         => _notificationRepository ??= new NotificationRepository(_dbContext);
