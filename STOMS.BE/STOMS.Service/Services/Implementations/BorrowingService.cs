@@ -86,6 +86,21 @@ namespace STOMS.Service.Services.Implementations
                     $"Thiết bị không tồn tại: {string.Join(", ", notFoundIds)}");
             }
 
+            // Check session nếu có truyền SessionId
+            Session session = null;
+
+            if (model.SessionId.HasValue)
+            {
+                session = await UnitOfWork.DbContext.Sessions
+                    .FirstOrDefaultAsync(s => s.SessionId == model.SessionId.Value);
+
+                if (session == null)
+                    throw new ArgumentException("Session không tồn tại");
+
+                if (session.BorrowingId != null)
+                    throw new ArgumentException("Session này đã có đơn mượn");
+            }
+
             // 2. Check đang được mượn
 
             var borrowedEquipments = await UnitOfWork.DbContext.EquipmentBorrowings
@@ -216,6 +231,15 @@ namespace STOMS.Service.Services.Implementations
                 }
 
                 await UnitOfWork.SaveChangesAsync();
+                // GÁN SESSION → BORROWING
+                if (session != null)
+                {
+                    session.BorrowingId = entity.BorrowingId;
+                    session.UpdatedAt = VietnamTimeHelper.Now();
+                }
+
+                await UnitOfWork.SaveChangesAsync();
+
                 await transaction.CommitAsync();
 
                 return await GetByIdAsync(entity.BorrowingId);
