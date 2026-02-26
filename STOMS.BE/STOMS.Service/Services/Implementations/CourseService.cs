@@ -28,6 +28,8 @@ namespace STOMS.Service.Services.Implementations
         {
             var courseSubjects = model.CourseSubjects?.ToList();
             model.CourseSubjects = null;
+            // Đồng bộ: tạo mới luôn IsActive = true
+            model.IsActive = true;
 
             await using var transaction = await UnitOfWork.DbContext.Database.BeginTransactionAsync();
             try
@@ -47,7 +49,8 @@ namespace STOMS.Service.Services.Implementations
                         var courseSubject = new CourseSubject
                         {
                             CourseId = created.CourseId,
-                            SubjectId = item.SubjectId
+                            SubjectId = item.SubjectId,
+                            IsActive = true // Trigger DB chỉ cộng duration/number_of_session vào course khi is_active = true
                         };
                         await UnitOfWork.CourseSubjectRepository.AddAsync(courseSubject);
                     }

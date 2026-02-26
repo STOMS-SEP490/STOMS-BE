@@ -39,6 +39,13 @@ GetPagedWithDetailsAsync(
                         x.EventId == filter.EventId);
                 }
 
+                // Filter theo EventCode (contains)
+                if (!string.IsNullOrEmpty(filter.EventCode))
+                {
+                    query = query.Where(x =>
+                        x.EventCode.Contains(filter.EventCode));
+                }
+
                 // Filter theo EventName (contains)
                 if (!string.IsNullOrEmpty(filter.EventName))
                 {
@@ -83,6 +90,13 @@ GetPagedWithDetailsAsync(
                 {
                     query = query.Where(x =>
                         x.Duration == filter.Duration);
+                }
+
+                // Filter theo NumberOfSession
+                if (filter.NumberOfSession > 0)
+                {
+                    query = query.Where(x =>
+                        x.NumberOfSession == filter.NumberOfSession);
                 }
             }
 
