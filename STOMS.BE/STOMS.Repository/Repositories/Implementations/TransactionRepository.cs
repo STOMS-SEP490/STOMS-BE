@@ -59,12 +59,12 @@ GetPagedWithDetailsAsync(
                         x.FundTotal == filter.FundTotal);
                 }
 
-                // ===== UserId =====
-                if (filter.UserId.HasValue &&
-                    filter.UserId > 0)
+                // ===== MemberId =====
+                if (filter.MemberId.HasValue &&
+                    filter.MemberId > 0)
                 {
                     query = query.Where(x =>
-                        x.UserId == filter.UserId);
+                        x.MemberId == filter.MemberId);
                 }
 
                 // ===== TaskReportId =====

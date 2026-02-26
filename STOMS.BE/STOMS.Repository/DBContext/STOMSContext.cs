@@ -390,7 +390,11 @@ public partial class STOMSContext : DbContext
 
             entity.ToTable("course_subjects");
 
+            entity.HasIndex(e => new { e.CourseId, e.IsActive }, "idx_course_subjects_course_active");
+
             entity.HasIndex(e => e.IsActive, "idx_course_subjects_is_active");
+
+            entity.HasIndex(e => new { e.SubjectId, e.IsActive }, "idx_course_subjects_subject_active");
 
             entity.Property(e => e.CourseId).HasColumnName("course_id");
             entity.Property(e => e.SubjectId).HasColumnName("subject_id");
@@ -556,6 +560,8 @@ public partial class STOMSContext : DbContext
             entity.HasKey(e => e.EventSessionId).HasName("event_sessions_pkey");
 
             entity.ToTable("event_sessions");
+
+            entity.HasIndex(e => e.EventId, "idx_event_sessions_event_id");
 
             entity.Property(e => e.EventSessionId).HasColumnName("event_session_id");
             entity.Property(e => e.CreatedAt)
@@ -1008,6 +1014,8 @@ public partial class STOMSContext : DbContext
 
             entity.ToTable("subject_sessions");
 
+            entity.HasIndex(e => e.SubjectId, "idx_subject_sessions_subject_id");
+
             entity.HasIndex(e => e.Title, "subject_sessions_title_key").IsUnique();
 
             entity.Property(e => e.SubjectSessionId).HasColumnName("subject_session_id");
@@ -1137,11 +1145,11 @@ public partial class STOMSContext : DbContext
 
         modelBuilder.Entity<TeamSession>(entity =>
         {
-            entity.HasKey(e => e.TeamSessionId).HasName("team_sessions_pkey");
+            entity.HasKey(e => new { e.TeamId, e.SessionId }).HasName("team_sessions_pkey");
 
             entity.ToTable("team_sessions");
 
-            entity.Property(e => e.TeamSessionId).HasColumnName("team_session_id");
+            entity.Property(e => e.TeamId).HasColumnName("team_id");
             entity.Property(e => e.SessionId).HasColumnName("session_id");
             entity.Property(e => e.TasRequired)
                 .HasDefaultValue(0)
@@ -1149,16 +1157,13 @@ public partial class STOMSContext : DbContext
             entity.Property(e => e.TeachersRequired)
                 .HasDefaultValue(0)
                 .HasColumnName("teachers_required");
-            entity.Property(e => e.TeamId).HasColumnName("team_id");
 
             entity.HasOne(d => d.Session).WithMany(p => p.TeamSessions)
                 .HasForeignKey(d => d.SessionId)
-                .OnDelete(DeleteBehavior.Cascade)
                 .HasConstraintName("team_sessions_session_id_fkey");
 
             entity.HasOne(d => d.Team).WithMany(p => p.TeamSessions)
                 .HasForeignKey(d => d.TeamId)
-                .OnDelete(DeleteBehavior.SetNull)
                 .HasConstraintName("team_sessions_team_id_fkey");
         });
 
@@ -1239,28 +1244,28 @@ public partial class STOMSContext : DbContext
             entity.Property(e => e.ApprovedByMemberId).HasColumnName("approved_by_member_id");
             entity.Property(e => e.Description).HasColumnName("description");
             entity.Property(e => e.FundTotal).HasColumnName("fund_total");
+            entity.Property(e => e.MemberId).HasColumnName("member_id");
             entity.Property(e => e.PaymentImg)
                 .HasMaxLength(200)
                 .HasColumnName("payment_img");
             entity.Property(e => e.RejectedReason).HasColumnName("rejected_reason");
             entity.Property(e => e.TaskReportId).HasColumnName("task_report_id");
             entity.Property(e => e.Type).HasColumnName("type");
-            entity.Property(e => e.UserId).HasColumnName("user_id");
 
-            entity.HasOne(d => d.ApprovedByMember).WithMany(p => p.Transactions)
+            entity.HasOne(d => d.ApprovedByMember).WithMany(p => p.TransactionApprovedByMembers)
                 .HasForeignKey(d => d.ApprovedByMemberId)
                 .OnDelete(DeleteBehavior.SetNull)
                 .HasConstraintName("transactions_approved_by_member_id_fkey");
+
+            entity.HasOne(d => d.Member).WithMany(p => p.TransactionMembers)
+                .HasForeignKey(d => d.MemberId)
+                .OnDelete(DeleteBehavior.SetNull)
+                .HasConstraintName("transactions_member_id_fkey");
 
             entity.HasOne(d => d.TaskReport).WithMany(p => p.Transactions)
                 .HasForeignKey(d => d.TaskReportId)
                 .OnDelete(DeleteBehavior.SetNull)
                 .HasConstraintName("transactions_task_report_id_fkey");
-
-            entity.HasOne(d => d.User).WithMany(p => p.Transactions)
-                .HasForeignKey(d => d.UserId)
-                .OnDelete(DeleteBehavior.SetNull)
-                .HasConstraintName("transactions_user_id_fkey");
         });
 
         modelBuilder.Entity<User>(entity =>

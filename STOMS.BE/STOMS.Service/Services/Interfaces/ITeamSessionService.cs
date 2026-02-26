@@ -1,4 +1,4 @@
-﻿using STOMS.Service.BussinessModel;
+using STOMS.Service.BussinessModel;
 using STOMS.Service.Services.Common;
 using System;
 using System.Collections.Generic;
@@ -10,6 +10,8 @@ namespace STOMS.Service.Services.Interfaces
 {
     public interface ITeamSessionService : ICrudService<TeamSessionBM>
     {
-
+        Task<TeamSessionBM> GetByKeyAsync(long teamId, long sessionId, bool includeDetails = true);
+        Task<TeamSessionBM> UpdateAsync(long teamId, long sessionId, TeamSessionBM model);
+        Task<bool> DeleteAsync(long teamId, long sessionId);
     }
 }

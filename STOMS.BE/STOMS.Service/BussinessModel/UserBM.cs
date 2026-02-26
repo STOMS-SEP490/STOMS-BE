@@ -44,9 +44,5 @@ public class UserBM
     public  RoleBM Role { get; set; }
 
     public IReadOnlyList<TaskReportBM> TaskReports { get; set; }
-
-    public IReadOnlyList<TransactionBM> TransactionApprovedByUsers { get; set; } 
-
-    public IReadOnlyList<TransactionBM> TransactionUsers { get; set; }
     public IReadOnlyList<UserDeviceBM> UserDevices { get; set; }
 }

@@ -31,7 +31,5 @@ public partial class User
 
     public virtual Role Role { get; set; }
 
-    public virtual ICollection<Transaction> Transactions { get; set; } = new List<Transaction>();
-
     public virtual ICollection<UserDevice> UserDevices { get; set; } = new List<UserDevice>();
 }

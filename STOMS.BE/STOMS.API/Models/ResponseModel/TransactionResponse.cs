@@ -12,7 +12,7 @@ public class TransactionResponse
 
     public string PaymentImg { get; set; }
 
-    public long? UserId { get; set; }
+    public long? MemberId { get; set; }
 
     public decimal? FundTotal { get; set; }
 
@@ -31,6 +31,6 @@ public class TransactionResponse
     public string RejectedReason { get; set; }
 
 
-    public  TaskReportResponse TaskReport { get; set; }
+    public TaskReportResponse TaskReport { get; set; }
 
 }

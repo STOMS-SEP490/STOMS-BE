@@ -13,7 +13,7 @@ public partial class Transaction
 
     public string PaymentImg { get; set; }
 
-    public long? UserId { get; set; }
+    public long? MemberId { get; set; }
 
     public decimal? FundTotal { get; set; }
 
@@ -33,7 +33,7 @@ public partial class Transaction
 
     public virtual Member ApprovedByMember { get; set; }
 
-    public virtual TaskReport TaskReport { get; set; }
+    public virtual Member Member { get; set; }
 
-    public virtual User User { get; set; }
+    public virtual TaskReport TaskReport { get; set; }
 }

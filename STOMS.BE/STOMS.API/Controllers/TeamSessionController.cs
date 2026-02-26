@@ -36,11 +36,11 @@ namespace STOMS.API.Controllers
             return Ok(_mapper.Map<PagedResponse<TeamSessionResponse>>(paged));
         }
 
-        // GET: api/team-sessions/1
-        [HttpGet("{id:long}")]
-        public async Task<ActionResult<TeamSessionResponse>> GetById(long id)
+        // GET: api/team-sessions/{teamId}/{sessionId}
+        [HttpGet("{teamId:long}/{sessionId:long}")]
+        public async Task<ActionResult<TeamSessionResponse>> GetById(long teamId, long sessionId)
         {
-            var item = await _service.GetByIdAsync(id, includeDetails: true);
+            var item = await _service.GetByKeyAsync(teamId, sessionId, includeDetails: true);
 
             if (item == null)
                 return NotFound();
@@ -59,15 +59,15 @@ namespace STOMS.API.Controllers
 
             return CreatedAtAction(
                 nameof(GetById),
-                new { id = response.TeamSessionId },
+                new { teamId = response.TeamId, sessionId = response.SessionId },
                 response);
         }
 
-        // PUT: api/team-sessions/5
-        [HttpPut("{id:long}")]
-        public async Task<ActionResult<TeamSessionResponse>> Update(long id, TeamSessionUpdateRequest request)
+        // PUT: api/team-sessions/{teamId}/{sessionId}
+        [HttpPut("{teamId:long}/{sessionId:long}")]
+        public async Task<ActionResult<TeamSessionResponse>> Update(long teamId, long sessionId, TeamSessionUpdateRequest request)
         {
-            var updated = await _service.UpdateAsync(id, _mapper.Map<TeamSessionBM>(request));
+            var updated = await _service.UpdateAsync(teamId, sessionId, _mapper.Map<TeamSessionBM>(request));
 
             if (updated == null)
                 return NotFound();
@@ -75,11 +75,11 @@ namespace STOMS.API.Controllers
             return Ok(_mapper.Map<TeamSessionResponse>(updated));
         }
 
-        // DELETE: api/team-sessions/5
-        [HttpDelete("{id:long}")]
-        public async Task<IActionResult> Delete(long id)
+        // DELETE: api/team-sessions/{teamId}/{sessionId}
+        [HttpDelete("{teamId:long}/{sessionId:long}")]
+        public async Task<IActionResult> Delete(long teamId, long sessionId)
         {
-            var ok = await _service.DeleteAsync(id);
+            var ok = await _service.DeleteAsync(teamId, sessionId);
 
             if (!ok)
                 return NotFound();

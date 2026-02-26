@@ -4,8 +4,6 @@ namespace STOMS.API.Models.RequestModel;
 
 public class TeamSessionFilterRequest
 {
-    public long? TeamSessionId { get; set; }
-
     public long? TeamId { get; set; }
 
     public long? SessionId { get; set; }
