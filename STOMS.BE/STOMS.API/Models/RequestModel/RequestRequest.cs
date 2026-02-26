@@ -69,8 +69,6 @@ public class RequestSessionCreateItem
 
     public string? Notes { get; set; }
 
-    public string Status { get; set; } = "Pending";
-
     public long? SubjectSessionId { get; set; }
 
     public long? EventSessionId { get; set; }
@@ -105,8 +103,6 @@ public class RequestCreateRequest
     public string CustomerName { get; set; } = string.Empty;
 
     public string? Note { get; set; }
-
-    public string Status { get; set; } = "Pending";
 
     /// <summary>
     /// Sessions do FE gửi lên (Event: user chọn tự do; Subject: FE tính EndAt = StartAt + Duration).

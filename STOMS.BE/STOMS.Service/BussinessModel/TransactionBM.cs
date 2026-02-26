@@ -4,7 +4,7 @@ using STOMS.Service.Common;
 
 namespace STOMS.Service.BussinessModel;
 
-public  class TransactionBM
+public class TransactionBM
 {
     public long TransactionId { get; set; }
 
@@ -12,7 +12,7 @@ public  class TransactionBM
 
     public string PaymentImg { get; set; }
 
-    public long? UserId { get; set; }
+    public long? MemberId { get; set; }
 
     public decimal? FundTotal { get; set; }
 
@@ -30,9 +30,9 @@ public  class TransactionBM
 
     public string RejectedReason { get; set; }
 
-    public  MemberBM ApprovedByMember { get; set; }
+    public MemberBM ApprovedByMember { get; set; }
 
-    public  TaskReportBM TaskReport { get; set; }
+    public TaskReportBM TaskReport { get; set; }
 
-    public  UserBM User { get; set; }
+    public MemberBM Member { get; set; }
 }

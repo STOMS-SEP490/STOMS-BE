@@ -10,7 +10,7 @@ public class TransactionFilterRequest
 
     public string? PaymentImg { get; set; }
 
-    public long? UserId { get; set; }
+    public long? MemberId { get; set; }
 
     public decimal? FundTotal { get; set; }
 
@@ -40,7 +40,7 @@ public class TransactionCreateRequest
 
     public string PaymentImg { get; set; }
 
-    public long UserId { get; set; }
+    public long MemberId { get; set; }
 
     public string Type { get; set; }
 

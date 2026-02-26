@@ -4,8 +4,6 @@ namespace STOMS.API.Models.RequestModel;
 
 public class TeamSessionFilterRequest
 {
-    public long? TeamSessionId { get; set; }
-
     public long? TeamId { get; set; }
 
     public long? SessionId { get; set; }
@@ -39,4 +37,20 @@ public class TeamSessionUpdateRequest
     public int TeachersRequired { get; set; }
 
     public int TasRequired { get; set; }
+}
+
+public class TeamSessionBulkItemRequest
+{
+    public long TeamId { get; set; }
+
+    public int TeachersRequired { get; set; }
+
+    public int TasRequired { get; set; }
+}
+
+public class TeamSessionBulkCreateRequest
+{
+    public long SessionId { get; set; }
+
+    public List<TeamSessionBulkItemRequest> Items { get; set; } = new();
 }

@@ -1,4 +1,4 @@
-﻿using Microsoft.EntityFrameworkCore;
+using Microsoft.EntityFrameworkCore;
 using STOMS.Repository.DBContext;
 using STOMS.Repository.Models;
 using STOMS.Repository.Repositories.Interfaces;
@@ -36,17 +36,8 @@ GetPagedWithDetailsAsync(
 
             if (filter != null)
             {
-                // ===== TeamSessionId =====
-                if (filter.TeamSessionId > 0)
-                {
-                    query = query.Where(x =>
-                        x.TeamSessionId ==
-                        filter.TeamSessionId);
-                }
-
                 // ===== TeamId =====
-                if (filter.TeamId.HasValue &&
-                    filter.TeamId > 0)
+                if (filter.TeamId > 0)
                 {
                     query = query.Where(x =>
                         x.TeamId ==
@@ -54,8 +45,7 @@ GetPagedWithDetailsAsync(
                 }
 
                 // ===== SessionId =====
-                if (filter.SessionId.HasValue &&
-                    filter.SessionId > 0)
+                if (filter.SessionId > 0)
                 {
                     query = query.Where(x =>
                         x.SessionId ==
@@ -86,7 +76,8 @@ GetPagedWithDetailsAsync(
 
             // ===== Paging =====
             var items = await query
-                .OrderByDescending(x => x.TeamSessionId)
+                .OrderByDescending(x => x.TeamId)
+                .ThenByDescending(x => x.SessionId)
                 .Skip((pageNumber - 1) * pageSize)
                 .Take(pageSize)
                 .ToListAsync();
