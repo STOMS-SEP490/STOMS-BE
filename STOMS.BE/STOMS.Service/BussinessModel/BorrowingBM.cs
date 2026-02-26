@@ -9,6 +9,8 @@ public  class BorrowingBM
 
     public BorrowingStatus Status { get; set; }
 
+    public long? SessionId { get; set; }
+
     public string Description { get; set; }
 
     public string Note { get; set; }
