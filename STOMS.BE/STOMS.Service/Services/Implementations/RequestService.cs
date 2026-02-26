@@ -373,6 +373,8 @@ namespace STOMS.Service.Services.Implementations
             var entity = await UnitOfWork.DbContext.Requests
                 .Include(r => r.Sessions)
                     .ThenInclude(s => s.TeamSessions)
+                .Include(r => r.Sessions)
+                    .ThenInclude(s => s.Assignments)
                 .FirstOrDefaultAsync(r => r.RequestId == id);
 
             if (entity == null)
@@ -384,6 +386,42 @@ namespace STOMS.Service.Services.Implementations
             if (sessionWithoutTeam != null)
                 throw new ArgumentException(
                     "Phải gán đội cho tất cả các phiên trước khi duyệt.");
+
+            await using var transaction =
+                await UnitOfWork.DbContext.Database.BeginTransactionAsync();
+
+            try
+            {
+                // Tạo các Assignment trống theo nhu cầu giáo viên/TA của từng session
+                foreach (var session in entity.Sessions ?? Enumerable.Empty<Session>())
+                {
+                    // Nếu session đã có assignment (do tạo trước đó) thì bỏ qua để tránh nhân đôi
+                    if (session.Assignments != null && session.Assignments.Any())
+                        continue;
+
+                    var teachersRequired = session.TeachersRequired ?? 0;
+                    var tasRequired = session.TasRequired ?? 0;
+
+                    for (var i = 0; i < teachersRequired; i++)
+                    {
+                        await UnitOfWork.AssignmentRepository.AddAsync(new Assignment
+                        {
+                            SessionId = session.SessionId,
+                            StaffRole = StaffRole.Teacher.ToString(),
+                            Status = (short)AssignmentStatus.Pending
+                        });
+                    }
+
+                    for (var i = 0; i < tasRequired; i++)
+                    {
+                        await UnitOfWork.AssignmentRepository.AddAsync(new Assignment
+                        {
+                            SessionId = session.SessionId,
+                            StaffRole = StaffRole.TeachingAssistant.ToString(),
+                            Status = (short)AssignmentStatus.Pending
+                        });
+                    }
+                }
 
             entity.Status = (short)RequestStatus.Approved;
             entity.ApprovedAt = VietnamTimeHelper.Now();
@@ -399,11 +437,6 @@ namespace STOMS.Service.Services.Implementations
             entity.ApprovedByMemberId = approvedByMemberId;
             entity.UpdatedAt = VietnamTimeHelper.Now();
 
-            await using var transaction =
-                await UnitOfWork.DbContext.Database.BeginTransactionAsync();
-
-            try
-            {
                 UnitOfWork.RequestRepository.Update(entity);
                 await UnitOfWork.SaveChangesAsync();
                 await transaction.CommitAsync();
