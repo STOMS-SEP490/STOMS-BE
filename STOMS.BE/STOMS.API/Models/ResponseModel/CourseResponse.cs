@@ -1,4 +1,4 @@
-﻿
+
 using STOMS.Repository.Models;
 
 namespace STOMS.API.Models.ResponseModel;
@@ -11,7 +11,7 @@ public class CourseResponse
 
     public string CourseName { get; set; }
 
-    public string Status { get; set; }
+    public bool IsActive { get; set; }
 
     public DateTime? UpdatedAt { get; set; }
 

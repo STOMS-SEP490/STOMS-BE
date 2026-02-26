@@ -28,6 +28,8 @@ namespace STOMS.Service.Services.Implementations
         {
             var courseSubjects = model.CourseSubjects?.ToList();
             model.CourseSubjects = null;
+            // Đồng bộ: tạo mới luôn IsActive = true
+            model.IsActive = true;
 
             await using var transaction = await UnitOfWork.DbContext.Database.BeginTransactionAsync();
             try
