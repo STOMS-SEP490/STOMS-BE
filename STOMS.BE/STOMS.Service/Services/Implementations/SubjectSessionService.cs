@@ -52,9 +52,7 @@ namespace STOMS.Service.Services.Implementations
             if (created == null)
                 return default;
 
-            subject.NumberOfSession += 1;
-            UnitOfWork.SubjectRepository.Update(subject);
-            await UnitOfWork.SaveChangesAsync();
+            // Duration và NumberOfSession của Subject do trigger DB tự cập nhật khi INSERT subject_sessions, không cần Update(subject)
             return await GetByIdAsync(created.SubjectSessionId);
         }
 

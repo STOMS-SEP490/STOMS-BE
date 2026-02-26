@@ -28,6 +28,8 @@ namespace STOMS.Service.Services.Implementations
 
         public override async Task<SubjectBM> CreateAsync(SubjectBM model)
         {
+            // Đồng bộ: tạo mới luôn IsActive = true
+            model.IsActive = true;
             if (!string.IsNullOrWhiteSpace(model.SubjectCode) &&
                 await UnitOfWork.DbContext.Subjects.AnyAsync(s => s.SubjectCode == model.SubjectCode))
                 throw new ArgumentException("SubjectCode đã tồn tại");
@@ -44,8 +46,8 @@ namespace STOMS.Service.Services.Implementations
             var subjectSessions = model.SubjectSessions?.ToList();
             if (subjectSessions == null || subjectSessions.Count == 0)
                 throw new ArgumentException("SubjectSessions là bắt buộc");
-            if (subjectSessions.Count != model.NumberOfSession)
-                throw new ArgumentException("Số lượng SubjectSessions phải bằng NumberOfSession");
+            // // NumberOfSession do DB tự tính / lấy từ số SubjectSessions, không bắt nhập
+            // model.NumberOfSession = subjectSessions.Count;
             foreach (var s in subjectSessions)
                 if (!s.Duration.HasValue)
                     throw new ArgumentException("Duration là bắt buộc");
@@ -101,6 +103,7 @@ namespace STOMS.Service.Services.Implementations
                 return default;
 
             existing.IsActive = false;
+            existing.UpdatedAt = DateTime.SpecifyKind(DateTime.UtcNow, DateTimeKind.Unspecified);
             GetRepository().Update(existing);
             await UnitOfWork.SaveChangesAsync();
             return await GetByIdAsync(id);
@@ -113,6 +116,7 @@ namespace STOMS.Service.Services.Implementations
                 return default;
 
             existing.IsActive = true;
+            existing.UpdatedAt = DateTime.SpecifyKind(DateTime.UtcNow, DateTimeKind.Unspecified);
             GetRepository().Update(existing);
             await UnitOfWork.SaveChangesAsync();
             return await GetByIdAsync(id);

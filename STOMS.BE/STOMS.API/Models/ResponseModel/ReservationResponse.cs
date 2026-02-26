@@ -8,6 +8,7 @@ public class ReservationResponse
     public long ReservationId { get; set; }
 
     public long? CreatedByMemberId { get; set; }
+    public bool? IsTemporarilyCancelled { get; set; }
 
     public DateTime? StartAt { get; set; }
 

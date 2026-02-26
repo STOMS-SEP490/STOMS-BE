@@ -62,20 +62,19 @@ namespace STOMS.API.Controllers
                 response);
         }
 
-        // POST: api/users/bulk — tạo 1 hoặc nhiều user (cùng RoleId, mật khẩu stoms123 đã hash). Body: Quantity, RoleId, Emails (số phần tử = Quantity).
+        // POST: api/users/bulk — tạo hàng loạt user (mật khẩu mặc định stoms123). Mỗi phần tử có thể kèm thông tin member để tạo member tương ứng.
         [HttpPost("bulk")]
         public async Task<ActionResult<IReadOnlyList<UserResponse>>> CreateBulk(UserBulkCreateRequest request)
         {
             if (request == null)
                 return BadRequest("Request không hợp lệ");
-            if (request.Emails == null || request.Emails.Count == 0)
-                return BadRequest("Emails không được rỗng");
-            if (request.Quantity <= 0 || request.Quantity != request.Emails.Count)
-                return BadRequest("Số lượng user (Quantity) phải bằng số email trong danh sách Emails");
+            if (request.Users == null || request.Users.Count == 0)
+                return BadRequest("Users không được rỗng");
 
             try
             {
-                var created = await _service.CreateBulkAsync(request.RoleId, request.Emails);
+                var items = request.Users.Select(_mapper.Map<UserBulkItemBM>).ToList();
+                var created = await _service.CreateBulkAsync(request.RoleId, items);
                 var response = created.Select(_mapper.Map<UserResponse>).ToList();
                 return Ok(response);
             }

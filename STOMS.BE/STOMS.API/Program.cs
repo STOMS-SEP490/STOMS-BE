@@ -146,6 +146,7 @@ builder.Services.AddScoped<IEventSessionService, EventSessionService>();
 builder.Services.AddScoped<IEventSessionSkillService, EventSessionSkillService>();
 builder.Services.AddScoped<IEventSessionTopicService, EventSessionTopicService>();
 builder.Services.AddScoped<IMemberService, MemberService>();
+builder.Services.AddScoped<IMemberSkillService, MemberSkillService>();
 builder.Services.AddScoped<INotificationService, NotificationService>();
 builder.Services.AddScoped<IRequestService, RequestService>();
 builder.Services.AddScoped<IReservationService, ReservationService>();

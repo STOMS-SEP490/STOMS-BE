@@ -576,7 +576,9 @@ namespace STOMS.Service.Services.Implementations
                     {
                         MemberId = x.CreatedByMember.MemberId,
                         FullName = x.CreatedByMember.FullName
-                    }
+                    },
+                    // nếu muốn biết reservation này có equipment bị cancel hay không
+                    IsTemporarilyCancelled = x.EquipmentReservations.Any(er => er.IsTemporarilyCancelled),
                 })
                 .ToListAsync();
 

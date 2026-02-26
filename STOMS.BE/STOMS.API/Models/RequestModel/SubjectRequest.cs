@@ -24,7 +24,7 @@ public class SubjectFilterRequest
 
     public string? SubjectName { get; set; }
 
-    public string? Status { get; set; }
+    public bool? IsActive { get; set; }
 
     public string? Description { get; set; }
 
@@ -46,7 +46,8 @@ public class SubjectCreateRequest
 
     public string SubjectName { get; set; }
 
-    public string Status { get; set; }
+    /// <summary>Không bắt buộc. BE sẽ mặc định tạo IsActive = true.</summary>
+    public bool? IsActive { get; set; }
 
     public string Description { get; set; }
 
@@ -60,7 +61,7 @@ public class SubjectCreateRequest
 public class SubjectUpdateRequest
 {
 
-    public string Status { get; set; }
+    public bool IsActive { get; set; }
 
     public string Description { get; set; }
 

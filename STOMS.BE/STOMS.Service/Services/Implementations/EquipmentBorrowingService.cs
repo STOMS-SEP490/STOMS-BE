@@ -120,8 +120,8 @@ namespace STOMS.Service.Services.Implementations
                     BorrowingId = borrowing.BorrowingId,
                     EquipmentId = request.EquipmentId,
                     Status = (short)EquipmentBorrowingStatus.Borrowed,
-                    CheckinAt = now,
-                    CheckoutAt = null
+                    CheckinAt = null,
+                    CheckoutAt = now
                 };
 
                 UnitOfWork.DbContext.EquipmentBorrowings.Add(newEquipmentBorrowing);
@@ -219,7 +219,7 @@ namespace STOMS.Service.Services.Implementations
                         throw new ArgumentException("Không thể cập nhật trạng thái về BORROWED");
 
                     entity.Status = (short)newStatus;
-                    entity.CheckoutAt = now;
+                    entity.CheckinAt = now;
                     entity.ReceivedByMemberId = request.ReceivedByMemberId;
 
                     // Validate Equipment đang BORROWED
@@ -264,28 +264,30 @@ namespace STOMS.Service.Services.Implementations
 
                 // Tính lại BorrowingStatus
                 var borrowingStatuses = borrowing.EquipmentBorrowings
-                 .Select(x => (EquipmentBorrowingStatus)x.Status)
-                 .ToList();
-
-                var allProcessed = borrowingStatuses.All(x =>
-                    x == EquipmentBorrowingStatus.Returned ||
-                    x == EquipmentBorrowingStatus.Damaged ||
-                    x == EquipmentBorrowingStatus.Lost);
+                .Select(x => (EquipmentBorrowingStatus)x.Status)
+                .ToList();
 
                 var anyBorrowed = borrowingStatuses.Any(x =>
                     x == EquipmentBorrowingStatus.Borrowed);
+
+                var anyLost = borrowingStatuses.Any(x =>
+                    x == EquipmentBorrowingStatus.Lost);
+
+                var allReturnedOrDamaged = borrowingStatuses.All(x =>
+                    x == EquipmentBorrowingStatus.Returned ||
+                    x == EquipmentBorrowingStatus.Damaged);
 
                 if (anyBorrowed)
                 {
                     borrowing.Status = (short)BorrowingStatus.Borrowed;
                 }
-                else if (allProcessed)
-                {
-                    borrowing.Status = (short)BorrowingStatus.Returned;
-                }
-                else
+                else if (anyLost)
                 {
                     borrowing.Status = (short)BorrowingStatus.PartialReturned;
+                }
+                else if (allReturnedOrDamaged)
+                {
+                    borrowing.Status = (short)BorrowingStatus.Returned;
                 }
 
                 await UnitOfWork.DbContext.SaveChangesAsync();

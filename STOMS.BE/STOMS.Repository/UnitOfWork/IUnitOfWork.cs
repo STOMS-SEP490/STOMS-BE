@@ -31,6 +31,7 @@ public interface IUnitOfWork : IDisposable
     IEventSessionSkillRepository EventSessionSkillRepository { get; }
     IEventSessionTopicRepository EventSessionTopicRepository { get; }
     IMemberRepository MemberRepository { get; }
+    IMemberSkillRepository MemberSkillRepository { get; }
     INotificationRepository NotificationRepository { get; }
     IRequestRepository RequestRepository { get; }
     IReservationRepository ReservationRepository { get; }
