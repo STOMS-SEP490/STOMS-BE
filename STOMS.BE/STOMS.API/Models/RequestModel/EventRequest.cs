@@ -53,8 +53,5 @@ public class EventCreateRequest
 
 public class EventUpdateRequest
 {
-
-
     public bool IsActive { get; set; }
-
 }

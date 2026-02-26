@@ -1,4 +1,5 @@
 using AutoMapper;
+using Microsoft.EntityFrameworkCore;
 using STOMS.Repository.Models;
 using STOMS.Repository.Repositories.Interfaces;
 using STOMS.Repository.UnitOfWork;
@@ -31,21 +32,13 @@ namespace STOMS.Service.Services.Implementations
             // Đồng bộ: tạo mới luôn IsActive = true
             model.IsActive = true;
 
+            if (!string.IsNullOrWhiteSpace(model.EventCode) &&
+                await UnitOfWork.DbContext.Events.AnyAsync(e => e.EventCode == model.EventCode))
+                throw new ArgumentException("EventCode đã tồn tại");
+
             var sessions = model.EventSessions?.ToList();
             if (sessions == null || sessions.Count == 0)
                 throw new ArgumentException("EventSessions là bắt buộc");
-
-            if (!model.Duration.HasValue)
-                throw new ArgumentException("Duration của Event là bắt buộc khi tạo EventSessions");
-
-            // Tổng duration của tất cả EventSession phải bằng Duration của Event
-            if (sessions.Any(s => !s.Duration.HasValue))
-                throw new ArgumentException("Duration của từng EventSession là bắt buộc");
-
-            var totalDuration = sessions.Aggregate(TimeSpan.Zero,
-                (acc, s) => acc + s.Duration!.Value);
-            if (totalDuration != model.Duration.Value)
-                throw new ArgumentException("Tổng Duration của EventSessions phải bằng Duration của Event");
 
             await using var transaction = await UnitOfWork.DbContext.Database.BeginTransactionAsync();
             try

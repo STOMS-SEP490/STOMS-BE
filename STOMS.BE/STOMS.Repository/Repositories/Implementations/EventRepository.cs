@@ -91,6 +91,13 @@ GetPagedWithDetailsAsync(
                     query = query.Where(x =>
                         x.Duration == filter.Duration);
                 }
+
+                // Filter theo NumberOfSession
+                if (filter.NumberOfSession > 0)
+                {
+                    query = query.Where(x =>
+                        x.NumberOfSession == filter.NumberOfSession);
+                }
             }
 
             // Tổng record
