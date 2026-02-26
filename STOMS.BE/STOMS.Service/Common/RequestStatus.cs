@@ -1,29 +1,23 @@
-namespace STOMS.Service.Common;
-
-/// <summary>
-/// Trạng thái yêu cầu (Request).
-/// Flow: PENDING → REJECTED | APPROVED → ASSIGNING → PUBLIC → COMPLETED
-/// </summary>
-public enum RequestStatus
+namespace STOMS.Service.Common
 {
-    /// <summary>Chờ duyệt.</summary>
-    PENDING,
-
-    /// <summary>Đã từ chối.</summary>
-    REJECTED,
-
-    /// <summary>Đã duyệt.</summary>
-    APPROVED,
-
-    /// <summary>Đang phân bổ.</summary>
-    ASSIGNING,
-
-    /// <summary>Công khai.</summary>
-    PUBLIC,
-
-    /// <summary>Đã hoàn thành.</summary>
-    COMPLETED,
-
-    /// <summary>Đã hủy.</summary>
-    CANCELLED
+    /// <summary>
+    /// Requests.status (SMALLINT):
+    /// 1 - PENDING
+    /// 2 - REJECTED
+    /// 3 - APPROVED
+    /// 4 - ASSIGNING
+    /// 5 - PUBLIC
+    /// 6 - COMPLETED
+    /// 7 - CANCELLED
+    /// </summary>
+    public enum RequestStatus : short
+    {
+        Pending = 1,
+        Rejected = 2,
+        Approved = 3,
+        Assigning = 4,
+        Public = 5,
+        Completed = 6,
+        Cancelled = 7
+    }
 }

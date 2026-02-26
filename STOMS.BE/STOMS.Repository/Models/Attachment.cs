@@ -11,7 +11,7 @@ public partial class Attachment
 
     public long RequestId { get; set; }
 
-    public long UploadedByUserId { get; set; }
+    public long UploadedByMemberId { get; set; }
 
     public string FileName { get; set; }
 
@@ -21,5 +21,5 @@ public partial class Attachment
 
     public virtual Request Request { get; set; }
 
-    public virtual User UploadedByUser { get; set; }
+    public virtual Member UploadedByMember { get; set; }
 }

@@ -62,13 +62,11 @@ GetPagedWithDetailsAsync(
                         x.SessionNo == filter.SessionNo);
                 }
 
-                // ===== Status =====
-                if (!string.IsNullOrWhiteSpace(
-                        filter.Status))
+                // ===== Status (SMALLINT enum) =====
+                if (filter.Status > 0)
                 {
                     query = query.Where(x =>
-                        x.Status.ToLower() ==
-                        filter.Status.ToLower());
+                        x.Status == filter.Status);
                 }
 
                 // ===== Notes =====

@@ -18,20 +18,20 @@ namespace STOMS.Service.Services.Helpers
             CreateMap<Course, CourseBM>().ReverseMap();
             CreateMap<CourseSubject, CourseSubjectBM>().ReverseMap();
             CreateMap<Equipment, EquipmentBM>()
-    .ForMember(dest => dest.EquipmentBorrowings,
-        opt => opt.MapFrom(src =>
-            src.EquipmentBorrowings
-                .Where(b => b.Status.ToUpper() == "BORROWED")
-        ))
-    .ForMember(dest => dest.UpcomingReservations,
-        opt => opt.MapFrom(src =>
-            src.EquipmentReservations
-                .Where(r =>
-                    r.Reservation != null &&
-                    r.Reservation.EndAt >= DateTime.Now &&
-                     r.IsTemporarilyCancelled == false)
-                .Select(r => r.Reservation)
-        ));                                                                                                                                             
+                .ForMember(dest => dest.EquipmentBorrowings,
+                    opt => opt.MapFrom(src =>
+                        src.EquipmentBorrowings
+                            .Where(b => b.Status == (short)STOMS.Service.Common.EquipmentBorrowingStatus.Borrowed)
+                    ))
+                .ForMember(dest => dest.UpcomingReservations,
+                    opt => opt.MapFrom(src =>
+                        src.EquipmentReservations
+                            .Where(r =>
+                                r.Reservation != null &&
+                                r.Reservation.EndAt >= VietnamTimeHelper.Now() &&
+                                r.IsTemporarilyCancelled == false)
+                            .Select(r => r.Reservation)
+                    ));
             CreateMap<EquipmentBM, Equipment>();
             CreateMap<EquipmentBorrowing, EquipmentBorrowingBM>().ReverseMap();
             CreateMap<EquipmentReservation, EquipmentReservationBM>().ReverseMap();
@@ -50,7 +50,7 @@ namespace STOMS.Service.Services.Helpers
                 .ForMember(dest => dest.SkillId, opt => opt.Ignore())
                 .ForMember(dest => dest.EventSessionSkills, opt => opt.Ignore())
                 .ForMember(dest => dest.SubjectSkills, opt => opt.Ignore())
-                .ForMember(dest => dest.UserSkills, opt => opt.Ignore());
+                .ForMember(dest => dest.MemberSkills, opt => opt.Ignore());
             CreateMap<Subject, SubjectBM>();
             CreateMap<SubjectBM, Subject>()
                 .ForMember(dest => dest.SubjectId, opt => opt.Ignore())
@@ -78,7 +78,6 @@ namespace STOMS.Service.Services.Helpers
             CreateMap<Transaction, TransactionBM>().ReverseMap();
             CreateMap<User, UserBM>().ReverseMap();
             CreateMap<UserDevice, UserDeviceBM>().ReverseMap();
-            CreateMap<UserSkill, UserSkillBM>().ReverseMap();
         }
     }
 }

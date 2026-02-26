@@ -163,7 +163,6 @@ builder.Services.AddScoped<ITopicService, TopicService>();
 builder.Services.AddScoped<ITransactionService, TransactionService>();
 builder.Services.AddScoped<IUserDeviceService, UserDeviceService>();
 builder.Services.AddScoped<IUserService, UserService>();
-builder.Services.AddScoped<IUserSkillService, UserSkillService>();
 builder.Services.AddScoped<IUnitOfWork, UnitOfWork>();
 builder.Services.AddScoped<JwtHelper>();
 builder.Services.AddScoped<IAuthService, AuthService>();

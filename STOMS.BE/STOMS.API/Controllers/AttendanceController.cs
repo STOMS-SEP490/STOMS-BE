@@ -1,4 +1,5 @@
 using AutoMapper;
+using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using STOMS.API.Models.RequestModel;
 using STOMS.API.Models.ResponseModel;
@@ -89,6 +90,115 @@ namespace STOMS.API.Controllers
                 return NotFound();
 
             return NoContent();
+        }
+
+        // POST: /api/attendance/delegations
+        [HttpPost("/api/attendance/delegations")]
+        [Authorize]
+        public async Task<IActionResult> DelegateAttendance(AttendanceDelegateRequest request)
+        {
+            if (request == null)
+                return BadRequest("Request không hợp lệ");
+
+            var memberId = GetMemberIdFromClaims();
+            if (memberId == null)
+                return Unauthorized();
+
+            try
+            {
+                await _service.DelegateAttendanceAsync(
+                    request.SessionId,
+                    request.DelegateToMemberId,
+                    memberId.Value);
+
+                return NoContent();
+            }
+            catch (ArgumentException ex)
+            {
+                return BadRequest(ex.Message);
+            }
+        }
+
+        // POST: /api/attendance/checkin
+        [HttpPost("/api/attendance/checkin")]
+        [Authorize]
+        public async Task<ActionResult<AttendanceCheckInBatchResponse>> CheckIn(AttendanceCheckInBatchRequest request)
+        {
+            if (request == null || request.Items == null)
+                return BadRequest("Request hoặc danh sách điểm danh không hợp lệ");
+
+            var memberId = GetMemberIdFromClaims();
+            if (memberId == null)
+                return Unauthorized();
+
+            try
+            {
+                var items = request.Items
+                    .Select(x => (x.MemberId, x.Note))
+                    .ToList();
+                var (checkedIn, skippedMemberIds) = await _service.CheckInBatchAsync(
+                    request.SessionId,
+                    items,
+                    memberId.Value);
+
+                return Ok(new AttendanceCheckInBatchResponse
+                {
+                    CheckedIn = _mapper.Map<List<AttendanceResponse>>(checkedIn),
+                    SkippedMemberIds = skippedMemberIds.ToList()
+                });
+            }
+            catch (ArgumentException ex)
+            {
+                return BadRequest(ex.Message);
+            }
+        }
+
+        // POST: /api/attendance/checkout
+        [HttpPost("/api/attendance/checkout")]
+        [Authorize]
+        public async Task<ActionResult<AttendanceCheckOutBatchResponse>> CheckOut(AttendanceCheckOutBatchRequest request)
+        {
+            if (request == null || request.Items == null || request.Items.Count == 0)
+                return BadRequest("Request hoặc danh sách điểm danh không hợp lệ");
+
+            var memberId = GetMemberIdFromClaims();
+            if (memberId == null)
+                return Unauthorized();
+
+            try
+            {
+                var items = request.Items
+                    .Select(x => (x.MemberId, x.Note))
+                    .ToList();
+                var (checkedOut, notCheckedInMemberIds) = await _service.CheckOutBatchAsync(
+                    request.SessionId,
+                    items,
+                    memberId.Value);
+
+                var message = notCheckedInMemberIds.Count > 0
+                    ? "Các member sau chưa check-in nên không thể check-out: " + string.Join(", ", notCheckedInMemberIds)
+                    : "";
+
+                return Ok(new AttendanceCheckOutBatchResponse
+                {
+                    CheckedOut = _mapper.Map<List<AttendanceResponse>>(checkedOut),
+                    NotCheckedInMemberIds = notCheckedInMemberIds.ToList(),
+                    Message = message
+                });
+            }
+            catch (ArgumentException ex)
+            {
+                return BadRequest(ex.Message);
+            }
+        }
+
+        private long? GetMemberIdFromClaims()
+        {
+            var memberClaim = User.FindFirst("memberId");
+            if (memberClaim == null)
+                return null;
+
+            return long.TryParse(memberClaim.Value, out var id) ? id : null;
         }
     }
 }

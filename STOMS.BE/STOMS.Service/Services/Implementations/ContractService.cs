@@ -1,9 +1,11 @@
-﻿using AutoMapper;
+using AutoMapper;
 using Microsoft.EntityFrameworkCore;
 using STOMS.Repository.Models;
 using STOMS.Repository.Repositories.Interfaces;
 using STOMS.Repository.UnitOfWork;
 using STOMS.Service.BussinessModel;
+using STOMS.Service.Common;
+using STOMS.Service.Services.Helpers;
 using STOMS.Service.Services.Interfaces;
 using System;
 using System.Collections.Generic;
@@ -29,8 +31,8 @@ namespace STOMS.Service.Services.Implementations
         public override async Task<ContractBM> CreateAsync(ContractBM model)
         {
             // Validate Required + Trim
-            if (model.CreatedByUserId <= 0)
-                throw new ArgumentException("CreatedByUserId là bắt buộc");
+            if (model.CreatedByMemberId <= 0)
+                throw new ArgumentException("CreatedByMemberId là bắt buộc");
 
             if (model.SessionId <= 0)
                 throw new ArgumentException("SessionId là bắt buộc");
@@ -58,12 +60,11 @@ namespace STOMS.Service.Services.Implementations
                 throw new ArgumentException("ContractCode đã tồn tại");
 
             // Validate FK tồn tại
+            var member = await UnitOfWork.DbContext.Members
+                .FirstOrDefaultAsync(x => x.MemberId == model.CreatedByMemberId);
 
-            var userExists = await UnitOfWork.DbContext.Users
-                .AnyAsync(x => x.UserId == model.CreatedByUserId);
-
-            if (!userExists)
-                throw new ArgumentException("CreatedByUserId không tồn tại");
+            if (member == null)
+                throw new ArgumentException("CreatedByMemberId không tồn tại");
 
             var session = await UnitOfWork.DbContext.Sessions
                 .FirstOrDefaultAsync(x => x.SessionId == model.SessionId);
@@ -72,27 +73,16 @@ namespace STOMS.Service.Services.Implementations
                 throw new ArgumentException("SessionId không tồn tại");
 
             // Check Session đã kết thúc chưa
-
-            if (session.Status != "Completed")
+            if (session.Status != (short)SessionStatus.Completed)
                 throw new ArgumentException(
                     "Session chưa kết thúc, không thể tạo hợp đồng");
-
-
-            // Lấy Member từ User
-            var member = await UnitOfWork.DbContext.Members
-                .FirstOrDefaultAsync(x =>
-                    x.UserId == model.CreatedByUserId);
-
-            if (member == null)
-                throw new ArgumentException(
-                    "User chưa có thông tin Member nên không thể tạo hợp đồng");
 
             // Check Assignment tồn tại
             var assigned = await UnitOfWork.DbContext.Assignments
                 .AnyAsync(x =>
                     x.SessionId == model.SessionId &&
                     x.StaffMemberId == member.MemberId &&
-                    x.Status == "Approved");
+                    x.Status == (short)AssignmentStatus.Approved);
 
             if (!assigned)
                 throw new ArgumentException(
@@ -114,7 +104,7 @@ namespace STOMS.Service.Services.Implementations
             var contractExists = await UnitOfWork.DbContext.Contracts
                 .AnyAsync(x =>
                     x.SessionId == model.SessionId &&
-                    x.CreatedByUserId == model.CreatedByUserId);
+                    x.CreatedByMemberId == member.MemberId);
 
             if (contractExists)
                 throw new ArgumentException(
@@ -123,7 +113,7 @@ namespace STOMS.Service.Services.Implementations
 
             //  Default value
             model.IsPaid = false;
-            model.CreatedAt = DateTime.Now;
+            model.CreatedAt = VietnamTimeHelper.Now();
 
             // Transaction
             await using var transaction =
@@ -195,7 +185,7 @@ namespace STOMS.Service.Services.Implementations
                 // Map data update
                 existing.ContractCode = model.ContractCode;
                 existing.Amount = model.Amount;
-                existing.UpdatedAt = DateTime.Now;
+                existing.UpdatedAt = VietnamTimeHelper.Now();
 
                 UnitOfWork.ContractRepository.Update(existing);
 
@@ -231,7 +221,7 @@ namespace STOMS.Service.Services.Implementations
             {
 
                 contract.IsPaid = true;
-                contract.UpdatedAt = DateTime.Now;
+                contract.UpdatedAt = VietnamTimeHelper.Now();
 
                 UnitOfWork.ContractRepository.Update(contract);
 

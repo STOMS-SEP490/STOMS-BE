@@ -48,7 +48,6 @@ public class UnitOfWork : IUnitOfWork
     private ITransactionRepository _transactionRepository;
     private IUserDeviceRepository _userDeviceRepository;
     private IUserRepository _userRepository;
-    private IUserSkillRepository _userSkillRepository;
 
 
     public UnitOfWork(STOMSContext dbContext)
@@ -177,9 +176,6 @@ public class UnitOfWork : IUnitOfWork
 
     public IUserRepository UserRepository
         => _userRepository ??= new UserRepository(_dbContext);
-
-    public IUserSkillRepository UserSkillRepository
-    => _userSkillRepository ??= new UserSkillRepository(_dbContext); 
 
     public Task<int> SaveChangesAsync()
     {

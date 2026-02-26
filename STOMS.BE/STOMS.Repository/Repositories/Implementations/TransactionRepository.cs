@@ -1,4 +1,4 @@
-﻿using Microsoft.EntityFrameworkCore;
+using Microsoft.EntityFrameworkCore;
 using STOMS.Repository.DBContext;
 using STOMS.Repository.Models;
 using STOMS.Repository.Repositories.Interfaces;
@@ -76,31 +76,27 @@ GetPagedWithDetailsAsync(
                         filter.TaskReportId);
                 }
 
-                // ===== ApprovedByUserId =====
-                if (filter.ApprovedByUserId.HasValue &&
-                    filter.ApprovedByUserId > 0)
+                // ===== ApprovedByMemberId =====
+                if (filter.ApprovedByMemberId.HasValue &&
+                    filter.ApprovedByMemberId > 0)
                 {
                     query = query.Where(x =>
-                        x.ApprovedByUserId ==
-                        filter.ApprovedByUserId);
+                        x.ApprovedByMemberId ==
+                        filter.ApprovedByMemberId);
                 }
 
                 // ===== Type =====
-                if (!string.IsNullOrWhiteSpace(
-                        filter.Type))
+                if (filter.Type > 0)
                 {
                     query = query.Where(x =>
-                        x.Type.ToLower() ==
-                        filter.Type.ToLower());
+                        x.Type == filter.Type);
                 }
 
                 // ===== ApprovalStatus =====
-                if (!string.IsNullOrWhiteSpace(
-                        filter.ApprovalStatus))
+                if (filter.ApprovalStatus > 0)
                 {
                     query = query.Where(x =>
-                        x.ApprovalStatus.ToLower() ==
-                        filter.ApprovalStatus.ToLower());
+                        x.ApprovalStatus == filter.ApprovalStatus);
                 }
 
                 // ===== Description =====

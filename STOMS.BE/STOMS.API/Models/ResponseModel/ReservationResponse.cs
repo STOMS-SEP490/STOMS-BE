@@ -1,4 +1,4 @@
-﻿
+
 using STOMS.Repository.Models;
 
 namespace STOMS.API.Models.ResponseModel;
@@ -7,7 +7,7 @@ public class ReservationResponse
 {
     public long ReservationId { get; set; }
 
-    public long? CreatedByUserId { get; set; }
+    public long? CreatedByMemberId { get; set; }
 
     public DateTime? StartAt { get; set; }
 

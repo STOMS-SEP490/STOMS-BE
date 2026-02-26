@@ -1,4 +1,4 @@
-﻿
+
 
 namespace STOMS.API.Models.ResponseModel;
 
@@ -15,6 +15,4 @@ public class SkillResponse
     public IReadOnlyList<EventSessionSkillResponse> EventSessionSkills { get; set; }
 
     public IReadOnlyList<SubjectSkillResponse> SubjectSkills { get; set; }
-
-    public IReadOnlyList<UserSkillResponse> UserSkills { get; set; }
 }

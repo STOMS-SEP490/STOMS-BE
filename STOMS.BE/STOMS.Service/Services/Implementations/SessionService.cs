@@ -33,7 +33,8 @@ namespace STOMS.Service.Services.Implementations
             if (session == null)
                 return false;
 
-            if (session.Request?.Status == RequestStatus.COMPLETED.ToString())
+            if (session.Request != null &&
+                session.Request.Status == (short)RequestStatus.Completed)
                 throw new System.ArgumentException(
                     "Không thể xóa phiên khi yêu cầu đã hoàn thành. Hãy xóa cả yêu cầu nếu cần.");
 

@@ -33,7 +33,13 @@ public partial class Member
 
     public DateTime? UpdatedAt { get; set; }
 
-    public virtual ICollection<Assignment> Assignments { get; set; } = new List<Assignment>();
+    public virtual ICollection<Assignment> AssignmentApprovedByMembers { get; set; } = new List<Assignment>();
+
+    public virtual ICollection<Assignment> AssignmentAssignedByMembers { get; set; } = new List<Assignment>();
+
+    public virtual ICollection<Assignment> AssignmentStaffMembers { get; set; } = new List<Assignment>();
+
+    public virtual ICollection<Attachment> Attachments { get; set; } = new List<Attachment>();
 
     public virtual ICollection<Attendance> AttendanceAttendanceByMembers { get; set; } = new List<Attendance>();
 
@@ -43,11 +49,27 @@ public partial class Member
 
     public virtual ICollection<Borrowing> BorrowingLentByMembers { get; set; } = new List<Borrowing>();
 
+    public virtual ICollection<Contract> Contracts { get; set; } = new List<Contract>();
+
     public virtual ICollection<EquipmentBorrowing> EquipmentBorrowings { get; set; } = new List<EquipmentBorrowing>();
+
+    public virtual ICollection<MemberSkill> MemberSkills { get; set; } = new List<MemberSkill>();
+
+    public virtual ICollection<Notification> Notifications { get; set; } = new List<Notification>();
+
+    public virtual ICollection<Request> RequestApprovedByMembers { get; set; } = new List<Request>();
+
+    public virtual ICollection<Request> RequestProgramCoordinators { get; set; } = new List<Request>();
+
+    public virtual ICollection<Reservation> Reservations { get; set; } = new List<Reservation>();
+
+    public virtual ICollection<TaskReport> TaskReports { get; set; } = new List<TaskReport>();
 
     public virtual Team Team { get; set; }
 
     public virtual ICollection<Team> Teams { get; set; } = new List<Team>();
+
+    public virtual ICollection<Transaction> Transactions { get; set; } = new List<Transaction>();
 
     public virtual User User { get; set; }
 }

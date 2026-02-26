@@ -17,6 +17,10 @@ public partial class Course
 
     public bool IsActive { get; set; }
 
+    public TimeSpan Duration { get; set; }
+
+    public int NumberOfSession { get; set; }
+
     public DateTime? UpdatedAt { get; set; }
 
     public virtual ICollection<CourseSubject> CourseSubjects { get; set; } = new List<CourseSubject>();

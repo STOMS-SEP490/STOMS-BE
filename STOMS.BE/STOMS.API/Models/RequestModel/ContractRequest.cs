@@ -1,4 +1,4 @@
-﻿
+
 using STOMS.Repository.Models;
 using System.ComponentModel.DataAnnotations;
 
@@ -6,7 +6,7 @@ namespace STOMS.API.Models.RequestModel;
 
 public class ContractFilterRequest
 {
-    public long? CreatedByUserId { get; set; }
+    public long? CreatedByMemberId { get; set; }
 
     public long? SessionId { get; set; }
 
@@ -25,9 +25,9 @@ public class ContractFilterRequest
 }
 public class ContractCreateRequest
 {
-    [Required(ErrorMessage = "CreatedByUserId là bắt buộc")]
-    [Range(1, long.MaxValue, ErrorMessage = "CreatedByUserId phải > 0")]
-    public long CreatedByUserId { get; set; }
+    [Required(ErrorMessage = "CreatedByMemberId là bắt buộc")]
+    [Range(1, long.MaxValue, ErrorMessage = "CreatedByMemberId phải > 0")]
+    public long CreatedByMemberId { get; set; }
 
     [Required(ErrorMessage = "SessionId là bắt buộc")]
     [Range(1, long.MaxValue, ErrorMessage = "SessionId phải > 0")]

@@ -1,4 +1,4 @@
-﻿
+
 using STOMS.Repository.Models;
 
 namespace STOMS.API.Models.ResponseModel;
@@ -7,7 +7,7 @@ public class RequestResponse
 {
     public long RequestId { get; set; }
 
-    public long? SalesUserId { get; set; }
+    public long? ProgramCoordinatorId { get; set; }
 
     public long? SubjectId { get; set; }
 
@@ -33,7 +33,7 @@ public class RequestResponse
 
     public DateTime? ApprovedAt { get; set; }
 
-    public long? ApprovedByUserId { get; set; }
+    public long? ApprovedByMemberId { get; set; }
 
     public DateTime? CreatedAt { get; set; }
 

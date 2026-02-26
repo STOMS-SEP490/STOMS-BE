@@ -1,4 +1,4 @@
-﻿
+
 using STOMS.Repository.Models;
 
 namespace STOMS.API.Models.ResponseModel;
@@ -7,7 +7,7 @@ public class ContractResponse
 {
     public long ContractId { get; set; }
 
-    public long CreatedByUserId { get; set; }
+    public long CreatedByMemberId { get; set; }
 
     public long SessionId { get; set; }
 

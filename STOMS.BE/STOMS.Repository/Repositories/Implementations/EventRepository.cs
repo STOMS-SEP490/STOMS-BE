@@ -1,4 +1,4 @@
-﻿using Microsoft.EntityFrameworkCore;
+using Microsoft.EntityFrameworkCore;
 using STOMS.Repository.DBContext;
 using STOMS.Repository.Models;
 using STOMS.Repository.Repositories.Interfaces;
@@ -79,7 +79,7 @@ GetPagedWithDetailsAsync(
                 }
 
                 // Filter theo Duration
-                if (filter.Duration.HasValue)
+                if (filter.Duration != default)
                 {
                     query = query.Where(x =>
                         x.Duration == filter.Duration);
