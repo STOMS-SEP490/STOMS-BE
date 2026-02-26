@@ -86,7 +86,7 @@ GetPagedWithDetailsAsync(
                 }
 
                 // Filter theo Duration
-                if (filter.Duration.HasValue)
+                if (filter.Duration != default)
                 {
                     query = query.Where(x =>
                         x.Duration == filter.Duration);

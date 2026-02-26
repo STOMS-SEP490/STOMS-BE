@@ -1,4 +1,4 @@
-﻿
+
 
 using STOMS.Repository.Models;
 
@@ -24,7 +24,7 @@ public class TransactionResponse
 
     public string ApprovalStatus { get; set; }
 
-    public long? ApprovedByUserId { get; set; }
+    public long? ApprovedByMemberId { get; set; }
 
     public DateTime? ApprovedAt { get; set; }
 

@@ -1,10 +1,11 @@
-﻿using AutoMapper;
+using AutoMapper;
 using Microsoft.EntityFrameworkCore;
 using STOMS.Repository.Models;
 using STOMS.Repository.Repositories.Interfaces;
 using STOMS.Repository.UnitOfWork;
 using STOMS.Service.BussinessModel;
 using STOMS.Service.Common;
+using STOMS.Service.Services.Helpers;
 using STOMS.Service.Services.Interfaces;
 using System;
 using System.Collections.Generic;
@@ -46,7 +47,7 @@ namespace STOMS.Service.Services.Implementations
             model.Description = model.Description?.Trim();
             model.Note = model.Note?.Trim();
 
-            if (model.ReturnedDueDate.Value <= DateTime.Now)
+            if (model.ReturnedDueDate.Value <= VietnamTimeHelper.Now())
                 throw new ArgumentException("ReturnedDueDate không hợp lệ");
 
             var equipmentIds = model.EquipmentBorrowings
@@ -90,7 +91,7 @@ namespace STOMS.Service.Services.Implementations
             var borrowedEquipments = await UnitOfWork.DbContext.EquipmentBorrowings
                                     .Where(x =>
                                         equipmentIds.Contains(x.EquipmentId) &&
-                                        x.Status == EquipmentBorrowingStatus.BORROWED.ToString())
+                                        x.Status == (short)EquipmentBorrowingStatus.Borrowed)
                                     .Select(x => new
                                     {
                                         x.Equipment.EquipmentId,
@@ -113,7 +114,7 @@ namespace STOMS.Service.Services.Implementations
             var invalidEquipments = await UnitOfWork.DbContext.Equipment
                                      .Where(e =>
                                          equipmentIds.Contains(e.EquipmentId) &&
-                                         e.Status != EquipmentStatus.AVAILABLE.ToString())
+                                         e.Status != (short)EquipmentStatus.Available)
                                      .Select(e => new
                                      {
                                          e.EquipmentId,
@@ -134,7 +135,7 @@ namespace STOMS.Service.Services.Implementations
 
             // 4. Check Reservation - Hybrid Smart Logic
 
-            var borrowStart = DateTime.Now;
+            var borrowStart = VietnamTimeHelper.Now();
             var borrowEnd = model.ReturnedDueDate.Value;
 
             // Lấy tất cả reservation có overlap
@@ -182,13 +183,13 @@ namespace STOMS.Service.Services.Implementations
             {
                 var entity = new Borrowing
                 {
-                    Status = BorrowingStatus.BORROWED.ToString(),
+                    Status = (short)BorrowingStatus.Borrowed,
                     Description = model.Description,
                     Note = model.Note,
                     BorrowedByMemberId = model.BorrowedByMemberId,
                     LentByMemberId = model.LentByMemberId,
                     ReturnedDueDate = model.ReturnedDueDate,
-                    CreatedAt = DateTime.Now
+                    CreatedAt = VietnamTimeHelper.Now()
                 };
 
                 foreach (var item in model.EquipmentBorrowings)
@@ -196,8 +197,8 @@ namespace STOMS.Service.Services.Implementations
                     entity.EquipmentBorrowings.Add(new EquipmentBorrowing
                     {
                         EquipmentId = item.EquipmentId,
-                        Status = EquipmentBorrowingStatus.BORROWED.ToString(),
-                        CheckinAt = DateTime.Now,
+                        Status = (short)EquipmentBorrowingStatus.Borrowed,
+                        CheckinAt = VietnamTimeHelper.Now(),
                         CheckoutAt = null
                     });
                 }
@@ -211,7 +212,7 @@ namespace STOMS.Service.Services.Implementations
 
                 foreach (var equipment in equipmentsToUpdate)
                 {
-                    equipment.Status = EquipmentStatus.BORROWED.ToString();
+                    equipment.Status = (short)EquipmentStatus.Borrowed;
                 }
 
                 await UnitOfWork.SaveChangesAsync();
@@ -241,14 +242,24 @@ namespace STOMS.Service.Services.Implementations
             if (string.IsNullOrWhiteSpace(status))
                 throw new ArgumentException("Status là bắt buộc");
 
-            status = status.Trim().ToUpper();
+            status = status.Trim();
 
-            if (status.Length > 50)
-                throw new ArgumentException("Status tối đa 50 ký tự");
+            // Cho phép gửi mã số (\"1\", \"2\", ...) hoặc tên enum (\"Borrowed\", \"Returned\", ...)
+            short statusCode;
+            if (short.TryParse(status, out var parsedCode))
+            {
+                statusCode = parsedCode;
+            }
+            else if (Enum.TryParse<BorrowingStatus>(status, true, out var statusEnum))
+            {
+                statusCode = (short)statusEnum;
+            }
+            else
+            {
+                throw new ArgumentException("Status không hợp lệ");
+            }
 
-            // Validate Status hợp lệ 
-
-            if (!BorrowingStatusHelper.IsValid(status))
+            if (!Enum.IsDefined(typeof(BorrowingStatus), (BorrowingStatus)statusCode))
                 throw new ArgumentException("Status không hợp lệ");
 
             // Transaction
@@ -258,7 +269,7 @@ namespace STOMS.Service.Services.Implementations
 
             try
             {
-                existing.Status = status;
+                existing.Status = statusCode;
 
                 UnitOfWork.BorrowingRepository.Update(existing);
 
@@ -284,7 +295,7 @@ namespace STOMS.Service.Services.Implementations
                 throw new ArgumentException("Borrowing không tồn tại");
 
             // 2. Không cho chỉnh sửa nếu đã trả hết
-            if (existing.Status == BorrowingStatus.RETURNED.ToString())
+            if (existing.Status == (short)BorrowingStatus.Returned)
                 throw new ArgumentException("Phiếu mượn đã hoàn tất trả hết, không được chỉnh sửa");
 
             // 3. Trim dữ liệu

@@ -94,6 +94,12 @@ namespace STOMS.API.Mapping
                 .ForMember(dest => dest.CategoryName,
                     opt => opt.MapFrom(src => src.Category.CategoryName));
 
+            CreateMap<EquipmentBM, EquipmentItemResponse>()
+               .ForMember(dest => dest.CategoryId,
+                   opt => opt.MapFrom(src => src.Category.CategoryId))
+               .ForMember(dest => dest.CategoryName,
+                   opt => opt.MapFrom(src => src.Category.CategoryName));
+
             // Equipment Borrowing
             CreateMap<EquipmentBorrowingCreateRequest, EquipmentBorrowingBM>();
             CreateMap<BorrowingEquipmentCreateItem, EquipmentBorrowingBM>().ReverseMap();
@@ -110,6 +116,7 @@ namespace STOMS.API.Mapping
             CreateMap<EquipmentReservationFilterRequest, EquipmentReservationBM>().ReverseMap();
             CreateMap<EquipmentReservationBM, EquipmentReservationResponse>().ReverseMap();
             CreateMap<EquipmentReservationBM, EquipmentReservationInfoResponse>();
+            CreateMap<EquipmentReservationBM, EquipmentReservationItemResponse>();
 
 
             // Event
@@ -189,6 +196,7 @@ namespace STOMS.API.Mapping
             CreateMap<SessionFilterRequest, SessionBM>().ReverseMap();
             CreateMap<SessionBM, SessionResponse>().ReverseMap();
             CreateMap<SessionBM, SessionContractItemResponse>();
+            CreateMap<SessionBM, SessionReservationResponse>();
 
 
             // TaskReport
@@ -210,7 +218,7 @@ namespace STOMS.API.Mapping
                 .ForMember(dest => dest.AttachmentId, opt => opt.Ignore())
                 .ForMember(dest => dest.UploadedAt, opt => opt.Ignore())
                 .ForMember(dest => dest.Request, opt => opt.Ignore())
-                .ForMember(dest => dest.UploadedByUser, opt => opt.Ignore());
+                .ForMember(dest => dest.UploadedByMember, opt => opt.Ignore());
             CreateMap<RequestCreateRequest, RequestBM>()
                 .ForMember(dest => dest.SessionsRequired, opt => opt.MapFrom(src => src.Sessions.Count));
             CreateMap<RequestUpdateRequest, RequestBM>().ReverseMap();
@@ -218,11 +226,15 @@ namespace STOMS.API.Mapping
             CreateMap<RequestBM, RequestResponse>().ReverseMap();
 
             // Reservation
-            CreateMap<ReservationCreateRequest, ReservationBM>().ReverseMap();
-            CreateMap<ReservationUpdateRequest, ReservationBM>().ReverseMap();
+            CreateMap<ReservationCreateRequest, ReservationBM>().ForMember(dest => dest.EquipmentReservations, opt => opt.MapFrom(src => src.Equipment));
+            CreateMap<ReservationUpdateRequest, ReservationBM>().ForMember(dest => dest.EquipmentReservations, opt => opt.MapFrom(src => src.Equipment));
             CreateMap<ReservationFilterRequest, ReservationBM>().ReverseMap();
-            CreateMap<ReservationBM, ReservationResponse>().ReverseMap();
+            CreateMap<ReservationBM, ReservationResponse>().ForMember(dest => dest.CreatedByUser, opt => opt.MapFrom(src => src.CreatedByMember))
+                .ForMember(dest => dest.EquipmentReservations, opt => opt.MapFrom(src => src.EquipmentReservations))
+                .ForMember(dest => dest.Sessions, opt => opt.MapFrom(src => src.Sessions));
             CreateMap<ReservationBM, EquipmentReservationInfoResponse>();
+            CreateMap<CheckAvailabilityRequest, CheckAvailabilityBM>();
+            CreateMap<EquipmentReservationItemCreateRequest, EquipmentReservationBM>();
 
             // Role
             CreateMap<RoleFilterRequest, RoleBM>().ReverseMap();
@@ -241,6 +253,7 @@ namespace STOMS.API.Mapping
             CreateMap<MemberBM, MemberResponse>().ReverseMap();
             CreateMap<MemberBM, MemberContractItemResponse>();
             CreateMap<MemberBM, MemberBorrowingResponse>();
+            CreateMap<MemberBM, CreateByUserReservationResponse>();
 
 
             // User
@@ -254,11 +267,6 @@ namespace STOMS.API.Mapping
             // User Device
             CreateMap<UserDeviceFilterRequest, UserDeviceBM>().ReverseMap();
             CreateMap<UserDeviceBM, UserDeviceResponse>().ReverseMap();
-
-            // User Skill
-            CreateMap<UserSkillCreateRequest, UserSkillBM>().ReverseMap();
-            CreateMap<UserSkillFilterRequest, UserSkillBM>().ReverseMap();
-            CreateMap<UserSkillBM, UserSkillResponse>().ReverseMap();
 
             CreateMap(typeof(PagedResult<>), typeof(PagedResponse<>));
 

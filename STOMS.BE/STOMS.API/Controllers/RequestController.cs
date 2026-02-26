@@ -80,8 +80,8 @@ namespace STOMS.API.Controllers
         [HttpPut("{id:long}/approve")]
         public async Task<ActionResult<RequestResponse>> Approve(long id, [FromBody] RequestApproveRequest? body = null)
         {
-            var approvedByUserId = body?.ApprovedByUserId;
-            var approved = await _service.ApproveAsync(id, approvedByUserId);
+            var approvedByMemberId = body?.ApprovedByMemberId;
+            var approved = await _service.ApproveAsync(id, approvedByMemberId);
 
             if (approved == null)
                 return NotFound();
@@ -94,10 +94,10 @@ namespace STOMS.API.Controllers
         public async Task<ActionResult<RequestResponse>> Reject(long id, [FromBody] RequestRejectRequest? body = null)
         {
             var reason = body?.Reason;
-            var approvedByUserId = body?.ApprovedByUserId;
+            var approvedByMemberId = body?.ApprovedByMemberId;
             try
             {
-                var rejected = await _service.RejectAsync(id, reason, approvedByUserId);
+                var rejected = await _service.RejectAsync(id, reason, approvedByMemberId);
 
                 if (rejected == null)
                     return NotFound();

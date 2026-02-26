@@ -1,4 +1,4 @@
-﻿
+
 using STOMS.Repository.Models;
 
 namespace STOMS.API.Models.ResponseModel;
@@ -15,7 +15,7 @@ public class AssignmentResponse
 
     public string Status { get; set; }
 
-    public long AssignedByUserId { get; set; }
+    public long AssignedByMemberId { get; set; }
 
     public DateTime? AssignedAt { get; set; }
 
@@ -23,7 +23,7 @@ public class AssignmentResponse
 
     public DateTime? ApprovedAt { get; set; }
 
-    public long? ApprovedByUserId { get; set; }
+    public long? ApprovedByMemberId { get; set; }
 
     public SessionResponse Session { get; set; }
 

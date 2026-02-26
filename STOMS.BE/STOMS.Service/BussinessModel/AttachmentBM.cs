@@ -1,4 +1,4 @@
-﻿
+
 
 namespace STOMS.Service.BussinessModel;
 
@@ -8,7 +8,7 @@ public  class AttachmentBM
 
     public long RequestId { get; set; }
 
-    public long UploadedByUserId { get; set; }
+    public long UploadedByMemberId { get; set; }
 
     public string FileName { get; set; }
 
@@ -18,5 +18,5 @@ public  class AttachmentBM
 
     public  RequestBM Request { get; set; }
 
-    public  UserBM UploadedByUser { get; set; }
+    public  MemberBM UploadedByMember { get; set; }
 }

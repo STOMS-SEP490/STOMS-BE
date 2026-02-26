@@ -43,12 +43,12 @@ GetPagedWithDetailsAsync(
                         x.RequestId == filter.RequestId);
                 }
 
-                // ===== SalesUser =====
-                if (filter.SalesUserId.HasValue &&
-                    filter.SalesUserId > 0)
+                // ===== ProgramCoordinator =====
+                if (filter.ProgramCoordinatorId.HasValue &&
+                    filter.ProgramCoordinatorId > 0)
                 {
                     query = query.Where(x =>
-                        x.SalesUserId == filter.SalesUserId);
+                        x.ProgramCoordinatorId == filter.ProgramCoordinatorId);
                 }
 
                 // ===== Subject =====
@@ -140,32 +140,20 @@ GetPagedWithDetailsAsync(
                             filter.Reason.ToLower()));
                 }
 
-                // ===== Status / Statuses (multi-select) =====
-                if (filter.Statuses != null && filter.Statuses.Count > 0)
-                {
-                    var statusesLower = filter.Statuses
-                        .Where(s => !string.IsNullOrWhiteSpace(s))
-                        .Select(s => s.Trim().ToLower())
-                        .ToList();
-                    if (statusesLower.Count > 0)
-                    {
-                        query = query.Where(x =>
-                            x.Status != null && statusesLower.Contains(x.Status.ToLower()));
-                    }
-                }
-                else if (!string.IsNullOrWhiteSpace(filter.Status))
+                // ===== Status (SMALLINT enum) =====
+                if (filter.Status > 0)
                 {
                     query = query.Where(x =>
-                        x.Status.ToLower() == filter.Status.ToLower());
+                        x.Status == filter.Status);
                 }
 
                 // ===== ApprovedBy =====
-                if (filter.ApprovedByUserId.HasValue &&
-                    filter.ApprovedByUserId > 0)
+                if (filter.ApprovedByMemberId.HasValue &&
+                    filter.ApprovedByMemberId > 0)
                 {
                     query = query.Where(x =>
-                        x.ApprovedByUserId ==
-                        filter.ApprovedByUserId);
+                        x.ApprovedByMemberId ==
+                        filter.ApprovedByMemberId);
                 }
 
                 // ===== ApprovedAt =====

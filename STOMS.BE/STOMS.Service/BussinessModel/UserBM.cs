@@ -49,6 +49,4 @@ public class UserBM
 
     public IReadOnlyList<TransactionBM> TransactionUsers { get; set; }
     public IReadOnlyList<UserDeviceBM> UserDevices { get; set; }
-
-    public IReadOnlyList<UserSkillBM> UserSkills { get; set; } 
 }

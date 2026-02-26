@@ -1,4 +1,6 @@
-﻿
+
+using STOMS.Service.Common;
+
 namespace STOMS.Service.BussinessModel;
 
 public class AssignmentBM
@@ -11,9 +13,9 @@ public class AssignmentBM
 
     public string StaffRole { get; set; }
 
-    public string Status { get; set; }
+    public AssignmentStatus Status { get; set; }
 
-    public long AssignedByUserId { get; set; }
+    public long AssignedByMemberId { get; set; }
 
     public DateTime? AssignedAt { get; set; }
 
@@ -21,11 +23,11 @@ public class AssignmentBM
 
     public DateTime? ApprovedAt { get; set; }
 
-    public long? ApprovedByUserId { get; set; }
+    public long? ApprovedByMemberId { get; set; }
 
-    public  UserBM ApprovedByUser { get; set; }
+    public  MemberBM ApprovedByMember { get; set; }
 
-    public  UserBM AssignedByUser { get; set; }
+    public  MemberBM AssignedByMember { get; set; }
 
     public  SessionBM Session { get; set; }
 

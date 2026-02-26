@@ -1,4 +1,4 @@
-﻿using Microsoft.EntityFrameworkCore;
+using Microsoft.EntityFrameworkCore;
 using STOMS.Repository.DBContext;
 using STOMS.Repository.Models;
 using STOMS.Repository.Repositories.Interfaces;
@@ -27,18 +27,16 @@ namespace STOMS.Repository.Repositories.Implementations
         {
             var query = _dbContext.Contracts
                 .AsNoTracking()
-                //.Include(x => x.CreatedByUserId)
-                //.Include(x => x.Session)
                 .AsQueryable();
 
             if (filter != null)
             {
-                // Filter theo CreatedByUserId
-                if (filter.CreatedByUserId > 0)
+                // Filter theo CreatedByMemberId
+                if (filter.CreatedByMemberId > 0)
                 {
                     query = query.Where(x =>
-                        x.CreatedByUserId ==
-                        filter.CreatedByUserId);
+                        x.CreatedByMemberId ==
+                        filter.CreatedByMemberId);
                 }
 
                 // Filter theo SessionId
@@ -106,8 +104,7 @@ namespace STOMS.Repository.Repositories.Implementations
         {
             return await _dbContext.Contracts
                 .Include(x => x.Session)
-                .Include(x => x.CreatedByUser)
-                .ThenInclude(x => x.Member)
+                .Include(x => x.CreatedByMember)
                 .AsNoTracking()
                 .FirstOrDefaultAsync(x => x.ContractId == id);
         }

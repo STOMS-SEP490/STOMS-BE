@@ -1,43 +1,23 @@
-namespace STOMS.Service.Common;
-
-/// <summary>
-/// Constants for Request entity status values.
-/// Flow: Pending → Rejected | Approved → Assigning → Public → Completed
-/// </summary>
-public static class RequestStatus
+namespace STOMS.Service.Common
 {
     /// <summary>
-    /// Initial state, awaiting approval.
+    /// Requests.status (SMALLINT):
+    /// 1 - PENDING
+    /// 2 - REJECTED
+    /// 3 - APPROVED
+    /// 4 - ASSIGNING
+    /// 5 - PUBLIC
+    /// 6 - COMPLETED
+    /// 7 - CANCELLED
     /// </summary>
-    public const string Pending = "Pending";
-
-    /// <summary>
-    /// Request has been rejected.
-    /// </summary>
-    public const string Rejected = "Rejected";
-
-    /// <summary>
-    /// Request has been approved.
-    /// </summary>
-    public const string Approved = "Approved";
-
-    /// <summary>
-    /// Request is in assigning phase.
-    /// </summary>
-    public const string Assigning = "Assigning";
-
-    /// <summary>
-    /// Request is public.
-    /// </summary>
-    public const string Public = "Public";
-
-    /// <summary>
-    /// Request has been completed.
-    /// </summary>
-    public const string Completed = "Completed";
-
-    /// <summary>
-    /// Request has been cancelled.
-    /// </summary>
-    public const string Canceled = "Canceled";
+    public enum RequestStatus : short
+    {
+        Pending = 1,
+        Rejected = 2,
+        Approved = 3,
+        Assigning = 4,
+        Public = 5,
+        Completed = 6,
+        Cancelled = 7
+    }
 }

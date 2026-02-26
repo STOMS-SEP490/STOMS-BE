@@ -5,7 +5,7 @@ public class RequestFilterRequest
 {
     public long? RequestId { get; set; }
 
-    public long? SalesUserId { get; set; }
+    public long? ProgramCoordinatorId { get; set; }
 
     public long? SubjectId { get; set; }
 
@@ -35,7 +35,7 @@ public class RequestFilterRequest
 
     public DateTime? ApprovedAt { get; set; }
 
-    public long? ApprovedByUserId { get; set; }
+    public long? ApprovedByMemberId { get; set; }
 
     public DateTime? CreatedAt { get; set; }
 
@@ -55,8 +55,8 @@ public class RequestAttachmentCreateItem
 {
     public string FileName { get; set; } = string.Empty;
     public string FileUrl { get; set; } = string.Empty;
-    /// <summary>Nếu null, dùng SalesUserId (người tạo).</summary>
-    public long? UploadedByUserId { get; set; }
+    /// <summary>Nếu null, dùng ProgramCoordinatorId (người tạo).</summary>
+    public long? UploadedByMemberId { get; set; }
 }
 
 public class RequestSessionCreateItem
@@ -90,7 +90,7 @@ public class RequestSessionCreateItem
 
 public class RequestCreateRequest
 {
-    public long SalesUserId { get; set; }
+    public long ProgramCoordinatorId { get; set; }
 
     public long? SubjectId { get; set; }
 
@@ -124,7 +124,7 @@ public class RequestCreateRequest
 
 public class RequestUpdateRequest
 {
-    public long SalesUserId { get; set; }
+    public long ProgramCoordinatorId { get; set; }
 
     public long SubjectId { get; set; }
 
@@ -154,7 +154,7 @@ public class RequestCancelRequest
 
 public class RequestApproveRequest
 {
-    public long? ApprovedByUserId { get; set; }
+    public long? ApprovedByMemberId { get; set; }
 }
 
 public class RequestRejectRequest
@@ -165,7 +165,7 @@ public class RequestRejectRequest
     public string? Reason { get; set; }
 
     /// <summary>
-    /// User thực hiện từ chối (lưu vào ApprovedByUserId – ai duyệt/từ chối).
+    /// Member thực hiện từ chối (lưu vào ApprovedByMemberId – ai duyệt/từ chối).
     /// </summary>
-    public long? ApprovedByUserId { get; set; }
+    public long? ApprovedByMemberId { get; set; }
 }

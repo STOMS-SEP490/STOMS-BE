@@ -1,4 +1,4 @@
-﻿
+
 
 namespace STOMS.Service.BussinessModel;
 
@@ -15,5 +15,4 @@ public class SkillBM
     public  IReadOnlyList<EventSessionSkillBM> EventSessionSkills { get; set; }
 
     public  IReadOnlyList<SubjectSkillBM> SubjectSkills { get; set; } 
-    public  IReadOnlyList<UserSkillBM> UserSkills { get; set; }
 }

@@ -19,6 +19,8 @@ public partial class Subject
 
     public long? TopicId { get; set; }
 
+    public TimeSpan Duration { get; set; }
+
     public int NumberOfSession { get; set; }
 
     public DateTime? CreatedAt { get; set; }

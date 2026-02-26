@@ -26,6 +26,8 @@ public class EventFilterRequest
 
     public TimeSpan? Duration { get; set; }
 
+    public int? NumberOfSession { get; set; }
+
     public DateTime? CreatedAt { get; set; }
 
     public DateTime? UpdatedAt { get; set; }
@@ -41,12 +43,8 @@ public class EventCreateRequest
 
     public string EventName { get; set; }
 
-    /// <summary>Không bắt buộc. BE sẽ mặc định tạo IsActive = true.</summary>
-    public bool? IsActive { get; set; }
-
     public string Description { get; set; }
 
-    public TimeSpan? Duration { get; set; }
 
     /// <summary>Danh sách eventSession cần tạo cùng event. Bắt buộc ít nhất 1 item.</summary>
     public List<EventSessionItemRequest> EventSessions { get; set; } = new();
