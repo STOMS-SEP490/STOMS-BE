@@ -13,5 +13,6 @@ namespace STOMS.Service.Services.Interfaces
         Task<TeamSessionBM> GetByKeyAsync(long teamId, long sessionId, bool includeDetails = true);
         Task<TeamSessionBM> UpdateAsync(long teamId, long sessionId, TeamSessionBM model);
         Task<bool> DeleteAsync(long teamId, long sessionId);
+        Task<IReadOnlyList<TeamSessionBM>> BulkCreateAsync(long sessionId, IReadOnlyList<TeamSessionBM> items);
     }
 }
