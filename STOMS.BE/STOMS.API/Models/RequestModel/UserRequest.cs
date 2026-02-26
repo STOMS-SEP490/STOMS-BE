@@ -51,16 +51,29 @@ public class UserUpdateRequest
 
 }
 
-/// <summary>Tạo 1 hoặc hàng loạt user. Số email phải bằng Số lượng. Mật khẩu mặc định stoms123 (đã hash).</summary>
+/// <summary>Một phần tử khi tạo user bulk: email + thông tin member (tùy chọn). Nếu có bất kỳ thông tin member nào thì sẽ tạo member tương ứng.</summary>
+public class UserBulkItemRequest
+{
+    public string Email { get; set; } = string.Empty;
+
+    public string? FullName { get; set; }
+    public string? Phone { get; set; }
+    public string? Address { get; set; }
+    public long? TeamId { get; set; }
+    public string? AvatarUrl { get; set; }
+    public string? Cin { get; set; }
+    public string? BankCode { get; set; }
+    public string? BankName { get; set; }
+    public string? TaxNumber { get; set; }
+}
+
+/// <summary>Tạo hàng loạt user (mật khẩu mặc định stoms123 đã hash). Mỗi phần tử có thể kèm thông tin member để tạo member tương ứng.</summary>
 public class UserBulkCreateRequest
 {
-    /// <summary>Số lượng user cần tạo (phải bằng số phần tử trong Emails).</summary>
-    public int Quantity { get; set; }
-
     public long RoleId { get; set; }
 
-    /// <summary>Danh sách email, số phần tử phải bằng Quantity.</summary>
-    public List<string> Emails { get; set; } = new();
+    /// <summary>Danh sách user: mỗi phần tử gồm Email (bắt buộc) và các trường member tùy chọn.</summary>
+    public List<UserBulkItemRequest> Users { get; set; } = new();
 }
 
 /// <summary>Gán 1 role cho 1 hoặc nhiều user.</summary>

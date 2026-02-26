@@ -260,6 +260,7 @@ namespace STOMS.API.Mapping
             CreateMap<UserCreateRequest, UserBM>().ReverseMap();
             CreateMap<UserUpdateRequest, UserBM>().ReverseMap();
             CreateMap<UserFilterRequest, UserBM>().ReverseMap();
+            CreateMap<UserBulkItemRequest, UserBulkItemBM>();
             CreateMap<UserBM, UserResponse>().ReverseMap();
             CreateMap<UserBM, UserContractItemResponse>();
 
