@@ -54,6 +54,7 @@ namespace STOMS.Service.Services.Implementations
                     {
                         CourseId = courseId,
                         SubjectId = subjectId,
+                        IsActive = true, // Trigger DB chỉ cộng duration/number_of_session vào course khi is_active = true
                         CreatedAt = DateTime.SpecifyKind(DateTime.UtcNow, DateTimeKind.Unspecified)
                     };
                     await UnitOfWork.CourseSubjectRepository.AddAsync(entity);

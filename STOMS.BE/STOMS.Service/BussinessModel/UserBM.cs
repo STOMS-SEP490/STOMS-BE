@@ -1,6 +1,21 @@
 
 namespace STOMS.Service.BussinessModel;
 
+/// <summary>Một phần tử khi tạo user bulk: email + thông tin member tùy chọn.</summary>
+public class UserBulkItemBM
+{
+    public string Email { get; set; } = string.Empty;
+    public string? FullName { get; set; }
+    public string? Phone { get; set; }
+    public string? Address { get; set; }
+    public long? TeamId { get; set; }
+    public string? AvatarUrl { get; set; }
+    public string? Cin { get; set; }
+    public string? BankCode { get; set; }
+    public string? BankName { get; set; }
+    public string? TaxNumber { get; set; }
+}
+
 public class UserBM
 {
     public long UserId { get; set; }

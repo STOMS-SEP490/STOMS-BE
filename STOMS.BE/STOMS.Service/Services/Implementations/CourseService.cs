@@ -49,7 +49,8 @@ namespace STOMS.Service.Services.Implementations
                         var courseSubject = new CourseSubject
                         {
                             CourseId = created.CourseId,
-                            SubjectId = item.SubjectId
+                            SubjectId = item.SubjectId,
+                            IsActive = true // Trigger DB chỉ cộng duration/number_of_session vào course khi is_active = true
                         };
                         await UnitOfWork.CourseSubjectRepository.AddAsync(courseSubject);
                     }
