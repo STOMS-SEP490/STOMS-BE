@@ -92,6 +92,35 @@ namespace STOMS.API.Controllers
             }
         }
 
+        // PUT: api/team-sessions/bulk
+        [HttpPut("bulk")]
+        public async Task<ActionResult<IReadOnlyList<TeamSessionResponse>>> ReplaceForSession(TeamSessionBulkCreateRequest request)
+        {
+            if (request.Items == null || request.Items.Count == 0)
+                return BadRequest("Danh sách team cho phiên không được để trống.");
+
+            var itemsBm = request.Items
+                .Select(i => new TeamSessionBM
+                {
+                    TeamId = i.TeamId,
+                    SessionId = request.SessionId,
+                    TeachersRequired = i.TeachersRequired,
+                    TasRequired = i.TasRequired
+                })
+                .ToList();
+
+            try
+            {
+                var replaced = await _service.ReplaceForSessionAsync(request.SessionId, itemsBm);
+                var response = _mapper.Map<IReadOnlyList<TeamSessionResponse>>(replaced);
+                return Ok(response);
+            }
+            catch (ArgumentException ex)
+            {
+                return BadRequest(ex.Message);
+            }
+        }
+
         // PUT: api/team-sessions/{teamId}/{sessionId}
         [HttpPut("{teamId:long}/{sessionId:long}")]
         public async Task<ActionResult<TeamSessionResponse>> Update(long teamId, long sessionId, TeamSessionUpdateRequest request)

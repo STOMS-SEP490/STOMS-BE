@@ -148,5 +148,70 @@ namespace STOMS.Service.Services.Implementations
                 throw;
             }
         }
+
+        public async Task<IReadOnlyList<TeamSessionBM>> ReplaceForSessionAsync(long sessionId, IReadOnlyList<TeamSessionBM> items)
+        {
+            if (items == null || !items.Any())
+                throw new ArgumentException("Danh sách team cho phiên không được để trống.");
+
+            if (items.Any(x => x.SessionId != 0 && x.SessionId != sessionId))
+                throw new ArgumentException("Tất cả TeamSession phải thuộc cùng một session.");
+
+            var db = UnitOfWork.DbContext;
+
+            var session = await db.Sessions
+                .AsNoTracking()
+                .FirstOrDefaultAsync(s => s.SessionId == sessionId);
+
+            if (session == null)
+                throw new ArgumentException($"Session với Id {sessionId} không tồn tại.");
+
+            var sessionTeachersRequired = session.TeachersRequired ?? 0;
+            var sessionTasRequired = session.TasRequired ?? 0;
+
+            var totalTeachers = items.Sum(x => x.TeachersRequired ?? 0);
+            var totalTas = items.Sum(x => x.TasRequired ?? 0);
+
+            if (totalTeachers != sessionTeachersRequired || totalTas != sessionTasRequired)
+                throw new ArgumentException(
+                    $"Tổng TeachersRequired ({totalTeachers}) và TasRequired ({totalTas}) của các team phải bằng cấu hình phiên (TeachersRequired={sessionTeachersRequired}, TasRequired={sessionTasRequired}).");
+
+            var existingTeamSessions = await db.TeamSessions
+                .Where(ts => ts.SessionId == sessionId)
+                .ToListAsync();
+
+            var entities = items.Select(x => new TeamSession
+            {
+                TeamId = x.TeamId,
+                SessionId = sessionId,
+                TeachersRequired = x.TeachersRequired ?? 0,
+                TasRequired = x.TasRequired ?? 0
+            }).ToList();
+
+            await using var transaction = await db.Database.BeginTransactionAsync();
+
+            try
+            {
+                if (existingTeamSessions.Any())
+                {
+                    db.TeamSessions.RemoveRange(existingTeamSessions);
+                }
+
+                foreach (var entity in entities)
+                {
+                    await UnitOfWork.TeamSessionRepository.AddAsync(entity);
+                }
+
+                await UnitOfWork.SaveChangesAsync();
+                await transaction.CommitAsync();
+
+                return _mapper.Map<IReadOnlyList<TeamSessionBM>>(entities);
+            }
+            catch
+            {
+                await transaction.RollbackAsync();
+                throw;
+            }
+        }
     }
 }

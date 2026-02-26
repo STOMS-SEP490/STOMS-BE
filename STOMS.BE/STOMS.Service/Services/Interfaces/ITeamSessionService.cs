@@ -14,5 +14,6 @@ namespace STOMS.Service.Services.Interfaces
         Task<TeamSessionBM> UpdateAsync(long teamId, long sessionId, TeamSessionBM model);
         Task<bool> DeleteAsync(long teamId, long sessionId);
         Task<IReadOnlyList<TeamSessionBM>> BulkCreateAsync(long sessionId, IReadOnlyList<TeamSessionBM> items);
+        Task<IReadOnlyList<TeamSessionBM>> ReplaceForSessionAsync(long sessionId, IReadOnlyList<TeamSessionBM> items);
     }
 }
