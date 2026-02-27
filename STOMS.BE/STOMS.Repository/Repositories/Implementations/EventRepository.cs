@@ -18,6 +18,20 @@ namespace STOMS.Repository.Repositories.Implementations
         {
             _dbContext = dbContext;
         }
+
+        public override async Task<Event> GetByIdWithDetailsAsync(long id)
+        {
+            return await _dbContext.Events
+                .Include(x => x.EventSessions)
+                    .ThenInclude(es => es.EventSessionSkills)
+                .Include(x => x.EventSessions)
+                    .ThenInclude(es => es.EventSessionTopics)
+                .Include(x => x.EventSessions)
+                    .ThenInclude(es => es.Sessions)
+                .Include(x => x.Requests)
+                .FirstOrDefaultAsync(x => x.EventId == id);
+        }
+
         public override async Task<(IReadOnlyList<Event> Items, int Total)>
 GetPagedWithDetailsAsync(
     Event? filter,

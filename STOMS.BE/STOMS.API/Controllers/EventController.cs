@@ -33,7 +33,14 @@ namespace STOMS.API.Controllers
                 request.PageNumber,
                 request.PageSize);
 
-            return Ok(_mapper.Map<PagedResponse<EventResponse>>(paged));
+            var response = _mapper.Map<PagedResponse<EventResponse>>(paged);
+            if (response?.Items != null)
+                foreach (var item in response.Items)
+                {
+                    item.EventSessions = null;
+                    item.Requests = null;
+                }
+            return Ok(response);
         }
 
         // GET: api/events/1
