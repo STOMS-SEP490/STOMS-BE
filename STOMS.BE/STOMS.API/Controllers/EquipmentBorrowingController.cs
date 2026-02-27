@@ -24,18 +24,18 @@ namespace STOMS.API.Controllers
         }
 
         // GET: api/equipment-borrowings/filter
-        [HttpGet("filter")]
-        public async Task<ActionResult<PagedResponse<EquipmentBorrowingResponse>>> GetFilter([FromQuery] EquipmentBorrowingFilterRequest request)
-        {
-            var filter = _mapper.Map<EquipmentBorrowingBM>(request);
+        //[HttpGet("filter")]
+        //public async Task<ActionResult<PagedResponse<EquipmentBorrowingResponse>>> GetFilter([FromQuery] EquipmentBorrowingFilterRequest request)
+        //{
+        //    var filter = _mapper.Map<EquipmentBorrowingBM>(request);
 
-            var paged = await _service.GetPagedFilteredAsync(
-                filter,
-                request.PageNumber,
-                request.PageSize);
+        //    var paged = await _service.GetPagedFilteredAsync(
+        //        filter,
+        //        request.PageNumber,
+        //        request.PageSize);
 
-            return Ok(_mapper.Map<PagedResponse<EquipmentBorrowingResponse>>(paged));
-        }
+        //    return Ok(_mapper.Map<PagedResponse<EquipmentBorrowingResponse>>(paged));
+        //}
 
         // GET: api/equipment-borrowings/1
         [HttpGet("{id:long}")]

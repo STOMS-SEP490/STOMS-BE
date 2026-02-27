@@ -60,7 +60,7 @@ namespace STOMS.API.Mapping
             CreateMap<ContractCreateRequest, ContractBM>().ReverseMap();
             CreateMap<ContractInfoUpdateRequest, ContractBM>().ReverseMap();
             CreateMap<ContractFilterRequest, ContractBM>().ReverseMap();
-            CreateMap<ContractBM, ContractResponse>().ReverseMap();
+            CreateMap<ContractBM, ContractResponse>().ForMember(dest => dest.CreatedByUser, opt => opt.MapFrom(src => src.CreatedByMember.User));
 
             // Course
             CreateMap<CourseCreateRequest, CourseBM>().ReverseMap();
@@ -276,8 +276,7 @@ namespace STOMS.API.Mapping
             CreateMap<UserFilterRequest, UserBM>().ReverseMap();
             CreateMap<UserBulkItemRequest, UserBulkItemBM>();
             CreateMap<UserBM, UserResponse>().ReverseMap();
-            CreateMap<UserBM, UserContractItemResponse>();
-
+            CreateMap<UserBM, UserContractItemResponse>().ForMember(dest => dest.Member, opt => opt.MapFrom(src => src.Member));
 
             // User Device
             CreateMap<UserDeviceFilterRequest, UserDeviceBM>().ReverseMap();
