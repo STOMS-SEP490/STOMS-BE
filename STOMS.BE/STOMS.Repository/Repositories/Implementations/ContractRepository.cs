@@ -27,6 +27,8 @@ namespace STOMS.Repository.Repositories.Implementations
         {
             var query = _dbContext.Contracts
                 .AsNoTracking()
+                .Include(x => x.CreatedByMember)
+                .ThenInclude(x => x.User)
                 .AsQueryable();
 
             if (filter != null)
@@ -105,6 +107,7 @@ namespace STOMS.Repository.Repositories.Implementations
             return await _dbContext.Contracts
                 .Include(x => x.Session)
                 .Include(x => x.CreatedByMember)
+                .ThenInclude(x => x.User)
                 .AsNoTracking()
                 .FirstOrDefaultAsync(x => x.ContractId == id);
         }

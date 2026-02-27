@@ -26,7 +26,7 @@ public class ReservationBM
 
 public class CheckAvailabilityBM
 {
-    public long? CategoryId { get; set; }
+    public List<long>? CategoryIds { get; set; }   // đổi sang list
 
     public string? EquipmentName { get; set; }
 
