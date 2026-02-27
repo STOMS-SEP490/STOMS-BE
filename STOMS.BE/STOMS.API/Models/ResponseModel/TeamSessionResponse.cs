@@ -1,4 +1,4 @@
-﻿
+
 
 using STOMS.Repository.Models;
 
@@ -6,11 +6,9 @@ namespace STOMS.API.Models.ResponseModel;
 
 public class TeamSessionResponse
 {
-    public long TeamSessionId { get; set; }
+    public long TeamId { get; set; }
 
-    public long? TeamId { get; set; }
-
-    public long? SessionId { get; set; }
+    public long SessionId { get; set; }
 
     public int? TeachersRequired { get; set; }
 

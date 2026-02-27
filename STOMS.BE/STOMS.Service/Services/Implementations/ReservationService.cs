@@ -54,9 +54,11 @@ namespace STOMS.Service.Services.Implementations
                 e.Status == (short)EquipmentStatus.Available ||
                 e.Status == (short)EquipmentStatus.Borrowed);
 
-            // CATEGORY
-            if (filter.CategoryId.HasValue && filter.CategoryId > 0)
-                query = query.Where(e => e.CategoryId == filter.CategoryId);
+            // CATEGORY LIST
+            if (filter.CategoryIds != null && filter.CategoryIds.Any())
+            {
+                query = query.Where(e => filter.CategoryIds.Contains(e.CategoryId));
+            }
 
             // NAME
             if (!string.IsNullOrWhiteSpace(filter.EquipmentName))

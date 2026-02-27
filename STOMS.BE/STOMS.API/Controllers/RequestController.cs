@@ -116,14 +116,21 @@ namespace STOMS.API.Controllers
             long id,
             RequestUpdateRequest request)
         {
-            var updated = await _service.UpdateAsync(
-                id,
-                _mapper.Map<RequestBM>(request));
+            try
+            {
+                var updated = await _service.UpdateAsync(
+                    id,
+                    _mapper.Map<RequestBM>(request));
 
-            if (updated == null)
-                return NotFound();
+                if (updated == null)
+                    return NotFound();
 
-            return Ok(_mapper.Map<RequestResponse>(updated));
+                return Ok(_mapper.Map<RequestResponse>(updated));
+            }
+            catch (ArgumentException ex)
+            {
+                return BadRequest(ex.Message);
+            }
         }
 
         // DELETE: api/requests/{id}

@@ -25,7 +25,7 @@ public class ReservationFilterRequest
 
 public class CheckAvailabilityRequest
 {
-    public long? CategoryId { get; set; }
+    public List<long>? CategoryIds { get; set; }   // đổi sang list
     [MaxLength(255)]
 
     public string? EquipmentName { get; set; }
