@@ -23,6 +23,7 @@ namespace STOMS.Repository.Repositories.Implementations
         {
             return await _dbContext.Courses
                 .Include(x => x.CourseSubjects)
+                    .ThenInclude(cs => cs.Subject)
                 .FirstOrDefaultAsync(x => x.CourseId == id);
         }
 
