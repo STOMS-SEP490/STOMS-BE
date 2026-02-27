@@ -559,9 +559,11 @@ namespace STOMS.Service.Services.Implementations
 
         public async Task<RequestBM?> ApproveAsync(long id, long? approvedByMemberId = null)
         {
-            var entity = await UnitOfWork.DbContext.Requests
+            var db = UnitOfWork.DbContext;
+            var entity = await db.Requests
                 .Include(r => r.Sessions)
                     .ThenInclude(s => s.TeamSessions)
+                        .ThenInclude(ts => ts.Team)
                 .Include(r => r.Sessions)
                     .ThenInclude(s => s.Assignments)
                 .FirstOrDefaultAsync(r => r.RequestId == id);
@@ -577,38 +579,44 @@ namespace STOMS.Service.Services.Implementations
                     "Phải gán đội cho tất cả các phiên trước khi duyệt.");
 
             await using var transaction =
-                await UnitOfWork.DbContext.Database.BeginTransactionAsync();
+                await db.Database.BeginTransactionAsync();
 
             try
             {
-                // Tạo các Assignment trống theo nhu cầu giáo viên/TA của từng session
+                // Tạo các Assignment trống theo cấu hình TeamSession của từng session
                 foreach (var session in entity.Sessions ?? Enumerable.Empty<Session>())
                 {
                     // Nếu session đã có assignment (do tạo trước đó) thì bỏ qua để tránh nhân đôi
                     if (session.Assignments != null && session.Assignments.Any())
                         continue;
 
-                    var teachersRequired = session.TeachersRequired ?? 0;
-                    var tasRequired = session.TasRequired ?? 0;
-
-                    for (var i = 0; i < teachersRequired; i++)
+                    foreach (var teamSession in session.TeamSessions ?? Enumerable.Empty<TeamSession>())
                     {
-                        await UnitOfWork.AssignmentRepository.AddAsync(new Assignment
-                        {
-                            SessionId = session.SessionId,
-                            StaffRole = StaffRole.Teacher.ToString(),
-                            Status = (short)AssignmentStatus.Pending
-                        });
-                    }
+                        var leaderId = teamSession.Team?.LeaderMemberId;
+                        var teachersRequired = teamSession.TeachersRequired ?? 0;
+                        var tasRequired = teamSession.TasRequired ?? 0;
 
-                    for (var i = 0; i < tasRequired; i++)
-                    {
-                        await UnitOfWork.AssignmentRepository.AddAsync(new Assignment
+                        for (var i = 0; i < teachersRequired; i++)
                         {
-                            SessionId = session.SessionId,
-                            StaffRole = StaffRole.TeachingAssistant.ToString(),
-                            Status = (short)AssignmentStatus.Pending
-                        });
+                            await UnitOfWork.AssignmentRepository.AddAsync(new Assignment
+                            {
+                                SessionId = session.SessionId,
+                                StaffRole = StaffRole.Teacher.ToString(),
+                                Status = (short)AssignmentStatus.Pending,
+                                AssignedByMemberId = leaderId
+                            });
+                        }
+
+                        for (var i = 0; i < tasRequired; i++)
+                        {
+                            await UnitOfWork.AssignmentRepository.AddAsync(new Assignment
+                            {
+                                SessionId = session.SessionId,
+                                StaffRole = StaffRole.TeachingAssistant.ToString(),
+                                Status = (short)AssignmentStatus.Pending,
+                                AssignedByMemberId = leaderId
+                            });
+                        }
                     }
                 }
 
@@ -622,7 +630,7 @@ namespace STOMS.Service.Services.Implementations
 
             if (approvedByMemberId.HasValue)
             {
-                var memberExists = await UnitOfWork.DbContext.Members
+                var memberExists = await db.Members
                     .AsNoTracking()
                     .AnyAsync(m => m.MemberId == approvedByMemberId.Value);
                 if (!memberExists)
