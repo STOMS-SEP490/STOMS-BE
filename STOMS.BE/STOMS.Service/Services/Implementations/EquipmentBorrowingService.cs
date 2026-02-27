@@ -293,7 +293,25 @@ namespace STOMS.Service.Services.Implementations
                 await UnitOfWork.DbContext.SaveChangesAsync();
                 await transaction.CommitAsync();
 
-                return _mapper.Map<BorrowingBM>(borrowing);
+                var result = await UnitOfWork.DbContext.Borrowings
+                    .Include(x => x.BorrowedByMember)
+                    .ThenInclude(x => x.Team)
+                .Include(x => x.LentByMember)
+                    .ThenInclude(x => x.Team)
+
+                .Include(x => x.EquipmentBorrowings)
+                    .ThenInclude(x => x.Equipment)
+                                        .ThenInclude(x => x.Category)
+
+
+                .Include(x => x.EquipmentBorrowings)
+                    .ThenInclude(x => x.ReceivedByMember)
+                        .ThenInclude(x => x.Team)
+
+                .FirstOrDefaultAsync(x => x.BorrowingId == borrowing.BorrowingId);
+
+                return _mapper.Map<BorrowingBM>(result);
+
             }
             catch
             {
