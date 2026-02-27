@@ -118,29 +118,30 @@ public class RequestCreateRequest
 
 
 
+/// <summary>
+/// Cấu trúc giống RequestCreateRequest. Update sẽ validate và thay thế toàn bộ Sessions, Attachments.
+/// </summary>
 public class RequestUpdateRequest
 {
     public long ProgramCoordinatorId { get; set; }
 
-    public long SubjectId { get; set; }
+    public long? SubjectId { get; set; }
 
-    public long CourseId { get; set; }
+    public long? CourseId { get; set; }
 
-    public long EventId { get; set; }
+    public long? EventId { get; set; }
 
     public DateOnly StartDate { get; set; }
 
-    public int SessionsRequired { get; set; }
+    public string RequestName { get; set; } = string.Empty;
 
-    public string RequestCode { get; set; }
-
-    public string RequestName { get; set; }
-
-    public string CustomerName { get; set; }
+    public string CustomerName { get; set; } = string.Empty;
 
     public string? Note { get; set; }
 
-    public string Reason { get; set; }
+    public List<RequestSessionCreateItem> Sessions { get; set; } = new();
+
+    public List<RequestAttachmentCreateItem>? Attachments { get; set; }
 }
 
 public class RequestCancelRequest
