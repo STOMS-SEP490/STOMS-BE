@@ -1,0 +1,73 @@
+```mermaid
+classDiagram
+    %% =====================================================
+    %%  Architecture template for STOMS-BE diagrams
+    %%  Pattern: Controller -> Service -> UnitOfWork
+    %%           -> Repository -> EntityRepository
+    %%           -> GenericRepository -> Entity
+    %% =====================================================
+
+    %% ==== Controller layer ====
+    class SomeFeatureController {
+        +Action(request)
+    }
+
+    %% ==== Service layer ====
+    class ISomeFeatureService {
+        <<interface>>
+        +DoSomething(request)
+    }
+
+    class SomeFeatureService {
+        -unitOfWork: IUnitOfWork
+        +DoSomething(request)
+    }
+
+    %% ==== UnitOfWork ====
+    class IUnitOfWork {
+        <<interface>>
+        +SomeEntityRepository: ISomeEntityRepository
+        +SaveChangesAsync()
+    }
+
+    %% ==== Repository interfaces & implementations ====
+    class ISomeEntityRepository {
+        <<interface>>
+        +AddAsync(entity)
+        +GetByIdAsync(id)
+    }
+
+    %% Base repositories (generic)
+    class GenericRepository {
+        +AddAsync(entity)
+        +GetByIdAsync(id)
+    }
+
+    class EntityRepository {
+    }
+
+    class SomeEntityRepository {
+    }
+
+    %% ==== Entity ====
+    class SomeEntity {
+        +Id
+        +OtherFields...
+    }
+
+    %% ==== Relationships (flow) ====
+    SomeFeatureController --> ISomeFeatureService : calls
+    ISomeFeatureService <|.. SomeFeatureService   : implementation
+
+    SomeFeatureService --> IUnitOfWork           : uses
+
+    IUnitOfWork --> ISomeEntityRepository        : exposes
+    ISomeEntityRepository <|.. SomeEntityRepository : implemented by
+
+    SomeEntityRepository --|> EntityRepository
+    EntityRepository --|> GenericRepository
+
+    %% GenericRepository is the place that actually works with the entity type
+    GenericRepository ..> SomeEntity : uses TEntity
+```
+
