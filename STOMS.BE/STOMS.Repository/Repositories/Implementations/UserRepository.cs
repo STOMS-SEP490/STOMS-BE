@@ -18,7 +18,7 @@ namespace STOMS.Repository.Repositories.Implementations
         {
             _dbContext = dbContext;
         }
-
+        
         public override async Task<(IReadOnlyList<User> Items, int Total)> GetPagedWithDetailsAsync(User? filter, int pageNumber, int pageSize)
         {
             return await GetPagedWithDetailsAsync(filter, pageNumber, pageSize, isActiveFilter: null);
@@ -105,5 +105,18 @@ namespace STOMS.Repository.Repositories.Implementations
             return (items, total);
         }
 
+        public Task<User?> GetByEmailAsync(string email)
+        {
+            if (string.IsNullOrWhiteSpace(email))
+            {
+                throw new ArgumentException("email is required", nameof(email));
+            }
+
+            var normalized = email.Trim().ToLower();
+
+            return _dbContext.Users
+                .AsNoTracking()
+                .FirstOrDefaultAsync(u => u.Email.ToLower() == normalized);
+        }
     }
 }
