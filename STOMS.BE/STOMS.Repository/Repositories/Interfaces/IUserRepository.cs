@@ -10,5 +10,10 @@ namespace STOMS.Repository.Repositories.Interfaces
     public interface IUserRepository : IEntityRepository<User>
     {
         Task<(IReadOnlyList<User> Items, int Total)> GetPagedWithDetailsAsync(User? filter, int pageNumber, int pageSize, bool? isActiveFilter);
+
+        /// <summary>
+        /// Lấy user theo email (nên truyền vào email đã chuẩn hoá: trim + toLower).
+        /// </summary>
+        Task<User?> GetByEmailAsync(string email);
     }
 }

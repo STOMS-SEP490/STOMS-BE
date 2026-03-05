@@ -1,4 +1,4 @@
-﻿using Microsoft.EntityFrameworkCore;
+using Microsoft.EntityFrameworkCore;
 using STOMS.Repository.DBContext;
 using STOMS.Repository.Models;
 using STOMS.Repository.Repositories.Interfaces;
@@ -112,6 +112,32 @@ namespace STOMS.Repository.Repositories.Implementations
                 .ToListAsync();
 
             return (items, total);
+        }
+
+        public Task<AuthSession?> GetActiveByDeviceAsync(Guid deviceUid, DateTime now)
+        {
+            return _dbContext.AuthSessions
+                .Include(x => x.User)
+                .Where(x =>
+                    x.UserDeviceUid == deviceUid &&
+                    x.RevokedAt == null &&
+                    x.ExpiresAt.HasValue &&
+                    x.ExpiresAt.Value > now)
+                .OrderByDescending(x => x.CreatedAt)
+                .FirstOrDefaultAsync();
+        }
+
+        public Task<AuthSession?> GetActiveByUserAndDeviceAsync(long userId, Guid deviceUid, DateTime now)
+        {
+            return _dbContext.AuthSessions
+                .Where(x =>
+                    x.UserId == userId &&
+                    x.UserDeviceUid == deviceUid &&
+                    x.RevokedAt == null &&
+                    x.ExpiresAt.HasValue &&
+                    x.ExpiresAt.Value > now)
+                .OrderByDescending(x => x.CreatedAt)
+                .FirstOrDefaultAsync();
         }
 
     }

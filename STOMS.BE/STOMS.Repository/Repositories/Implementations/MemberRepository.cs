@@ -129,5 +129,12 @@ GetPagedWithDetailsAsync(
             return (items, total);
         }
 
+        public Task<Member?> GetByUserIdAsync(long userId)
+        {
+            return _dbContext.Members
+                .AsNoTracking()
+                .FirstOrDefaultAsync(m => m.UserId == userId);
+        }
+
     }
 }

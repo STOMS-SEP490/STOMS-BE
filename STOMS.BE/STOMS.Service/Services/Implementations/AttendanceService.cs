@@ -1,5 +1,5 @@
 using AutoMapper;
-using Microsoft.EntityFrameworkCore;
+using System.Linq;
 using STOMS.Repository.Models;
 using STOMS.Repository.Repositories.Interfaces;
 using STOMS.Repository.UnitOfWork;
@@ -30,11 +30,7 @@ namespace STOMS.Service.Services.Implementations
             if (delegateToMemberId <= 0)
                 throw new ArgumentException("Member được uỷ quyền không hợp lệ");
 
-            var db = UnitOfWork.DbContext;
-
-            var session = await db.Sessions
-                .AsNoTracking()
-                .FirstOrDefaultAsync(s => s.SessionId == sessionId);
+            var session = await UnitOfWork.SessionRepository.GetByIdAsync(sessionId);
 
             if (session == null)
                 throw new ArgumentException("Session không tồn tại");
@@ -43,23 +39,22 @@ namespace STOMS.Service.Services.Implementations
             if (now >= session.StartAt)
                 throw new ArgumentException("Chỉ được uỷ quyền trước khi session bắt đầu");
 
-            var hasActingAsCurrent = await db.Attendances.AnyAsync(a =>
+            var hasActingAsCurrent = await UnitOfWork.AttendanceRepository.CountAsync(a =>
                 a.SessionId == sessionId &&
-                a.AttendanceByMemberId == actingMemberId);
+                a.AttendanceByMemberId == actingMemberId) > 0;
 
             if (!hasActingAsCurrent)
                 throw new ArgumentException("Bạn không phải là người đang điểm danh cho session này");
 
-            var delegateAttendanceExists = await db.Attendances.AnyAsync(a =>
+            var delegateAttendanceExists = await UnitOfWork.AttendanceRepository.CountAsync(a =>
                 a.SessionId == sessionId &&
-                a.MemberId == delegateToMemberId);
+                a.MemberId == delegateToMemberId) > 0;
 
             if (!delegateAttendanceExists)
                 throw new ArgumentException("Người được uỷ quyền không có mặt trong session này");
 
-            var attendancesToUpdate = await db.Attendances
-                .Where(a => a.SessionId == sessionId && a.AttendanceByMemberId == actingMemberId)
-                .ToListAsync();
+            var attendancesToUpdate = await UnitOfWork.AttendanceRepository.GetAllAsync(
+                predicate: a => a.SessionId == sessionId && a.AttendanceByMemberId == actingMemberId);
 
             if (!attendancesToUpdate.Any())
                 throw new ArgumentException("Không tìm thấy bản ghi điểm danh để uỷ quyền");
@@ -67,6 +62,7 @@ namespace STOMS.Service.Services.Implementations
             foreach (var att in attendancesToUpdate)
             {
                 att.AttendanceByMemberId = delegateToMemberId;
+                UnitOfWork.AttendanceRepository.Update(att);
             }
 
             await UnitOfWork.SaveChangesAsync();
@@ -82,28 +78,26 @@ namespace STOMS.Service.Services.Implementations
             if (items == null)
                 throw new ArgumentException("Danh sách điểm danh không hợp lệ");
 
-            var db = UnitOfWork.DbContext;
-
-            var session = await db.Sessions.AsNoTracking().FirstOrDefaultAsync(s => s.SessionId == sessionId);
+            var session = await UnitOfWork.SessionRepository.GetByIdAsync(sessionId);
             if (session == null)
                 throw new ArgumentException("Session không tồn tại");
 
-            var isResponsible = await db.Attendances.AnyAsync(a =>
-                a.SessionId == sessionId && a.AttendanceByMemberId == actingMemberId);
+            var isResponsible = await UnitOfWork.AttendanceRepository.CountAsync(a =>
+                a.SessionId == sessionId && a.AttendanceByMemberId == actingMemberId) > 0;
             if (!isResponsible)
                 throw new ArgumentException("Bạn không phải là người có trách nhiệm điểm danh session này");
 
             var requestedMemberIds = items.Where(x => x.MemberId > 0).Select(x => x.MemberId).Distinct().ToHashSet();
 
             // Member trong session do mình phụ trách nhưng không nằm trong request → coi như trốn về, set CheckinAt = null
-            var attendancesUnderActing = await db.Attendances
-                .Where(a => a.SessionId == sessionId && a.AttendanceByMemberId == actingMemberId)
-                .ToListAsync();
+            var attendancesUnderActing = await UnitOfWork.AttendanceRepository.GetAllAsync(
+                predicate: a => a.SessionId == sessionId && a.AttendanceByMemberId == actingMemberId);
             foreach (var att in attendancesUnderActing)
             {
                 if (!requestedMemberIds.Contains(att.MemberId) && att.CheckinAt.HasValue)
                 {
                     att.CheckinAt = null;
+                    UnitOfWork.AttendanceRepository.Update(att);
                 }
             }
 
@@ -113,11 +107,12 @@ namespace STOMS.Service.Services.Implementations
                 return (new List<AttendanceBM>(), new List<long>());
             }
 
-            var sessionMemberIds = await db.Attendances
-                .Where(a => a.SessionId == sessionId)
+            var allAttendances = await UnitOfWork.AttendanceRepository.GetAllAsync(
+                predicate: a => a.SessionId == sessionId);
+            var sessionMemberIds = allAttendances
                 .Select(a => a.MemberId)
                 .Distinct()
-                .ToListAsync();
+                .ToList();
             var notInSession = requestedMemberIds.Where(id => !sessionMemberIds.Contains(id)).ToList();
             if (notInSession.Any())
                 throw new ArgumentException(
@@ -131,8 +126,8 @@ namespace STOMS.Service.Services.Implementations
             {
                 if (memberId <= 0) continue;
 
-                var attendance = await db.Attendances
-                    .FirstOrDefaultAsync(a => a.SessionId == sessionId && a.MemberId == memberId);
+                var attendance = allAttendances
+                    .FirstOrDefault(a => a.MemberId == memberId);
 
                 if (attendance == null)
                     continue;
@@ -148,6 +143,7 @@ namespace STOMS.Service.Services.Implementations
                 attendance.CheckinAt = now;
                 if (!string.IsNullOrWhiteSpace(note))
                     attendance.Note = note;
+                UnitOfWork.AttendanceRepository.Update(attendance);
                 checkedIn.Add(_mapper.Map<AttendanceBM>(attendance));
             }
 
@@ -165,23 +161,22 @@ namespace STOMS.Service.Services.Implementations
             if (items == null || items.Count == 0)
                 throw new ArgumentException("Danh sách điểm danh không được rỗng");
 
-            var db = UnitOfWork.DbContext;
-
-            var session = await db.Sessions.AsNoTracking().FirstOrDefaultAsync(s => s.SessionId == sessionId);
+            var session = await UnitOfWork.SessionRepository.GetByIdAsync(sessionId);
             if (session == null)
                 throw new ArgumentException("Session không tồn tại");
 
-            var isResponsible = await db.Attendances.AnyAsync(a =>
-                a.SessionId == sessionId && a.AttendanceByMemberId == actingMemberId);
+            var isResponsible = await UnitOfWork.AttendanceRepository.CountAsync(a =>
+                a.SessionId == sessionId && a.AttendanceByMemberId == actingMemberId) > 0;
             if (!isResponsible)
                 throw new ArgumentException("Bạn không phải là người có trách nhiệm điểm danh session này");
 
             var requestedMemberIds = items.Where(x => x.MemberId > 0).Select(x => x.MemberId).Distinct().ToList();
-            var sessionMemberIds = await db.Attendances
-                .Where(a => a.SessionId == sessionId)
+            var allAttendances = await UnitOfWork.AttendanceRepository.GetAllAsync(
+                predicate: a => a.SessionId == sessionId);
+            var sessionMemberIds = allAttendances
                 .Select(a => a.MemberId)
                 .Distinct()
-                .ToListAsync();
+                .ToList();
             var notInSession = requestedMemberIds.Where(id => !sessionMemberIds.Contains(id)).ToList();
             if (notInSession.Any())
                 throw new ArgumentException(
@@ -195,8 +190,8 @@ namespace STOMS.Service.Services.Implementations
             {
                 if (memberId <= 0) continue;
 
-                var attendance = await db.Attendances
-                    .FirstOrDefaultAsync(a => a.SessionId == sessionId && a.MemberId == memberId);
+                var attendance = allAttendances
+                    .FirstOrDefault(a => a.MemberId == memberId);
 
                 if (attendance == null)
                     continue;
@@ -214,6 +209,7 @@ namespace STOMS.Service.Services.Implementations
                 attendance.CheckoutAt = now;
                 if (!string.IsNullOrWhiteSpace(note))
                     attendance.Note = note;
+                UnitOfWork.AttendanceRepository.Update(attendance);
                 checkedOut.Add(_mapper.Map<AttendanceBM>(attendance));
             }
 
