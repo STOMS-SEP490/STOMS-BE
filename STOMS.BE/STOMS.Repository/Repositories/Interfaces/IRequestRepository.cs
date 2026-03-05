@@ -1,0 +1,19 @@
+using STOMS.Repository.Models;
+using System;
+using System.Collections.Generic;
+using System.Linq;
+using System.Text;
+using System.Threading.Tasks;
+
+namespace STOMS.Repository.Repositories.Interfaces
+{
+    public interface IRequestRepository : IEntityRepository<Request>
+    {
+        Task<bool> ExistsByEventIdAsync(long eventId);
+        Task<bool> ExistsByCourseIdAsync(long courseId);
+        Task<bool> ExistsBySubjectIdAsync(long subjectId);
+        Task<bool> HasAnySessionByEventIdAsync(long eventId);
+        Task<bool> HasAnySessionByCourseIdAsync(long courseId);
+        Task<bool> HasAnySessionBySubjectIdAsync(long subjectId);
+    }
+}

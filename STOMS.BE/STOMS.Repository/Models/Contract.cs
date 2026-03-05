@@ -9,7 +9,7 @@ public partial class Contract
 {
     public long ContractId { get; set; }
 
-    public long CreatedByUserId { get; set; }
+    public long CreatedByMemberId { get; set; }
 
     public long SessionId { get; set; }
 
@@ -23,7 +23,7 @@ public partial class Contract
 
     public DateTime? UpdatedAt { get; set; }
 
-    public virtual User CreatedByUser { get; set; }
+    public virtual Member CreatedByMember { get; set; }
 
     public virtual Session Session { get; set; }
 }

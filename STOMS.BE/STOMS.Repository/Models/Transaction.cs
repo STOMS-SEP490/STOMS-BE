@@ -13,27 +13,27 @@ public partial class Transaction
 
     public string PaymentImg { get; set; }
 
-    public long? UserId { get; set; }
+    public long? MemberId { get; set; }
 
     public decimal? FundTotal { get; set; }
 
-    public string Type { get; set; }
+    public short Type { get; set; }
 
     public long? TaskReportId { get; set; }
 
     public string Description { get; set; }
 
-    public string ApprovalStatus { get; set; }
+    public short ApprovalStatus { get; set; }
 
-    public long? ApprovedByUserId { get; set; }
+    public long? ApprovedByMemberId { get; set; }
 
     public DateTime? ApprovedAt { get; set; }
 
     public string RejectedReason { get; set; }
 
-    public virtual User ApprovedByUser { get; set; }
+    public virtual Member ApprovedByMember { get; set; }
+
+    public virtual Member Member { get; set; }
 
     public virtual TaskReport TaskReport { get; set; }
-
-    public virtual User User { get; set; }
 }

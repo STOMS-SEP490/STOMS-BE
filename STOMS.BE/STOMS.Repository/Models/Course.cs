@@ -13,7 +13,13 @@ public partial class Course
 
     public string CourseName { get; set; }
 
-    public string Status { get; set; }
+    public string Description { get; set; }
+
+    public bool IsActive { get; set; }
+
+    public TimeSpan Duration { get; set; }
+
+    public int NumberOfSession { get; set; }
 
     public DateTime? UpdatedAt { get; set; }
 

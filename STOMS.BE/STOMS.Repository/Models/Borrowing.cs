@@ -9,7 +9,7 @@ public partial class Borrowing
 {
     public long BorrowingId { get; set; }
 
-    public string Status { get; set; }
+    public short Status { get; set; }
 
     public string Description { get; set; }
 

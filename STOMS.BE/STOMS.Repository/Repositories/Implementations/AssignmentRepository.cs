@@ -1,0 +1,85 @@
+using Microsoft.EntityFrameworkCore;
+using STOMS.Repository.DBContext;
+using STOMS.Repository.Models;
+using STOMS.Repository.Repositories.Interfaces;
+using System;
+using System.Collections.Generic;
+using System.Linq;
+using System.Text;
+using System.Threading.Tasks;
+
+namespace STOMS.Repository.Repositories.Implementations
+{
+    public class AssignmentRepository : EntityRepository<Assignment>, IAssignmentRepository
+    {
+        private readonly STOMSContext _dbContext;
+
+        public AssignmentRepository(STOMSContext dbContext) : base(dbContext)
+        {
+            _dbContext = dbContext;
+        }
+
+        public override async Task<(IReadOnlyList<Assignment> Items, int Total)> GetPagedWithDetailsAsync(
+                Assignment? filter,
+                int pageNumber,
+                int pageSize)
+        {
+            var query = _dbContext.Assignments
+                .AsNoTracking()
+                .Include(x => x.Session)
+                .Include(x => x.StaffMember)
+                .AsQueryable();
+
+            if (filter != null)
+            {
+                if (filter.AssignmentId > 0)
+                    query = query.Where(x => x.AssignmentId == filter.AssignmentId);
+
+                if (filter.SessionId > 0)
+                    query = query.Where(x => x.SessionId == filter.SessionId);
+
+                if (filter.StaffMemberId > 0)
+                    query = query.Where(x => x.StaffMemberId == filter.StaffMemberId);
+
+                if (!string.IsNullOrWhiteSpace(filter.StaffRole))
+                    query = query.Where(x => x.StaffRole.ToLower()
+                        .Contains(filter.StaffRole.ToLower()));
+
+                // Status (SMALLINT enum)
+                if (filter.Status > 0)
+                    query = query.Where(x => x.Status == filter.Status);
+
+                // AssignedByMemberId
+                if (filter.AssignedByMemberId > 0)
+                    query = query.Where(x => x.AssignedByMemberId == filter.AssignedByMemberId);
+
+                if (filter.AssignedAt.HasValue)
+                    query = query.Where(x => x.AssignedAt.Value.Date
+                        == filter.AssignedAt.Value.Date);
+
+                if (!string.IsNullOrWhiteSpace(filter.Reason))
+                    query = query.Where(x => x.Reason.ToLower()
+                        .Contains(filter.Reason.ToLower()));
+
+                if (filter.ApprovedAt.HasValue)
+                    query = query.Where(x => x.ApprovedAt.Value.Date
+                        == filter.ApprovedAt.Value.Date);
+
+                // ApprovedByMemberId
+                if (filter.ApprovedByMemberId > 0)
+                    query = query.Where(x => x.ApprovedByMemberId == filter.ApprovedByMemberId);
+            }
+
+            var total = await query.CountAsync();
+
+            var items = await query
+                .OrderBy(x => x.AssignmentId)
+                .Skip((pageNumber - 1) * pageSize)
+                .Take(pageSize)
+                .ToListAsync();
+
+            return (items, total);
+        }
+
+    }
+}

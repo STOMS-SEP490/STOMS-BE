@@ -1,0 +1,132 @@
+using Microsoft.EntityFrameworkCore;
+using STOMS.Repository.DBContext;
+using STOMS.Repository.Models;
+using STOMS.Repository.Repositories.Interfaces;
+using System;
+using System.Collections.Generic;
+using System.Linq;
+using System.Text;
+using System.Threading.Tasks;
+using static Microsoft.EntityFrameworkCore.DbLoggerCategory;
+
+namespace STOMS.Repository.Repositories.Implementations
+{
+    public class BorrowingRepository : EntityRepository<Borrowing>, IBorrowingRepository
+    {
+        private readonly STOMSContext _dbContext;
+
+        public BorrowingRepository(STOMSContext dbContext) : base(dbContext)
+        {
+            _dbContext = dbContext;
+        }
+
+        public override async Task<(IReadOnlyList<Borrowing> Items, int Total)>
+    GetPagedWithDetailsAsync(
+        Borrowing? filter,
+        int pageNumber,
+        int pageSize)
+        {
+            var query = _dbContext.Borrowings
+                .AsNoTracking()
+                .Include(x => x.BorrowedByMember)
+                         .ThenInclude(x => x.Team)
+                .Include(x => x.LentByMember)
+                         .ThenInclude(x => x.Team)
+                .AsQueryable();
+
+            if (filter != null)
+            {
+                // Filter theo BorrowingId
+                //if (filter.BorrowingId > 0)
+                //    query = query.Where(x =>
+                //        x.BorrowingId == filter.BorrowingId);
+
+                // Filter theo Status (SMALLINT enum)
+                if (filter.Status > 0)
+                {
+                    query = query.Where(x =>
+                        x.Status == filter.Status);
+                }
+
+                // Filter theo Description
+                if (!string.IsNullOrWhiteSpace(filter.Description))
+                {
+                    query = query.Where(x =>
+                        x.Description.ToLower()
+                        .Contains(filter.Description.ToLower()));
+                }
+
+                // Filter theo Note
+                if (!string.IsNullOrWhiteSpace(filter.Note))
+                {
+                    query = query.Where(x =>
+                        x.Note.ToLower()
+                        .Contains(filter.Note.ToLower()));
+                }
+
+                // Filter theo BorrowedByMemberId
+                if (filter.BorrowedByMemberId > 0)
+                    query = query.Where(x =>
+                        x.BorrowedByMemberId ==
+                        filter.BorrowedByMemberId);
+
+                // Filter theo LentByMemberId
+                if (filter.LentByMemberId > 0)
+                    query = query.Where(x =>
+                        x.LentByMemberId ==
+                        filter.LentByMemberId);
+
+                // Filter theo ReturnedDueDate
+                if (filter.ReturnedDueDate.HasValue)
+                {
+                    query = query.Where(x =>
+                        x.ReturnedDueDate.HasValue &&
+                        x.ReturnedDueDate.Value.Date ==
+                        filter.ReturnedDueDate.Value.Date);
+                }
+
+                // Filter theo CreatedAt
+                if (filter.CreatedAt.HasValue)
+                {
+                    query = query.Where(x =>
+                        x.CreatedAt.HasValue &&
+                        x.CreatedAt.Value.Date ==
+                        filter.CreatedAt.Value.Date);
+                }
+            }
+
+            // Tổng record
+            var total = await query.CountAsync();
+
+            // Paging + sort newest
+            var items = await query
+                .OrderByDescending(x => x.CreatedAt)
+                .Skip((pageNumber - 1) * pageSize)
+                .Take(pageSize)
+                .ToListAsync();
+
+            return (items, total);
+        }
+
+        public override async Task<Borrowing> GetByIdWithDetailsAsync(long id)
+        {
+            return await _dbContext.Borrowings
+                .AsNoTracking()
+                .Include(x => x.BorrowedByMember)
+                    .ThenInclude(x => x.Team)
+                .Include(x => x.LentByMember)
+                    .ThenInclude(x => x.Team)
+
+                .Include(x => x.EquipmentBorrowings)
+                    .ThenInclude(x => x.Equipment)
+                                        .ThenInclude(x => x.Category)
+
+
+                .Include(x => x.EquipmentBorrowings)
+                    .ThenInclude(x => x.ReceivedByMember)
+                        .ThenInclude(x => x.Team)
+
+                .FirstOrDefaultAsync(x => x.BorrowingId == id);
+        }
+    }
+}

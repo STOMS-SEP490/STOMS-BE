@@ -1,0 +1,122 @@
+using Microsoft.EntityFrameworkCore;
+using STOMS.Repository.DBContext;
+using STOMS.Repository.Models;
+using STOMS.Repository.Repositories.Interfaces;
+using System;
+using System.Collections.Generic;
+using System.Linq;
+using System.Text;
+using System.Threading.Tasks;
+
+namespace STOMS.Repository.Repositories.Implementations
+{
+    public class UserRepository : EntityRepository<User>, IUserRepository
+    {
+        private readonly STOMSContext _dbContext;
+
+        public UserRepository(STOMSContext dbContext) : base(dbContext)
+        {
+            _dbContext = dbContext;
+        }
+        
+        public override async Task<(IReadOnlyList<User> Items, int Total)> GetPagedWithDetailsAsync(User? filter, int pageNumber, int pageSize)
+        {
+            return await GetPagedWithDetailsAsync(filter, pageNumber, pageSize, isActiveFilter: null);
+        }
+
+        public async Task<(IReadOnlyList<User> Items, int Total)> GetPagedWithDetailsAsync(User? filter, int pageNumber, int pageSize, bool? isActiveFilter)
+        {
+            // GetFilter không trả chi tiết Role, UserDevices, UserSkills, Member (chỉ dữ liệu user)
+            var query = _dbContext.Users
+                .AsNoTracking()
+                .AsQueryable();
+
+            if (filter != null)
+            {
+                // ===== UserId =====
+                if (filter.UserId > 0)
+                {
+                    query = query.Where(x =>
+                        x.UserId == filter.UserId);
+                }
+
+                // ===== Email =====
+                if (!string.IsNullOrWhiteSpace(
+                        filter.Email))
+                {
+                    query = query.Where(x =>
+                        x.Email.ToLower()
+                            .Contains(
+                                filter.Email.ToLower()));
+                }
+
+                // ===== RoleId =====
+                if (filter.RoleId > 0)
+                {
+                    query = query.Where(x =>
+                        x.RoleId == filter.RoleId);
+                }
+
+                // ===== IsActive ===== (bỏ qua ở đây; dùng isActiveFilter bên dưới)
+                // ===== CreatedAt =====
+                if (filter.CreatedAt.HasValue)
+                {
+                    query = query.Where(x =>
+                        x.CreatedAt.HasValue &&
+                        x.CreatedAt.Value.Date ==
+                        filter.CreatedAt.Value.Date);
+                }
+
+                // ===== UpdatedAt =====
+                if (filter.UpdatedAt.HasValue)
+                {
+                    query = query.Where(x =>
+                        x.UpdatedAt.HasValue &&
+                        x.UpdatedAt.Value.Date ==
+                        filter.UpdatedAt.Value.Date);
+                }
+
+                // ===== LockedAt =====
+                if (filter.LockedAt.HasValue)
+                {
+                    query = query.Where(x =>
+                        x.LockedAt.HasValue &&
+                        x.LockedAt.Value.Date ==
+                        filter.LockedAt.Value.Date);
+                }
+            }
+
+            // IsActive: chỉ lọc khi client gửi giá trị; không gửi thì lấy cả true và false
+            if (isActiveFilter.HasValue)
+            {
+                query = query.Where(x => x.IsActive == isActiveFilter.Value);
+            }
+
+            // ===== Total =====
+            var total = await query.CountAsync();
+
+            // ===== Paging =====
+            var items = await query
+                .OrderByDescending(x => x.CreatedAt)
+                .Skip((pageNumber - 1) * pageSize)
+                .Take(pageSize)
+                .ToListAsync();
+
+            return (items, total);
+        }
+
+        public Task<User?> GetByEmailAsync(string email)
+        {
+            if (string.IsNullOrWhiteSpace(email))
+            {
+                throw new ArgumentException("email is required", nameof(email));
+            }
+
+            var normalized = email.Trim().ToLower();
+
+            return _dbContext.Users
+                .AsNoTracking()
+                .FirstOrDefaultAsync(u => u.Email.ToLower() == normalized);
+        }
+    }
+}

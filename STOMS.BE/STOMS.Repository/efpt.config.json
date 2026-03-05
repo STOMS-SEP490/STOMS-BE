@@ -4,6 +4,7 @@
    "ContextNamespace": null,
    "FilterSchemas": false,
    "IncludeConnectionString": false,
+   "MinimumProductVersion": "2.6.1091",
    "ModelNamespace": null,
    "OutputContextPath": null,
    "OutputPath": "Models",
@@ -83,6 +84,10 @@
          "ObjectType": 0
       },
       {
+         "Name": "public.member_skills",
+         "ObjectType": 0
+      },
+      {
          "Name": "public.members",
          "ObjectType": 0
       },
@@ -148,10 +153,6 @@
       },
       {
          "Name": "public.user_devices",
-         "ObjectType": 0
-      },
-      {
-         "Name": "public.user_skills",
          "ObjectType": 0
       },
       {

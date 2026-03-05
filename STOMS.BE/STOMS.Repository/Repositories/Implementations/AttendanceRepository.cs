@@ -1,0 +1,97 @@
+﻿using Microsoft.EntityFrameworkCore;
+using STOMS.Repository.DBContext;
+using STOMS.Repository.Models;
+using STOMS.Repository.Repositories.Interfaces;
+using System;
+using System.Collections.Generic;
+using System.Linq;
+using System.Text;
+using System.Threading.Tasks;
+
+namespace STOMS.Repository.Repositories.Implementations
+{
+    public class AttendanceRepository : EntityRepository<Attendance>, IAttendanceRepository
+    {
+        private readonly STOMSContext _dbContext;
+
+        public AttendanceRepository(STOMSContext dbContext) : base(dbContext)
+        {
+            _dbContext = dbContext;
+        }
+
+        public override async Task<(IReadOnlyList<Attendance> Items, int Total)>
+    GetPagedWithDetailsAsync(
+        Attendance? filter,
+        int pageNumber,
+        int pageSize)
+        {
+            var query = _dbContext.Attendances
+                .AsNoTracking()
+                .Include(x => x.Session)
+                .AsQueryable();
+
+            if (filter != null)
+            {
+                // Filter theo AttendanceId
+                if (filter.AttendanceId > 0)
+                    query = query.Where(x => x.AttendanceId == filter.AttendanceId);
+
+                // Filter theo MemberId
+                if (filter.MemberId > 0)
+                    query = query.Where(x => x.MemberId == filter.MemberId);
+
+                // Filter theo SessionId
+                if (filter.SessionId > 0)
+                    query = query.Where(x => x.SessionId == filter.SessionId);
+
+                // Filter theo AttendanceByMemberId
+                if (filter.AttendanceByMemberId.HasValue &&
+                    filter.AttendanceByMemberId > 0)
+                {
+                    query = query.Where(x =>
+                        x.AttendanceByMemberId ==
+                        filter.AttendanceByMemberId);
+                }
+
+                // Filter CheckinAt (theo ngày)
+                if (filter.CheckinAt.HasValue)
+                {
+                    query = query.Where(x =>
+                        x.CheckinAt.HasValue &&
+                        x.CheckinAt.Value.Date ==
+                        filter.CheckinAt.Value.Date);
+                }
+
+                // Filter CheckoutAt (theo ngày)
+                if (filter.CheckoutAt.HasValue)
+                {
+                    query = query.Where(x =>
+                        x.CheckoutAt.HasValue &&
+                        x.CheckoutAt.Value.Date ==
+                        filter.CheckoutAt.Value.Date);
+                }
+
+                // Filter Note (Contains + ignore case)
+                if (!string.IsNullOrWhiteSpace(filter.Note))
+                {
+                    query = query.Where(x =>
+                        x.Note.ToLower()
+                        .Contains(filter.Note.ToLower()));
+                }
+            }
+
+            // Tổng record
+            var total = await query.CountAsync();
+
+            // Paging
+            var items = await query
+                .OrderBy(x => x.AttendanceId)
+                .Skip((pageNumber - 1) * pageSize)
+                .Take(pageSize)
+                .ToListAsync();
+
+            return (items, total);
+        }
+
+    }
+}

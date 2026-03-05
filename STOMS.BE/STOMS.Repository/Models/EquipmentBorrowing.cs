@@ -13,7 +13,7 @@ public partial class EquipmentBorrowing
 
     public long EquipmentId { get; set; }
 
-    public string Status { get; set; }
+    public short Status { get; set; }
 
     public DateTime? CheckoutAt { get; set; }
 
