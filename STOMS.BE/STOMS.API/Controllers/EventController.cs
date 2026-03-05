@@ -74,12 +74,19 @@ namespace STOMS.API.Controllers
         [HttpPut("{id:long}/deactivate")]
         public async Task<ActionResult<EventResponse>> Deactivate(long id)
         {
-            var updated = await _service.DeactivateAsync(id);
+            try
+            {
+                var updated = await _service.DeactivateAsync(id);
 
-            if (updated == null)
-                return NotFound();
+                if (updated == null)
+                    return NotFound();
 
-            return Ok(_mapper.Map<EventResponse>(updated));
+                return Ok(_mapper.Map<EventResponse>(updated));
+            }
+            catch (ArgumentException ex)
+            {
+                return BadRequest(ex.Message);
+            }
         }
 
         // PUT: api/events/5/activate
@@ -100,14 +107,21 @@ namespace STOMS.API.Controllers
             long id,
             EventUpdateRequest request)
         {
-            var updated = await _service.UpdateAsync(
-                id,
-                _mapper.Map<EventBM>(request));
+            try
+            {
+                var updated = await _service.UpdateAsync(
+                    id,
+                    _mapper.Map<EventBM>(request));
 
-            if (updated == null)
-                return NotFound();
+                if (updated == null)
+                    return NotFound();
 
-            return Ok(_mapper.Map<EventResponse>(updated));
+                return Ok(_mapper.Map<EventResponse>(updated));
+            }
+            catch (ArgumentException ex)
+            {
+                return BadRequest(ex.Message);
+            }
         }
 
         // DELETE: api/events/5

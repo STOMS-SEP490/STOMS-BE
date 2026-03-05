@@ -1,4 +1,5 @@
 using AutoMapper;
+using Microsoft.EntityFrameworkCore;
 using STOMS.Repository.Models;
 using STOMS.Repository.Repositories.Interfaces;
 using STOMS.Repository.UnitOfWork;
@@ -69,6 +70,9 @@ namespace STOMS.Service.Services.Implementations
 
         public async Task<CourseBM> DeactivateAsync(long id)
         {
+            if (await UnitOfWork.RequestRepository.HasAnySessionByCourseIdAsync(id))
+                throw new ArgumentException("Course đã được thực hiện ở các session. Không thể deactivate.");
+
             var existing = await GetRepository().GetByIdAsync(id, trackChanges: true);
             if (existing == null)
                 return default;
@@ -87,6 +91,28 @@ namespace STOMS.Service.Services.Implementations
                 return default;
 
             existing.IsActive = true;
+            existing.UpdatedAt = DateTime.SpecifyKind(DateTime.UtcNow, DateTimeKind.Unspecified);
+            GetRepository().Update(existing);
+            await UnitOfWork.SaveChangesAsync();
+            return await GetByIdAsync(id, includeDetails: true);
+        }
+
+        public override async Task<CourseBM> UpdateAsync(long id, CourseBM model)
+        {
+            if (await UnitOfWork.RequestRepository.ExistsByCourseIdAsync(id))
+                throw new ArgumentException("Course đã được thực hiện ở các yêu cầu. Vui lòng tạo course mới.");
+
+            var existing = await GetRepository().GetByIdAsync(id, trackChanges: true);
+            if (existing == null)
+                return default;
+
+            if (!string.IsNullOrWhiteSpace(model.CourseCode))
+                existing.CourseCode = model.CourseCode;
+            if (!string.IsNullOrWhiteSpace(model.CourseName))
+                existing.CourseName = model.CourseName;
+            existing.Description = model.Description;
+            // Duration, NumberOfSession do DB tự tính — không cập nhật khi update
+
             existing.UpdatedAt = DateTime.SpecifyKind(DateTime.UtcNow, DateTimeKind.Unspecified);
             GetRepository().Update(existing);
             await UnitOfWork.SaveChangesAsync();

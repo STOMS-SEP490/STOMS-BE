@@ -60,11 +60,10 @@ public class SubjectCreateRequest
 
 public class SubjectUpdateRequest
 {
-
-    public bool IsActive { get; set; }
-
+    public string SubjectCode { get; set; }
+    public string SubjectName { get; set; }
     public string Description { get; set; }
-
+    public long? TopicId { get; set; }
 }
 
 public class SubjectAssignTopicRequest

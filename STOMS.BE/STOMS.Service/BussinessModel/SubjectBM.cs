@@ -1,4 +1,4 @@
-﻿
+
 namespace STOMS.Service.BussinessModel;
 
 public  class SubjectBM
@@ -14,6 +14,8 @@ public  class SubjectBM
     public string Description { get; set; }
 
     public long? TopicId { get; set; }
+
+    public TimeSpan Duration { get; set; }
 
     public int NumberOfSession { get; set; }
 
