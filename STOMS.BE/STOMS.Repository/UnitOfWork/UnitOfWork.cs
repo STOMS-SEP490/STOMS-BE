@@ -1,3 +1,4 @@
+using Microsoft.EntityFrameworkCore.Storage;
 using STOMS.Repository.DBContext;
 using STOMS.Repository.Repositories.Implementations;
 using STOMS.Repository.Repositories.Interfaces;
@@ -180,6 +181,11 @@ public class UnitOfWork : IUnitOfWork
 
     public IUserRepository UserRepository
         => _userRepository ??= new UserRepository(_dbContext);
+
+    public Task<IDbContextTransaction> BeginTransactionAsync()
+    {
+        return _dbContext.Database.BeginTransactionAsync();
+    }
 
     public Task<int> SaveChangesAsync()
     {
