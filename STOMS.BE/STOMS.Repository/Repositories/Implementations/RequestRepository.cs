@@ -226,5 +226,54 @@ GetPagedWithDetailsAsync(
                 .AsNoTracking()
                 .FirstOrDefaultAsync(x => x.RequestId == id);
         }
+
+        public async Task<Request?> GetForUpdateAsync(long id)
+        {
+            return await _dbContext.Requests
+                .Include(r => r.Sessions)
+                    .ThenInclude(s => s.TeamSessions)
+                .Include(r => r.Sessions)
+                    .ThenInclude(s => s.Assignments)
+                .Include(r => r.Sessions)
+                    .ThenInclude(s => s.Attendances)
+                .Include(r => r.Sessions)
+                    .ThenInclude(s => s.Contracts)
+                .Include(r => r.Sessions)
+                    .ThenInclude(s => s.TaskReports)
+                .Include(r => r.Attachments)
+                .FirstOrDefaultAsync(r => r.RequestId == id);
+        }
+
+        public async Task<Request?> GetForApprovalAsync(long id)
+        {
+            return await _dbContext.Requests
+                .Include(r => r.Sessions)
+                    .ThenInclude(s => s.TeamSessions)
+                        .ThenInclude(ts => ts.Team)
+                .Include(r => r.Sessions)
+                    .ThenInclude(s => s.Assignments)
+                .FirstOrDefaultAsync(r => r.RequestId == id);
+        }
+
+        public async Task<Request?> GetForRejectAsync(long id)
+        {
+            return await _dbContext.Requests
+                .Include(r => r.Sessions)
+                .FirstOrDefaultAsync(r => r.RequestId == id);
+        }
+
+        public async Task<bool> ExistsCodeAsync(string code)
+        {
+            return await _dbContext.Requests
+                .AsNoTracking()
+                .AnyAsync(r => r.RequestCode == code);
+        }
+
+        public async Task<int> CountByCodePrefixAsync(string prefix)
+        {
+            return await _dbContext.Requests
+                .AsNoTracking()
+                .CountAsync(r => r.RequestCode != null && r.RequestCode.StartsWith(prefix));
+        }
     }
 }

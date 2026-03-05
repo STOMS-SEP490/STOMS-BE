@@ -1,5 +1,4 @@
 using AutoMapper;
-using Microsoft.EntityFrameworkCore;
 using STOMS.Repository.Models;
 using STOMS.Repository.Repositories.Interfaces;
 using STOMS.Repository.UnitOfWork;
@@ -8,6 +7,7 @@ using STOMS.Service.Services.Interfaces;
 using System;
 using System.Collections.Generic;
 using System.Linq;
+using System.Linq.Expressions;
 using System.Text;
 using System.Threading.Tasks;
 
@@ -28,29 +28,16 @@ namespace STOMS.Service.Services.Implementations
 
         public async Task<TeamSessionBM> GetByKeyAsync(long teamId, long sessionId, bool includeDetails = true)
         {
-            var db = UnitOfWork.DbContext;
-
-            IQueryable<TeamSession> query = db.TeamSessions;
-
-            if (includeDetails)
-            {
-                query = query
-                    .Include(ts => ts.Team)
-                    .Include(ts => ts.Session);
-            }
-
-            var entity = await query.FirstOrDefaultAsync(ts =>
-                ts.TeamId == teamId && ts.SessionId == sessionId);
+            var entity = await UnitOfWork.TeamSessionRepository
+                .GetByKeyAsync(teamId, sessionId, includeDetails);
 
             return _mapper.Map<TeamSessionBM>(entity);
         }
 
         public async Task<TeamSessionBM> UpdateAsync(long teamId, long sessionId, TeamSessionBM model)
         {
-            var db = UnitOfWork.DbContext;
-
-            var existing = await db.TeamSessions
-                .FirstOrDefaultAsync(ts => ts.TeamId == teamId && ts.SessionId == sessionId);
+            var existing = await UnitOfWork.TeamSessionRepository
+                .GetByKeyAsync(teamId, sessionId, includeDetails: false);
 
             if (existing == null)
             {
@@ -68,17 +55,15 @@ namespace STOMS.Service.Services.Implementations
 
         public async Task<bool> DeleteAsync(long teamId, long sessionId)
         {
-            var db = UnitOfWork.DbContext;
-
-            var existing = await db.TeamSessions
-                .FirstOrDefaultAsync(ts => ts.TeamId == teamId && ts.SessionId == sessionId);
+            var existing = await UnitOfWork.TeamSessionRepository
+                .GetByKeyAsync(teamId, sessionId, includeDetails: false);
 
             if (existing == null)
             {
                 return false;
             }
 
-            db.TeamSessions.Remove(existing);
+            UnitOfWork.TeamSessionRepository.Delete(existing);
             await UnitOfWork.SaveChangesAsync();
 
             return true;
@@ -93,19 +78,14 @@ namespace STOMS.Service.Services.Implementations
             if (items.Any(x => x.SessionId != 0 && x.SessionId != sessionId))
                 throw new ArgumentException("Tất cả TeamSession phải thuộc cùng một session.");
 
-            var db = UnitOfWork.DbContext;
-
-            var session = await db.Sessions
-                .AsNoTracking()
-                .FirstOrDefaultAsync(s => s.SessionId == sessionId);
+            var session = await UnitOfWork.SessionRepository.GetByIdAsync(sessionId);
 
             if (session == null)
                 throw new ArgumentException($"Session với Id {sessionId} không tồn tại.");
 
             // Nếu phiên đã có TeamSession thì không cho tạo mới bằng bulk
-            var hasExisting = await db.TeamSessions
-                .AsNoTracking()
-                .AnyAsync(ts => ts.SessionId == sessionId);
+            var hasExisting = await UnitOfWork.TeamSessionRepository
+                .CountBySessionAsync(sessionId) > 0;
             if (hasExisting)
                 throw new ArgumentException("Phiên này đã có TeamSession. Vui lòng cập nhật hoặc xóa các phân công đội hiện tại trước khi gán lại.");
 
@@ -127,7 +107,7 @@ namespace STOMS.Service.Services.Implementations
                 TasRequired = x.TasRequired ?? 0
             }).ToList();
 
-            await using var transaction = await db.Database.BeginTransactionAsync();
+            await using var transaction = await UnitOfWork.DbContext.Database.BeginTransactionAsync();
 
             try
             {
@@ -157,11 +137,7 @@ namespace STOMS.Service.Services.Implementations
             if (items.Any(x => x.SessionId != 0 && x.SessionId != sessionId))
                 throw new ArgumentException("Tất cả TeamSession phải thuộc cùng một session.");
 
-            var db = UnitOfWork.DbContext;
-
-            var session = await db.Sessions
-                .AsNoTracking()
-                .FirstOrDefaultAsync(s => s.SessionId == sessionId);
+            var session = await UnitOfWork.SessionRepository.GetByIdAsync(sessionId);
 
             if (session == null)
                 throw new ArgumentException($"Session với Id {sessionId} không tồn tại.");
@@ -176,9 +152,8 @@ namespace STOMS.Service.Services.Implementations
                 throw new ArgumentException(
                     $"Tổng TeachersRequired ({totalTeachers}) và TasRequired ({totalTas}) của các team phải bằng cấu hình phiên (TeachersRequired={sessionTeachersRequired}, TasRequired={sessionTasRequired}).");
 
-            var existingTeamSessions = await db.TeamSessions
-                .Where(ts => ts.SessionId == sessionId)
-                .ToListAsync();
+            var existingTeamSessions = await UnitOfWork.TeamSessionRepository
+                .GetBySessionAsync(sessionId);
 
             var entities = items.Select(x => new TeamSession
             {
@@ -188,13 +163,16 @@ namespace STOMS.Service.Services.Implementations
                 TasRequired = x.TasRequired ?? 0
             }).ToList();
 
-            await using var transaction = await db.Database.BeginTransactionAsync();
+            await using var transaction = await UnitOfWork.DbContext.Database.BeginTransactionAsync();
 
             try
             {
                 if (existingTeamSessions.Any())
                 {
-                    db.TeamSessions.RemoveRange(existingTeamSessions);
+                    foreach (var ts in existingTeamSessions)
+                    {
+                        UnitOfWork.TeamSessionRepository.Delete(ts);
+                    }
                 }
 
                 foreach (var entity in entities)
