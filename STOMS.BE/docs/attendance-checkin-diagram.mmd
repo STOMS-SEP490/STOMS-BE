@@ -1,0 +1,165 @@
+classDiagram
+    %% =====================================================
+    %%  Class diagram: Điểm danh Check-in (batch)
+    %%  Endpoint: POST /api/attendance/checkin
+    %%  Flow: Controller -> IAttendanceService.CheckInBatchAsync
+    %%        -> AttendanceService -> IUnitOfWork (DbContext, SaveChangesAsync)
+    %%        -> Entities: Attendance, Session, Member
+    %%  Không vẽ DTO (Request/Response/BM)
+    %% =====================================================
+
+    %% ==== Controller layer ====
+    class AttendanceController {
+        -_service IAttendanceService
+        -_mapper IMapper
+        +CheckIn(request)
+    }
+
+    %% ==== Service layer ====
+    class IAttendanceService {
+        <<interface>>
+        +CheckInBatchAsync(sessionId, items, actingMemberId)
+    }
+
+    class AttendanceService {
+        -UnitOfWork IUnitOfWork
+        -_mapper IMapper
+        +CheckInBatchAsync(sessionId, items, actingMemberId)
+    }
+
+    %% ==== UnitOfWork ====
+    class IUnitOfWork {
+        <<interface>>
+        +DbContext STOMSContext
+        +AttendanceRepository IAttendanceRepository
+        +SessionRepository ISessionRepository
+        +MemberRepository IMemberRepository
+        +SaveChangesAsync()
+    }
+
+    class UnitOfWork {
+        -dbContext STOMSContext
+        +DbContext STOMSContext
+        +AttendanceRepository IAttendanceRepository
+        +SessionRepository ISessionRepository
+        +MemberRepository IMemberRepository
+        +SaveChangesAsync()
+    }
+
+    class STOMSContext
+
+    %% ==== Repository interfaces & implementations ====
+    class IGenericRepository {
+        <<interface>>
+        +AddAsync(entity)
+        +GetByIdAsync(id)
+        +Update(entity)
+    }
+
+    class IEntityRepository {
+        <<interface>>
+        +GetByIdWithDetailsAsync(id)
+    }
+
+    class IAttendanceRepository {
+        <<interface>>
+        +GetByIdWithDetailsAsync(id)
+        +AddAsync(entity)
+        +Update(entity)
+    }
+
+    class ISessionRepository {
+        <<interface>>
+        +GetByIdWithDetailsAsync(id)
+    }
+
+    class IMemberRepository {
+        <<interface>>
+        +GetByIdWithDetailsAsync(id)
+    }
+
+    class GenericRepository {
+        +AddAsync(entity)
+        +GetByIdAsync(id)
+        +Update(entity)
+    }
+
+    class EntityRepository
+
+    class AttendanceRepository
+    class SessionRepository
+    class MemberRepository
+
+    %% ==== Entities ====
+    class Attendance {
+        +AttendanceId long
+        +MemberId long
+        +SessionId long
+        +CheckinAt DateTime?
+        +CheckoutAt DateTime?
+        +AttendanceByMemberId long?
+        +Note string
+    }
+
+    class Session {
+        +SessionId long
+        +RequestId long
+        +StartAt DateTime
+        +EndAt DateTime
+        +Status short
+    }
+
+    class Member {
+        +MemberId long
+        +FullName string
+    }
+
+    %% ==== Relationships (flow) ====
+    AttendanceController --> IAttendanceService : calls
+    IAttendanceService <|.. AttendanceService : impl
+
+    AttendanceService --> IUnitOfWork : uses
+    AttendanceService ..> Attendance : loads/updates CheckinAt
+    AttendanceService ..> Session : validates session
+    AttendanceService ..> Member : actingMemberId / memberId
+
+    IUnitOfWork <|.. UnitOfWork : impl
+    UnitOfWork --> STOMSContext : uses
+
+    IUnitOfWork --> IAttendanceRepository : exposes
+    IUnitOfWork --> ISessionRepository : exposes
+    IUnitOfWork --> IMemberRepository : exposes
+
+    %% Repository interface hierarchy
+    IGenericRepository <|.. IEntityRepository
+    IEntityRepository <|.. IAttendanceRepository
+    IEntityRepository <|.. ISessionRepository
+    IEntityRepository <|.. IMemberRepository
+
+    %% Repository implementation hierarchy
+    IAttendanceRepository <|.. AttendanceRepository
+    ISessionRepository <|.. SessionRepository
+    IMemberRepository <|.. MemberRepository
+    IEntityRepository <|.. EntityRepository
+    IGenericRepository <|.. GenericRepository
+
+    AttendanceRepository --|> EntityRepository
+    SessionRepository --|> EntityRepository
+    MemberRepository --|> EntityRepository
+    EntityRepository --|> GenericRepository
+
+    GenericRepository ..> Attendance : uses
+    GenericRepository ..> Session : uses
+    GenericRepository ..> Member : uses
+
+    %% Quan hệ giữa Entities
+    Session "1" o-- "*" Attendance : Attendances
+    Member "1" o-- "*" Attendance : Attendances
+    Member "1" o-- "*" Attendance : AttendanceByMember
+
+    %% DbContext dùng trong CheckInBatchAsync:
+    %% - Sessions (kiểm tra session tồn tại)
+    %% - Attendances (kiểm tra quyền, load/cập nhật CheckinAt, Note)
+    STOMSContext ..> Session : DbSet
+    STOMSContext ..> Attendance : DbSet
+    STOMSContext ..> Member : DbSet

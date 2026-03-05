@@ -1,7 +1,7 @@
 using System.IdentityModel.Tokens.Jwt;
+using System.Linq;
 using System.Security.Claims;
 using System.Security.Cryptography;
-using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Caching.Memory;
 using STOMS.Repository.Models;
 using STOMS.Repository.UnitOfWork;
@@ -44,10 +44,7 @@ public class AuthService : IAuthService
 
         email = email.Trim().ToLower();
 
-        var user = await _unitOfWork.DbContext.Users
-            .Include(u => u.Member)
-            .AsNoTracking()
-            .FirstOrDefaultAsync(x => x.Email.ToLower() == email);
+        var user = await _unitOfWork.UserRepository.GetByEmailAsync(email);
 
         if (user == null)
             throw new ArgumentException("Email hoặc mật khẩu không đúng");
@@ -61,8 +58,9 @@ public class AuthService : IAuthService
         var actualDeviceUid = deviceUid ?? Guid.NewGuid();
         var now = VietnamTimeHelper.Now();
 
-        var userDevice = await _unitOfWork.DbContext.UserDevices
-            .FirstOrDefaultAsync(d => d.UserId == user.UserId && d.DeviceUid == actualDeviceUid);
+        var userDevice = await _unitOfWork.UserDeviceRepository.GetByUserAndDeviceUidAsync(
+            user.UserId,
+            actualDeviceUid);
 
         if (userDevice == null)
         {
@@ -77,7 +75,7 @@ public class AuthService : IAuthService
                 CreatedAt = now,
                 LastSeenAt = now
             };
-            await _unitOfWork.DbContext.UserDevices.AddAsync(userDevice);
+            await _unitOfWork.UserDeviceRepository.AddAsync(userDevice);
         }
         else
         {
@@ -86,9 +84,11 @@ public class AuthService : IAuthService
             userDevice.FcmToken = fcmToken ?? userDevice.FcmToken;
             userDevice.IsActive = true;
             userDevice.LastSeenAt = now;
+            _unitOfWork.UserDeviceRepository.Update(userDevice);
         }
 
-        var claims = BuildUserClaims(user);
+        var memberId = await GetMemberIdForUserAsync(user.UserId);
+        var claims = BuildUserClaims(user, memberId);
 
         var accessToken = _jwtHelper.GenerateAccessToken(claims);
         var tokenHandler = new JwtSecurityTokenHandler();
@@ -110,7 +110,7 @@ public class AuthService : IAuthService
             LastUsedAt = now
         };
 
-        await _unitOfWork.DbContext.AuthSessions.AddAsync(authSession);
+        await _unitOfWork.AuthSessionRepository.AddAsync(authSession);
         await _unitOfWork.SaveChangesAsync();
 
         return new AuthLoginResultBM
@@ -121,7 +121,7 @@ public class AuthService : IAuthService
             RefreshTokenExpiresAt = refreshExpiresAt,
             DeviceUid = actualDeviceUid,
             UserId = user.UserId,
-            MemberId = user.Member?.MemberId,
+            MemberId = memberId,
             Email = user.Email,
             RoleId = user.RoleId
         };
@@ -134,14 +134,7 @@ public class AuthService : IAuthService
 
         var now = VietnamTimeHelper.Now();
 
-        var session = await _unitOfWork.DbContext.AuthSessions
-            .Include(s => s.User)
-            .ThenInclude(u => u.Member)
-            .FirstOrDefaultAsync(s =>
-                s.UserDeviceUid == deviceUid &&
-                s.RevokedAt == null &&
-                s.ExpiresAt.HasValue &&
-                s.ExpiresAt.Value > now);
+        var session = await _unitOfWork.AuthSessionRepository.GetActiveByDeviceAsync(deviceUid, now);
 
         if (session == null ||
             !BCrypt.Net.BCrypt.Verify(refreshToken, session.RefreshTokenHash))
@@ -155,7 +148,8 @@ public class AuthService : IAuthService
             throw new ArgumentException("Tài khoản đã bị khóa hoặc không hoạt động");
         }
 
-        var claims = BuildUserClaims(user);
+        var memberId = await GetMemberIdForUserAsync(user.UserId);
+        var claims = BuildUserClaims(user, memberId);
 
         var accessToken = _jwtHelper.GenerateAccessToken(claims);
         var tokenHandler = new JwtSecurityTokenHandler();
@@ -185,13 +179,10 @@ public class AuthService : IAuthService
 
         var now = VietnamTimeHelper.Now();
 
-        var session = await _unitOfWork.DbContext.AuthSessions
-            .FirstOrDefaultAsync(s =>
-                s.UserId == userId &&
-                s.UserDeviceUid == deviceUid &&
-                s.RevokedAt == null &&
-                s.ExpiresAt.HasValue &&
-                s.ExpiresAt.Value > now);
+        var session = await _unitOfWork.AuthSessionRepository.GetActiveByUserAndDeviceAsync(
+            userId,
+            deviceUid,
+            now);
 
         if (session == null ||
             !BCrypt.Net.BCrypt.Verify(refreshToken, session.RefreshTokenHash))
@@ -211,8 +202,9 @@ public class AuthService : IAuthService
             string.IsNullOrWhiteSpace(newPassword))
             throw new ArgumentException("Mật khẩu hiện tại và mật khẩu mới không được rỗng");
 
-        var user = await _unitOfWork.DbContext.Users
-            .FirstOrDefaultAsync(u => u.UserId == userId);
+        var user = await _unitOfWork.UserRepository.GetByIdAsync(
+            userId,
+            trackChanges: true);
 
         if (user == null)
             throw new ArgumentException("User không tồn tại");
@@ -234,8 +226,7 @@ public class AuthService : IAuthService
 
         email = email.Trim().ToLower();
 
-        var user = await _unitOfWork.DbContext.Users
-            .FirstOrDefaultAsync(u => u.Email.ToLower() == email);
+        var user = await _unitOfWork.UserRepository.GetByEmailAsync(email);
 
         if (user == null)
             throw new ArgumentException("User không tồn tại");
@@ -260,8 +251,7 @@ public class AuthService : IAuthService
 
         email = email.Trim().ToLower();
 
-        var user = await _unitOfWork.DbContext.Users
-            .FirstOrDefaultAsync(u => u.Email.ToLower() == email);
+        var user = await _unitOfWork.UserRepository.GetByEmailAsync(email);
 
         if (user == null)
             throw new ArgumentException("Email không tồn tại");
@@ -312,8 +302,7 @@ public class AuthService : IAuthService
         if (!BCrypt.Net.BCrypt.Verify(otp, entry.OtpHash))
             throw new ArgumentException("OTP không hợp lệ hoặc đã hết hạn");
 
-        var user = await _unitOfWork.DbContext.Users
-            .FirstOrDefaultAsync(u => u.Email.ToLower() == email);
+        var user = await _unitOfWork.UserRepository.GetByEmailAsync(email);
 
         if (user == null)
             throw new ArgumentException("User không tồn tại");
@@ -325,7 +314,13 @@ public class AuthService : IAuthService
 
     }
 
-    private static List<Claim> BuildUserClaims(User user)
+    private async Task<long?> GetMemberIdForUserAsync(long userId)
+    {
+        var member = await _unitOfWork.MemberRepository.GetByUserIdAsync(userId);
+        return member?.MemberId;
+    }
+
+    private static List<Claim> BuildUserClaims(User user, long? memberId)
     {
         var claims = new List<Claim>
         {
@@ -335,9 +330,9 @@ public class AuthService : IAuthService
             new Claim("roleId", user.RoleId.ToString())
         };
 
-        if (user.Member != null)
+        if (memberId.HasValue)
         {
-            claims.Add(new Claim("memberId", user.Member.MemberId.ToString()));
+            claims.Add(new Claim("memberId", memberId.Value.ToString()));
         }
 
         return claims;

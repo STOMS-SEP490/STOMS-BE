@@ -18,6 +18,25 @@ namespace STOMS.Repository.Repositories.Implementations
         {
             _dbContext = dbContext;
         }
+
+        public async Task<bool> ExistsByEventIdAsync(long eventId)
+            => await _dbContext.Requests.AnyAsync(r => r.EventId == eventId);
+
+        public async Task<bool> ExistsByCourseIdAsync(long courseId)
+            => await _dbContext.Requests.AnyAsync(r => r.CourseId == courseId);
+
+        public async Task<bool> ExistsBySubjectIdAsync(long subjectId)
+            => await _dbContext.Requests.AnyAsync(r => r.SubjectId == subjectId);
+
+        public async Task<bool> HasAnySessionByEventIdAsync(long eventId)
+            => await _dbContext.Requests.AnyAsync(r => r.EventId == eventId && r.Sessions.Any());
+
+        public async Task<bool> HasAnySessionByCourseIdAsync(long courseId)
+            => await _dbContext.Requests.AnyAsync(r => r.CourseId == courseId && r.Sessions.Any());
+
+        public async Task<bool> HasAnySessionBySubjectIdAsync(long subjectId)
+            => await _dbContext.Requests.AnyAsync(r => r.SubjectId == subjectId && r.Sessions.Any());
+
         public override async Task<(IReadOnlyList<Request> Items, int Total)>
 GetPagedWithDetailsAsync(
     Request? filter,
@@ -206,6 +225,55 @@ GetPagedWithDetailsAsync(
                 .Include(x => x.TaskReports)
                 .AsNoTracking()
                 .FirstOrDefaultAsync(x => x.RequestId == id);
+        }
+
+        public async Task<Request?> GetForUpdateAsync(long id)
+        {
+            return await _dbContext.Requests
+                .Include(r => r.Sessions)
+                    .ThenInclude(s => s.TeamSessions)
+                .Include(r => r.Sessions)
+                    .ThenInclude(s => s.Assignments)
+                .Include(r => r.Sessions)
+                    .ThenInclude(s => s.Attendances)
+                .Include(r => r.Sessions)
+                    .ThenInclude(s => s.Contracts)
+                .Include(r => r.Sessions)
+                    .ThenInclude(s => s.TaskReports)
+                .Include(r => r.Attachments)
+                .FirstOrDefaultAsync(r => r.RequestId == id);
+        }
+
+        public async Task<Request?> GetForApprovalAsync(long id)
+        {
+            return await _dbContext.Requests
+                .Include(r => r.Sessions)
+                    .ThenInclude(s => s.TeamSessions)
+                        .ThenInclude(ts => ts.Team)
+                .Include(r => r.Sessions)
+                    .ThenInclude(s => s.Assignments)
+                .FirstOrDefaultAsync(r => r.RequestId == id);
+        }
+
+        public async Task<Request?> GetForRejectAsync(long id)
+        {
+            return await _dbContext.Requests
+                .Include(r => r.Sessions)
+                .FirstOrDefaultAsync(r => r.RequestId == id);
+        }
+
+        public async Task<bool> ExistsCodeAsync(string code)
+        {
+            return await _dbContext.Requests
+                .AsNoTracking()
+                .AnyAsync(r => r.RequestCode == code);
+        }
+
+        public async Task<int> CountByCodePrefixAsync(string prefix)
+        {
+            return await _dbContext.Requests
+                .AsNoTracking()
+                .CountAsync(r => r.RequestCode != null && r.RequestCode.StartsWith(prefix));
         }
     }
 }

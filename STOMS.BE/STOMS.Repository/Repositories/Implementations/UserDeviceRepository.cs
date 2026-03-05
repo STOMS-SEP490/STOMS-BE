@@ -1,4 +1,4 @@
-﻿using Microsoft.EntityFrameworkCore;
+using Microsoft.EntityFrameworkCore;
 using STOMS.Repository.DBContext;
 using STOMS.Repository.Models;
 using STOMS.Repository.Repositories.Interfaces;
@@ -121,6 +121,13 @@ GetPagedWithDetailsAsync(
                 .ToListAsync();
 
             return (items, total);
+        }
+
+        public Task<UserDevice?> GetByUserAndDeviceUidAsync(long userId, Guid deviceUid)
+        {
+            // Trả về entity được tracking để service có thể cập nhật và SaveChanges.
+            return _dbContext.UserDevices
+                .FirstOrDefaultAsync(x => x.UserId == userId && x.DeviceUid == deviceUid);
         }
 
     }
