@@ -85,12 +85,30 @@ namespace STOMS.Service.Services.Implementations
 
         public override async Task<SubjectBM> UpdateAsync(long id, SubjectBM model)
         {
+            if (await UnitOfWork.RequestRepository.ExistsBySubjectIdAsync(id))
+                throw new ArgumentException("Subject đã được thực hiện ở các yêu cầu. Vui lòng tạo subject mới.");
+
             var existing = await GetRepository().GetByIdAsync(id, trackChanges: true);
             if (existing == null)
                 return default;
 
-            existing.IsActive = model.IsActive;
+            if (!string.IsNullOrWhiteSpace(model.SubjectCode))
+                existing.SubjectCode = model.SubjectCode;
+            if (!string.IsNullOrWhiteSpace(model.SubjectName))
+                existing.SubjectName = model.SubjectName;
             existing.Description = model.Description;
+            if (model.TopicId is 0 or null)
+                existing.TopicId = null;
+            else
+            {
+                var topicExists = await UnitOfWork.TopicRepository.GetByIdAsync(model.TopicId.Value) != null;
+                if (!topicExists)
+                    throw new ArgumentException("Topic không tồn tại");
+                existing.TopicId = model.TopicId;
+            }
+            // Duration, NumberOfSession do DB tự tính — không cập nhật khi update
+
+            existing.UpdatedAt = DateTime.SpecifyKind(DateTime.UtcNow, DateTimeKind.Unspecified);
             GetRepository().Update(existing);
             await UnitOfWork.SaveChangesAsync();
             return await GetByIdAsync(id);
@@ -98,6 +116,9 @@ namespace STOMS.Service.Services.Implementations
 
         public async Task<SubjectBM> DeactivateAsync(long id)
         {
+            if (await UnitOfWork.RequestRepository.HasAnySessionBySubjectIdAsync(id))
+                throw new ArgumentException("Subject đã được thực hiện ở các session. Không thể deactivate.");
+
             var existing = await GetRepository().GetByIdAsync(id, trackChanges: true);
             if (existing == null)
                 return default;

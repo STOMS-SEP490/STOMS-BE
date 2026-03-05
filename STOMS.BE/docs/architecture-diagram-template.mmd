@@ -1,10 +1,9 @@
-```mermaid
 classDiagram
     %% =====================================================
     %%  Architecture template for STOMS-BE diagrams
-    %%  Pattern: Controller -> Service -> UnitOfWork
-    %%           -> Repository -> EntityRepository
-    %%           -> GenericRepository -> Entity
+    %%  Pattern: Controller -> Service -> IUnitOfWork
+    %%           -> Repository (interface + impl)
+    %%           -> EntityRepository -> GenericRepository -> Entity
     %% =====================================================
 
     %% ==== Controller layer ====
@@ -19,18 +18,43 @@ classDiagram
     }
 
     class SomeFeatureService {
-        -unitOfWork: IUnitOfWork
+        -unitOfWork IUnitOfWork
         +DoSomething(request)
     }
 
     %% ==== UnitOfWork ====
     class IUnitOfWork {
         <<interface>>
-        +SomeEntityRepository: ISomeEntityRepository
+        +SomeEntityRepository ISomeEntityRepository
         +SaveChangesAsync()
     }
 
+    class UnitOfWork {
+        -dbContext STOMSContext
+        +SomeEntityRepository ISomeEntityRepository
+        +SaveChangesAsync()
+    }
+
+    class STOMSContext
+
     %% ==== Repository interfaces & implementations ====
+    class IGenericRepository {
+        <<interface>>
+        +AddAsync(entity)
+        +GetByIdAsync(id)
+        +GetAllAsync(...)
+        +CountAsync(...)
+        +Update(entity)
+        +Delete(entity)
+        +GetPagedWithDetailsAsync(filter, pageNumber, pageSize)
+    }
+
+    class IEntityRepository {
+        <<interface>>
+        +GetByIdWithDetailsAsync(id)
+        +GetPagedWithDetailsAsync(pageNumber, pageSize)
+    }
+
     class ISomeEntityRepository {
         <<interface>>
         +AddAsync(entity)
@@ -41,13 +65,14 @@ classDiagram
     class GenericRepository {
         +AddAsync(entity)
         +GetByIdAsync(id)
+        +Update(entity)
+        +Delete(entity)
+        +GetPagedWithDetailsAsync(filter, pageNumber, pageSize)
     }
 
-    class EntityRepository {
-    }
+    class EntityRepository
 
-    class SomeEntityRepository {
-    }
+    class SomeEntityRepository
 
     %% ==== Entity ====
     class SomeEntity {
@@ -57,17 +82,27 @@ classDiagram
 
     %% ==== Relationships (flow) ====
     SomeFeatureController --> ISomeFeatureService : calls
-    ISomeFeatureService <|.. SomeFeatureService   : implementation
+    ISomeFeatureService <|.. SomeFeatureService   : impl
 
     SomeFeatureService --> IUnitOfWork           : uses
 
+    IUnitOfWork <|.. UnitOfWork                 : impl
+    UnitOfWork --> STOMSContext                 : uses
+
     IUnitOfWork --> ISomeEntityRepository        : exposes
-    ISomeEntityRepository <|.. SomeEntityRepository : implemented by
+
+    %% Repository interface hierarchy
+    IGenericRepository <|.. IEntityRepository
+    IEntityRepository <|.. ISomeEntityRepository
+
+    %% Repository implementation hierarchy
+    ISomeEntityRepository <|.. SomeEntityRepository
+    IEntityRepository <|.. EntityRepository
+    IGenericRepository <|.. GenericRepository
 
     SomeEntityRepository --|> EntityRepository
     EntityRepository --|> GenericRepository
 
-    %% GenericRepository is the place that actually works with the entity type
-    GenericRepository ..> SomeEntity : uses TEntity
-```
+    %% GenericRepository is the place that actually works with the entity type (TEntity)
+    GenericRepository ..> SomeEntity : uses
 

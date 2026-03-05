@@ -45,7 +45,6 @@ public class EventCreateRequest
 
     public string Description { get; set; }
 
-
     /// <summary>Danh sách eventSession cần tạo cùng event. Bắt buộc ít nhất 1 item.</summary>
     public List<EventSessionItemRequest> EventSessions { get; set; } = new();
 
@@ -53,5 +52,7 @@ public class EventCreateRequest
 
 public class EventUpdateRequest
 {
-    public bool IsActive { get; set; }
+    public string EventCode { get; set; }
+    public string EventName { get; set; }
+    public string Description { get; set; }
 }
