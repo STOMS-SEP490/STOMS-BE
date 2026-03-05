@@ -18,6 +18,25 @@ namespace STOMS.Repository.Repositories.Implementations
         {
             _dbContext = dbContext;
         }
+
+        public async Task<bool> ExistsByEventIdAsync(long eventId)
+            => await _dbContext.Requests.AnyAsync(r => r.EventId == eventId);
+
+        public async Task<bool> ExistsByCourseIdAsync(long courseId)
+            => await _dbContext.Requests.AnyAsync(r => r.CourseId == courseId);
+
+        public async Task<bool> ExistsBySubjectIdAsync(long subjectId)
+            => await _dbContext.Requests.AnyAsync(r => r.SubjectId == subjectId);
+
+        public async Task<bool> HasAnySessionByEventIdAsync(long eventId)
+            => await _dbContext.Requests.AnyAsync(r => r.EventId == eventId && r.Sessions.Any());
+
+        public async Task<bool> HasAnySessionByCourseIdAsync(long courseId)
+            => await _dbContext.Requests.AnyAsync(r => r.CourseId == courseId && r.Sessions.Any());
+
+        public async Task<bool> HasAnySessionBySubjectIdAsync(long subjectId)
+            => await _dbContext.Requests.AnyAsync(r => r.SubjectId == subjectId && r.Sessions.Any());
+
         public override async Task<(IReadOnlyList<Request> Items, int Total)>
 GetPagedWithDetailsAsync(
     Request? filter,

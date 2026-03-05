@@ -75,6 +75,9 @@ namespace STOMS.Service.Services.Implementations
 
         public async Task<EventBM> DeactivateAsync(long id)
         {
+            if (await UnitOfWork.RequestRepository.HasAnySessionByEventIdAsync(id))
+                throw new ArgumentException("Event đã được thực hiện ở các session. Không thể deactivate.");
+
             var existing = await GetRepository().GetByIdAsync(id, trackChanges: true);
             if (existing == null)
                 return default;
@@ -93,6 +96,28 @@ namespace STOMS.Service.Services.Implementations
                 return default;
 
             existing.IsActive = true;
+            existing.UpdatedAt = DateTime.SpecifyKind(DateTime.UtcNow, DateTimeKind.Unspecified);
+            GetRepository().Update(existing);
+            await UnitOfWork.SaveChangesAsync();
+            return await GetByIdAsync(id, includeDetails: true);
+        }
+
+        public override async Task<EventBM> UpdateAsync(long id, EventBM model)
+        {
+            if (await UnitOfWork.RequestRepository.ExistsByEventIdAsync(id))
+                throw new ArgumentException("Event đã được thực hiện ở các yêu cầu. Vui lòng tạo event mới.");
+
+            var existing = await GetRepository().GetByIdAsync(id, trackChanges: true);
+            if (existing == null)
+                return default;
+
+            if (!string.IsNullOrWhiteSpace(model.EventCode))
+                existing.EventCode = model.EventCode;
+            if (!string.IsNullOrWhiteSpace(model.EventName))
+                existing.EventName = model.EventName;
+            existing.Description = model.Description;
+            // Duration, NumberOfSession do DB tự tính — không cập nhật khi update
+
             existing.UpdatedAt = DateTime.SpecifyKind(DateTime.UtcNow, DateTimeKind.Unspecified);
             GetRepository().Update(existing);
             await UnitOfWork.SaveChangesAsync();

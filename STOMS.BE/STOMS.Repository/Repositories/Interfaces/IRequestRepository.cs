@@ -18,5 +18,11 @@ namespace STOMS.Repository.Repositories.Interfaces
         Task<bool> ExistsCodeAsync(string code);
 
         Task<int> CountByCodePrefixAsync(string prefix);
+        Task<bool> ExistsByEventIdAsync(long eventId);
+        Task<bool> ExistsByCourseIdAsync(long courseId);
+        Task<bool> ExistsBySubjectIdAsync(long subjectId);
+        Task<bool> HasAnySessionByEventIdAsync(long eventId);
+        Task<bool> HasAnySessionByCourseIdAsync(long courseId);
+        Task<bool> HasAnySessionBySubjectIdAsync(long subjectId);
     }
 }
