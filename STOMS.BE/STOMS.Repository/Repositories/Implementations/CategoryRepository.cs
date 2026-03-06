@@ -84,5 +84,27 @@ namespace STOMS.Repository.Repositories.Implementations
                 .AsNoTracking()
                 .FirstOrDefaultAsync(x => x.CategoryId == id);
         }
+        public async Task<bool> IsCategoryNameExistsAsync(string categoryName)
+        {
+            return await _dbContext.Categories.AnyAsync(c =>
+                c.CategoryName.ToLower().Trim() == categoryName.ToLower().Trim());
+        }
+        public async Task<Category?> GetByIdAsync(int id)
+        {
+            return await _dbContext.Categories.FirstOrDefaultAsync(c => c.CategoryId == id);
+        }
+
+        public async Task<bool> IsCategoryNameDuplicateAsync(long id, string categoryName)
+        {
+            categoryName = categoryName.Trim().ToLower();
+
+            return await _dbContext.Categories.AnyAsync(c =>
+                c.CategoryId != id &&
+                c.CategoryName.ToLower().Trim() == categoryName);
+        }
+        public async Task<bool> ExistsAsync(long categoryId)
+        {
+            return await _dbContext.Categories.AnyAsync(x => x.CategoryId == categoryId);
+        }
     }
 }

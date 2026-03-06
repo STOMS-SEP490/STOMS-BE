@@ -209,5 +209,11 @@ GetPagedWithDetailsAsync(
                 .AsNoTracking()
                 .FirstOrDefaultAsync(x => x.SessionId == id);
         }
+
+        public async Task<Session?> GetByIdAsync(long sessionId)
+        {
+            return await _dbContext.Sessions
+                .FirstOrDefaultAsync(x => x.SessionId == sessionId);
+        }
     }
 }

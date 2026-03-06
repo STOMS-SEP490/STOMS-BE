@@ -119,5 +119,69 @@ namespace STOMS.Repository.Repositories.Implementations
                 .AsNoTracking()
                 .FirstOrDefaultAsync(e => e.EquipmentId == id);
         }
+        public async Task<List<long>> GetExistingEquipmentIdsAsync(List<long> equipmentIds)
+        {
+            return await _dbContext.Equipment
+                .Where(e => equipmentIds.Contains(e.EquipmentId))
+                .Select(e => e.EquipmentId)
+                .ToListAsync();
+        }
+
+        public async Task<List<Equipment>> GetBorrowedEquipmentsAsync(List<long> equipmentIds)
+        {
+            return await _dbContext.EquipmentBorrowings
+                .Where(x => equipmentIds.Contains(x.EquipmentId) &&
+                            x.Status == 1)
+                .Select(x => x.Equipment)
+                .Distinct()
+                .ToListAsync();
+        }
+
+        public async Task<List<Equipment>> GetInvalidEquipmentAsync(List<long> equipmentIds)
+        {
+            return await _dbContext.Equipment
+                .Where(e =>
+                    equipmentIds.Contains(e.EquipmentId) &&
+                    e.Status != 1)
+                .ToListAsync();
+        }
+
+        public async Task<List<Equipment>> GetByIdsAsync(List<long> equipmentIds)
+        {
+            return await _dbContext.Equipment
+                .Where(e => equipmentIds.Contains(e.EquipmentId))
+                .ToListAsync();
+        }
+
+        public async Task<bool> ExistsByCodeAsync(string equipmentCode)
+        {
+
+            return await _dbContext.Equipment.AnyAsync(x =>
+                x.EquipmentCode == equipmentCode);
+        }
+        public async Task<bool> IsCodeDuplicateAsync(long equipmentId, string equipmentCode)
+        {
+
+            return await _dbContext.Equipment.AnyAsync(x =>
+                x.EquipmentId != equipmentId &&
+                x.EquipmentCode == equipmentCode);
+        }
+
+        public IQueryable<Equipment> GetQuery()
+        {
+            return _dbContext.Equipment
+                .AsNoTracking()
+                .AsQueryable();
+        }
+
+        public async Task<List<Equipment>> GetInvalidEquipmentsAsync(List<long> equipmentIds)
+        {
+            return await _dbContext.Equipment
+                .Where(e =>
+                    equipmentIds.Contains(e.EquipmentId) &&
+                    e.Status != 1 &&
+                    e.Status != 2)
+                .ToListAsync();
+        }
     }
 }

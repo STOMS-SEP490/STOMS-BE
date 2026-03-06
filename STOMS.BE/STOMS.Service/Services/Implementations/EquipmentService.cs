@@ -64,16 +64,14 @@ namespace STOMS.Service.Services.Implementations
 
             // Validate Duplicate EquipmentCode
 
-            var codeExists = await UnitOfWork.DbContext.Equipment
-                .AnyAsync(x => x.EquipmentCode == model.EquipmentCode);
+            var codeExists = await UnitOfWork.EquipmentRepository.ExistsByCodeAsync(model.EquipmentCode);
 
             if (codeExists)
                 throw new ArgumentException("EquipmentCode đã tồn tại");
 
             // Validate FK Category tồn tại
 
-            var categoryExists = await UnitOfWork.DbContext.Categories
-                .AnyAsync(x => x.CategoryId == model.CategoryId);
+            var categoryExists = await UnitOfWork.CategoryRepository.ExistsAsync(model.CategoryId);
 
             if (!categoryExists)
                 throw new ArgumentException("CategoryId không tồn tại");
@@ -86,7 +84,7 @@ namespace STOMS.Service.Services.Implementations
             // Transaction
 
             await using var transaction =
-                await UnitOfWork.DbContext.Database.BeginTransactionAsync();
+                await UnitOfWork.BeginTransactionAsync();
 
             try
             {
@@ -110,8 +108,7 @@ namespace STOMS.Service.Services.Implementations
         public override async Task<EquipmentBM> UpdateAsync(long id, EquipmentBM model)
         {
             // Lấy equipment hiện tại
-            var existing = await UnitOfWork.DbContext.Equipment
-                .FirstOrDefaultAsync(x => x.EquipmentId == id);
+            var existing = await UnitOfWork.EquipmentRepository.GetByIdAsync(id);
 
             if (existing == null)
                 throw new ArgumentException("Equipment không tồn tại");
@@ -149,18 +146,14 @@ namespace STOMS.Service.Services.Implementations
 
             // Validate Duplicate EquipmentCode (trừ chính nó)
 
-            var duplicate = await UnitOfWork.DbContext.Equipment
-                .AnyAsync(x =>
-                    x.EquipmentId != id &&
-                    x.EquipmentCode == model.EquipmentCode);
+            var duplicate = await UnitOfWork.EquipmentRepository.IsCodeDuplicateAsync(id, model.EquipmentCode);
 
             if (duplicate)
                 throw new ArgumentException("EquipmentCode đã tồn tại");
 
             // Validate FK Category tồn tại
 
-            var categoryExists = await UnitOfWork.DbContext.Categories
-                .AnyAsync(x => x.CategoryId == model.CategoryId);
+            var categoryExists = await UnitOfWork.CategoryRepository.ExistsAsync(model.CategoryId);
 
             if (!categoryExists)
                 throw new ArgumentException("CategoryId không tồn tại");
@@ -168,7 +161,7 @@ namespace STOMS.Service.Services.Implementations
             // Transaction
 
             await using var transaction =
-                await UnitOfWork.DbContext.Database.BeginTransactionAsync();
+                await UnitOfWork.BeginTransactionAsync();
 
             try
             {
@@ -198,8 +191,7 @@ namespace STOMS.Service.Services.Implementations
         public async Task<EquipmentBM> UpdateStatusAsync(long id, string status)
         {
             // Lấy equipment hiện tại
-            var existing = await UnitOfWork.DbContext.Equipment
-                .FirstOrDefaultAsync(x => x.EquipmentId == id);
+            var existing = await UnitOfWork.EquipmentRepository.GetByIdAsync(id);
 
             if (existing == null)
                 throw new ArgumentException("Equipment không tồn tại");
@@ -244,12 +236,7 @@ namespace STOMS.Service.Services.Implementations
 
             var now = VietnamTimeHelper.Now();
 
-            var futureReservations = await UnitOfWork.DbContext.EquipmentReservations
-                .Include(er => er.Reservation)
-                .Where(er =>
-                    er.EquipmentId == id &&
-                    er.Reservation.EndAt >= now)
-                .ToListAsync();
+            var futureReservations = await UnitOfWork.EquipmentReservationRepository.GetFutureReservationsAsync(id, now);
 
             if (newStatus is EquipmentStatus.Damaged or EquipmentStatus.Lost or EquipmentStatus.Unavailable)
             {
@@ -263,7 +250,7 @@ namespace STOMS.Service.Services.Implementations
             // Transaction  
 
             await using var transaction =
-                await UnitOfWork.DbContext.Database.BeginTransactionAsync();
+                await UnitOfWork.BeginTransactionAsync();
 
             try
             {

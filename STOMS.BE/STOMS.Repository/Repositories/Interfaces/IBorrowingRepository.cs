@@ -9,5 +9,8 @@ namespace STOMS.Repository.Repositories.Interfaces
 {
     public interface IBorrowingRepository : IEntityRepository<Borrowing>
     {
+        Task<Borrowing?> GetBorrowingWithEquipmentsAsync(long borrowingId);
+        Task<Borrowing?> GetDetailAsync(long borrowingId);
+        Task<Borrowing?> GetFullDetailAsync(long borrowingId);
     }
 }

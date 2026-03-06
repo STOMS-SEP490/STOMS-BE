@@ -51,23 +51,18 @@ namespace STOMS.Service.Services.Implementations
                 throw new ArgumentException("Amount phải ≥ 0");
 
             // Validate Duplicate ContractCode
-            var codeExists = await UnitOfWork.DbContext.Contracts
-                .AnyAsync(x =>
-                    x.ContractCode ==
-                    model.ContractCode);
+            var codeExists = await UnitOfWork.ContractRepository.IsContractCodeExistsAsync(model.ContractCode);
 
             if (codeExists)
                 throw new ArgumentException("ContractCode đã tồn tại");
 
             // Validate FK tồn tại
-            var member = await UnitOfWork.DbContext.Members
-                .FirstOrDefaultAsync(x => x.MemberId == model.CreatedByMemberId);
+            var member = await UnitOfWork.MemberRepository.GetByIdAsync(model.CreatedByMemberId);
 
             if (member == null)
                 throw new ArgumentException("CreatedByMemberId không tồn tại");
 
-            var session = await UnitOfWork.DbContext.Sessions
-                .FirstOrDefaultAsync(x => x.SessionId == model.SessionId);
+            var session = await UnitOfWork.SessionRepository.GetByIdAsync(model.SessionId);
 
             if (session == null)
                 throw new ArgumentException("SessionId không tồn tại");
@@ -78,33 +73,21 @@ namespace STOMS.Service.Services.Implementations
                     "Session chưa kết thúc, không thể tạo hợp đồng");
 
             // Check Assignment tồn tại
-            var assigned = await UnitOfWork.DbContext.Assignments
-                .AnyAsync(x =>
-                    x.SessionId == model.SessionId &&
-                    x.StaffMemberId == member.MemberId &&
-                    x.Status == (short)AssignmentStatus.Approved);
+            var assigned = await UnitOfWork.AssignmentRepository.IsStaffAssignedToSessionAsync(model.SessionId, member.MemberId);
 
             if (!assigned)
                 throw new ArgumentException(
                     "Member chưa được phân công dạy session này");
 
             // Check Attendance
-            var attended = await UnitOfWork.DbContext.Attendances
-                .AnyAsync(x =>
-                    x.SessionId == model.SessionId &&
-                    x.MemberId == member.MemberId &&
-                    x.CheckinAt != null &&
-                    x.CheckoutAt != null);
+            var attended = await UnitOfWork.AttendanceRepository.HasCompletedAttendanceAsync(model.SessionId, member.MemberId);
 
             if (!attended)
                 throw new ArgumentException(
                     "Member chưa điểm danh nên không thể tạo hợp đồng");
 
             // Check Contract đã tồn tại chưa (1 member / 1 session)
-            var contractExists = await UnitOfWork.DbContext.Contracts
-                .AnyAsync(x =>
-                    x.SessionId == model.SessionId &&
-                    x.CreatedByMemberId == member.MemberId);
+            var contractExists = await UnitOfWork.ContractRepository.ExistsByMemberAndSessionAsync(model.SessionId, member.MemberId);
 
             if (contractExists)
                 throw new ArgumentException(
@@ -117,7 +100,7 @@ namespace STOMS.Service.Services.Implementations
 
             // Transaction
             await using var transaction =
-                await UnitOfWork.DbContext.Database.BeginTransactionAsync();
+                await UnitOfWork.BeginTransactionAsync();
 
             try
             {
@@ -142,8 +125,7 @@ namespace STOMS.Service.Services.Implementations
         public override async Task<ContractBM> UpdateAsync(long id, ContractBM model)
         {
             //  Lấy contract hiện tại
-            var existing = await UnitOfWork.DbContext.Contracts
-                .FirstOrDefaultAsync(x => x.ContractId == id);
+            var existing = await UnitOfWork.ContractRepository.GetByIdAsync(id);
 
             if (existing == null)
                 throw new ArgumentException("Contract không tồn tại");
@@ -167,17 +149,14 @@ namespace STOMS.Service.Services.Implementations
                 throw new ArgumentException("Amount phải ≥ 0");
 
             // Check duplicate ContractCode (trừ chính nó)
-            var duplicate = await UnitOfWork.DbContext.Contracts
-                .AnyAsync(x =>
-                    x.ContractId != id &&
-                    x.ContractCode == model.ContractCode);
+            var duplicate = await UnitOfWork.ContractRepository.IsContractCodeDuplicateAsync(id, model.ContractCode);
 
             if (duplicate)
                 throw new ArgumentException("ContractCode đã tồn tại");
 
             // Transaction 
             await using var transaction =
-                await UnitOfWork.DbContext.Database.BeginTransactionAsync();
+                await UnitOfWork.BeginTransactionAsync();
 
             try
             {
@@ -203,8 +182,7 @@ namespace STOMS.Service.Services.Implementations
 
         public async Task<ContractBM> MarkAsPaidAsync(long id)
         {
-            var contract = await UnitOfWork.DbContext.Contracts
-                .FirstOrDefaultAsync(x => x.ContractId == id);
+            var contract = await UnitOfWork.ContractRepository.GetByIdAsync(id);
 
             if (contract == null)
                 throw new ArgumentException("Contract không tồn tại");
@@ -215,7 +193,7 @@ namespace STOMS.Service.Services.Implementations
 
             // Transaction 
             await using var transaction =
-                await UnitOfWork.DbContext.Database.BeginTransactionAsync();
+                await UnitOfWork.BeginTransactionAsync();
 
             try
             {

@@ -111,5 +111,28 @@ namespace STOMS.Repository.Repositories.Implementations
                 .AsNoTracking()
                 .FirstOrDefaultAsync(x => x.ContractId == id);
         }
+        public async Task<bool> IsContractCodeExistsAsync(string contractCode)
+        {
+            contractCode = contractCode.Trim();
+
+            return await _dbContext.Contracts.AnyAsync(x =>
+                x.ContractCode == contractCode);
+        }
+
+        public async Task<bool> ExistsByMemberAndSessionAsync(long sessionId, long memberId)
+        {
+            return await _dbContext.Contracts.AnyAsync(x =>
+                x.SessionId == sessionId &&
+                x.CreatedByMemberId == memberId);
+        }
+
+        public async Task<bool> IsContractCodeDuplicateAsync(long id, string contractCode)
+        {
+            contractCode = contractCode.Trim();
+
+            return await _dbContext.Contracts.AnyAsync(x =>
+                x.ContractId != id &&
+                x.ContractCode == contractCode);
+        }
     }
 }

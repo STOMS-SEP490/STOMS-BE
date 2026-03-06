@@ -92,6 +92,13 @@ namespace STOMS.Repository.Repositories.Implementations
 
             return (items, total);
         }
-
+        public async Task<bool> HasCompletedAttendanceAsync(long sessionId, long memberId)
+        {
+            return await _dbContext.Attendances.AnyAsync(x =>
+                x.SessionId == sessionId &&
+                x.MemberId == memberId &&
+                x.CheckinAt != null &&
+                x.CheckoutAt != null);
+        }
     }
 }
