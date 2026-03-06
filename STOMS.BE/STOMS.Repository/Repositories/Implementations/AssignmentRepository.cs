@@ -80,6 +80,12 @@ namespace STOMS.Repository.Repositories.Implementations
 
             return (items, total);
         }
-
+        public async Task<bool> IsStaffAssignedToSessionAsync(long sessionId, long staffMemberId)
+        {
+            return await _dbContext.Assignments.AnyAsync(x =>
+                x.SessionId == sessionId &&
+                x.StaffMemberId == staffMemberId &&
+                x.Status == 2);
+        }
     }
 }

@@ -59,24 +59,19 @@ namespace STOMS.Service.Services.Implementations
                 throw new ArgumentException("Danh sách thiết bị bị trùng");
 
             // Check người mượn có tồn tại không 
-            var borrowedMemberExists = await UnitOfWork.DbContext.Members
-                 .AnyAsync(x => x.MemberId == model.BorrowedByMemberId);
+            var borrowedMemberExists = await UnitOfWork.MemberRepository.ExistsByIdAsync(model.BorrowedByMemberId);
 
             if (!borrowedMemberExists)
                 throw new ArgumentException("BorrowedByMember không tồn tại");
             
             // Check người cho mượn có tồn tại không 
-            var lentMemberExists = await UnitOfWork.DbContext.Members
-            .AnyAsync(x => x.MemberId == model.LentByMemberId);
+            var lentMemberExists = await UnitOfWork.MemberRepository.ExistsByIdAsync(model.LentByMemberId);
 
             if (!lentMemberExists)
                 throw new ArgumentException("LentByMember không tồn tại");
-            
+
             // Check thiết bị đó có tồn tại không?
-            var existingEquipmentIds = await UnitOfWork.DbContext.Equipment
-                                .Where(e => equipmentIds.Contains(e.EquipmentId))
-                                .Select(e => e.EquipmentId)
-                                .ToListAsync();
+            var existingEquipmentIds = await UnitOfWork.EquipmentRepository.GetExistingEquipmentIdsAsync(equipmentIds);
 
             var notFoundIds = equipmentIds.Except(existingEquipmentIds).ToList();
 
@@ -91,8 +86,7 @@ namespace STOMS.Service.Services.Implementations
 
             if (model.SessionId.HasValue)
             {
-                session = await UnitOfWork.DbContext.Sessions
-                    .FirstOrDefaultAsync(s => s.SessionId == model.SessionId.Value);
+                session = await UnitOfWork.SessionRepository.GetByIdAsync(model.SessionId.Value);
 
                 if (session == null)
                     throw new ArgumentException("Session không tồn tại");
@@ -103,18 +97,7 @@ namespace STOMS.Service.Services.Implementations
 
             // 2. Check đang được mượn
 
-            var borrowedEquipments = await UnitOfWork.DbContext.EquipmentBorrowings
-                                    .Where(x =>
-                                        equipmentIds.Contains(x.EquipmentId) &&
-                                        x.Status == (short)EquipmentBorrowingStatus.Borrowed)
-                                    .Select(x => new
-                                    {
-                                        x.Equipment.EquipmentId,
-                                        x.Equipment.EquipmentCode,
-                                        x.Equipment.EquipmentName
-                                    })
-                                    .Distinct()
-                                    .ToListAsync();
+            var borrowedEquipments = await UnitOfWork.EquipmentRepository.GetBorrowedEquipmentsAsync(equipmentIds);
 
             if (borrowedEquipments.Any())
             {
@@ -126,18 +109,7 @@ namespace STOMS.Service.Services.Implementations
 
             // 3. Check tình trạng thiết bị
 
-            var invalidEquipments = await UnitOfWork.DbContext.Equipment
-                                     .Where(e =>
-                                         equipmentIds.Contains(e.EquipmentId) &&
-                                         e.Status != (short)EquipmentStatus.Available)
-                                     .Select(e => new
-                                     {
-                                         e.EquipmentId,
-                                         e.EquipmentCode,
-                                         e.EquipmentName,
-                                         e.Status
-                                     })
-                                     .ToListAsync();
+            var invalidEquipments = await UnitOfWork.EquipmentRepository.GetInvalidEquipmentAsync(equipmentIds);
 
             if (invalidEquipments.Any())
             {
@@ -154,35 +126,21 @@ namespace STOMS.Service.Services.Implementations
             var borrowEnd = model.ReturnedDueDate.Value;
 
             // Lấy tất cả reservation có overlap
-            var overlappingReservations = await UnitOfWork.DbContext.EquipmentReservations
-                            .Where(er =>
-                                equipmentIds.Contains(er.EquipmentId) &&
-                                er.IsTemporarilyCancelled != true &&
-                                borrowEnd > er.Reservation.StartAt &&
-                                borrowStart < er.Reservation.EndAt)
-                            .Select(er => new
-                            {
-                                er.EquipmentId,
-                                er.Equipment.EquipmentCode,
-                                er.Equipment.EquipmentName,
-                                er.Reservation.StartAt,
-                                er.Reservation.EndAt
-                            })
-                             .ToListAsync();
+            var overlappingReservations = await UnitOfWork.EquipmentReservationRepository.GetOverlappingReservationsAsync(equipmentIds, borrowStart, borrowEnd);
 
             if (overlappingReservations.Any())
             {
                 var conflictEquipments = overlappingReservations
-                    .Where(r =>
-                        !(borrowStart >= r.StartAt &&
-                          borrowEnd <= r.EndAt))
-                    .ToList();
+                        .Where(r =>
+                            !(borrowStart >= r.Reservation.StartAt &&
+                              borrowEnd <= r.Reservation.EndAt))
+                        .ToList();
 
                 if (conflictEquipments.Any())
                 {
                     var message = string.Join(", ",
                         conflictEquipments.Select(x =>
-                            $"{x.EquipmentCode} ({x.StartAt:HH:mm}-{x.EndAt:HH:mm})"));
+                              $"{x.Equipment.EquipmentCode} ({x.Reservation.StartAt:HH:mm}-{x.Reservation.EndAt:HH:mm})"));
 
                     throw new ArgumentException(
                         $"Thiết bị đã có lịch đặt: {message}. " +
@@ -191,8 +149,7 @@ namespace STOMS.Service.Services.Implementations
             }
             // 5. Transaction
 
-            await using var transaction =
-                await UnitOfWork.DbContext.Database.BeginTransactionAsync();
+            await using var transaction = await UnitOfWork.BeginTransactionAsync();
 
             try
             {
@@ -217,13 +174,9 @@ namespace STOMS.Service.Services.Implementations
                         CheckoutAt = VietnamTimeHelper.Now()
                     });
                 }
-
-                UnitOfWork.DbContext.Borrowings.Add(entity);
-
+                await UnitOfWork.BorrowingRepository.AddAsync(entity);
                 // Update Equipment.Status = BORROWED
-                var equipmentsToUpdate = await UnitOfWork.DbContext.Equipment
-                    .Where(e => equipmentIds.Contains(e.EquipmentId))
-                    .ToListAsync();
+                var equipmentsToUpdate = await UnitOfWork.EquipmentRepository.GetByIdsAsync(equipmentIds);
 
                 foreach (var equipment in equipmentsToUpdate)
                 {
@@ -255,8 +208,7 @@ namespace STOMS.Service.Services.Implementations
         public async Task<BorrowingBM> UpdateStatusAsync(long id, string status)
         {
             // Lấy borrowing hiện tại
-            var existing = await UnitOfWork.DbContext.Borrowings
-                .FirstOrDefaultAsync(x => x.BorrowingId == id);
+            var existing = await UnitOfWork.BorrowingRepository.GetByIdAsync(id);
 
             if (existing == null)
                 throw new ArgumentException("Borrowing không tồn tại");
@@ -288,8 +240,7 @@ namespace STOMS.Service.Services.Implementations
 
             // Transaction
 
-            await using var transaction =
-                await UnitOfWork.DbContext.Database.BeginTransactionAsync();
+            await using var transaction = await UnitOfWork.BeginTransactionAsync();
 
             try
             {
@@ -312,8 +263,7 @@ namespace STOMS.Service.Services.Implementations
         public override async Task<BorrowingBM> UpdateAsync(long id, BorrowingBM model)
         {
             // 1. Lấy Borrowing hiện tại
-            var existing = await UnitOfWork.DbContext.Borrowings
-                .FirstOrDefaultAsync(x => x.BorrowingId == id);
+            var existing = await UnitOfWork.BorrowingRepository.GetByIdAsync(id);
 
             if (existing == null)
                 throw new ArgumentException("Borrowing không tồn tại");
@@ -334,8 +284,7 @@ namespace STOMS.Service.Services.Implementations
                 throw new ArgumentException("Note tối đa 255 ký tự");
 
             // 4. Transaction
-            await using var transaction =
-                await UnitOfWork.DbContext.Database.BeginTransactionAsync();
+            await using var transaction = await UnitOfWork.BeginTransactionAsync();
 
             try
             {

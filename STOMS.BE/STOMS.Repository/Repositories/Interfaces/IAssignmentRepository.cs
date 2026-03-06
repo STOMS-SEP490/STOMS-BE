@@ -9,5 +9,6 @@ namespace STOMS.Repository.Repositories.Interfaces
 {
     public interface IAssignmentRepository : IEntityRepository<Assignment>
     {
+        Task<bool> IsStaffAssignedToSessionAsync(long sessionId, long staffMemberId);
     }
 }

@@ -46,15 +46,14 @@ namespace STOMS.Service.Services.Implementations
                 throw new ArgumentException("Description tối đa 255 ký tự");
 
             // Validate Duplicate (ignore case + trim)
-            var exists = await UnitOfWork.DbContext.Categories
-                .AnyAsync(c => c.CategoryName.ToLower() == model.CategoryName.ToLower());
+            var exists = await UnitOfWork.CategoryRepository.IsCategoryNameExistsAsync(model.CategoryName);
 
             if (exists)
                 throw new ArgumentException("CategoryName đã tồn tại");
 
             // Transaction
             await using var transaction =
-                await UnitOfWork.DbContext.Database.BeginTransactionAsync();
+                await UnitOfWork.BeginTransactionAsync();
 
             try
             {
@@ -77,8 +76,7 @@ namespace STOMS.Service.Services.Implementations
         public override async Task<CategoryBM> UpdateAsync(long id, CategoryBM model)
         {
             // Check tồn tại 
-            var existing = await UnitOfWork.DbContext.Categories
-                .FirstOrDefaultAsync(c => c.CategoryId == id);
+            var existing = await UnitOfWork.CategoryRepository.GetByIdAsync(id);
 
             if (existing == null)
                 return default;
@@ -101,17 +99,14 @@ namespace STOMS.Service.Services.Implementations
                 throw new ArgumentException("Description tối đa 255 ký tự");
 
             // Validate Duplicate (trừ chính nó)
-            var duplicate = await UnitOfWork.DbContext.Categories
-                .AnyAsync(c =>
-                    c.CategoryId != id &&
-                    c.CategoryName.ToLower() == model.CategoryName.ToLower());
+            var duplicate = await UnitOfWork.CategoryRepository.IsCategoryNameDuplicateAsync(id, model.CategoryName);
 
             if (duplicate)
                 throw new ArgumentException("CategoryName đã tồn tại");
 
             // Transaction 
             await using var transaction =
-                await UnitOfWork.DbContext.Database.BeginTransactionAsync();
+                await UnitOfWork.BeginTransactionAsync();
 
             try
             {

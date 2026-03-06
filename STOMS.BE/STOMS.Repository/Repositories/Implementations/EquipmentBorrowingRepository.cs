@@ -102,6 +102,27 @@ namespace STOMS.Repository.Repositories.Implementations
 
             return (items, total);
         }
+        public async Task<bool> IsEquipmentBorrowedAsync(long equipmentId)
+        {
+            return await _dbContext.EquipmentBorrowings.AnyAsync(x =>
+                x.EquipmentId == equipmentId &&
+                x.Status == 1);
+        }
 
+        public async Task<List<EquipmentBorrowing>> GetBorrowingConflictsAsync(
+    List<long> equipmentIds,
+    DateTime startAt,
+    DateTime endAt)
+        {
+            return await _dbContext.EquipmentBorrowings
+                .Include(b => b.Equipment)
+                .Include(b => b.Borrowing)
+                .Where(b =>
+                    equipmentIds.Contains(b.EquipmentId) &&
+                    b.Status == 1 &&
+                    b.CheckinAt < endAt &&
+                    b.Borrowing.ReturnedDueDate > startAt)
+                .ToListAsync();
+        }
     }
 }

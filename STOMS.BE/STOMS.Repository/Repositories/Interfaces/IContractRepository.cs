@@ -9,5 +9,9 @@ namespace STOMS.Repository.Repositories.Interfaces
 {
     public interface IContractRepository : IEntityRepository<Contract>
     {
+        Task<bool> IsContractCodeExistsAsync(string contractCode);
+        Task<bool> ExistsByMemberAndSessionAsync(long sessionId, long memberId);
+
+        Task<bool> IsContractCodeDuplicateAsync(long id, string contractCode);
     }
 }

@@ -9,5 +9,6 @@ namespace STOMS.Repository.Repositories.Interfaces
 {
     public interface IAttendanceRepository : IEntityRepository<Attendance>
     {
+        Task<bool> HasCompletedAttendanceAsync(long sessionId, long memberId);
     }
 }

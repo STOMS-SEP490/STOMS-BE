@@ -34,9 +34,7 @@ namespace STOMS.Service.Services.Implementations
             var now = VietnamTimeHelper.Now();
 
             // 1. Kiểm tra Borrowing tồn tại
-            var borrowing = await UnitOfWork.DbContext.Borrowings
-                .Include(b => b.EquipmentBorrowings)
-                .FirstOrDefaultAsync(b => b.BorrowingId == request.BorrowingId);
+            var borrowing = await UnitOfWork.BorrowingRepository.GetBorrowingWithEquipmentsAsync(request.BorrowingId);
 
             if (borrowing == null)
                 throw new ArgumentException("Phiếu mượn không tồn tại");
@@ -55,17 +53,13 @@ namespace STOMS.Service.Services.Implementations
             }
 
             // 3. Check thiết bị tồn tại
-            var equipment = await UnitOfWork.DbContext.Equipment
-                .FirstOrDefaultAsync(e => e.EquipmentId == request.EquipmentId);
+            var equipment = await UnitOfWork.EquipmentRepository.GetByIdAsync(request.EquipmentId);
 
             if (equipment == null)
                 throw new ArgumentException("Thiết bị không tồn tại");
 
             // 4. Check đang được mượn
-            var isBorrowed = await UnitOfWork.DbContext.EquipmentBorrowings
-                .AnyAsync(x =>
-                    x.EquipmentId == request.EquipmentId &&
-                    x.Status == (short)EquipmentBorrowingStatus.Borrowed);
+            var isBorrowed = await UnitOfWork.EquipmentBorrowingRepository.IsEquipmentBorrowedAsync(request.EquipmentId);
 
             if (isBorrowed)
                 throw new ArgumentException("Thiết bị đang được mượn");
@@ -79,18 +73,7 @@ namespace STOMS.Service.Services.Implementations
             var borrowStart = now;
             var borrowEnd = borrowing.ReturnedDueDate.Value;
 
-            var overlappingReservation = await UnitOfWork.DbContext.EquipmentReservations
-                .Where(er =>
-                    er.EquipmentId == request.EquipmentId &&
-                    er.IsTemporarilyCancelled != true &&
-                    borrowEnd > er.Reservation.StartAt &&
-                    borrowStart < er.Reservation.EndAt)
-                .Select(er => new
-                {
-                    er.Reservation.StartAt,
-                    er.Reservation.EndAt
-                })
-                .FirstOrDefaultAsync();
+            var overlappingReservation =  await UnitOfWork.EquipmentReservationRepository.GetOverlappingReservationAsync( request.EquipmentId,borrowStart,borrowEnd);
 
             if (overlappingReservation != null)
             {
@@ -111,7 +94,7 @@ namespace STOMS.Service.Services.Implementations
             // 7. Transaction thêm thiết bị
 
             await using var transaction =
-                     await UnitOfWork.DbContext.Database.BeginTransactionAsync();
+                     await UnitOfWork.BeginTransactionAsync();
 
             try
             {
@@ -124,7 +107,7 @@ namespace STOMS.Service.Services.Implementations
                     CheckoutAt = now
                 };
 
-                UnitOfWork.DbContext.EquipmentBorrowings.Add(newEquipmentBorrowing);
+                await UnitOfWork.EquipmentBorrowingRepository.AddAsync(newEquipmentBorrowing);
 
                 equipment.Status = (short)EquipmentStatus.Borrowed;
 
@@ -145,22 +128,18 @@ namespace STOMS.Service.Services.Implementations
             var now = VietnamTimeHelper.Now();
 
             await using var transaction =
-                await UnitOfWork.DbContext.Database.BeginTransactionAsync();
+                await UnitOfWork.BeginTransactionAsync();
 
             try
             {
                 // Validate Member tồn tại
-                var memberExists = await UnitOfWork.DbContext.Members
-                    .AnyAsync(x => x.MemberId == request.ReceivedByMemberId);
+                var memberExists = await UnitOfWork.MemberRepository.ExistsByIdAsync(request.ReceivedByMemberId);
 
                 if (!memberExists)
                     throw new ArgumentException("Người nhận bàn giao không tồn tại");
 
                 // Load Borrowing + EquipmentBorrowings
-                var borrowing = await UnitOfWork.DbContext.Borrowings
-                    .Include(x => x.EquipmentBorrowings)
-                        .ThenInclude(x => x.Equipment)
-                    .FirstOrDefaultAsync(x => x.BorrowingId == borrowingId);
+                var borrowing = await UnitOfWork.BorrowingRepository.GetDetailAsync(borrowingId);
 
                 if (borrowing == null)
                     throw new ArgumentException("Phiếu mượn không tồn tại");
@@ -242,12 +221,7 @@ namespace STOMS.Service.Services.Implementations
                             entity.Equipment.Status = (short)EquipmentStatus.Lost;
                             break;
                     }
-                    var futureReservations = await UnitOfWork.DbContext.EquipmentReservations
-                                    .Include(er => er.Reservation)
-                                    .Where(er =>
-                                        er.EquipmentId == entity.EquipmentId &&
-                                        er.Reservation.EndAt >= now)
-                                    .ToListAsync();
+                    var futureReservations = await UnitOfWork.EquipmentReservationRepository.GetFutureReservationsAsync(entity.EquipmentId, now);
 
                     if (entity.Equipment.Status == (short)EquipmentStatus.Damaged ||
                         entity.Equipment.Status == (short)EquipmentStatus.Lost)
@@ -290,25 +264,10 @@ namespace STOMS.Service.Services.Implementations
                     borrowing.Status = (short)BorrowingStatus.Returned;
                 }
 
-                await UnitOfWork.DbContext.SaveChangesAsync();
+                await UnitOfWork.SaveChangesAsync();
                 await transaction.CommitAsync();
 
-                var result = await UnitOfWork.DbContext.Borrowings
-                    .Include(x => x.BorrowedByMember)
-                    .ThenInclude(x => x.Team)
-                .Include(x => x.LentByMember)
-                    .ThenInclude(x => x.Team)
-
-                .Include(x => x.EquipmentBorrowings)
-                    .ThenInclude(x => x.Equipment)
-                                        .ThenInclude(x => x.Category)
-
-
-                .Include(x => x.EquipmentBorrowings)
-                    .ThenInclude(x => x.ReceivedByMember)
-                        .ThenInclude(x => x.Team)
-
-                .FirstOrDefaultAsync(x => x.BorrowingId == borrowing.BorrowingId);
+                var result = await UnitOfWork.BorrowingRepository.GetFullDetailAsync(borrowing.BorrowingId);
 
                 return _mapper.Map<BorrowingBM>(result);
 
