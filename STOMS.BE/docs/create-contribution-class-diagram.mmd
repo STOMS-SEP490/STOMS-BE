@@ -1,0 +1,112 @@
+classDiagram
+    %% =====================================================
+    %%  Architecture for create Contribution
+    %%  Pattern: Controller -> Service -> IUnitOfWork
+    %%           -> ContributionRepository (interface + impl)
+    %%           -> EntityRepository -> GenericRepository -> Contribution
+    %% =====================================================
+
+    %% ==== Controller layer ====
+    class ContributionController {
+        +CreateContribution(request)
+    }
+
+    %% ==== Service layer ====
+    class IContributionService {
+        <<interface>>
+        +CreateContribution(request)
+    }
+
+    class ContributionService {
+        -unitOfWork IUnitOfWork
+        +CreateContribution(request)
+    }
+
+    %% ==== UnitOfWork ====
+    class IUnitOfWork {
+        <<interface>>
+        +ContributionRepository IContributionRepository
+        +SaveChangesAsync()
+    }
+
+    class UnitOfWork {
+        -dbContext STOMSContext
+        +ContributionRepository IContributionRepository
+        +SaveChangesAsync()
+    }
+
+    class STOMSContext
+
+    %% ==== Repository interfaces & implementations ====
+    class IGenericRepository {
+        <<interface>>
+        +AddAsync(entity)
+        +GetByIdAsync(id)
+        +GetAllAsync(...)
+        +CountAsync(...)
+        +Update(entity)
+        +Delete(entity)
+        +GetPagedWithDetailsAsync(filter, pageNumber, pageSize)
+    }
+
+    class IEntityRepository {
+        <<interface>>
+        +GetByIdWithDetailsAsync(id)
+        +GetPagedWithDetailsAsync(pageNumber, pageSize)
+    }
+
+    class IContributionRepository {
+        <<interface>>
+        +AddAsync(entity)
+        +GetByIdAsync(id)
+    }
+
+    %% Base repositories (generic)
+    class GenericRepository {
+        +AddAsync(entity)
+        +GetByIdAsync(id)
+        +Update(entity)
+        +Delete(entity)
+        +GetPagedWithDetailsAsync(filter, pageNumber, pageSize)
+    }
+
+    class EntityRepository
+
+    class ContributionRepository
+
+    %% ==== Entity ====
+    class Contribution {
+        +ContributionId
+        +MemberId
+        +SessionId
+        +Description
+        +Amount
+        +CreatedAt
+        +UpdatedAt
+    }
+
+    %% ==== Relationships (flow) ====
+    ContributionController --> IContributionService : calls
+    IContributionService <|.. ContributionService   : impl
+
+    ContributionService --> IUnitOfWork     : uses
+
+    IUnitOfWork <|.. UnitOfWork     : impl
+    UnitOfWork --> STOMSContext     : uses
+
+    IUnitOfWork --> IContributionRepository : exposes
+
+    %% Repository interface hierarchy
+    IGenericRepository <|.. IEntityRepository
+    IEntityRepository <|.. IContributionRepository
+
+    %% Repository implementation hierarchy
+    IContributionRepository <|.. ContributionRepository
+    IEntityRepository <|.. EntityRepository
+    IGenericRepository <|.. GenericRepository
+
+    ContributionRepository --|> EntityRepository
+    EntityRepository --|> GenericRepository
+
+    %% GenericRepository is the place that actually works with the entity type (TEntity)
+    GenericRepository ..> Contribution : uses

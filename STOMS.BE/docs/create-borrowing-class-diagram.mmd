@@ -1,0 +1,216 @@
+classDiagram
+    %% =====================================================
+    %%  Architecture for create Borrowing
+    %%  Pattern: Controller -> Service -> IUnitOfWork
+    %%           -> BorrowingRepository (interface + impl)
+    %%           -> EntityRepository -> GenericRepository -> Borrowing
+    %%           -> Related entities: Member, Equipment, EquipmentBorrowing, Session
+    %% =====================================================
+
+    %% ==== Controller layer ====
+    class BorrowingController {
+        +Create(BorrowingCreateRequest request)
+        +GetById(id)
+        +GetFilter(request)
+    }
+
+    %% ==== Service layer ====
+    class IBorrowingService {
+        <<interface>>
+        +CreateAsync(model)
+        +GetByIdAsync(id, includeDetails)
+        +GetPagedFilteredAsync(filter, pageNumber, pageSize)
+        +UpdateAsync(id, model)
+    }
+
+    class BorrowingService {
+        -unitOfWork IUnitOfWork
+        +CreateAsync(model)
+        +GetByIdAsync(id, includeDetails)
+        +GetPagedFilteredAsync(filter, pageNumber, pageSize)
+        +UpdateAsync(id, model)
+    }
+
+    %% ==== UnitOfWork ====
+    class IUnitOfWork {
+        <<interface>>
+        +BorrowingRepository IBorrowingRepository
+        +EquipmentBorrowingRepository IEquipmentBorrowingRepository
+        +MemberRepository IMemberRepository
+        +EquipmentRepository IEquipmentRepository
+        +SessionRepository ISessionRepository
+        +SaveChangesAsync()
+    }
+
+    class UnitOfWork {
+        -dbContext STOMSContext
+        +BorrowingRepository IBorrowingRepository
+        +EquipmentBorrowingRepository IEquipmentBorrowingRepository
+        +MemberRepository IMemberRepository
+        +EquipmentRepository IEquipmentRepository
+        +SessionRepository ISessionRepository
+        +SaveChangesAsync()
+    }
+
+    class STOMSContext
+
+    %% ==== Repository interfaces & implementations ====
+    class IGenericRepository {
+        <<interface>>
+        +AddAsync(entity)
+        +GetByIdAsync(id)
+        +GetAllAsync(...)
+        +CountAsync(...)
+        +Update(entity)
+        +Delete(entity)
+        +GetPagedWithDetailsAsync(filter, pageNumber, pageSize)
+    }
+
+    class IEntityRepository {
+        <<interface>>
+        +GetByIdWithDetailsAsync(id)
+        +GetPagedWithDetailsAsync(pageNumber, pageSize)
+    }
+
+    class IBorrowingRepository {
+        <<interface>>
+        +AddAsync(entity)
+        +GetByIdAsync(id)
+        +GetByIdWithDetailsAsync(id)
+    }
+
+    class IMemberRepository {
+        <<interface>>
+        +AddAsync(entity)
+        +GetByIdAsync(id)
+        +GetByIdWithDetailsAsync(id)
+    }
+
+    class IEquipmentRepository {
+        <<interface>>
+        +AddAsync(entity)
+        +GetByIdAsync(id)
+        +GetByIdWithDetailsAsync(id)
+    }
+
+    class IEquipmentBorrowingRepository {
+        <<interface>>
+        +AddAsync(entity)
+        +GetByIdAsync(id)
+        +GetByIdWithDetailsAsync(id)
+    }
+
+    class ISessionRepository {
+        <<interface>>
+        +AddAsync(entity)
+        +GetByIdAsync(id)
+        +GetByIdWithDetailsAsync(id)
+    }
+
+    %% Base repositories (generic)
+    class GenericRepository {
+        +AddAsync(entity)
+        +GetByIdAsync(id)
+        +Update(entity)
+        +Delete(entity)
+        +GetPagedWithDetailsAsync(filter, pageNumber, pageSize)
+    }
+
+    class EntityRepository
+
+    class BorrowingRepository
+    class MemberRepository
+    class EquipmentRepository
+    class EquipmentBorrowingRepository
+    class SessionRepository
+
+    %% ==== Entity ====
+    class Borrowing {
+        +BorrowingId
+        +Status
+        +Description
+        +Note
+        +BorrowedByMemberId
+        +LentByMemberId
+        +ReturnedDueDate
+        +CreatedAt
+    }
+
+    class Member {
+        +MemberId
+        +FullName
+        +Email
+        +Phone
+    }
+
+    class Equipment {
+        +EquipmentId
+        +EquipmentCode
+        +EquipmentName
+    }
+
+    class EquipmentBorrowing {
+        +EquipmentBorrowingId
+        +BorrowingId
+        +EquipmentId
+        +Status
+    }
+
+    class Session {
+        +SessionId
+        +BorrowingId
+        +StartAt
+        +EndAt
+    }
+
+    %% ==== Relationships (flow) ====
+    BorrowingController --> IBorrowingService : calls
+    IBorrowingService <|.. BorrowingService   : impl
+
+    BorrowingService --> IUnitOfWork     : uses
+
+    IUnitOfWork <|.. UnitOfWork          : impl
+    UnitOfWork --> STOMSContext          : uses
+
+    IUnitOfWork --> IBorrowingRepository : exposes
+
+    %% Repository interface hierarchy
+    IGenericRepository <|.. IEntityRepository
+    IEntityRepository <|.. IBorrowingRepository
+    IEntityRepository <|.. IMemberRepository
+    IEntityRepository <|.. IEquipmentRepository
+    IEntityRepository <|.. IEquipmentBorrowingRepository
+    IEntityRepository <|.. ISessionRepository
+
+    %% Repository implementation hierarchy
+    IBorrowingRepository <|.. BorrowingRepository
+    IMemberRepository <|.. MemberRepository
+    IEquipmentRepository <|.. EquipmentRepository
+    IEquipmentBorrowingRepository <|.. EquipmentBorrowingRepository
+    ISessionRepository <|.. SessionRepository
+
+    IEntityRepository <|.. EntityRepository
+    IGenericRepository <|.. GenericRepository
+
+    BorrowingRepository --|> EntityRepository
+    MemberRepository --|> EntityRepository
+    EquipmentRepository --|> EntityRepository
+    EquipmentBorrowingRepository --|> EntityRepository
+    SessionRepository --|> EntityRepository
+
+    EntityRepository --|> GenericRepository
+
+    %% GenericRepository is the place that actually works with the entity type (TEntity)
+    GenericRepository ..> Borrowing : uses
+    GenericRepository ..> Member : uses
+    GenericRepository ..> Equipment : uses
+    GenericRepository ..> EquipmentBorrowing : uses
+    GenericRepository ..> Session : uses
+
+    %% Domain relationships
+    Borrowing "1" --> "1" Member : BorrowedByMember
+    Borrowing "1" --> "1" Member : LentByMember
+    Borrowing "1" --> "0..*" EquipmentBorrowing : EquipmentBorrowings
+    EquipmentBorrowing "*" --> "1" Equipment : Equipment
+    Borrowing "1" --> "0..*" Session : Sessions
+

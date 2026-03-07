@@ -82,5 +82,18 @@ GetPagedWithDetailsAsync(
 
             return await query.FirstOrDefaultAsync();
         }
+
+        public async Task<int> DeactivateAllBySkillIdAsync(long skillId)
+        {
+            var toDeactivate = await _dbContext.EventSessionSkills
+                .Where(ess => ess.SkillId == skillId && ess.IsActive)
+                .ToListAsync();
+            foreach (var ess in toDeactivate)
+            {
+                ess.IsActive = false;
+                Update(ess);
+            }
+            return toDeactivate.Count;
+        }
     }
 }

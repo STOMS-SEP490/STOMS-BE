@@ -103,6 +103,33 @@ namespace STOMS.API.Controllers
             return NoContent();
         }
 
+        // PUT: api/subject-skills/subject/1/skill/2/deactivate
+        [HttpPut("subject/{subjectId:long}/skill/{skillId:long}/deactivate")]
+        public async Task<ActionResult<SubjectSkillResponse>> Deactivate(long subjectId, long skillId)
+        {
+            try
+            {
+                var updated = await _service.DeactivateAsync(subjectId, skillId);
+                if (updated == null)
+                    return NotFound();
+                return Ok(_mapper.Map<SubjectSkillResponse>(updated));
+            }
+            catch (ArgumentException ex)
+            {
+                return BadRequest(ex.Message);
+            }
+        }
+
+        // PUT: api/subject-skills/subject/1/skill/2/activate
+        [HttpPut("subject/{subjectId:long}/skill/{skillId:long}/activate")]
+        public async Task<ActionResult<SubjectSkillResponse>> Activate(long subjectId, long skillId)
+        {
+            var updated = await _service.ActivateAsync(subjectId, skillId);
+            if (updated == null)
+                return NotFound();
+            return Ok(_mapper.Map<SubjectSkillResponse>(updated));
+        }
+
         // DELETE: api/subject-skills/5
         [HttpDelete("{id:long}")]
         public async Task<IActionResult> Delete(long id)
