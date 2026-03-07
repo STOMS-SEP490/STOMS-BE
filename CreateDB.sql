@@ -184,6 +184,7 @@ CREATE TABLE courses (
 
   -- aggregates (AUTO by triggers)
   duration           interval NOT NULL DEFAULT interval '0',
+  number_of_subject    integer  NOT NULL DEFAULT 0,
   number_of_session  integer  NOT NULL DEFAULT 0,
 
   updated_at    timestamp DEFAULT CURRENT_TIMESTAMP
@@ -865,6 +866,7 @@ BEGIN
       UPDATE courses
       SET duration = COALESCE(duration, interval '0') + v_sub_dur,
           number_of_session = COALESCE(number_of_session, 0) + v_sub_cnt,
+          number_of_subject = COALESCE(number_of_subject, 0) + 1,
           updated_at = CURRENT_TIMESTAMP
       WHERE course_id = v_new_course_id;
     END IF;
@@ -886,6 +888,7 @@ BEGIN
       UPDATE courses
       SET duration = COALESCE(duration, interval '0') - v_sub_dur,
           number_of_session = GREATEST(COALESCE(number_of_session, 0) - v_sub_cnt, 0),
+          number_of_subject = GREATEST(COALESCE(number_of_subject, 0) - 1, 0),
           updated_at = CURRENT_TIMESTAMP
       WHERE course_id = v_old_course_id;
     END IF;
@@ -911,6 +914,7 @@ BEGIN
       UPDATE courses
       SET duration = COALESCE(duration, interval '0') - v_sub_dur,
           number_of_session = GREATEST(COALESCE(number_of_session, 0) - v_sub_cnt, 0),
+          number_of_subject = GREATEST(COALESCE(number_of_subject, 0) - 1, 0),
           updated_at = CURRENT_TIMESTAMP
       WHERE course_id = v_old_course_id;
     END IF;
@@ -926,6 +930,7 @@ BEGIN
       UPDATE courses
       SET duration = COALESCE(duration, interval '0') + v_sub_dur,
           number_of_session = COALESCE(number_of_session, 0) + v_sub_cnt,
+          number_of_subject = COALESCE(number_of_subject, 0) + 1,
           updated_at = CURRENT_TIMESTAMP
       WHERE course_id = v_new_course_id;
     END IF;
@@ -989,15 +994,17 @@ BEGIN
   WHERE event_id NOT IN (SELECT DISTINCT event_id FROM event_sessions WHERE event_id IS NOT NULL);
 
 
-  -- Courses (only course_subjects.is_active = true)
+   -- Courses (only course_subjects.is_active = true)
   UPDATE courses c
   SET duration = COALESCE(x.sum_dur, interval '0'),
       number_of_session = COALESCE(x.sum_cnt, 0),
+      number_of_subject = COALESCE(x.subject_cnt, 0),
       updated_at = CURRENT_TIMESTAMP
   FROM (
     SELECT cs.course_id,
            COALESCE(SUM(s.duration), interval '0') AS sum_dur,
-           COALESCE(SUM(s.number_of_session), 0) AS sum_cnt
+           COALESCE(SUM(s.number_of_session), 0) AS sum_cnt,
+           COUNT(*) AS subject_cnt
     FROM course_subjects cs
     JOIN subjects s ON s.subject_id = cs.subject_id
     WHERE cs.is_active = true
@@ -1008,6 +1015,7 @@ BEGIN
   UPDATE courses
   SET duration = interval '0',
       number_of_session = 0,
+      number_of_subject = 0,
       updated_at = CURRENT_TIMESTAMP
   WHERE course_id NOT IN (SELECT DISTINCT course_id FROM course_subjects WHERE is_active = true);
 END;
