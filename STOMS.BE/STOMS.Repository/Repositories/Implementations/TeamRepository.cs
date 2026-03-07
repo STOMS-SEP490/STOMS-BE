@@ -38,11 +38,9 @@ GetPagedWithDetailsAsync(
         {
             var query = _dbContext.Teams
                 .AsNoTracking()
-
+                .Include(x => x.LeaderMember)
                 .Include(x => x.TeamSessions)
-
                 .Include(x => x.TeamTopics)
-
                 .AsQueryable();
 
             if (filter != null)

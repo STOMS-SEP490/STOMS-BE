@@ -1,4 +1,4 @@
-﻿
+
 
 using STOMS.Repository.Models;
 
@@ -15,6 +15,8 @@ public class TeamResponse
     public DateTime? UpdatedAt { get; set; }
 
     public long? LeaderMemberId { get; set; }
+
+    public string LeaderMemberName { get; set; }
 
     public IReadOnlyList<TeamSessionResponse> TeamSessions { get; set; }
     public IReadOnlyList<TeamTopicResponse> TeamTopics { get; set; } 
