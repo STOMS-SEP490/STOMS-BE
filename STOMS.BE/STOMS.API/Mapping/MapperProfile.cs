@@ -164,7 +164,10 @@ namespace STOMS.API.Mapping
             CreateMap<TeamCreateRequest, TeamBM>().ReverseMap();
             CreateMap<TeamUpdateRequest, TeamBM>().ReverseMap();
             CreateMap<TeamFilterRequest, TeamBM>().ReverseMap();
-            CreateMap<TeamBM, TeamResponse>().ReverseMap();
+            CreateMap<TeamBM, TeamResponse>()
+                .ForMember(dest => dest.LeaderMemberName, opt => opt.MapFrom(src => src.LeaderMember != null ? src.LeaderMember.FullName : null))
+                .ReverseMap()
+                .ForSourceMember(src => src.LeaderMemberName, opt => opt.DoNotValidate());
             CreateMap<TeamBM, TeamBorrowingResponse>().ReverseMap();
 
             // Team Session
