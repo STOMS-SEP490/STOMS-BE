@@ -215,5 +215,19 @@ GetPagedWithDetailsAsync(
             return await _dbContext.Sessions
                 .FirstOrDefaultAsync(x => x.SessionId == sessionId);
         }
+
+        public async Task<Session?> GetByIdWithTopicAndSkillDataAsync(long sessionId)
+        {
+            return await _dbContext.Sessions
+                .AsNoTracking()
+                .Include(s => s.EventSession)
+                    .ThenInclude(es => es.EventSessionSkills)
+                .Include(s => s.EventSession)
+                    .ThenInclude(es => es.EventSessionTopics)
+                .Include(s => s.SubjectSession)
+                    .ThenInclude(ss => ss.Subject)
+                        .ThenInclude(sub => sub.SubjectSkills)
+                .FirstOrDefaultAsync(s => s.SessionId == sessionId);
+        }
     }
 }

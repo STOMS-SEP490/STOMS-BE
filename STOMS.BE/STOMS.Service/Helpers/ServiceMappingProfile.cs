@@ -40,6 +40,10 @@ namespace STOMS.Service.Services.Helpers
             CreateMap<EventSessionSkill, EventSessionSkillBM>().ReverseMap();
             CreateMap<EventSessionTopic, EventSessionTopicBM>().ReverseMap();
             CreateMap<Member, MemberBM>().ReverseMap();
+            CreateMap<Member, MemberSuggestionItemBM>()
+                .ForMember(dest => dest.FullName, opt => opt.MapFrom(src => src.FullName ?? string.Empty))
+                .ForMember(dest => dest.RoleName, opt => opt.MapFrom(src => src.User != null && src.User.Role != null ? src.User.Role.RoleName ?? string.Empty : string.Empty))
+                .ForMember(dest => dest.AvatarUrl, opt => opt.MapFrom(src => src.AvatarUrl ?? string.Empty));
             CreateMap<MemberSkill, MemberSkillBM>().ReverseMap();
             CreateMap<Notification, NotificationBM>().ReverseMap();
             CreateMap<Request, RequestBM>().ReverseMap();

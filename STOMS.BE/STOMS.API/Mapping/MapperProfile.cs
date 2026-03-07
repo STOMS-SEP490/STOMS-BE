@@ -258,6 +258,8 @@ namespace STOMS.API.Mapping
             CreateMap<MemberUpdateRequest, MemberBM>().ReverseMap();
             CreateMap<MemberFilterRequest, MemberBM>().ReverseMap();
             CreateMap<MemberBM, MemberResponse>().ReverseMap();
+            CreateMap<MemberSuggestionItemBM, MemberSuggestionItemResponse>().ReverseMap();
+            CreateMap<SuitableTeamSuggestionBM, SuitableTeamSuggestionResponse>().ReverseMap();
 
             // MemberSkill
             CreateMap<MemberSkillFilterRequest, MemberSkillBM>()
