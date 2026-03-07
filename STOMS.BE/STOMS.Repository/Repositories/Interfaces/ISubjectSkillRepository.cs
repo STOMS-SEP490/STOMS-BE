@@ -1,4 +1,4 @@
-﻿using STOMS.Repository.Models;
+using STOMS.Repository.Models;
 using System;
 using System.Collections.Generic;
 using System.Linq;
@@ -9,5 +9,7 @@ namespace STOMS.Repository.Repositories.Interfaces
 {
     public interface ISubjectSkillRepository : IEntityRepository<SubjectSkill>
     {
+        /// <summary>Deactivate all SubjectSkill rows for the given skill. Returns number of rows updated.</summary>
+        Task<int> DeactivateAllBySkillIdAsync(long skillId);
     }
 }

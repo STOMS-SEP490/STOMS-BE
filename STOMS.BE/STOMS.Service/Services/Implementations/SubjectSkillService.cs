@@ -98,5 +98,39 @@ namespace STOMS.Service.Services.Implementations
                 await UnitOfWork.SaveChangesAsync();
             return toRemove.Count;
         }
+
+        public async Task<SubjectSkillBM> DeactivateAsync(long subjectId, long skillId)
+        {
+            var existing = await UnitOfWork.DbContext.SubjectSkills
+                .FirstOrDefaultAsync(ss => ss.SubjectId == subjectId && ss.SkillId == skillId);
+            if (existing == null)
+                return default;
+            existing.IsActive = false;
+            GetRepository().Update(existing);
+            await UnitOfWork.SaveChangesAsync();
+            var updated = await UnitOfWork.DbContext.SubjectSkills
+                .AsNoTracking()
+                .Include(ss => ss.Skill)
+                .Include(ss => ss.Subject)
+                .FirstOrDefaultAsync(ss => ss.SubjectId == subjectId && ss.SkillId == skillId);
+            return _mapper.Map<SubjectSkillBM>(updated);
+        }
+
+        public async Task<SubjectSkillBM> ActivateAsync(long subjectId, long skillId)
+        {
+            var existing = await UnitOfWork.DbContext.SubjectSkills
+                .FirstOrDefaultAsync(ss => ss.SubjectId == subjectId && ss.SkillId == skillId);
+            if (existing == null)
+                return default;
+            existing.IsActive = true;
+            GetRepository().Update(existing);
+            await UnitOfWork.SaveChangesAsync();
+            var updated = await UnitOfWork.DbContext.SubjectSkills
+                .AsNoTracking()
+                .Include(ss => ss.Skill)
+                .Include(ss => ss.Subject)
+                .FirstOrDefaultAsync(ss => ss.SubjectId == subjectId && ss.SkillId == skillId);
+            return _mapper.Map<SubjectSkillBM>(updated);
+        }
     }
 }
