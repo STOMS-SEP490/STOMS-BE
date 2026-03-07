@@ -1,3 +1,4 @@
+using Microsoft.EntityFrameworkCore.Storage;
 using STOMS.Repository.DBContext;
 using STOMS.Repository.Repositories.Interfaces;
 using System;
@@ -49,6 +50,8 @@ public interface IUnitOfWork : IDisposable
     ITransactionRepository TransactionRepository { get; }
     IUserDeviceRepository UserDeviceRepository { get; }
     IUserRepository UserRepository { get; }
+
+    Task<IDbContextTransaction> BeginTransactionAsync();
 
     Task<int> SaveChangesAsync();
 }

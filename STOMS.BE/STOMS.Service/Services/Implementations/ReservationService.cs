@@ -45,9 +45,7 @@ namespace STOMS.Service.Services.Implementations
 
          
 
-            var query = UnitOfWork.DbContext.Equipment
-                .AsNoTracking()
-                .AsQueryable();
+            var query = UnitOfWork.EquipmentRepository.GetQuery();
 
             // STATUS FILTER: chỉ lấy thiết bị AVAILABLE hoặc BORROWED
             query = query.Where(e =>
@@ -150,8 +148,7 @@ namespace STOMS.Service.Services.Implementations
 
             if (model.SessionId.HasValue)
             {
-                session = await UnitOfWork.DbContext.Sessions
-                    .FirstOrDefaultAsync(s => s.SessionId == model.SessionId.Value);
+                session = await UnitOfWork.SessionRepository.GetByIdAsync(model.SessionId.Value);
 
                 if (session == null)
                     throw new ArgumentException("Session không tồn tại");
@@ -167,8 +164,7 @@ namespace STOMS.Service.Services.Implementations
 
             // 2. Check member tồn tại
 
-            var createdByMember = await UnitOfWork.DbContext.Members
-                .FirstOrDefaultAsync(m => m.MemberId == model.CreatedByMemberId);
+            var createdByMember = await UnitOfWork.MemberRepository.GetByIdAsync(model.CreatedByMemberId);
 
             if (createdByMember == null)
                 throw new ArgumentException("CreatedByMemberId không tồn tại.");
@@ -176,10 +172,8 @@ namespace STOMS.Service.Services.Implementations
 
             // 3. Check thiết bị tồn tại
 
-            var existingEquipmentIds = await UnitOfWork.DbContext.Equipment
-                .Where(e => equipmentIds.Contains(e.EquipmentId))
-                .Select(e => e.EquipmentId)
-                .ToListAsync();
+            var existingEquipmentIds = await UnitOfWork.EquipmentRepository.GetExistingEquipmentIdsAsync(equipmentIds);
+                
 
             var notFoundIds = equipmentIds.Except(existingEquipmentIds).ToList();
 
@@ -190,19 +184,7 @@ namespace STOMS.Service.Services.Implementations
 
             // 4. Check Equipment.Status = AVAILABLE || BORROWED
 
-            var invalidEquipments = await UnitOfWork.DbContext.Equipment
-                .Where(e =>
-                    equipmentIds.Contains(e.EquipmentId) &&
-                    e.Status != (short)EquipmentStatus.Available &&
-                    e.Status != (short)EquipmentStatus.Borrowed)
-                .Select(e => new
-                {
-                    e.EquipmentId,
-                    e.EquipmentCode,
-                    e.EquipmentName,
-                    e.Status
-                })
-                .ToListAsync();
+            var invalidEquipments = await UnitOfWork.EquipmentRepository.GetInvalidEquipmentsAsync(equipmentIds);
 
             if (invalidEquipments.Any())
             {
@@ -216,25 +198,13 @@ namespace STOMS.Service.Services.Implementations
 
             // 5. Check Borrowing overlap
 
-            var borrowingConflicts = await UnitOfWork.DbContext.EquipmentBorrowings
-                .Where(b =>
-                    equipmentIds.Contains(b.EquipmentId) &&
-                    b.Status == (short)EquipmentBorrowingStatus.Borrowed &&
-                    b.CheckinAt < model.EndAt &&
-                    (b.Borrowing.ReturnedDueDate > model.StartAt))
-                .Select(b => new
-                {
-                    b.Equipment.EquipmentCode,
-                    b.Equipment.EquipmentName
-                })
-                .Distinct()
-                .ToListAsync();
+            var borrowingConflicts = await UnitOfWork.EquipmentBorrowingRepository.GetBorrowingConflictsAsync(equipmentIds, model.StartAt.Value, model.EndAt.Value);
 
             if (borrowingConflicts.Any())
             {
                 var message = string.Join(", ",
                     borrowingConflicts.Select(x =>
-                        $"{x.EquipmentCode} - {x.EquipmentName}"));
+                        $"{x.Equipment.EquipmentCode} - {x.Equipment.EquipmentName}"));
 
                 throw new ArgumentException($"Thiết bị đang được mượn: {message}");
             }
@@ -242,27 +212,13 @@ namespace STOMS.Service.Services.Implementations
 
             // 6. Check Reservation overlap (active only)
 
-            var reservationConflicts = await UnitOfWork.DbContext.EquipmentReservations
-                .Where(er =>
-                    equipmentIds.Contains(er.EquipmentId) &&
-                    er.IsTemporarilyCancelled == false &&
-                    er.Reservation.StartAt < model.EndAt &&
-                    er.Reservation.EndAt > model.StartAt)
-                .Select(er => new
-                {
-                    er.Equipment.EquipmentCode,
-                    er.Equipment.EquipmentName,
-                    er.Reservation.StartAt,
-                    er.Reservation.EndAt
-                })
-                .Distinct()
-                .ToListAsync();
+            var reservationConflicts = await UnitOfWork.EquipmentReservationRepository.GetReservationConflictsAsync(equipmentIds, model.StartAt.Value, model.EndAt.Value);
 
             if (reservationConflicts.Any())
             {
                 var message = string.Join(", ",
-                    reservationConflicts.Select(x =>
-                        $"{x.EquipmentCode} ({x.StartAt:dd/MM HH:mm}-{x.EndAt:dd/MM HH:mm})"));
+                    reservationConflicts.Select(x => $"{x.Equipment.EquipmentCode} " +
+                     $"({x.Reservation.StartAt:dd/MM HH:mm}-{x.Reservation.EndAt:dd/MM HH:mm})"));
 
                 throw new ArgumentException($"Thiết bị đã có lịch đặt: {message}");
             }
@@ -271,7 +227,7 @@ namespace STOMS.Service.Services.Implementations
             // 7. Transaction
 
             await using var transaction =
-                await UnitOfWork.DbContext.Database.BeginTransactionAsync();
+                await UnitOfWork.BeginTransactionAsync();
 
             try
             {
@@ -293,7 +249,7 @@ namespace STOMS.Service.Services.Implementations
                     });
                 }
 
-                UnitOfWork.DbContext.Reservations.Add(entity);
+                await UnitOfWork.ReservationRepository.AddAsync(entity);
 
                 await UnitOfWork.SaveChangesAsync();
 
@@ -351,9 +307,7 @@ namespace STOMS.Service.Services.Implementations
 
             // 2. Check reservation tồn tại
 
-            var reservation = await UnitOfWork.DbContext.Reservations
-                .Include(r => r.EquipmentReservations)
-                .FirstOrDefaultAsync(r => r.ReservationId == id);
+            var reservation = await UnitOfWork.ReservationRepository.GetReservationWithEquipmentsAsync(id);
 
             if (reservation == null)
                 throw new ArgumentException("Reservation không tồn tại");
@@ -365,10 +319,7 @@ namespace STOMS.Service.Services.Implementations
 
             // 3. Check equipment tồn tại
 
-            var existingEquipmentIds = await UnitOfWork.DbContext.Equipment
-                .Where(e => equipmentIds.Contains(e.EquipmentId))
-                .Select(e => e.EquipmentId)
-                .ToListAsync();
+            var existingEquipmentIds = await UnitOfWork.EquipmentRepository.GetExistingEquipmentIdsAsync(equipmentIds);
 
             var notFound = equipmentIds.Except(existingEquipmentIds).ToList();
 
@@ -379,18 +330,7 @@ namespace STOMS.Service.Services.Implementations
 
             // 4. Check Status
 
-            var invalidEquipments = await UnitOfWork.DbContext.Equipment
-                .Where(e =>
-                    equipmentIds.Contains(e.EquipmentId) &&
-                    e.Status != (short)EquipmentStatus.Available &&
-                    e.Status != (short)EquipmentStatus.Borrowed)
-                .Select(e => new
-                {
-                    e.EquipmentCode,
-                    e.EquipmentName,
-                    e.Status
-                })
-                .ToListAsync();
+            var invalidEquipments = await UnitOfWork.EquipmentRepository.GetInvalidEquipmentsAsync(equipmentIds);
 
             if (invalidEquipments.Any())
             {
@@ -404,25 +344,13 @@ namespace STOMS.Service.Services.Implementations
 
             // 5. Borrowing overlap
 
-            var borrowingConflicts = await UnitOfWork.DbContext.EquipmentBorrowings
-                .Where(b =>
-                    equipmentIds.Contains(b.EquipmentId) &&
-                    b.Status == (short)EquipmentBorrowingStatus.Borrowed &&
-                    b.CheckinAt < model.EndAt &&
-                    b.Borrowing.ReturnedDueDate > model.StartAt)
-                .Select(b => new
-                {
-                    b.Equipment.EquipmentCode,
-                    b.Equipment.EquipmentName
-                })
-                .Distinct()
-                .ToListAsync();
+            var borrowingConflicts = await UnitOfWork.EquipmentBorrowingRepository.GetBorrowingConflictsAsync(equipmentIds, model.StartAt.Value, model.EndAt.Value);
 
             if (borrowingConflicts.Any())
             {
                 var message = string.Join(", ",
                     borrowingConflicts.Select(x =>
-                        $"{x.EquipmentCode} - {x.EquipmentName}"));
+            $"{x.Equipment.EquipmentCode} - {x.Equipment.EquipmentName}"));
 
                 throw new ArgumentException($"Thiết bị đang được mượn: {message}");
             }
@@ -430,27 +358,16 @@ namespace STOMS.Service.Services.Implementations
 
             // 6. Reservation overlap (exclude itself)
 
-            var reservationConflicts = await UnitOfWork.DbContext.EquipmentReservations
-                .Where(er =>
-                    equipmentIds.Contains(er.EquipmentId) &&
-                    er.ReservationId != id &&
-                    er.IsTemporarilyCancelled == false &&
-                    er.Reservation.StartAt < model.EndAt &&
-                    er.Reservation.EndAt > model.StartAt)
-                .Select(er => new
-                {
-                    er.Equipment.EquipmentCode,
-                    er.Reservation.StartAt,
-                    er.Reservation.EndAt
-                })
-                .Distinct()
-                .ToListAsync();
+            var reservationConflicts = await UnitOfWork.EquipmentReservationRepository.GetReservationConflictsAsync( equipmentIds, id, model.StartAt.Value, model.EndAt.Value);
+
+
 
             if (reservationConflicts.Any())
             {
                 var message = string.Join(", ",
                     reservationConflicts.Select(x =>
-                        $"{x.EquipmentCode} ({x.StartAt:dd/MM HH:mm}-{x.EndAt:dd/MM HH:mm})"));
+                         $"{x.Equipment.EquipmentCode} " +
+            $"({x.Reservation.StartAt:dd/MM HH:mm}-{x.Reservation.EndAt:dd/MM HH:mm})"));
 
                 throw new ArgumentException($"Thiết bị đã có lịch đặt: {message}");
             }
@@ -459,7 +376,7 @@ namespace STOMS.Service.Services.Implementations
             // 7. Transaction
 
             await using var transaction =
-                await UnitOfWork.DbContext.Database.BeginTransactionAsync();
+                await UnitOfWork.BeginTransactionAsync();
 
             try
             {
@@ -469,7 +386,7 @@ namespace STOMS.Service.Services.Implementations
 
 
                 // remove old equipments
-                UnitOfWork.DbContext.EquipmentReservations
+                UnitOfWork.EquipmentReservationRepository
                     .RemoveRange(reservation.EquipmentReservations);
 
 
@@ -504,12 +421,7 @@ namespace STOMS.Service.Services.Implementations
                                 int pageNumber,
                                 int pageSize)
         {
-            var query = UnitOfWork.DbContext.Reservations
-                .AsNoTracking()
-                .Include(x => x.CreatedByMember)
-                .Include(x => x.EquipmentReservations)
-                .AsQueryable();
-
+            var query = UnitOfWork.ReservationRepository.GetReservationQuery();
             if (filter != null)
             {
                 // ReservationId

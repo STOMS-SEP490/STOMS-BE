@@ -9,5 +9,6 @@ namespace STOMS.Repository.Repositories.Interfaces
 {
     public interface ISessionRepository : IEntityRepository<Session>
     {
+        Task<Session?> GetByIdAsync(long sessionId);
     }
 }

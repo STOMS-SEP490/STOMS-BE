@@ -85,5 +85,33 @@ GetPagedWithDetailsAsync(
             return (items, total);
         }
 
+        public async Task<TeamSession?> GetByKeyAsync(long teamId, long sessionId, bool includeDetails = true)
+        {
+            var query = _dbContext.TeamSessions.AsQueryable();
+
+            if (includeDetails)
+            {
+                query = query
+                    .Include(x => x.Team)
+                    .Include(x => x.Session);
+            }
+
+            return await query.FirstOrDefaultAsync(x =>
+                x.TeamId == teamId &&
+                x.SessionId == sessionId);
+        }
+
+        public async Task<IReadOnlyList<TeamSession>> GetBySessionAsync(long sessionId)
+        {
+            return await _dbContext.TeamSessions
+                .Where(x => x.SessionId == sessionId)
+                .ToListAsync();
+        }
+
+        public Task<int> CountBySessionAsync(long sessionId)
+        {
+            return _dbContext.TeamSessions.CountAsync(x => x.SessionId == sessionId);
+        }
+
     }
 }

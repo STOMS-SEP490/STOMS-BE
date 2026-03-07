@@ -102,5 +102,20 @@ GetPagedWithDetailsAsync(
                    .Include(x => x.Sessions)
                    .FirstOrDefaultAsync(e => e.ReservationId == id);
         }
+        public async Task<Reservation?> GetReservationWithEquipmentsAsync(long reservationId)
+        {
+            return await _dbContext.Reservations
+                .Include(r => r.EquipmentReservations)
+                .FirstOrDefaultAsync(r => r.ReservationId == reservationId);
+        }
+
+        public IQueryable<Reservation> GetReservationQuery()
+        {
+            return _dbContext.Reservations
+                .AsNoTracking()
+                .Include(x => x.CreatedByMember)
+                .Include(x => x.EquipmentReservations)
+                .AsQueryable();
+        }
     }
 }

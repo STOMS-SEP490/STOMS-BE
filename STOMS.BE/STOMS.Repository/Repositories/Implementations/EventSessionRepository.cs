@@ -1,4 +1,4 @@
-﻿using Microsoft.EntityFrameworkCore;
+using Microsoft.EntityFrameworkCore;
 using STOMS.Repository.DBContext;
 using STOMS.Repository.Models;
 using STOMS.Repository.Repositories.Interfaces;
@@ -106,6 +106,15 @@ GetPagedWithDetailsAsync(
                 .ToListAsync();
 
             return (items, total);
+        }
+
+        public async Task<IReadOnlyList<EventSession>> GetByEventOrderedAsync(long eventId)
+        {
+            return await _dbContext.EventSessions
+                .AsNoTracking()
+                .Where(es => es.EventId == eventId)
+                .OrderBy(es => es.SessionNo)
+                .ToListAsync();
         }
 
     }

@@ -135,6 +135,14 @@ GetPagedWithDetailsAsync(
                 .AsNoTracking()
                 .FirstOrDefaultAsync(m => m.UserId == userId);
         }
-
+        public async Task<bool> ExistsByIdAsync(long memberId)
+        {
+            return await _dbContext.Members
+                .AnyAsync(x => x.MemberId == memberId);
+        }
+        public async Task<Member?> GetByIdAsync(long memberId)
+        {
+            return await _dbContext.Members.FirstOrDefaultAsync(x => x.MemberId == memberId);
+        }
     }
 }
