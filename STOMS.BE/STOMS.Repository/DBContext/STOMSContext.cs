@@ -378,6 +378,9 @@ public partial class STOMSContext : DbContext
             entity.Property(e => e.NumberOfSession)
                 .HasDefaultValue(0)
                 .HasColumnName("number_of_session");
+            entity.Property(e => e.NumberOfSubject)
+                .HasDefaultValue(0)
+                .HasColumnName("number_of_subject");
             entity.Property(e => e.UpdatedAt)
                 .HasDefaultValueSql("CURRENT_TIMESTAMP")
                 .HasColumnType("timestamp without time zone")

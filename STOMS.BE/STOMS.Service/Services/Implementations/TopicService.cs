@@ -41,8 +41,17 @@ namespace STOMS.Service.Services.Implementations
             var existing = await GetRepository().GetByIdAsync(id, trackChanges: true);
             if (existing == null)
                 return default;
+
+            // Deactivate Topic
             existing.IsActive = false;
             GetRepository().Update(existing);
+
+            // Deactivate all TeamTopic (Team–Topic many-to-many) for this topic
+            await UnitOfWork.TeamTopicRepository.DeactivateAllByTopicIdAsync(id);
+
+            // Deactivate all EventSessionTopic (EventSession–Topic many-to-many) for this topic
+            await UnitOfWork.EventSessionTopicRepository.DeactivateAllByTopicIdAsync(id);
+
             await UnitOfWork.SaveChangesAsync();
             return await GetByIdAsync(id, includeDetails: true);
         }

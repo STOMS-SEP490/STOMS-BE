@@ -99,5 +99,39 @@ namespace STOMS.Service.Services.Implementations
                 await UnitOfWork.SaveChangesAsync();
             return toRemove.Count;
         }
+
+        public async Task<CourseSubjectBM> DeactivateAsync(long courseId, long subjectId)
+        {
+            var existing = await UnitOfWork.DbContext.CourseSubjects
+                .FirstOrDefaultAsync(cs => cs.CourseId == courseId && cs.SubjectId == subjectId);
+            if (existing == null)
+                return default;
+            existing.IsActive = false;
+            GetRepository().Update(existing);
+            await UnitOfWork.SaveChangesAsync();
+            var updated = await UnitOfWork.DbContext.CourseSubjects
+                .AsNoTracking()
+                .Include(cs => cs.Course)
+                .Include(cs => cs.Subject)
+                .FirstOrDefaultAsync(cs => cs.CourseId == courseId && cs.SubjectId == subjectId);
+            return _mapper.Map<CourseSubjectBM>(updated);
+        }
+
+        public async Task<CourseSubjectBM> ActivateAsync(long courseId, long subjectId)
+        {
+            var existing = await UnitOfWork.DbContext.CourseSubjects
+                .FirstOrDefaultAsync(cs => cs.CourseId == courseId && cs.SubjectId == subjectId);
+            if (existing == null)
+                return default;
+            existing.IsActive = true;
+            GetRepository().Update(existing);
+            await UnitOfWork.SaveChangesAsync();
+            var updated = await UnitOfWork.DbContext.CourseSubjects
+                .AsNoTracking()
+                .Include(cs => cs.Course)
+                .Include(cs => cs.Subject)
+                .FirstOrDefaultAsync(cs => cs.CourseId == courseId && cs.SubjectId == subjectId);
+            return _mapper.Map<CourseSubjectBM>(updated);
+        }
     }
 }
