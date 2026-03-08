@@ -13,6 +13,12 @@ public class CourseResponse
 
     public bool IsActive { get; set; }
 
+    public TimeSpan Duration { get; set; }
+
+    public int NumberOfSubject { get; set; }
+
+    public int NumberOfSession { get; set; }
+
     public DateTime? UpdatedAt { get; set; }
 
     public  IReadOnlyList<CourseSubjectResponse> CourseSubjects { get; set; }

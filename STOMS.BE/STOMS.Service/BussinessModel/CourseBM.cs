@@ -15,6 +15,8 @@ public class CourseBM
 
     public TimeSpan Duration { get; set; }
 
+    public int NumberOfSubject { get; set; }
+
     public int NumberOfSession { get; set; }
 
     public DateTime? UpdatedAt { get; set; }
