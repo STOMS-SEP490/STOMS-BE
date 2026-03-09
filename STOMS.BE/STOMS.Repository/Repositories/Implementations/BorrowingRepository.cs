@@ -26,12 +26,18 @@ namespace STOMS.Repository.Repositories.Implementations
         int pageNumber,
         int pageSize)
         {
-            var query = _dbContext.Borrowings
+                var query = _dbContext.Borrowings
                 .AsNoTracking()
                 .Include(x => x.BorrowedByMember)
-                         .ThenInclude(x => x.Team)
+                    .ThenInclude(x => x.Team)
+                .Include(x => x.BorrowedByMember)
+                    .ThenInclude(x => x.User)
+
                 .Include(x => x.LentByMember)
-                         .ThenInclude(x => x.Team)
+                    .ThenInclude(x => x.Team)
+                .Include(x => x.LentByMember)
+                    .ThenInclude(x => x.User)
+
                 .AsQueryable();
 
             if (filter != null)
@@ -112,10 +118,15 @@ namespace STOMS.Repository.Repositories.Implementations
         {
             return await _dbContext.Borrowings
                 .AsNoTracking()
-                .Include(x => x.BorrowedByMember)
+                 .Include(x => x.BorrowedByMember)
                     .ThenInclude(x => x.Team)
+                .Include(x => x.BorrowedByMember)
+                    .ThenInclude(x => x.User)
+
                 .Include(x => x.LentByMember)
                     .ThenInclude(x => x.Team)
+                .Include(x => x.LentByMember)
+                    .ThenInclude(x => x.User)
 
                 .Include(x => x.EquipmentBorrowings)
                     .ThenInclude(x => x.Equipment)
