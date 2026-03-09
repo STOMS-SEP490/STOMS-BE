@@ -77,6 +77,7 @@ namespace STOMS.Repository.Repositories.Implementations
             return await _dbContext.EquipmentReservations
                 .Include(x => x.Equipment)
                 .Include(x => x.Reservation)
+                    .ThenInclude(r => r.Sessions)
                 .Where(er =>
                     equipmentIds.Contains(er.EquipmentId) &&
                     er.IsTemporarilyCancelled != true &&

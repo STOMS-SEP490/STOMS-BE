@@ -9,7 +9,7 @@ public class ReservationBM
 
     public long? CreatedByMemberId { get; set; }
 
-    public long? SessionId { get; set; }
+    public List<long> SessionIds { get; set; }
 
     public DateTime? StartAt { get; set; }
 

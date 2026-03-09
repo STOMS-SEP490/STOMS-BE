@@ -215,5 +215,18 @@ GetPagedWithDetailsAsync(
             return await _dbContext.Sessions
                 .FirstOrDefaultAsync(x => x.SessionId == sessionId);
         }
+
+        public async Task<List<Session>> GetByIdsAsync(List<long> ids)
+        {
+            return await _dbContext.Sessions
+                .Where(x => ids.Contains(x.SessionId))
+                .ToListAsync();
+        }
+        public async Task<List<Session>> GetByReservationIdAsync(long reservationId)
+        {
+            return await _dbContext.Sessions
+                .Where(x => x.ReservationId == reservationId)
+                .ToListAsync();
+        }
     }
 }

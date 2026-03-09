@@ -27,7 +27,7 @@ namespace STOMS.Repository.Repositories.Implementations
         {
             var query = _dbContext.Equipment
                 .AsNoTracking()
-                //.Include(x => x.EquipmentBorrowings)
+                .Include(x => x.Category)
                 //.Include(x => x.EquipmentReservations)
                 .AsQueryable();
 

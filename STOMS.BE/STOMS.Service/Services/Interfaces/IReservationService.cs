@@ -1,4 +1,4 @@
-﻿using STOMS.Repository.Models;
+using STOMS.Repository.Models;
 using STOMS.Service.BussinessModel;
 using STOMS.Service.Services.Common;
 using System;
@@ -20,5 +20,9 @@ namespace STOMS.Service.Services.Interfaces
                                 ReservationBM filter,
                                 int pageNumber,
                                 int pageSize);
+
+        Task<ReservationBM> CancelEquipmentReservationsAsync(long reservationId, List<long> equipmentIds);
+
+        Task<ReservationBM> UncancelEquipmentReservationsAsync(long reservationId, List<long> equipmentIds);
     }
 }
