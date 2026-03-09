@@ -1,4 +1,4 @@
-﻿using Microsoft.EntityFrameworkCore;
+using Microsoft.EntityFrameworkCore;
 using STOMS.Repository.DBContext;
 using STOMS.Repository.Models;
 using STOMS.Repository.Repositories.Interfaces;
@@ -70,5 +70,92 @@ namespace STOMS.Repository.Repositories.Implementations
             return (items, total);
         }
 
+        public async Task<int> DeactivateAllBySubjectIdAsync(long subjectId)
+        {
+            var toDeactivate = await _dbContext.CourseSubjects
+                .Where(cs => cs.SubjectId == subjectId && cs.IsActive)
+                .ToListAsync();
+            foreach (var cs in toDeactivate)
+            {
+                cs.IsActive = false;
+                Update(cs);
+            }
+            return toDeactivate.Count;
+        }
+
+        public async Task<int> ActivateAllBySubjectIdAsync(long subjectId)
+        {
+            var toActivate = await _dbContext.CourseSubjects
+                .Include(cs => cs.Course)
+                .Where(cs => cs.SubjectId == subjectId && cs.Course.IsActive && !cs.IsActive)
+                .ToListAsync();
+            foreach (var cs in toActivate)
+            {
+                cs.IsActive = true;
+                Update(cs);
+            }
+            return toActivate.Count;
+        }
+
+        public async Task<int> DeactivateAllByCourseIdAsync(long courseId)
+        {
+            var toDeactivate = await _dbContext.CourseSubjects
+                .Where(cs => cs.CourseId == courseId && cs.IsActive)
+                .ToListAsync();
+            foreach (var cs in toDeactivate)
+            {
+                cs.IsActive = false;
+                Update(cs);
+            }
+            return toDeactivate.Count;
+        }
+
+        public async Task<int> ActivateAllByCourseIdAsync(long courseId)
+        {
+            var toActivate = await _dbContext.CourseSubjects
+                .Include(cs => cs.Subject)
+                .Where(cs => cs.CourseId == courseId && cs.Subject.IsActive && !cs.IsActive)
+                .ToListAsync();
+            foreach (var cs in toActivate)
+            {
+                cs.IsActive = true;
+                Update(cs);
+            }
+            return toActivate.Count;
+        }
+
+        public async Task<bool> ExistsByCourseAndSubjectAsync(long courseId, long subjectId)
+        {
+            return await _dbContext.CourseSubjects
+                .AnyAsync(cs => cs.CourseId == courseId && cs.SubjectId == subjectId);
+        }
+
+        public async Task<CourseSubject?> GetByCompositeKeyAsync(long courseId, long subjectId, bool trackChanges = false)
+        {
+            var query = _dbContext.CourseSubjects
+                .Where(cs => cs.CourseId == courseId && cs.SubjectId == subjectId);
+            if (!trackChanges)
+                query = query.AsNoTracking();
+            return await query.FirstOrDefaultAsync();
+        }
+
+        public async Task<IReadOnlyList<CourseSubject>> GetByCourseAndSubjectIdsAsync(long courseId, IEnumerable<long> subjectIds)
+        {
+            var idList = subjectIds?.Distinct().ToList() ?? new List<long>();
+            if (idList.Count == 0)
+                return Array.Empty<CourseSubject>();
+            return await _dbContext.CourseSubjects
+                .Where(cs => cs.CourseId == courseId && idList.Contains(cs.SubjectId))
+                .ToListAsync();
+        }
+
+        public async Task<CourseSubject?> GetByCompositeKeyWithDetailsAsync(long courseId, long subjectId)
+        {
+            return await _dbContext.CourseSubjects
+                .AsNoTracking()
+                .Include(cs => cs.Course)
+                .Include(cs => cs.Subject)
+                .FirstOrDefaultAsync(cs => cs.CourseId == courseId && cs.SubjectId == subjectId);
+        }
     }
 }

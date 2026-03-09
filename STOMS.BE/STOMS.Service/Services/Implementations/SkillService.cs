@@ -25,6 +25,15 @@ namespace STOMS.Service.Services.Implementations
         protected override IEntityRepository<Skill> GetRepository()
             => UnitOfWork.SkillRepository;
 
+        public override async Task<SkillBM> CreateAsync(SkillBM model)
+        {
+            var entity = _mapper.Map<Skill>(model);
+            entity.IsActive = model.IsActive ?? true;
+            await GetRepository().AddAsync(entity);
+            await UnitOfWork.SaveChangesAsync();
+            return _mapper.Map<SkillBM>(entity);
+        }
+
         public async Task<SkillBM?> ActivateAsync(long id)
         {
             var existing = await GetRepository().GetByIdAsync(id, trackChanges: true);

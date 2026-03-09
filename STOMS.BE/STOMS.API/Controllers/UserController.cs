@@ -84,7 +84,7 @@ namespace STOMS.API.Controllers
             }
         }
 
-        // PUT: api/users/5
+        // PUT: api/users/5 — chỉ cập nhật Email, RoleId, IsActive
         [HttpPut("{id:long}")]
         public async Task<ActionResult<UserResponse>> Update(
             long id,
@@ -98,6 +98,28 @@ namespace STOMS.API.Controllers
                 return NotFound();
 
             return Ok(_mapper.Map<UserResponse>(updated));
+        }
+
+        // PUT: api/users/5/change-password — đặt lại mật khẩu (admin đổi mật khẩu cho user)
+        [HttpPut("{id:long}/change-password")]
+        public async Task<ActionResult<UserResponse>> ChangePassword(
+            long id,
+            UserChangePasswordRequest request)
+        {
+            if (request == null || string.IsNullOrWhiteSpace(request.NewPassword))
+                return BadRequest("Mật khẩu mới không được rỗng");
+
+            try
+            {
+                var updated = await _service.ChangePasswordAsync(id, request.NewPassword);
+                if (updated == null)
+                    return NotFound();
+                return Ok(_mapper.Map<UserResponse>(updated));
+            }
+            catch (ArgumentException ex)
+            {
+                return BadRequest(ex.Message);
+            }
         }
 
         // PUT: api/users/5/activate — đặt IsActive = true

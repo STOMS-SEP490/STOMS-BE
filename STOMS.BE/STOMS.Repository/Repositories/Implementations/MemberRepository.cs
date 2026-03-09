@@ -19,6 +19,15 @@ namespace STOMS.Repository.Repositories.Implementations
             _dbContext = dbContext;
         }
 
+        public override async Task<Member?> GetByIdWithDetailsAsync(long id)
+        {
+            return await _dbContext.Members
+                .AsNoTracking()
+                .Include(x => x.User)
+                .Include(x => x.Team)
+                .FirstOrDefaultAsync(x => x.MemberId == id);
+        }
+
         public override async Task<(IReadOnlyList<Member> Items, int Total)>
 GetPagedWithDetailsAsync(
     Member? filter,
