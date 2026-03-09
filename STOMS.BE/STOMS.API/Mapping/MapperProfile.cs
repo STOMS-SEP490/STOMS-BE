@@ -300,6 +300,9 @@ namespace STOMS.API.Mapping
             CreateMap<UserDeviceFilterRequest, UserDeviceBM>().ReverseMap();
             CreateMap<UserDeviceBM, UserDeviceResponse>().ReverseMap();
 
+            // Dashboard
+            CreateMap<DashboardUsersSummaryBM, DashboardUsersSummaryResponse>().ReverseMap();
+
             CreateMap(typeof(PagedResult<>), typeof(PagedResponse<>));
 
         }

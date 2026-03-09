@@ -50,6 +50,7 @@ public class UnitOfWork : IUnitOfWork
     private ITransactionRepository _transactionRepository;
     private IUserDeviceRepository _userDeviceRepository;
     private IUserRepository _userRepository;
+    private IDashboardRepository _dashboardRepository;
 
 
     public UnitOfWork(STOMSContext dbContext)
@@ -181,6 +182,9 @@ public class UnitOfWork : IUnitOfWork
 
     public IUserRepository UserRepository
         => _userRepository ??= new UserRepository(_dbContext);
+
+    public IDashboardRepository DashboardRepository
+        => _dashboardRepository ??= new DashboardRepository(_dbContext);
 
     public Task<IDbContextTransaction> BeginTransactionAsync()
     {
