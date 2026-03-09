@@ -20,11 +20,12 @@ public class DashboardController : ControllerBase
     }
 
     // GET: api/dashboard/users
+    // Trả về cả tổng quan + phân bố theo vai trò trong 1 API
     [HttpGet("users")]
-    public async Task<ActionResult<DashboardUsersSummaryResponse>> GetUsersSummary()
+    public async Task<ActionResult<DashboardUsersOverviewResponse>> GetUsersOverview()
     {
-        var data = await _dashboardService.GetUsersSummaryAsync();
-        return Ok(_mapper.Map<DashboardUsersSummaryResponse>(data));
+        var data = await _dashboardService.GetUsersOverviewAsync();
+        return Ok(_mapper.Map<DashboardUsersOverviewResponse>(data));
     }
 }
 

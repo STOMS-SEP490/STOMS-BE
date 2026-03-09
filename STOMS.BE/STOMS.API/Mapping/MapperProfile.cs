@@ -302,6 +302,8 @@ namespace STOMS.API.Mapping
 
             // Dashboard
             CreateMap<DashboardUsersSummaryBM, DashboardUsersSummaryResponse>().ReverseMap();
+            CreateMap<DashboardUserRoleDistributionBM, DashboardUserRoleDistributionResponse>().ReverseMap();
+            CreateMap<DashboardUsersOverviewBM, DashboardUsersOverviewResponse>().ReverseMap();
 
             CreateMap(typeof(PagedResult<>), typeof(PagedResponse<>));
 
