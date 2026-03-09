@@ -195,5 +195,20 @@ namespace STOMS.Service.Services.Implementations
                 throw;
             }
         }
+
+        public async Task<UserBM?> ChangePasswordAsync(long userId, string newPassword)
+        {
+            if (string.IsNullOrWhiteSpace(newPassword) || newPassword.Length < 6)
+                throw new ArgumentException("Mật khẩu mới tối thiểu 6 ký tự");
+
+            var entity = await UnitOfWork.UserRepository.GetByIdAsync(userId, trackChanges: true);
+            if (entity == null)
+                return null;
+
+            entity.PasswordHash = BCrypt.Net.BCrypt.HashPassword(newPassword);
+            UnitOfWork.UserRepository.Update(entity);
+            await UnitOfWork.SaveChangesAsync();
+            return _mapper.Map<UserBM>(entity);
+        }
     }
 }

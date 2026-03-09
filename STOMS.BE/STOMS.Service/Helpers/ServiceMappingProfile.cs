@@ -49,6 +49,13 @@ namespace STOMS.Service.Services.Helpers
             CreateMap<Skill, SkillBM>();
             CreateMap<SkillBM, Skill>()
                 .ForMember(dest => dest.SkillId, opt => opt.Ignore())
+                // Preserve DB-created timestamp on update (requests don't send it)
+                .ForMember(dest => dest.CreatedAt, opt => opt.Ignore())
+                .ForMember(dest => dest.IsActive, opt =>
+                {
+                    opt.PreCondition(src => src.IsActive.HasValue);
+                    opt.MapFrom(src => src.IsActive!.Value);
+                })
                 .ForMember(dest => dest.EventSessionSkills, opt => opt.Ignore())
                 .ForMember(dest => dest.SubjectSkills, opt => opt.Ignore())
                 .ForMember(dest => dest.MemberSkills, opt => opt.Ignore());
@@ -73,6 +80,13 @@ namespace STOMS.Service.Services.Helpers
             CreateMap<Topic, TopicBM>();
             CreateMap<TopicBM, Topic>()
                 .ForMember(dest => dest.TopicId, opt => opt.Ignore())
+                // Preserve DB-created timestamp on update (requests don't send it)
+                .ForMember(dest => dest.CreatedAt, opt => opt.Ignore())
+                .ForMember(dest => dest.IsActive, opt =>
+                {
+                    opt.PreCondition(src => src.IsActive.HasValue);
+                    opt.MapFrom(src => src.IsActive!.Value);
+                })
                 .ForMember(dest => dest.EventSessionTopics, opt => opt.Ignore())
                 .ForMember(dest => dest.Subjects, opt => opt.Ignore())
                 .ForMember(dest => dest.TeamTopics, opt => opt.Ignore());

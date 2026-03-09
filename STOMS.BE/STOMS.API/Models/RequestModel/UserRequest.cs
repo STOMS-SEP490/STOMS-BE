@@ -36,19 +36,18 @@ public class UserCreateRequest
     public long RoleId { get; set; }
 
 }
+/// <summary>PUT user chỉ cập nhật Email, RoleId, IsActive. Đổi mật khẩu dùng endpoint change-password.</summary>
 public class UserUpdateRequest
 {
-
-    public string Email { get; set; }
-
-    public string PasswordHash { get; set; }
-
+    public string Email { get; set; } = string.Empty;
     public bool IsActive { get; set; }
-
-    public DateTime? LockedAt { get; set; }
-
     public long RoleId { get; set; }
+}
 
+/// <summary>Body cho PUT api/users/{id}/change-password</summary>
+public class UserChangePasswordRequest
+{
+    public string NewPassword { get; set; } = string.Empty;
 }
 
 /// <summary>Một phần tử khi tạo user bulk: email + thông tin member (tùy chọn). Nếu có bất kỳ thông tin member nào thì sẽ tạo member tương ứng.</summary>

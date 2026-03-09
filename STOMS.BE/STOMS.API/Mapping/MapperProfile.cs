@@ -245,6 +245,8 @@ namespace STOMS.API.Mapping
 
             // Role
             CreateMap<RoleFilterRequest, RoleBM>().ReverseMap();
+            CreateMap<RoleCreateRequest, RoleBM>().ReverseMap();
+            CreateMap<RoleUpdateRequest, RoleBM>().ReverseMap();
             CreateMap<RoleBM, RoleResponse>().ReverseMap();
 
             // Transaction
@@ -258,6 +260,10 @@ namespace STOMS.API.Mapping
             CreateMap<MemberUpdateRequest, MemberBM>().ReverseMap();
             CreateMap<MemberFilterRequest, MemberBM>().ReverseMap();
             CreateMap<MemberBM, MemberResponse>().ReverseMap();
+            // Khi Map(memberBM, existing) trong UpdateAsync: không ghi đè MemberId và UserId (FK)
+            CreateMap<MemberBM, Member>()
+                .ForMember(dest => dest.MemberId, opt => opt.Ignore())
+                .ForMember(dest => dest.UserId, opt => opt.Ignore());
 
             // MemberSkill
             CreateMap<MemberSkillFilterRequest, MemberSkillBM>()
@@ -272,10 +278,19 @@ namespace STOMS.API.Mapping
 
             // User
             CreateMap<UserCreateRequest, UserBM>().ReverseMap();
-            CreateMap<UserUpdateRequest, UserBM>().ReverseMap();
+            CreateMap<UserUpdateRequest, UserBM>()
+                .ForMember(dest => dest.PasswordHash, opt => opt.Ignore())
+                .ForMember(dest => dest.UserId, opt => opt.Ignore())
+                .ForMember(dest => dest.CreatedAt, opt => opt.Ignore())
+                .ForMember(dest => dest.UpdatedAt, opt => opt.Ignore())
+                .ForMember(dest => dest.LockedAt, opt => opt.Ignore());
             CreateMap<UserFilterRequest, UserBM>().ReverseMap();
             CreateMap<UserBulkItemRequest, UserBulkItemBM>();
             CreateMap<UserBM, UserResponse>().ReverseMap();
+            // Khi Map(userBM, existing) trong UpdateAsync: không ghi đè khóa chính và mật khẩu (PUT user chỉ Email, Role, IsActive)
+            CreateMap<UserBM, User>()
+                .ForMember(dest => dest.UserId, opt => opt.Ignore())
+                .ForMember(dest => dest.PasswordHash, opt => opt.Condition(src => !string.IsNullOrEmpty(src.PasswordHash)));
             CreateMap<UserBM, UserContractItemResponse>().ForMember(dest => dest.Member, opt => opt.MapFrom(src => src.Member));
 
             // User Device

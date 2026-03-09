@@ -1,4 +1,4 @@
-﻿using STOMS.Service.BussinessModel;
+using STOMS.Service.BussinessModel;
 using STOMS.Service.Services.Common;
 using System;
 using System.Collections.Generic;
@@ -10,6 +10,9 @@ namespace STOMS.Service.Services.Interfaces
 {
     public interface IRoleService : ICrudService<RoleBM>
     {
-
+        /// <summary>
+        /// Kiểm tra xem có user nào đang sử dụng role này không.
+        /// </summary>
+        Task<bool> HasAnyUserAsync(long roleId);
     }
 }

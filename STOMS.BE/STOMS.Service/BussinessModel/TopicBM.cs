@@ -1,4 +1,4 @@
-﻿
+
 namespace STOMS.Service.BussinessModel;
 
 public class TopicBM
@@ -9,7 +9,9 @@ public class TopicBM
 
     public string Description { get; set; }
 
-    public DateTime CreatedAt { get; set; }
+    public bool? IsActive { get; set; }
+
+    public DateTime? CreatedAt { get; set; }
 
     public IReadOnlyList<EventSessionTopicBM> EventSessionTopics { get; set; }
 
