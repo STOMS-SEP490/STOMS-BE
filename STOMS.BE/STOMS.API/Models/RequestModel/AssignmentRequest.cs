@@ -58,3 +58,14 @@ public class AssignmentUpdateRequest
     public long? ApprovedByMemberId { get; set; }
 
 }
+
+public class AssignMembersRequest
+{
+    public List<AssignMemberItemRequest> Items { get; set; } = new();
+}
+
+public class AssignMemberItemRequest
+{
+    public long AssignmentId { get; set; }
+    public long StaffMemberId { get; set; }
+}
