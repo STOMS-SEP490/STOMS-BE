@@ -48,7 +48,7 @@ public class ReservationCreateRequest
 {
     public long CreatedByMemberId { get; set; }
 
-    public long? SessionId { get; set; }
+    public List<long> SessionIds { get; set; }
 
     public DateTime StartAt { get; set; }
 
@@ -73,7 +73,16 @@ public class ReservationUpdateRequest
     public DateTime? StartAt { get; set; }
 
     public DateTime? EndAt { get; set; }
+    public List<long> SessionIds { get; set; }
+
 
     public List<EquipmentReservationItemCreateRequest> Equipment { get; set; }
 
+}
+
+public class ReservationStatusRequest
+{
+    public long ReservationId { get; set; }
+
+    public List<long> EquipmentId { get; set; } = new();
 }

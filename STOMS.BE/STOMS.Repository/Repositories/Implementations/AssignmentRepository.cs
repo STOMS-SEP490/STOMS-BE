@@ -87,5 +87,12 @@ namespace STOMS.Repository.Repositories.Implementations
                 x.StaffMemberId == staffMemberId &&
                 x.Status == 2);
         }
+
+        public async Task<IReadOnlyList<Assignment>> GetBySessionIdAsync(long sessionId)
+        {
+            return await _dbContext.Assignments
+                .Where(x => x.SessionId == sessionId)
+                .ToListAsync();
+        }
     }
 }

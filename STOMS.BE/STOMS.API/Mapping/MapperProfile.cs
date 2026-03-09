@@ -16,6 +16,7 @@ namespace STOMS.API.Mapping
             CreateMap<AssignmentFilterRequest, AssignmentBM>().ReverseMap();
             CreateMap<AssignmentUpdateRequest, AssignmentBM>().ReverseMap();
             CreateMap<AssignmentBM, AssignmentResponse>().ReverseMap();
+            CreateMap<AssignMemberItemRequest, AssignMemberItemBM>().ReverseMap();
 
             // Attachment
             CreateMap<AttachmentFilterRequest, AttachmentBM>().ReverseMap();
@@ -53,9 +54,17 @@ namespace STOMS.API.Mapping
             CreateMap<CategoryCreateRequest, CategoryBM>().ReverseMap();
             CreateMap<CategoryUpdateRequest, CategoryBM>().ReverseMap();
             CreateMap<CategoryFilterRequest, CategoryBM>().ReverseMap();
-            CreateMap<CategoryBM, CategoryResponse>().ReverseMap();
+            CreateMap<CategoryBM, CategoryResponse>()
+                .ForMember(
+                    dest => dest.TotalEquipment,
+                    opt => opt.MapFrom(src => src.Equipment != null ? src.Equipment.Count : 0)
+                );
             CreateMap<EquipmentBM, CategoryEquipmentItem>().ReverseMap();
-
+            CreateMap<CategoryBM, CategoryFilterResponse>()
+                .ForMember(
+                    dest => dest.TotalEquipment,
+                    opt => opt.MapFrom(src => src.Equipment != null ? src.Equipment.Count : 0)
+                );
             // Contract
             CreateMap<ContractCreateRequest, ContractBM>().ReverseMap();
             CreateMap<ContractInfoUpdateRequest, ContractBM>().ReverseMap();
@@ -83,6 +92,8 @@ namespace STOMS.API.Mapping
             CreateMap<EquipmentInfoUpdateRequest, EquipmentBM>().ReverseMap();
             CreateMap<EquipmentFilterRequest, EquipmentBM>().ReverseMap();
             CreateMap<EquipmentBM, EquipmentResponse>()
+                .ForMember(dest => dest.CategoryName,
+                    opt => opt.MapFrom(src => src.Category.CategoryName))
                 .ForMember(dest => dest.CurrentBorrowings,
                     opt => opt.MapFrom(src => src.EquipmentBorrowings))
                 .ForMember(dest => dest.UpcomingReservations,

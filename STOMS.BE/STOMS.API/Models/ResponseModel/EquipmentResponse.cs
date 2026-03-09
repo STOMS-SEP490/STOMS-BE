@@ -9,6 +9,7 @@ public class EquipmentResponse
     public long EquipmentId { get; set; }
 
     public long CategoryId { get; set; }
+    public string CategoryName { get; set; }
 
     public string SponsoredBy { get; set; }
 
