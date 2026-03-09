@@ -118,6 +118,33 @@ namespace STOMS.API.Controllers
             }
         }
 
+        // GET: api/assignments/5/suggest-staff
+        [HttpGet("{assignmentId:long}/suggest-staff")]
+        [Authorize(Roles = "2")]
+        public async Task<ActionResult<IReadOnlyList<SuggestedStaffResponse>>> SuggestStaff(long assignmentId)
+        {
+            var memberId = GetMemberIdFromClaims();
+            if (memberId == null)
+                return Unauthorized();
+
+            try
+            {
+                var suggestions = await _service.SuggestStaffAsync(assignmentId, memberId.Value);
+                if (suggestions == null)
+                    return NotFound();
+
+                return Ok(_mapper.Map<IReadOnlyList<SuggestedStaffResponse>>(suggestions));
+            }
+            catch (UnauthorizedAccessException)
+            {
+                return Forbid();
+            }
+            catch (ArgumentException ex)
+            {
+                return BadRequest(ex.Message);
+            }
+        }
+
         private long? GetMemberIdFromClaims()
         {
             var memberClaim = User.FindFirst("memberId");

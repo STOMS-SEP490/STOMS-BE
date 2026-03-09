@@ -14,5 +14,9 @@ namespace STOMS.Service.Services.Interfaces
             long sessionId,
             IReadOnlyList<AssignMemberItemBM> items,
             long currentMemberId);
+
+        Task<IReadOnlyList<SuggestedStaffBM>?> SuggestStaffAsync(
+            long assignmentId,
+            long currentMemberId);
     }
 }

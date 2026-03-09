@@ -12,5 +12,13 @@ namespace STOMS.Repository.Repositories.Interfaces
         Task<bool> IsStaffAssignedToSessionAsync(long sessionId, long staffMemberId);
 
         Task<IReadOnlyList<Assignment>> GetBySessionIdAsync(long sessionId);
+
+        Task<Assignment?> GetByIdForStaffSuggestionAsync(long assignmentId);
+
+        Task<IReadOnlyList<Assignment>> GetAssignmentsForMembersWithinWindowAsync(
+            IReadOnlyList<long> memberIds,
+            DateTime windowStart,
+            DateTime windowEnd,
+            long currentSessionId);
     }
 }

@@ -144,5 +144,17 @@ GetPagedWithDetailsAsync(
         {
             return await _dbContext.Members.FirstOrDefaultAsync(x => x.MemberId == memberId);
         }
+
+        public async Task<IReadOnlyList<Member>> GetTeamMembersWithSkillsAsync(long teamId, long roleId)
+        {
+            return await _dbContext.Members
+                .AsNoTracking()
+                .Where(m => m.TeamId == teamId && m.User != null && m.User.RoleId == roleId)
+                .Include(m => m.User)
+                    .ThenInclude(u => u.Role)
+                .Include(m => m.MemberSkills)
+                    .ThenInclude(ms => ms.Skill)
+                .ToListAsync();
+        }
     }
 }

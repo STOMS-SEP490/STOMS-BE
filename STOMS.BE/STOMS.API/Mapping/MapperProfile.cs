@@ -275,6 +275,7 @@ namespace STOMS.API.Mapping
             CreateMap<MemberSuggestionSkillBM, MemberSuggestionSkillResponse>().ReverseMap();
             CreateMap<MemberConflictSessionBM, MemberConflictSessionResponse>().ReverseMap();
             CreateMap<MemberSuggestionItemBM, MemberSuggestionItemResponse>().ReverseMap();
+            CreateMap<SuggestedStaffBM, SuggestedStaffResponse>().ReverseMap();
             CreateMap<SuitableTeamSuggestionBM, SuitableTeamSuggestionResponse>().ReverseMap();
 
             // MemberSkill
