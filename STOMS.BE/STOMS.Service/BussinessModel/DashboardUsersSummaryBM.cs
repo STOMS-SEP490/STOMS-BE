@@ -15,3 +15,21 @@ public class DashboardUsersSummaryBM
     public int LoggedInTodayUsers { get; set; }
 }
 
+public class DashboardUserRoleDistributionBM
+{
+    public long RoleId { get; set; }
+
+    public string RoleName { get; set; }
+
+    public int UserCount { get; set; }
+
+    public double Percentage { get; set; }
+}
+
+public class DashboardUsersOverviewBM
+{
+    public DashboardUsersSummaryBM Summary { get; set; }
+
+    public IReadOnlyList<DashboardUserRoleDistributionBM> RoleDistribution { get; set; }
+}
+

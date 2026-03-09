@@ -35,5 +35,47 @@ public class DashboardService : IDashboardService
             LoggedInTodayUsers = data.LoggedInTodayUsers
         };
     }
+
+    public async Task<IReadOnlyList<DashboardUserRoleDistributionBM>> GetUserRoleDistributionAsync()
+    {
+        var raw = await _unitOfWork.DashboardRepository.GetUserRoleDistributionAsync();
+
+        var total = raw.Sum(x => (long)x.UserCount);
+        if (total == 0)
+        {
+            return raw
+                .Select(x => new DashboardUserRoleDistributionBM
+                {
+                    RoleId = x.RoleId,
+                    RoleName = x.RoleName,
+                    UserCount = x.UserCount,
+                    Percentage = 0
+                })
+                .ToList();
+        }
+
+        return raw
+            .Select(x => new DashboardUserRoleDistributionBM
+            {
+                RoleId = x.RoleId,
+                RoleName = x.RoleName,
+                UserCount = x.UserCount,
+                Percentage = Math.Round((double)x.UserCount * 100.0 / total, 1)
+            })
+            .ToList();
+    }
+
+    public async Task<DashboardUsersOverviewBM> GetUsersOverviewAsync()
+    {
+        var summary = await GetUsersSummaryAsync();
+
+        var roles = await GetUserRoleDistributionAsync();
+
+        return new DashboardUsersOverviewBM
+        {
+            Summary = summary,
+            RoleDistribution = roles
+        };
+    }
 }
 

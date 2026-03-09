@@ -16,15 +16,19 @@ public class DashboardRepository : IDashboardRepository
     public async Task<(int TotalUsers, int ActiveUsers, int LockedUsers, int ManagerUsers, int LoggedInTodayUsers)>
      GetUsersSummaryAsync(DateTime dayStart, DateTime dayEndExclusive, long managerRoleId)
     {
-        var users = _dbContext.Users.AsNoTracking();
+        var summary = await _dbContext.Users
+             .AsNoTracking()
+             .GroupBy(x => 1)
+             .Select(g => new
+             {
+                 TotalUsers = g.Count(),
+                 ActiveUsers = g.Count(x => x.IsActive),
+                 LockedUsers = g.Count(x => !x.IsActive || x.LockedAt != null),
+                 ManagerUsers = g.Count(x => x.RoleId == managerRoleId)
+             })
+             .FirstAsync();
 
-        var totalUsers = await users.CountAsync();
-
-        var activeUsers = await users.CountAsync(u => u.IsActive);
-
-        var lockedUsers = await users.CountAsync(u => !u.IsActive || u.LockedAt != null);
-
-        var managerUsers = await users.CountAsync(u => u.RoleId == managerRoleId);
+  
 
         var loggedInTodayUsers = await _dbContext.AuthSessions
             .AsNoTracking()
@@ -37,11 +41,31 @@ public class DashboardRepository : IDashboardRepository
             .CountAsync();
 
         return (
-            TotalUsers: totalUsers,
-            ActiveUsers: activeUsers,
-            LockedUsers: lockedUsers,
-            ManagerUsers: managerUsers,
-            LoggedInTodayUsers: loggedInTodayUsers);
+                TotalUsers: summary.TotalUsers,
+                ActiveUsers: summary.ActiveUsers,
+                LockedUsers: summary.LockedUsers,
+                ManagerUsers: summary.ManagerUsers,
+                LoggedInTodayUsers: loggedInTodayUsers);
+    }
+
+    public async Task<IReadOnlyList<(long RoleId, string RoleName, int UserCount)>> GetUserRoleDistributionAsync()
+    {
+        var list = await _dbContext.Users
+             .AsNoTracking()
+             .GroupBy(u => new { u.RoleId, u.Role.RoleName })
+             .Select(g => new
+             {
+                 g.Key.RoleId,
+                 g.Key.RoleName,
+                 UserCount = g.Count()
+             })
+             .OrderBy(x => x.RoleId)
+             .ToListAsync();
+
+
+        return list
+            .Select(x => (x.RoleId, x.RoleName, x.UserCount))
+            .ToList();
     }
 }
 
