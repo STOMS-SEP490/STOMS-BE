@@ -1,0 +1,15 @@
+using System.Collections.Generic;
+
+namespace STOMS.Service.BussinessModel;
+
+public class SuggestedStaffBM
+{
+    public long MemberId { get; set; }
+    public long UserId { get; set; }
+    public string FullName { get; set; }
+    public string RoleName { get; set; }
+    public string AvatarUrl { get; set; }
+    public IReadOnlyList<MemberSuggestionSkillBM> Skills { get; set; }
+    public int SkillMatchCount { get; set; }
+    public int AssignmentCountIn30Days { get; set; }
+}

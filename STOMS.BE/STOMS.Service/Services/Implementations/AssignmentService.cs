@@ -1,14 +1,15 @@
-﻿using AutoMapper;
+using AutoMapper;
 using STOMS.Repository.Models;
 using STOMS.Repository.Repositories.Interfaces;
 using STOMS.Repository.UnitOfWork;
 using STOMS.Service.BussinessModel;
+using STOMS.Service.Common;
 using STOMS.Service.Services.Common;
+using STOMS.Service.Services.Helpers;
 using STOMS.Service.Services.Interfaces;
 using System;
 using System.Collections.Generic;
 using System.Linq;
-using System.Text;
 using System.Threading.Tasks;
 
 namespace STOMS.Service.Services.Implementations
@@ -24,6 +25,185 @@ namespace STOMS.Service.Services.Implementations
 
         protected override IEntityRepository<Assignment> GetRepository() => UnitOfWork.AssignmentRepository;
 
-      
+        public async Task<IReadOnlyList<AssignmentBM>> AssignMembersAsync(
+            long sessionId,
+            IReadOnlyList<AssignMemberItemBM> items,
+            long currentMemberId)
+        {
+            if (items == null || !items.Any())
+                throw new ArgumentException("Danh sách phân công không được để trống.");
+
+            var session = await UnitOfWork.SessionRepository.GetByIdAsync(sessionId);
+            if (session == null)
+                throw new ArgumentException($"Session với Id {sessionId} không tồn tại.");
+
+            var allowedStatuses = new[] { (short)SessionStatus.Approved, (short)SessionStatus.Assigning };
+            if (!allowedStatuses.Contains(session.Status))
+                throw new ArgumentException("Chỉ có thể phân công khi Session ở trạng thái Approved hoặc Assigning.");
+
+            var now = VietnamTimeHelper.Now();
+            var assignmentRepo = UnitOfWork.AssignmentRepository;
+            var updatedList = new List<Assignment>();
+
+            foreach (var item in items)
+            {
+                var assignment = await assignmentRepo.GetByIdAsync(item.AssignmentId, trackChanges: true);
+                if (assignment == null)
+                    throw new ArgumentException($"Assignment với Id {item.AssignmentId} không tồn tại.");
+
+                if (assignment.SessionId != sessionId)
+                    throw new ArgumentException($"Assignment {item.AssignmentId} không thuộc Session {sessionId}.");
+
+                if (assignment.AssignedByMemberId != currentMemberId)
+                    throw new ArgumentException($"Chỉ được phân công các assignment thuộc team của bạn (Assignment {item.AssignmentId}).");
+
+                var member = await UnitOfWork.MemberRepository.GetByIdAsync(item.StaffMemberId);
+                if (member == null)
+                    throw new ArgumentException($"Member với Id {item.StaffMemberId} không tồn tại.");
+
+                assignment.StaffMemberId = item.StaffMemberId;
+                assignment.AssignedAt = now;
+                assignmentRepo.Update(assignment);
+                updatedList.Add(assignment);
+            }
+
+            await UnitOfWork.SaveChangesAsync();
+
+            // Sau khi lưu, kiểm tra tất cả assignment của session đã được gán StaffMemberId chưa
+            var allAssignments = await assignmentRepo.GetBySessionIdAsync(sessionId);
+            var anyUnassigned = allAssignments.Any(a => a.StaffMemberId == null);
+            if (!anyUnassigned)
+            {
+                var sessionEntity = await UnitOfWork.SessionRepository.GetByIdAsync(sessionId, trackChanges: true);
+                if (sessionEntity != null)
+                {
+                    sessionEntity.Status = (short)SessionStatus.Assigning;
+                    sessionEntity.UpdatedAt = now;
+                    UnitOfWork.SessionRepository.Update(sessionEntity);
+                    await UnitOfWork.SaveChangesAsync();
+                }
+            }
+
+            return _mapper.Map<IReadOnlyList<AssignmentBM>>(updatedList);
+        }
+
+        public async Task<IReadOnlyList<SuggestedStaffBM>?> SuggestStaffAsync(
+            long assignmentId,
+            long currentMemberId)
+        {
+            var assignment = await UnitOfWork.AssignmentRepository.GetByIdForStaffSuggestionAsync(assignmentId);
+            if (assignment == null)
+                return null;
+
+            if (assignment.AssignedByMemberId != currentMemberId)
+                throw new UnauthorizedAccessException("Bạn không có quyền xem gợi ý cho assignment này.");
+
+            if (assignment.Session == null)
+                throw new ArgumentException("Assignment chưa có session hợp lệ.");
+
+            var leader = assignment.AssignedByMember;
+            if (leader?.TeamId == null)
+                throw new ArgumentException("Team leader chưa thuộc team nào.");
+
+            var targetRoleId = MapAssignmentStaffRoleToRoleId(assignment.StaffRole);
+            var requiredSkillIds = ExtractSessionSkillIds(assignment.Session);
+            var candidateMembers = await UnitOfWork.MemberRepository
+                .GetTeamMembersWithSkillsAsync(leader.TeamId.Value, targetRoleId);
+
+            if (candidateMembers == null || candidateMembers.Count == 0)
+                return Array.Empty<SuggestedStaffBM>();
+
+            var candidateMemberIds = candidateMembers.Select(m => m.MemberId).ToList();
+            var windowCenter = assignment.Session.StartAt;
+            var windowStart = windowCenter.AddDays(-15);
+            var windowEnd = windowCenter.AddDays(15);
+            var nearbyAssignments = await UnitOfWork.AssignmentRepository
+                .GetAssignmentsForMembersWithinWindowAsync(
+                    candidateMemberIds,
+                    windowStart,
+                    windowEnd,
+                    assignment.SessionId);
+
+            var workloadByMemberId = nearbyAssignments
+                .GroupBy(a => a.StaffMemberId!.Value)
+                .ToDictionary(g => g.Key, g => g.Count());
+
+            var availableMembers = candidateMembers
+                .Where(member => !HasScheduleConflict(member.MemberId, assignment.Session, nearbyAssignments))
+                .Select(member =>
+                {
+                    var item = _mapper.Map<SuggestedStaffBM>(member);
+                    item.SkillMatchCount = CountMatchedSkills(member, requiredSkillIds);
+                    item.AssignmentCountIn30Days = workloadByMemberId.TryGetValue(member.MemberId, out var load)
+                        ? load
+                        : 0;
+                    return item;
+                })
+                .OrderByDescending(x => x.SkillMatchCount)
+                .ThenBy(x => x.AssignmentCountIn30Days)
+                .ThenBy(x => x.FullName)
+                .ThenBy(x => x.MemberId)
+                .ToList();
+
+            return availableMembers;
+        }
+
+        private static long MapAssignmentStaffRoleToRoleId(string staffRole)
+        {
+            if (!Enum.TryParse<StaffRole>(staffRole, true, out var parsedRole))
+                throw new ArgumentException("StaffRole của assignment không hợp lệ.");
+
+            return parsedRole switch
+            {
+                StaffRole.Teacher => (long)StaffRole.Teacher,
+                StaffRole.Ta => (long)StaffRole.Ta,
+                _ => throw new ArgumentException("Chỉ hỗ trợ gợi ý cho assignment role Teacher hoặc Ta.")
+            };
+        }
+
+        private static HashSet<long> ExtractSessionSkillIds(Session session)
+        {
+            if (session.EventSession != null)
+            {
+                return session.EventSession.EventSessionSkills?
+                    .Where(ess => ess.IsActive)
+                    .Select(ess => ess.SkillId)
+                    .ToHashSet() ?? new HashSet<long>();
+            }
+
+            if (session.SubjectSession?.Subject != null)
+            {
+                return session.SubjectSession.Subject.SubjectSkills?
+                    .Where(ss => ss.IsActive)
+                    .Select(ss => ss.SkillId)
+                    .ToHashSet() ?? new HashSet<long>();
+            }
+
+            return new HashSet<long>();
+        }
+
+        private static int CountMatchedSkills(Member member, HashSet<long> requiredSkillIds)
+        {
+            if (requiredSkillIds.Count == 0)
+                return 0;
+
+            return member.MemberSkills?
+                .Where(ms => ms.IsActive && requiredSkillIds.Contains(ms.SkillId))
+                .Select(ms => ms.SkillId)
+                .Distinct()
+                .Count() ?? 0;
+        }
+
+        private static bool HasScheduleConflict(
+            long memberId,
+            Session currentSession,
+            IReadOnlyList<Assignment> nearbyAssignments)
+        {
+            return nearbyAssignments.Any(a =>
+                a.StaffMemberId == memberId &&
+                a.Session != null &&
+                a.Session.StartAt < currentSession.EndAt &&
+                a.Session.EndAt > currentSession.StartAt);
+        }
     }
 }

@@ -94,6 +94,34 @@ namespace STOMS.API.Controllers
             return Ok(_mapper.Map<ReservationResponse>(updated));
         }
 
+        // PUT: api/reservations/cancel-equipment
+        [HttpPut("cancel-equipment")]
+        public async Task<ActionResult<ReservationResponse>> CancelEquipment(ReservationStatusRequest request)
+        {
+            if (request.EquipmentId == null || !request.EquipmentId.Any())
+                return BadRequest("Phải có ít nhất 1 thiết bị");
+
+            var result = await _service.CancelEquipmentReservationsAsync(
+                request.ReservationId,
+                request.EquipmentId);
+
+            return Ok(_mapper.Map<ReservationResponse>(result));
+        }
+
+        // PUT: api/reservations/uncancel-equipment
+        [HttpPut("uncancel-equipment")]
+        public async Task<ActionResult<ReservationResponse>> UncancelEquipment(ReservationStatusRequest request)
+        {
+            if (request.EquipmentId == null || !request.EquipmentId.Any())
+                return BadRequest("Phải có ít nhất 1 thiết bị");
+
+            var result = await _service.UncancelEquipmentReservationsAsync(
+                request.ReservationId,
+                request.EquipmentId);
+
+            return Ok(_mapper.Map<ReservationResponse>(result));
+        }
+
         // DELETE: api/reservations/5
         //[HttpDelete("{id:long}")]
         //public async Task<IActionResult> Delete(long id)

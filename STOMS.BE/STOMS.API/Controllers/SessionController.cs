@@ -1,4 +1,7 @@
+using System.Linq;
+using System.Threading.Tasks;
 using AutoMapper;
+using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using STOMS.API.Models.RequestModel;
 using STOMS.API.Models.ResponseModel;
@@ -11,14 +14,14 @@ namespace STOMS.API.Controllers
     [Route("api/sessions")]
     public class SessionController : ControllerBase
     {
-        private readonly ISessionService _service;
+        private readonly ISessionService _sessionService;
         private readonly IMapper _mapper;
 
         public SessionController(
-            ISessionService service,
+            ISessionService sessionService,
             IMapper mapper)
         {
-            _service = service;
+            _sessionService = sessionService;
             _mapper = mapper;
         }
 
@@ -28,7 +31,7 @@ namespace STOMS.API.Controllers
         {
             var filter = _mapper.Map<SessionBM>(request);
 
-            var paged = await _service.GetPagedFilteredAsync(
+            var paged = await _sessionService.GetPagedFilteredAsync(
                 filter,
                 request.PageNumber,
                 request.PageSize);
@@ -36,11 +39,24 @@ namespace STOMS.API.Controllers
             return Ok(_mapper.Map<PagedResponse<SessionResponse>>(paged));
         }
 
+        // GET: api/sessions/suggest-team?sessionId=1 (Manager only: roleId == 1)
+        [HttpGet("suggest-team")]
+        [Authorize(Roles = "1")]
+        public async Task<ActionResult<IReadOnlyList<SuitableTeamSuggestionResponse>>> GetSuggestTeam([FromQuery] long sessionId)
+        {
+            var suggestions = await _sessionService.SuggestSuitableTeamsAsync(sessionId);
+            if (suggestions == null)
+                return NotFound();
+
+            var response = suggestions.Select(s => _mapper.Map<SuitableTeamSuggestionResponse>(s)).ToList();
+            return Ok(response);
+        }
+
         // GET: api/sessions/1
         [HttpGet("{id:long}")]
         public async Task<ActionResult<SessionResponse>> GetById(long id)
         {
-            var item = await _service.GetByIdAsync(id, includeDetails: true);
+            var item = await _sessionService.GetByIdAsync(id, includeDetails: true);
 
             if (item == null)
                 return NotFound();
@@ -52,7 +68,7 @@ namespace STOMS.API.Controllers
         [HttpPost]
         public async Task<ActionResult<SessionResponse>> Create(SessionCreateRequest request)
         {
-            var created = await _service.CreateAsync(
+            var created = await _sessionService.CreateAsync(
                 _mapper.Map<SessionBM>(request));
 
             var response = _mapper.Map<SessionResponse>(created);
@@ -69,7 +85,7 @@ namespace STOMS.API.Controllers
             long id,
             SessionUpdateRequest request)
         {
-            var updated = await _service.UpdateAsync(
+            var updated = await _sessionService.UpdateAsync(
                 id,
                 _mapper.Map<SessionBM>(request));
 
@@ -83,7 +99,7 @@ namespace STOMS.API.Controllers
         [HttpDelete("{id:long}")]
         public async Task<IActionResult> Delete(long id)
         {
-            var ok = await _service.DeleteAsync(id);
+            var ok = await _sessionService.DeleteAsync(id);
 
             if (!ok)
                 return NotFound();

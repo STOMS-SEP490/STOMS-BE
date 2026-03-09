@@ -87,5 +87,52 @@ namespace STOMS.Repository.Repositories.Implementations
                 x.StaffMemberId == staffMemberId &&
                 x.Status == 2);
         }
+
+        public async Task<IReadOnlyList<Assignment>> GetBySessionIdAsync(long sessionId)
+        {
+            return await _dbContext.Assignments
+                .Where(x => x.SessionId == sessionId)
+                .ToListAsync();
+        }
+
+        public async Task<Assignment?> GetByIdForStaffSuggestionAsync(long assignmentId)
+        {
+            return await _dbContext.Assignments
+                .AsNoTracking()
+                .Include(a => a.AssignedByMember)
+                    .ThenInclude(m => m.User)
+                        .ThenInclude(u => u.Role)
+                .Include(a => a.Session)
+                    .ThenInclude(s => s.EventSession)
+                        .ThenInclude(es => es.EventSessionSkills)
+                .Include(a => a.Session)
+                    .ThenInclude(s => s.SubjectSession)
+                        .ThenInclude(ss => ss.Subject)
+                            .ThenInclude(sub => sub.SubjectSkills)
+                .FirstOrDefaultAsync(a => a.AssignmentId == assignmentId);
+        }
+
+        public async Task<IReadOnlyList<Assignment>> GetAssignmentsForMembersWithinWindowAsync(
+            IReadOnlyList<long> memberIds,
+            DateTime windowStart,
+            DateTime windowEnd,
+            long currentSessionId)
+        {
+            if (memberIds == null || memberIds.Count == 0)
+                return Array.Empty<Assignment>();
+
+            return await _dbContext.Assignments
+                .AsNoTracking()
+                .Where(a =>
+                    a.StaffMemberId.HasValue &&
+                    memberIds.Contains(a.StaffMemberId.Value) &&
+                    a.SessionId != currentSessionId &&
+                    a.Status != 3 &&
+                    a.Status != 4 &&
+                    a.Session.StartAt >= windowStart &&
+                    a.Session.StartAt <= windowEnd)
+                .Include(a => a.Session)
+                .ToListAsync();
+        }
     }
 }

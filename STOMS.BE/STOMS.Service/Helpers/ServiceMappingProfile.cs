@@ -1,6 +1,7 @@
 using AutoMapper;
 using STOMS.Repository.Models;
 using STOMS.Service.BussinessModel;
+using System;
 namespace STOMS.Service.Services.Helpers
 {
     public class ServiceMappingProfile : Profile
@@ -40,6 +41,29 @@ namespace STOMS.Service.Services.Helpers
             CreateMap<EventSessionSkill, EventSessionSkillBM>().ReverseMap();
             CreateMap<EventSessionTopic, EventSessionTopicBM>().ReverseMap();
             CreateMap<Member, MemberBM>().ReverseMap();
+            CreateMap<Member, MemberSuggestionItemBM>()
+                .ForMember(dest => dest.FullName, opt => opt.MapFrom(src => src.FullName ?? string.Empty))
+                .ForMember(dest => dest.RoleName, opt => opt.MapFrom(src => src.User != null && src.User.Role != null ? src.User.Role.RoleName ?? string.Empty : string.Empty))
+                .ForMember(dest => dest.AvatarUrl, opt => opt.MapFrom(src => src.AvatarUrl ?? string.Empty))
+                .ForMember(dest => dest.Skills, opt => opt.MapFrom(src =>
+                    src.MemberSkills
+                        .Where(ms => ms.IsActive && ms.Skill != null)
+                        .Select(ms => ms.Skill)))
+                .ForMember(dest => dest.ScheduleConflictNote, opt => opt.MapFrom(_ => string.Empty))
+                .ForMember(dest => dest.ConflictSessions, opt => opt.MapFrom(_ => Array.Empty<MemberConflictSessionBM>()));
+            CreateMap<Member, SuggestedStaffBM>()
+                .ForMember(dest => dest.FullName, opt => opt.MapFrom(src => src.FullName ?? string.Empty))
+                .ForMember(dest => dest.RoleName, opt => opt.MapFrom(src => src.User != null && src.User.Role != null ? src.User.Role.RoleName ?? string.Empty : string.Empty))
+                .ForMember(dest => dest.AvatarUrl, opt => opt.MapFrom(src => src.AvatarUrl ?? string.Empty))
+                .ForMember(dest => dest.Skills, opt => opt.MapFrom(src =>
+                    src.MemberSkills
+                        .Where(ms => ms.IsActive && ms.Skill != null)
+                        .Select(ms => ms.Skill)))
+                .ForMember(dest => dest.SkillMatchCount, opt => opt.Ignore())
+                .ForMember(dest => dest.AssignmentCountIn30Days, opt => opt.Ignore());
+            CreateMap<Skill, MemberSuggestionSkillBM>()
+                .ForMember(dest => dest.SkillId, opt => opt.MapFrom(src => src.SkillId))
+                .ForMember(dest => dest.SkillName, opt => opt.MapFrom(src => src.SkillName ?? string.Empty));
             CreateMap<MemberSkill, MemberSkillBM>().ReverseMap();
             CreateMap<Notification, NotificationBM>().ReverseMap();
             CreateMap<Request, RequestBM>().ReverseMap();

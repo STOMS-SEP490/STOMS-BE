@@ -1,4 +1,4 @@
-﻿using STOMS.Service.BussinessModel;
+using STOMS.Service.BussinessModel;
 using STOMS.Service.Services.Common;
 using System;
 using System.Collections.Generic;
@@ -10,5 +10,13 @@ namespace STOMS.Service.Services.Interfaces
 {
     public interface IAssignmentService : ICrudService<AssignmentBM>
     {
+        Task<IReadOnlyList<AssignmentBM>> AssignMembersAsync(
+            long sessionId,
+            IReadOnlyList<AssignMemberItemBM> items,
+            long currentMemberId);
+
+        Task<IReadOnlyList<SuggestedStaffBM>?> SuggestStaffAsync(
+            long assignmentId,
+            long currentMemberId);
     }
 }

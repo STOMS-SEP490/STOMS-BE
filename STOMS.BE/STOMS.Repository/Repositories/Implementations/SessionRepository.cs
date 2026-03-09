@@ -215,5 +215,55 @@ GetPagedWithDetailsAsync(
             return await _dbContext.Sessions
                 .FirstOrDefaultAsync(x => x.SessionId == sessionId);
         }
+
+        public async Task<Session?> GetByIdWithTopicAndSkillDataAsync(long sessionId)
+        {
+            return await _dbContext.Sessions
+                .AsNoTracking()
+                .Include(s => s.EventSession)
+                    .ThenInclude(es => es.EventSessionSkills)
+                .Include(s => s.EventSession)
+                    .ThenInclude(es => es.EventSessionTopics)
+                .Include(s => s.SubjectSession)
+                    .ThenInclude(ss => ss.Subject)
+                        .ThenInclude(sub => sub.SubjectSkills)
+                .FirstOrDefaultAsync(s => s.SessionId == sessionId);
+        }
+        public async Task<List<Session>> GetByIdsAsync(List<long> ids)
+        {
+            return await _dbContext.Sessions
+                .Where(x => ids.Contains(x.SessionId))
+                .ToListAsync();
+        }
+        public async Task<List<Session>> GetByReservationIdAsync(long reservationId)
+        {
+            return await _dbContext.Sessions
+                .Where(x => x.ReservationId == reservationId)
+                .ToListAsync();
+        }
+
+        public async Task<IReadOnlyList<Session>> GetOverlappingSessionsForSuggestedTeamsAsync(
+            long currentSessionId,
+            DateTime startAt,
+            DateTime endAt,
+            IReadOnlyList<long> teamIds)
+        {
+            if (teamIds == null || teamIds.Count == 0)
+                return Array.Empty<Session>();
+
+            return await _dbContext.Sessions
+                .AsNoTracking()
+                .Where(s =>
+                    s.SessionId != currentSessionId &&
+                    s.StartAt < endAt &&
+                    s.EndAt > startAt &&
+                    s.TeamSessions.Any(ts => teamIds.Contains(ts.TeamId)))
+                .Include(s => s.TeamSessions.Where(ts => teamIds.Contains(ts.TeamId)))
+                .Include(s => s.Assignments)
+                    .ThenInclude(a => a.StaffMember)
+                        .ThenInclude(m => m.User)
+                            .ThenInclude(u => u.Role)
+                .ToListAsync();
+        }
     }
 }

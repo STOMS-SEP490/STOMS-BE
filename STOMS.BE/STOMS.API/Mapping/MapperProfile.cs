@@ -16,6 +16,7 @@ namespace STOMS.API.Mapping
             CreateMap<AssignmentFilterRequest, AssignmentBM>().ReverseMap();
             CreateMap<AssignmentUpdateRequest, AssignmentBM>().ReverseMap();
             CreateMap<AssignmentBM, AssignmentResponse>().ReverseMap();
+            CreateMap<AssignMemberItemRequest, AssignMemberItemBM>().ReverseMap();
 
             // Attachment
             CreateMap<AttachmentFilterRequest, AttachmentBM>().ReverseMap();
@@ -53,9 +54,17 @@ namespace STOMS.API.Mapping
             CreateMap<CategoryCreateRequest, CategoryBM>().ReverseMap();
             CreateMap<CategoryUpdateRequest, CategoryBM>().ReverseMap();
             CreateMap<CategoryFilterRequest, CategoryBM>().ReverseMap();
-            CreateMap<CategoryBM, CategoryResponse>().ReverseMap();
+            CreateMap<CategoryBM, CategoryResponse>()
+                .ForMember(
+                    dest => dest.TotalEquipment,
+                    opt => opt.MapFrom(src => src.Equipment != null ? src.Equipment.Count : 0)
+                );
             CreateMap<EquipmentBM, CategoryEquipmentItem>().ReverseMap();
-
+            CreateMap<CategoryBM, CategoryFilterResponse>()
+                .ForMember(
+                    dest => dest.TotalEquipment,
+                    opt => opt.MapFrom(src => src.Equipment != null ? src.Equipment.Count : 0)
+                );
             // Contract
             CreateMap<ContractCreateRequest, ContractBM>().ReverseMap();
             CreateMap<ContractInfoUpdateRequest, ContractBM>().ReverseMap();
@@ -83,6 +92,8 @@ namespace STOMS.API.Mapping
             CreateMap<EquipmentInfoUpdateRequest, EquipmentBM>().ReverseMap();
             CreateMap<EquipmentFilterRequest, EquipmentBM>().ReverseMap();
             CreateMap<EquipmentBM, EquipmentResponse>()
+                .ForMember(dest => dest.CategoryName,
+                    opt => opt.MapFrom(src => src.Category.CategoryName))
                 .ForMember(dest => dest.CurrentBorrowings,
                     opt => opt.MapFrom(src => src.EquipmentBorrowings))
                 .ForMember(dest => dest.UpcomingReservations,
@@ -164,7 +175,10 @@ namespace STOMS.API.Mapping
             CreateMap<TeamCreateRequest, TeamBM>().ReverseMap();
             CreateMap<TeamUpdateRequest, TeamBM>().ReverseMap();
             CreateMap<TeamFilterRequest, TeamBM>().ReverseMap();
-            CreateMap<TeamBM, TeamResponse>().ReverseMap();
+            CreateMap<TeamBM, TeamResponse>()
+                .ForMember(dest => dest.LeaderMemberName, opt => opt.MapFrom(src => src.LeaderMember != null ? src.LeaderMember.FullName : null))
+                .ReverseMap()
+                .ForSourceMember(src => src.LeaderMemberName, opt => opt.DoNotValidate());
             CreateMap<TeamBM, TeamBorrowingResponse>().ReverseMap();
 
             // Team Session
@@ -260,6 +274,11 @@ namespace STOMS.API.Mapping
             CreateMap<MemberUpdateRequest, MemberBM>().ReverseMap();
             CreateMap<MemberFilterRequest, MemberBM>().ReverseMap();
             CreateMap<MemberBM, MemberResponse>().ReverseMap();
+            CreateMap<MemberSuggestionSkillBM, MemberSuggestionSkillResponse>().ReverseMap();
+            CreateMap<MemberConflictSessionBM, MemberConflictSessionResponse>().ReverseMap();
+            CreateMap<MemberSuggestionItemBM, MemberSuggestionItemResponse>().ReverseMap();
+            CreateMap<SuggestedStaffBM, SuggestedStaffResponse>().ReverseMap();
+            CreateMap<SuitableTeamSuggestionBM, SuitableTeamSuggestionResponse>().ReverseMap();
             // Khi Map(memberBM, existing) trong UpdateAsync: không ghi đè MemberId và UserId (FK)
             CreateMap<MemberBM, Member>()
                 .ForMember(dest => dest.MemberId, opt => opt.Ignore())
@@ -272,7 +291,8 @@ namespace STOMS.API.Mapping
             CreateMap<MemberSkillCreateRequest, MemberSkillBM>().ReverseMap();
             CreateMap<MemberSkillBM, MemberSkillResponse>().ReverseMap();
             CreateMap<MemberBM, MemberContractItemResponse>();
-            CreateMap<MemberBM, MemberBorrowingResponse>();
+            CreateMap<MemberBM, MemberBorrowingResponse>()
+             .ForMember(dest => dest.Email, opt => opt.MapFrom(src => src.User.Email));
             CreateMap<MemberBM, CreateByUserReservationResponse>();
 
 
@@ -296,6 +316,11 @@ namespace STOMS.API.Mapping
             // User Device
             CreateMap<UserDeviceFilterRequest, UserDeviceBM>().ReverseMap();
             CreateMap<UserDeviceBM, UserDeviceResponse>().ReverseMap();
+
+            // Dashboard
+            CreateMap<DashboardUsersSummaryBM, DashboardUsersSummaryResponse>().ReverseMap();
+            CreateMap<DashboardUserRoleDistributionBM, DashboardUserRoleDistributionResponse>().ReverseMap();
+            CreateMap<DashboardUsersOverviewBM, DashboardUsersOverviewResponse>().ReverseMap();
 
             CreateMap(typeof(PagedResult<>), typeof(PagedResponse<>));
 

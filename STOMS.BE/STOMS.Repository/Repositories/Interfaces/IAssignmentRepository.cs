@@ -1,4 +1,4 @@
-﻿using STOMS.Repository.Models;
+using STOMS.Repository.Models;
 using System;
 using System.Collections.Generic;
 using System.Linq;
@@ -10,5 +10,15 @@ namespace STOMS.Repository.Repositories.Interfaces
     public interface IAssignmentRepository : IEntityRepository<Assignment>
     {
         Task<bool> IsStaffAssignedToSessionAsync(long sessionId, long staffMemberId);
+
+        Task<IReadOnlyList<Assignment>> GetBySessionIdAsync(long sessionId);
+
+        Task<Assignment?> GetByIdForStaffSuggestionAsync(long assignmentId);
+
+        Task<IReadOnlyList<Assignment>> GetAssignmentsForMembersWithinWindowAsync(
+            IReadOnlyList<long> memberIds,
+            DateTime windowStart,
+            DateTime windowEnd,
+            long currentSessionId);
     }
 }

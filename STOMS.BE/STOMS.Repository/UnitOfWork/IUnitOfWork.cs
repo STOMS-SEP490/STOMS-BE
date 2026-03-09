@@ -50,6 +50,7 @@ public interface IUnitOfWork : IDisposable
     ITransactionRepository TransactionRepository { get; }
     IUserDeviceRepository UserDeviceRepository { get; }
     IUserRepository UserRepository { get; }
+    IDashboardRepository DashboardRepository { get; }
 
     Task<IDbContextTransaction> BeginTransactionAsync();
 
