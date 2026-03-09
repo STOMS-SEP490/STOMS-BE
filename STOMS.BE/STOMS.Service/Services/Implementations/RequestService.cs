@@ -568,7 +568,7 @@ namespace STOMS.Service.Services.Implementations
                             await UnitOfWork.AssignmentRepository.AddAsync(new Assignment
                             {
                                 SessionId = session.SessionId,
-                                StaffRole = StaffRole.TeachingAssistant.ToString(),
+                                StaffRole = StaffRole.Ta.ToString(),
                                 Status = (short)AssignmentStatus.Pending,
                                 AssignedByMemberId = leaderId
                             });

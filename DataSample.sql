@@ -1,10 +1,10 @@
 -- =========================================================
--- STOMS - Sample Data Insert Script (FIXED)
--- Enums stored as SMALLINT numbers per schema definition
--- CHANGES:
---   1. transactions: user_id → member_id
---   2. team_sessions: PRIMARY KEY (team_id, session_id) - no duplicate keys
---   3. notifications: full sample data for all notification types
+-- STOMS - Sample Data Insert Script (FIXED v2)
+-- CHANGES v2:
+--   1. Mỗi team có 1 team leader là member có role_id = 2
+--   2. Thêm users/members team leader cho đủ 4 team
+--   3. Team leader đều có skills phù hợp
+--   4. Team 3 (IoT) bổ sung thêm member cho đủ
 -- =========================================================
 
 -- =========================
@@ -20,20 +20,44 @@ INSERT INTO roles (role_name) VALUES
 
 -- =========================
 -- B) USERS
+-- Thêm 3 team leader mới (role_id=2) cho Team 1, 2, 3
+-- Team 4 đã có teamleader@fpt.edu.vn (user_id=2, role_id=2)
 -- =========================
 INSERT INTO users (email, password_hash, is_active, role_id) VALUES
-  ('manager@fpt.edu.vn',        '$2a$11$PM6vMx/fzfKPtvIvHgFgQucrNNhWI4NDZx0WT82IPfAUsYzN3arxe', true,  1),
-  ('teamleader@fpt.edu.vn',     '$2a$11$PM6vMx/fzfKPtvIvHgFgQucrNNhWI4NDZx0WT82IPfAUsYzN3arxe', true,  2),
-  ('pc1@fpt.edu.vn',            '$2a$11$PM6vMx/fzfKPtvIvHgFgQucrNNhWI4NDZx0WT82IPfAUsYzN3arxe', true,  3),
-  ('teacher1@fpt.edu.vn',       '$2a$11$PM6vMx/fzfKPtvIvHgFgQucrNNhWI4NDZx0WT82IPfAUsYzN3arxe', true,  4),
-  ('hauhnse183392@fpt.edu.vn',  '$2a$11$PM6vMx/fzfKPtvIvHgFgQucrNNhWI4NDZx0WT82IPfAUsYzN3arxe', true,  4),
-  ('teacher3@fpt.edu.vn',       '$2a$11$PM6vMx/fzfKPtvIvHgFgQucrNNhWI4NDZx0WT82IPfAUsYzN3arxe', true,  4),
-  ('ta1@fpt.edu.vn',            '$2a$11$PM6vMx/fzfKPtvIvHgFgQucrNNhWI4NDZx0WT82IPfAUsYzN3arxe', true,  5),
-  ('ta2@fpt.edu.vn',            '$2a$11$PM6vMx/fzfKPtvIvHgFgQucrNNhWI4NDZx0WT82IPfAUsYzN3arxe', true,  5),
-  ('ta3@fpt.edu.vn',            '$2a$11$PM6vMx/fzfKPtvIvHgFgQucrNNhWI4NDZx0WT82IPfAUsYzN3arxe', true,  5),
-  ('ta4@fpt.edu.vn',            '$2a$11$PM6vMx/fzfKPtvIvHgFgQucrNNhWI4NDZx0WT82IPfAUsYzN3arxe', true,  5),
-  ('pc2@fpt.edu.vn',            '$2a$11$PM6vMx/fzfKPtvIvHgFgQucrNNhWI4NDZx0WT82IPfAUsYzN3arxe', true,  3),
-  ('accban@fpt.edu.vn',         '$2a$11$PM6vMx/fzfKPtvIvHgFgQucrNNhWI4NDZx0WT82IPfAUsYzN3arxe', false, 4);
+  -- user_id=1
+  ('manager@fpt.edu.vn',          '$2a$11$PM6vMx/fzfKPtvIvHgFgQucrNNhWI4NDZx0WT82IPfAUsYzN3arxe', true,  1),
+  -- user_id=2: Team Leader của Team 4 (Operations)
+  ('teamleader@fpt.edu.vn',       '$2a$11$PM6vMx/fzfKPtvIvHgFgQucrNNhWI4NDZx0WT82IPfAUsYzN3arxe', true,  2),
+  -- user_id=3
+  ('pc1@fpt.edu.vn',              '$2a$11$PM6vMx/fzfKPtvIvHgFgQucrNNhWI4NDZx0WT82IPfAUsYzN3arxe', true,  3),
+  -- user_id=4
+  ('teacher1@fpt.edu.vn',         '$2a$11$PM6vMx/fzfKPtvIvHgFgQucrNNhWI4NDZx0WT82IPfAUsYzN3arxe', true,  4),
+  -- user_id=5
+  ('hauhnse183392@fpt.edu.vn',    '$2a$11$PM6vMx/fzfKPtvIvHgFgQucrNNhWI4NDZx0WT82IPfAUsYzN3arxe', true,  4),
+  -- user_id=6
+  ('teacher3@fpt.edu.vn',         '$2a$11$PM6vMx/fzfKPtvIvHgFgQucrNNhWI4NDZx0WT82IPfAUsYzN3arxe', true,  4),
+  -- user_id=7
+  ('ta1@fpt.edu.vn',              '$2a$11$PM6vMx/fzfKPtvIvHgFgQucrNNhWI4NDZx0WT82IPfAUsYzN3arxe', true,  5),
+  -- user_id=8
+  ('ta2@fpt.edu.vn',              '$2a$11$PM6vMx/fzfKPtvIvHgFgQucrNNhWI4NDZx0WT82IPfAUsYzN3arxe', true,  5),
+  -- user_id=9
+  ('ta3@fpt.edu.vn',              '$2a$11$PM6vMx/fzfKPtvIvHgFgQucrNNhWI4NDZx0WT82IPfAUsYzN3arxe', true,  5),
+  -- user_id=10
+  ('ta4@fpt.edu.vn',              '$2a$11$PM6vMx/fzfKPtvIvHgFgQucrNNhWI4NDZx0WT82IPfAUsYzN3arxe', true,  5),
+  -- user_id=11
+  ('pc2@fpt.edu.vn',              '$2a$11$PM6vMx/fzfKPtvIvHgFgQucrNNhWI4NDZx0WT82IPfAUsYzN3arxe', true,  3),
+  -- user_id=12
+  ('accban@fpt.edu.vn',           '$2a$11$PM6vMx/fzfKPtvIvHgFgQucrNNhWI4NDZx0WT82IPfAUsYzN3arxe', false, 4),
+  -- user_id=13: Team Leader của Team 1 (Robot & Automation) - MỚI
+  ('tl.robot@fpt.edu.vn',         '$2a$11$PM6vMx/fzfKPtvIvHgFgQucrNNhWI4NDZx0WT82IPfAUsYzN3arxe', true,  2),
+  -- user_id=14: Team Leader của Team 2 (AI & Machine Learning) - MỚI
+  ('tl.ai@fpt.edu.vn',            '$2a$11$PM6vMx/fzfKPtvIvHgFgQucrNNhWI4NDZx0WT82IPfAUsYzN3arxe', true,  2),
+  -- user_id=15: Team Leader của Team 3 (IoT & Electronics) - MỚI
+  ('tl.iot@fpt.edu.vn',           '$2a$11$PM6vMx/fzfKPtvIvHgFgQucrNNhWI4NDZx0WT82IPfAUsYzN3arxe', true,  2),
+  -- user_id=16: Teacher bổ sung cho Team 3 (IoT) - MỚI
+  ('teacher.iot@fpt.edu.vn',      '$2a$11$PM6vMx/fzfKPtvIvHgFgQucrNNhWI4NDZx0WT82IPfAUsYzN3arxe', true,  4),
+  -- user_id=17: TA bổ sung cho Team 3 (IoT) - MỚI
+  ('ta.iot@fpt.edu.vn',           '$2a$11$PM6vMx/fzfKPtvIvHgFgQucrNNhWI4NDZx0WT82IPfAUsYzN3arxe', true,  5);
 
 
 -- =========================
@@ -48,8 +72,15 @@ INSERT INTO teams (team_name) VALUES
 
 -- =========================
 -- D) MEMBERS
+-- member_id=1..12: giữ nguyên
+-- member_id=13: TL Team 1 (user_id=13)
+-- member_id=14: TL Team 2 (user_id=14)
+-- member_id=15: TL Team 3 (user_id=15)
+-- member_id=16: Teacher Team 3 (user_id=16)
+-- member_id=17: TA Team 3 (user_id=17)
 -- =========================
 INSERT INTO members (user_id, team_id, full_name, phone, address, cin, bank_code, bank_name, tax_number) VALUES
+  -- Các member cũ (giữ nguyên)
   (1,  4, 'Huỳnh Quản Lý',        '0333006947', '123 Lê Lợi, Q1, TP.HCM',             '05560772701',  'TPB',  'TP Bank',     NULL),
   (2,  4, 'Nguyễn Văn Minh',      '0901234567', '123 Lê Lợi, Q1, TP.HCM',             '079201001234', 'VCB',  'Vietcombank', NULL),
   (3,  4, 'Trần Thị Lan',         '0912345678', '45 Nguyễn Huệ, Q1, TP.HCM',          '079201005678', 'TCB',  'Techcombank', NULL),
@@ -61,13 +92,31 @@ INSERT INTO members (user_id, team_id, full_name, phone, address, cin, bank_code
   (9,  3, 'Bùi Quang Hải',        '0978901234', '56 Phan Xích Long, PN, TP.HCM',      '079201001111', 'TCB',  'Techcombank', NULL),
   (10, 4, 'Đặng Thị Cẩm',         '0989012345', '11 Võ Văn Tần, Q3, TP.HCM',          '079201002222', 'ACB',  'ACB',         NULL),
   (11, 4, 'Trịnh Văn Đức',        '0990123456', '88 Bà Huyện Thanh Quan, Q3, TP.HCM', '079201003333', 'VCB',  'Vietcombank', NULL),
-  (12, 3, 'Cao Thị Bích Ngọc',    '0901122334', '15 Sư Vạn Hạnh, Q10, TP.HCM',       '079201004444', 'MB',   'MB Bank',     '8201234570');
+  (12, 3, 'Cao Thị Bích Ngọc',    '0901122334', '15 Sư Vạn Hạnh, Q10, TP.HCM',       '079201004444', 'MB',   'MB Bank',     '8201234570'),
 
--- Gán leader cho từng team
-UPDATE teams SET leader_member_id = 1 WHERE team_id = 4;
-UPDATE teams SET leader_member_id = 3 WHERE team_id = 1;
-UPDATE teams SET leader_member_id = 5 WHERE team_id = 2;
-UPDATE teams SET leader_member_id = 8 WHERE team_id = 3;
+  -- Team Leader mới (role_id=2) cho từng team
+  -- member_id=13: TL Team 1 - Robot & Automation
+  (13, 1, 'Đinh Anh Tuấn',        '0901333444', '25 Nguyễn Đình Chiểu, Q3, TP.HCM',  '079201005555', 'VCB',  'Vietcombank', NULL),
+  -- member_id=14: TL Team 2 - AI & Machine Learning
+  (14, 2, 'Lê Thị Phương Linh',   '0912444555', '58 Lê Văn Sỹ, Q3, TP.HCM',          '079201006666', 'TCB',  'Techcombank', NULL),
+  -- member_id=15: TL Team 3 - IoT & Electronics
+  (15, 3, 'Nguyễn Minh Quân',     '0923555666', '12 Đinh Bộ Lĩnh, BT, TP.HCM',       '079201007777', 'ACB',  'ACB',         NULL),
+
+  -- Bổ sung member cho Team 3 (IoT) cho đủ
+  -- member_id=16: Teacher Team 3
+  (16, 3, 'Trần Văn Khải',        '0934666777', '30 Nơ Trang Long, BT, TP.HCM',       '079201008888', 'MB',   'MB Bank',     '8201234571'),
+  -- member_id=17: TA Team 3
+  (17, 3, 'Phan Thị Mỹ Linh',     '0945777888', '77 Phan Văn Trị, GV, TP.HCM',        '079201009999', 'VCB',  'Vietcombank', NULL);
+
+-- Gán leader đúng: mỗi team leader phải có role_id=2
+-- Team 1: member_id=13 (user_id=13, role=team leader) ✓
+-- Team 2: member_id=14 (user_id=14, role=team leader) ✓
+-- Team 3: member_id=15 (user_id=15, role=team leader) ✓
+-- Team 4: member_id=2  (user_id=2,  role=team leader) ✓
+UPDATE teams SET leader_member_id = 13 WHERE team_id = 1;
+UPDATE teams SET leader_member_id = 14 WHERE team_id = 2;
+UPDATE teams SET leader_member_id = 15 WHERE team_id = 3;
+UPDATE teams SET leader_member_id = 2  WHERE team_id = 4;
 
 
 -- =========================
@@ -124,7 +173,25 @@ INSERT INTO member_skills (member_id, skill_id, is_active) VALUES
   -- Bùi Quang Hải (member_id=9) - TA
   (9, 2, true), (9, 11, true), (9, 10, true), (9, 15, true),
   -- Cao Thị Bích Ngọc (member_id=12) - inactive
-  (12, 1, false), (12, 9, false);
+  (12, 1, false), (12, 9, false),
+
+  -- Đinh Anh Tuấn (member_id=13) - TL Team 1: Robot & Automation
+  (13, 1, true), (13, 2, true), (13, 4, true), (13, 5, true),
+  (13, 9, true), (13, 13, true), (13, 14, true), (13, 15, true),
+
+  -- Lê Thị Phương Linh (member_id=14) - TL Team 2: AI & ML
+  (14, 1, true), (14, 6, true), (14, 7, true), (14, 10, true),
+  (14, 12, true), (14, 13, true), (14, 14, true),
+
+  -- Nguyễn Minh Quân (member_id=15) - TL Team 3: IoT & Electronics
+  (15, 2, true), (15, 8, true), (15, 10, true), (15, 11, true),
+  (15, 13, true), (15, 14, true), (15, 15, true),
+
+  -- Trần Văn Khải (member_id=16) - Teacher Team 3
+  (16, 2, true), (16, 11, true), (16, 8, true), (16, 15, true),
+
+  -- Phan Thị Mỹ Linh (member_id=17) - TA Team 3
+  (17, 2, true), (17, 11, true), (17, 15, true);
 
 
 -- =========================
@@ -369,7 +436,6 @@ INSERT INTO sessions (request_id, session_no, start_at, end_at, notes, status,
 
 -- =========================
 -- T) TEAM_SESSIONS
--- FIX: PRIMARY KEY (team_id, session_id) - mỗi cặp (team_id, session_id) phải unique
 -- =========================
 INSERT INTO team_sessions (team_id, session_id, teachers_required, tas_required) VALUES
   (1, 1, 1, 1),
@@ -387,45 +453,49 @@ INSERT INTO team_sessions (team_id, session_id, teachers_required, tas_required)
 -- =========================
 -- U) ASSIGNMENTS
 -- status: 1=PENDING, 2=APPROVED, 3=REJECTED, 4=CANCELLED
+-- assigned_by_member_id cập nhật theo TL mới của từng team
 -- =========================
 INSERT INTO assignments (session_id, staff_member_id, staff_role, status, assigned_by_member_id, assigned_at, reason) VALUES
   -- Session 1-4: Lê Hoàng Nam (member 4=teacher) + Vũ Thanh Tùng (member 7=TA)
-  (1,  4, 'teacher', 2, 2, '2025-02-06 10:00:00', 'GV chuyên robot phụ trách'),
-  (1,  7, 'ta',      2, 2, '2025-02-06 10:05:00', 'TA hỗ trợ học sinh lắp ráp'),
-  (2,  4, 'teacher', 2, 2, '2025-02-06 10:00:00', NULL),
-  (2,  7, 'ta',      2, 2, '2025-02-06 10:05:00', NULL),
-  (3,  4, 'teacher', 2, 2, '2025-02-06 10:00:00', NULL),
-  (3,  7, 'ta',      2, 2, '2025-02-06 10:05:00', NULL),
-  (4,  4, 'teacher', 1, 2, '2025-02-06 10:00:00', NULL),
-  (4,  7, 'ta',      1, 2, '2025-02-06 10:05:00', NULL),
+  -- TL Team 1 = member_id=13 (Đinh Anh Tuấn)
+  (1,  4, 'teacher', 2, 13, '2025-02-06 10:00:00', 'GV chuyên robot phụ trách'),
+  (1,  7, 'ta',      2, 13, '2025-02-06 10:05:00', 'TA hỗ trợ học sinh lắp ráp'),
+  (2,  4, 'teacher', 2, 13, '2025-02-06 10:00:00', NULL),
+  (2,  7, 'ta',      2, 13, '2025-02-06 10:05:00', NULL),
+  (3,  4, 'teacher', 2, 13, '2025-02-06 10:00:00', NULL),
+  (3,  7, 'ta',      2, 13, '2025-02-06 10:05:00', NULL),
+  (4,  4, 'teacher', 1, 13, '2025-02-06 10:00:00', NULL),
+  (4,  7, 'ta',      1, 13, '2025-02-06 10:05:00', NULL),
 
   -- Session 5-7: AI -> Phạm Thị Thu (member 5=teacher) + Đỗ Thị Hương (member 8=TA)
-  (5,  5, 'teacher', 2, 2, '2025-02-11 09:00:00', 'GV chuyên AI'),
-  (5,  8, 'ta',      2, 2, '2025-02-11 09:05:00', 'TA hỗ trợ code Python'),
-  (6,  5, 'teacher', 2, 2, '2025-02-11 09:00:00', NULL),
-  (6,  8, 'ta',      2, 2, '2025-02-11 09:05:00', NULL),
-  (7,  5, 'teacher', 1, 2, '2025-02-11 09:00:00', NULL),
-  (7,  8, 'ta',      1, 2, '2025-02-11 09:05:00', NULL),
+  -- TL Team 2 = member_id=14 (Lê Thị Phương Linh)
+  (5,  5, 'teacher', 2, 14, '2025-02-11 09:00:00', 'GV chuyên AI'),
+  (5,  8, 'ta',      2, 14, '2025-02-11 09:05:00', 'TA hỗ trợ code Python'),
+  (6,  5, 'teacher', 2, 14, '2025-02-11 09:00:00', NULL),
+  (6,  8, 'ta',      2, 14, '2025-02-11 09:05:00', NULL),
+  (7,  5, 'teacher', 1, 14, '2025-02-11 09:00:00', NULL),
+  (7,  8, 'ta',      1, 14, '2025-02-11 09:05:00', NULL),
 
   -- Session 8-9: Drone -> Hoàng Minh Khoa (member 6=teacher) + Bùi Quang Hải (member 9=TA)
-  (8,  6, 'teacher', 1, 2, '2025-02-22 14:00:00', 'GV chuyên drone'),
-  (8,  9, 'ta',      1, 2, '2025-02-22 14:05:00', NULL);
+  -- TL Team 3 = member_id=15 (Nguyễn Minh Quân)
+  (8,  6, 'teacher', 1, 15, '2025-02-22 14:00:00', 'GV chuyên drone'),
+  (8,  9, 'ta',      1, 15, '2025-02-22 14:05:00', NULL);
 
 
 -- =========================
 -- V) ATTENDANCE
 -- =========================
 INSERT INTO attendance (member_id, session_id, checkin_at, checkout_at, attendance_by_member_id, note) VALUES
-  (4, 1, '2025-02-10 07:55:00', '2025-02-10 10:05:00', 2, 'Đúng giờ'),
-  (7, 1, '2025-02-10 07:58:00', '2025-02-10 10:02:00', 2, 'Đúng giờ'),
-  (4, 2, '2025-02-13 08:00:00', '2025-02-13 10:00:00', 2, NULL),
-  (7, 2, '2025-02-13 08:05:00', '2025-02-13 10:00:00', 2, 'Trễ 5 phút'),
-  (4, 3, '2025-02-17 07:58:00', '2025-02-17 10:03:00', 2, NULL),
-  (7, 3, '2025-02-17 08:00:00', '2025-02-17 10:00:00', 2, NULL),
-  (5, 5, '2025-02-17 13:28:00', '2025-02-17 15:32:00', 2, NULL),
-  (8, 5, '2025-02-17 13:30:00', '2025-02-17 15:30:00', 2, NULL),
-  (5, 6, '2025-02-24 13:25:00', '2025-02-24 15:35:00', 2, NULL),
-  (8, 6, '2025-02-24 13:30:00', '2025-02-24 15:30:00', 2, NULL);
+  (4, 1, '2025-02-10 07:55:00', '2025-02-10 10:05:00', 13, 'Đúng giờ'),
+  (7, 1, '2025-02-10 07:58:00', '2025-02-10 10:02:00', 13, 'Đúng giờ'),
+  (4, 2, '2025-02-13 08:00:00', '2025-02-13 10:00:00', 13, NULL),
+  (7, 2, '2025-02-13 08:05:00', '2025-02-13 10:00:00', 13, 'Trễ 5 phút'),
+  (4, 3, '2025-02-17 07:58:00', '2025-02-17 10:03:00', 13, NULL),
+  (7, 3, '2025-02-17 08:00:00', '2025-02-17 10:00:00', 13, NULL),
+  (5, 5, '2025-02-17 13:28:00', '2025-02-17 15:32:00', 14, NULL),
+  (8, 5, '2025-02-17 13:30:00', '2025-02-17 15:30:00', 14, NULL),
+  (5, 6, '2025-02-24 13:25:00', '2025-02-24 15:35:00', 14, NULL),
+  (8, 6, '2025-02-24 13:30:00', '2025-02-24 15:30:00', 14, NULL);
 
 
 -- =========================
@@ -467,9 +537,6 @@ INSERT INTO equipment_borrowings (borrowing_id, equipment_id, status, checkout_a
 
 -- =========================
 -- Y) CONTRACTS & TASK_REPORTS & TRANSACTIONS
--- FIX: transactions.user_id → transactions.member_id
--- transactions.type: 1=CONTRIBUTE, 2=EXPENSE
--- transactions.approval_status: 1=PENDING, 2=APPROVED, 3=REJECTED
 -- =========================
 INSERT INTO contracts (created_by_member_id, session_id, amount, contract_code, is_paid) VALUES
   (2, 1, 2500000, 'CTR-2025-001-S1', true),
@@ -483,7 +550,6 @@ INSERT INTO task_reports (member_id, request_id, session_id, title, description,
   (4, 1, 2, 'Báo cáo buổi 2 - Lê Quý Đôn',  'Học sinh hiểu được cảm biến, 2 nhóm gặp khó khăn',     '2025-02-13 08:00:00', '2025-02-13 10:00:00'),
   (5, 2, 5, 'Báo cáo AI buổi 1 - NTMK',      'Python căn bản đi tốt, học sinh hứng thú',              '2025-02-17 13:30:00', '2025-02-17 15:30:00');
 
--- *** FIX: user_id → member_id ***
 INSERT INTO transactions (amount, member_id, type, task_report_id, description, approval_status, approved_by_member_id, approved_at) VALUES
   (2500000, 4, 1, 1, 'Thanh toán buổi 1 khóa Robotics CB - THPT Lê Quý Đôn',  2, 2, '2025-02-11 09:00:00'),
   (2500000, 4, 1, 2, 'Thanh toán buổi 2 khóa Robotics CB - THPT Lê Quý Đôn',  2, 2, '2025-02-14 09:00:00'),
@@ -494,37 +560,34 @@ INSERT INTO transactions (amount, member_id, type, task_report_id, description, 
 
 -- =========================================================
 -- Z) NOTIFICATIONS
--- Đầy đủ theo tất cả notification types yêu cầu
--- member_id mapping:
---   1=Huỳnh Quản Lý (manager), 2=Nguyễn Văn Minh (TL), 3=Trần Thị Lan (PC)
---   4=Lê Hoàng Nam (teacher), 5=Phạm Thị Thu (teacher), 6=Hoàng Minh Khoa (teacher)
---   7=Vũ Thanh Tùng (TA), 8=Đỗ Thị Hương (TA), 9=Bùi Quang Hải (TA)
---   10=Đặng Thị Cẩm, 11=Trịnh Văn Đức (PC), 12=Cao Thị Bích Ngọc
+-- member_id mapping (updated):
+--   1=Huỳnh Quản Lý (manager)
+--   2=Nguyễn Văn Minh (TL Team 4 - Operations)
+--   3=Trần Thị Lan (PC), 4=Lê Hoàng Nam (teacher), 5=Phạm Thị Thu (teacher)
+--   6=Hoàng Minh Khoa (teacher), 7=Vũ Thanh Tùng (TA), 8=Đỗ Thị Hương (TA)
+--   9=Bùi Quang Hải (TA), 10=Đặng Thị Cẩm, 11=Trịnh Văn Đức (PC)
+--   12=Cao Thị Bích Ngọc, 13=Đinh Anh Tuấn (TL Team 1)
+--   14=Lê Thị Phương Linh (TL Team 2), 15=Nguyễn Minh Quân (TL Team 3)
 -- =========================================================
 INSERT INTO notifications (member_id, type, title, message, created_at, read_at) VALUES
 
-  -- -------------------------------------------------------
-  -- 1. ASSIGNMENT
-  -- -------------------------------------------------------
-
-  -- 1.1 Team leader assign
+  -- 1. ASSIGNMENT - TL mới phân công
   (4,  'ASSIGNMENT', 'Bạn được phân công dạy buổi học',
-   'Team leader Nguyễn Văn Minh đã phân công bạn dạy buổi 4 - Robotics CB tại THPT Lê Quý Đôn vào 20/02/2025 (08:00 - 10:00). Vui lòng xác nhận trong vòng 24h.',
+   'Team leader Đinh Anh Tuấn đã phân công bạn dạy buổi 4 - Robotics CB tại THPT Lê Quý Đôn vào 20/02/2025 (08:00 - 10:00). Vui lòng xác nhận trong vòng 24h.',
    '2025-02-06 10:00:00', '2025-02-06 11:30:00'),
 
   (7,  'ASSIGNMENT', 'Bạn được phân công làm TA',
-   'Team leader Nguyễn Văn Minh đã phân công bạn làm TA buổi 4 - Robotics CB tại THPT Lê Quý Đôn vào 20/02/2025 (08:00 - 10:00). Vui lòng xác nhận trong vòng 24h.',
+   'Team leader Đinh Anh Tuấn đã phân công bạn làm TA buổi 4 - Robotics CB tại THPT Lê Quý Đôn vào 20/02/2025 (08:00 - 10:00). Vui lòng xác nhận trong vòng 24h.',
    '2025-02-06 10:05:00', NULL),
 
   (5,  'ASSIGNMENT', 'Bạn được phân công dạy buổi học',
-   'Team leader Nguyễn Văn Minh đã phân công bạn dạy buổi 3 AI - THPT Nguyễn Thị Minh Khai vào 03/03/2025 (13:30 - 15:30). Vui lòng xác nhận trong vòng 24h.',
+   'Team leader Lê Thị Phương Linh đã phân công bạn dạy buổi 3 AI - THPT Nguyễn Thị Minh Khai vào 03/03/2025 (13:30 - 15:30). Vui lòng xác nhận trong vòng 24h.',
    '2025-02-11 09:00:00', '2025-02-11 09:45:00'),
 
   (6,  'ASSIGNMENT', 'Bạn được phân công dạy buổi học',
-   'Team leader Nguyễn Văn Minh đã phân công bạn dạy buổi 1 Drone - THPT Trần Đại Nghĩa vào 01/03/2025 (08:00 - 10:00). Môn: Cơ bản về Drone. Vui lòng xác nhận.',
+   'Team leader Nguyễn Minh Quân đã phân công bạn dạy buổi 1 Drone - THPT Trần Đại Nghĩa vào 01/03/2025 (08:00 - 10:00). Môn: Cơ bản về Drone. Vui lòng xác nhận.',
    '2025-02-22 14:00:00', NULL),
 
-  -- 1.2 Manager approve assignment
   (4,  'ASSIGNMENT', 'Phân công của bạn đã được duyệt',
    'Manager Huỳnh Quản Lý đã phê duyệt phân công dạy buổi 1, 2, 3 Robotics CB tại THPT Lê Quý Đôn. Lịch dạy đã được xác nhận chính thức.',
    '2025-02-07 08:30:00', '2025-02-07 09:00:00'),
@@ -533,16 +596,11 @@ INSERT INTO notifications (member_id, type, title, message, created_at, read_at)
    'Manager Huỳnh Quản Lý đã phê duyệt phân công dạy buổi 1, 2 AI & ML tại THPT Nguyễn Thị Minh Khai. Lịch dạy đã được xác nhận chính thức.',
    '2025-02-12 09:00:00', '2025-02-12 10:00:00'),
 
-  -- 1.3 Manager reject assignment
   (8,  'ASSIGNMENT', 'Phân công của bạn bị từ chối',
    'Manager Huỳnh Quản Lý đã từ chối phân công làm TA buổi 3 AI (03/03/2025). Lý do: Thành viên đã có lịch trùng ở sự kiện khác. Vui lòng liên hệ team leader để sắp xếp lại.',
    '2025-02-12 10:30:00', NULL),
 
-  -- -------------------------------------------------------
   -- 2. BORROWING
-  -- -------------------------------------------------------
-
-  -- 2.1 Create borrowing (thiết bị, giờ, người cho mượn)
   (4,  'BORROWING', 'Tạo phiếu mượn thiết bị thành công',
    'Phiếu mượn đã được tạo: LEGO Spike Prime Set #1, #2 (EQ-LEGO-SP-001, EQ-LEGO-SP-002). Người cho mượn: Bùi Quang Hải. Thời gian nhận: 10/02/2025 07:00. Hạn trả: 21/02/2025 17:00.',
    '2025-02-09 15:00:00', '2025-02-09 15:30:00'),
@@ -559,11 +617,7 @@ INSERT INTO notifications (member_id, type, title, message, created_at, read_at)
    'Phạm Thị Thu đã đăng ký mượn Raspberry Pi 4 Model B 8GB #2 (EQ-RPI-002). Thời gian cho mượn: 07/02/2025 14:00. Vui lòng bàn giao thiết bị đúng giờ.',
    '2025-02-07 13:00:00', '2025-02-07 13:30:00'),
 
-  -- -------------------------------------------------------
   -- 3. EQUIPMENT BORROWING
-  -- -------------------------------------------------------
-
-  -- 3.1 Update Equipment borrowing
   (4,  'EQUIPMENT_BORROWING', 'Cập nhật trạng thái thiết bị mượn',
    'Thiết bị LEGO Spike Prime Set #1, #2 đã được ghi nhận TRẢ (RETURNED) lúc 20/02/2025 17:30. Người nhận trả: Bùi Quang Hải. Tình trạng thiết bị: tốt.',
    '2025-02-20 17:35:00', '2025-02-20 18:00:00'),
@@ -576,24 +630,16 @@ INSERT INTO notifications (member_id, type, title, message, created_at, read_at)
    'Raspberry Pi 4 Model B 8GB #2 (EQ-RPI-002) của bạn sẽ đến hạn trả vào ngày mai 14/02/2025 17:00. Vui lòng chuẩn bị trả thiết bị đúng hạn.',
    '2025-02-13 09:00:00', NULL),
 
-  -- -------------------------------------------------------
   -- 4. MEMBER
-  -- -------------------------------------------------------
-
-  -- 4.1 Update Member's Team by Manager / TL
   (7,  'MEMBER', 'Bạn đã được chuyển sang team mới',
    'Manager Huỳnh Quản Lý đã cập nhật: Bạn (Vũ Thanh Tùng) được chuyển từ Team AI & Machine Learning sang Team Robot & Automation. Hiệu lực từ 01/03/2025.',
    '2025-02-28 10:00:00', '2025-02-28 10:30:00'),
 
   (12, 'MEMBER', 'Team của bạn đã được cập nhật',
-   'Team leader Nguyễn Văn Minh đã cập nhật: Bạn (Cao Thị Bích Ngọc) được thêm vào Team IoT & Electronics. Liên hệ team leader Bùi Quang Hải để biết thêm thông tin.',
+   'Team leader Nguyễn Minh Quân đã cập nhật: Bạn (Cao Thị Bích Ngọc) được thêm vào Team IoT & Electronics. Liên hệ team leader để biết thêm thông tin.',
    '2025-02-15 14:00:00', NULL),
 
-  -- -------------------------------------------------------
   -- 5. REQUEST
-  -- -------------------------------------------------------
-
-  -- 5.1 Create request
   (1,  'REQUEST', 'Có yêu cầu mới cần xét duyệt',
    'PC Trần Thị Lan vừa tạo yêu cầu mới REQ-2025-005: "IoT Căn Bản - THPT Võ Thị Sáu". Khách hàng: THPT Võ Thị Sáu. Số buổi: 12. Ngày bắt đầu dự kiến: 01/04/2025. Vui lòng xem xét và phê duyệt.',
    '2025-03-20 09:00:00', '2025-03-20 09:30:00'),
@@ -602,12 +648,10 @@ INSERT INTO notifications (member_id, type, title, message, created_at, read_at)
    'Yêu cầu REQ-2025-005 "IoT Căn Bản - THPT Võ Thị Sáu" đã được gửi đi thành công và đang chờ phê duyệt từ Manager.',
    '2025-03-20 09:00:00', '2025-03-20 09:05:00'),
 
-  -- 5.2 Reject request
   (11, 'REQUEST', 'Yêu cầu của bạn bị từ chối',
    'Manager Huỳnh Quản Lý đã từ chối yêu cầu REQ-2025-006 "STEM Summer Camp 2025". Lý do: Nguồn lực giảng viên không đủ đáp ứng 50 học sinh trong thời gian này. Vui lòng điều chỉnh và gửi lại.',
    '2025-03-25 15:00:00', NULL),
 
-  -- 5.3 Approve request
   (3,  'REQUEST', 'Yêu cầu của bạn đã được duyệt',
    'Manager Huỳnh Quản Lý đã phê duyệt yêu cầu REQ-2025-001 "Khóa Robotics CB - THPT Lê Quý Đôn". Hệ thống bắt đầu phân công giáo viên và TA. Bạn sẽ nhận thông báo khi hoàn tất.',
    '2025-02-05 09:00:00', '2025-02-05 09:30:00'),
@@ -616,11 +660,7 @@ INSERT INTO notifications (member_id, type, title, message, created_at, read_at)
    'Manager Huỳnh Quản Lý đã phê duyệt yêu cầu REQ-2025-002 "AI & ML - THPT Nguyễn Thị Minh Khai". Hệ thống bắt đầu phân công giáo viên. Số buổi: 15, bắt đầu 17/02/2025.',
    '2025-02-10 10:30:00', '2025-02-10 11:00:00'),
 
-  -- -------------------------------------------------------
   -- 6. SESSION
-  -- -------------------------------------------------------
-
-  -- 6.1 Update session info by PC
   (4,  'SESSION', 'Thông tin buổi học đã được cập nhật',
    'PC Trần Thị Lan đã cập nhật buổi 2 - Robotics CB (13/02/2025): Phòng học thay đổi từ Phòng STEM 101 sang Phòng STEM 102. Thời gian không thay đổi. Vui lòng lưu ý.',
    '2025-02-11 16:00:00', '2025-02-11 16:30:00'),
@@ -629,7 +669,6 @@ INSERT INTO notifications (member_id, type, title, message, created_at, read_at)
    'PC Trần Thị Lan đã cập nhật buổi 2 - Robotics CB (13/02/2025): Phòng học thay đổi sang Phòng STEM 102. Đề nghị TA chuẩn bị thiết bị tại địa điểm mới.',
    '2025-02-11 16:00:00', NULL),
 
-  -- 6.2 Cancel session
   (4,  'SESSION', 'Buổi học đã bị hủy',
    'PC Trịnh Văn Đức đã hủy buổi 3 AI & ML - THPT Nguyễn Thị Minh Khai (03/03/2025). Lý do: Trường có sự kiện nội bộ đột xuất. Buổi học sẽ được dời lịch, thông báo sau.',
    '2025-02-28 17:00:00', '2025-02-28 17:30:00'),
@@ -638,42 +677,29 @@ INSERT INTO notifications (member_id, type, title, message, created_at, read_at)
    'PC Trịnh Văn Đức đã hủy buổi 3 AI & ML - THPT Nguyễn Thị Minh Khai (03/03/2025). Lý do: Trường có sự kiện nội bộ đột xuất. TA không cần đến hôm đó.',
    '2025-02-28 17:00:00', NULL),
 
-  -- -------------------------------------------------------
   -- 7. SKILL
-  -- -------------------------------------------------------
-
-  -- 7.1 Assign skill to member
-  (4,  'SKILL', 'Kỹ năng mới được gán cho bạn',
-   'Manager Huỳnh Quản Lý đã gán kỹ năng "Lập trình ROS" (Robot Operating System) cho hồ sơ của bạn. Kỹ năng này sẽ được xem xét khi phân công các buổi học Robotics nâng cao.',
+  (13, 'SKILL', 'Kỹ năng mới được gán cho bạn',
+   'Manager Huỳnh Quản Lý đã gán kỹ năng "Lập trình ROS" cho hồ sơ của bạn (Đinh Anh Tuấn). Kỹ năng này sẽ được xem xét khi phân công các buổi học Robotics nâng cao.',
    '2025-02-20 10:00:00', '2025-02-20 10:30:00'),
 
   (9,  'SKILL', 'Kỹ năng mới được gán cho bạn',
-   'Team leader Nguyễn Văn Minh đã gán kỹ năng "Vận hành thiết bị an toàn" cho hồ sơ của bạn. Kỹ năng này giúp bạn được ưu tiên cho các buổi thực hành thiết bị.',
+   'Team leader Nguyễn Minh Quân đã gán kỹ năng "Vận hành thiết bị an toàn" cho hồ sơ của bạn. Kỹ năng này giúp bạn được ưu tiên cho các buổi thực hành thiết bị.',
    '2025-02-18 14:00:00', '2025-02-18 14:30:00'),
 
-  -- -------------------------------------------------------
   -- 8. TEAM
-  -- -------------------------------------------------------
-
-  -- 8.1 Update team info (cập nhật leader)
   (1,  'TEAM', 'Thông tin team đã được cập nhật',
-   'Manager Huỳnh Quản Lý đã cập nhật Team Robot & Automation: Team leader mới là Trần Thị Lan (thay thế Nguyễn Văn Minh). Hiệu lực từ 01/03/2025.',
-   '2025-02-28 09:00:00', '2025-02-28 09:30:00'),
+   'Manager Huỳnh Quản Lý đã cập nhật Team Robot & Automation: Team leader mới là Đinh Anh Tuấn. Hiệu lực từ 01/02/2025.',
+   '2025-02-01 09:00:00', '2025-02-01 09:30:00'),
 
   (4,  'TEAM', 'Team leader của team bạn đã thay đổi',
-   'Team Robot & Automation vừa được cập nhật leader mới: Trần Thị Lan. Mọi yêu cầu phân công sẽ được gửi đến leader mới. Hiệu lực từ 01/03/2025.',
-   '2025-02-28 09:00:00', NULL),
+   'Team Robot & Automation vừa được cập nhật leader mới: Đinh Anh Tuấn. Mọi yêu cầu phân công sẽ được gửi đến leader mới. Hiệu lực từ 01/02/2025.',
+   '2025-02-01 09:00:00', NULL),
 
-  -- 8.1 Update team info (cập nhật topic của team)
   (6,  'TEAM', 'Topic của team bạn đã được cập nhật',
    'Manager Huỳnh Quản Lý đã thêm topic "Xử lý hình ảnh" vào Team AI & Machine Learning. Team của bạn sẽ được ưu tiên nhận các yêu cầu liên quan đến Computer Vision.',
    '2025-02-25 11:00:00', '2025-02-25 11:30:00'),
 
-  -- -------------------------------------------------------
   -- 9. TRANSACTION
-  -- -------------------------------------------------------
-
-  -- 9.1 Create transaction
   (4,  'TRANSACTION', 'Giao dịch mới đã được tạo',
    'Giao dịch CONTRIBUTE đã được tạo: 2,500,000 VND - Thanh toán buổi 1 Robotics CB tại THPT Lê Quý Đôn. Đang chờ phê duyệt từ Manager.',
    '2025-02-10 11:00:00', '2025-02-10 11:15:00'),
@@ -682,12 +708,10 @@ INSERT INTO notifications (member_id, type, title, message, created_at, read_at)
    'Giao dịch EXPENSE đã được tạo: 200,000 VND - Chi phí in tài liệu học sinh 30 bộ. Đang chờ phê duyệt từ Manager. Vui lòng đính kèm hóa đơn nếu cần.',
    '2025-02-14 10:00:00', '2025-02-14 10:10:00'),
 
-  -- 9.2 Update transaction info
   (7,  'TRANSACTION', 'Thông tin giao dịch đã được cập nhật',
    'Giao dịch EXPENSE (Chi phí in tài liệu) đã được cập nhật: Số tiền điều chỉnh từ 180,000 VND lên 200,000 VND. Lý do: Bổ sung 5 bộ tài liệu cho giáo viên trường.',
    '2025-02-14 10:30:00', NULL),
 
-  -- 9.3 Approve transaction
   (4,  'TRANSACTION', 'Giao dịch của bạn đã được duyệt',
    'Manager Huỳnh Quản Lý đã phê duyệt giao dịch CONTRIBUTE 2,500,000 VND (Thanh toán buổi 1 Robotics CB). Số tiền sẽ được cộng vào quỹ nhóm.',
    '2025-02-11 09:00:00', '2025-02-11 09:30:00'),
@@ -696,16 +720,11 @@ INSERT INTO notifications (member_id, type, title, message, created_at, read_at)
    'Manager Huỳnh Quản Lý đã phê duyệt giao dịch CONTRIBUTE 2,500,000 VND (Thanh toán buổi 2 Robotics CB). Quỹ nhóm hiện tại: 5,000,000 VND.',
    '2025-02-14 09:00:00', '2025-02-14 09:30:00'),
 
-  -- 9.4 Reject transaction
   (7,  'TRANSACTION', 'Giao dịch của bạn bị từ chối',
    'Manager Huỳnh Quản Lý đã từ chối giao dịch EXPENSE 500,000 VND (Chi phí mua phụ kiện cảm biến Arduino). Lý do: Cần bổ sung hóa đơn mua hàng hợp lệ. Vui lòng gửi lại kèm chứng từ.',
    '2025-02-16 10:00:00', NULL),
 
-  -- -------------------------------------------------------
   -- 10. USER
-  -- -------------------------------------------------------
-
-  -- 10.1 Update User's Role by Manager
   (12, 'USER', 'Vai trò tài khoản của bạn đã được thay đổi',
    'Manager Huỳnh Quản Lý đã cập nhật vai trò tài khoản của bạn (Cao Thị Bích Ngọc) từ "teacher" sang "ta". Các quyền truy cập hệ thống đã được điều chỉnh theo vai trò mới.',
    '2025-02-20 16:00:00', NULL),
@@ -717,17 +736,14 @@ INSERT INTO notifications (member_id, type, title, message, created_at, read_at)
 
 -- =========================
 -- AUDIT LOGS
--- audit_logs.entity_type (SMALLINT):
---   1=ASSIGNMENT, 2=ATTENDANCE, 3=AUTH_SESSION, 4=BORROWING, 5=CATEGORY,
---   6=COURSE, 7=EQUIPMENT, 8=EQUIPMENT_BORROWING, 9=RESERVATION, 10=EVENT,
---   11=USER, 12=MEMBER, 13=REQUEST, 14=ROLE, 15=SESSION, 16=SKILL,
---   17=SUBJECT_SESSION, 18=SUBJECT, 19=TASK_REPORT, 20=TEAM, 21=TOPIC, 22=TRANSACTION
 -- =========================
 INSERT INTO audit_logs (user_id, action, entity_type, entity_id, description) VALUES
   (2, 'APPROVE_REQUEST',    13, 1,  'Phê duyệt yêu cầu REQ-2025-001 khóa Robotics CB tại THPT Lê Quý Đôn'),
   (2, 'APPROVE_REQUEST',    13, 2,  'Phê duyệt yêu cầu REQ-2025-002 AI & ML tại THPT Nguyễn Thị Minh Khai'),
   (2, 'APPROVE_REQUEST',    13, 3,  'Phê duyệt yêu cầu REQ-2025-003 Drone tại THPT Trần Đại Nghĩa'),
-  (2, 'CREATE_ASSIGNMENT',   1, 1,  'Phân công GV Lê Hoàng Nam dạy buổi 1 REQ-001'),
+  (13,'CREATE_ASSIGNMENT',   1, 1,  'TL Đinh Anh Tuấn phân công GV Lê Hoàng Nam dạy buổi 1 REQ-001'),
+  (14,'CREATE_ASSIGNMENT',   1, 9,  'TL Lê Thị Phương Linh phân công GV Phạm Thị Thu dạy buổi 1 AI REQ-002'),
+  (15,'CREATE_ASSIGNMENT',   1, 15, 'TL Nguyễn Minh Quân phân công GV Hoàng Minh Khoa dạy Drone REQ-003'),
   (2, 'APPROVE_TRANSACTION', 22, 1, 'Duyệt thanh toán 2,500,000 VND buổi 1 Robotics CB'),
   (3, 'CREATE_REQUEST',     13, 5,  'Tạo yêu cầu mới REQ-2025-005 IoT cho THPT Võ Thị Sáu'),
   (9, 'LEND_EQUIPMENT',      8, 2,  'Cho mượn Dobot Magician EQ-DOBOT-001 cho GV Lê Hoàng Nam');

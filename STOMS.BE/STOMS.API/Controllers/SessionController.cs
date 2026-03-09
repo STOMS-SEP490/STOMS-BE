@@ -45,6 +45,9 @@ namespace STOMS.API.Controllers
         public async Task<ActionResult<IReadOnlyList<SuitableTeamSuggestionResponse>>> GetSuggestTeam([FromQuery] long sessionId)
         {
             var suggestions = await _sessionService.SuggestSuitableTeamsAsync(sessionId);
+            if (suggestions == null)
+                return NotFound();
+
             var response = suggestions.Select(s => _mapper.Map<SuitableTeamSuggestionResponse>(s)).ToList();
             return Ok(response);
         }
