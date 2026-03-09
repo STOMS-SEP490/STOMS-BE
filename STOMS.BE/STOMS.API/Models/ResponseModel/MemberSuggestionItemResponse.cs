@@ -1,3 +1,5 @@
+using System.Collections.Generic;
+
 namespace STOMS.API.Models.ResponseModel;
 
 public class MemberSuggestionItemResponse
@@ -7,4 +9,8 @@ public class MemberSuggestionItemResponse
     public string FullName { get; set; }
     public string RoleName { get; set; }
     public string AvatarUrl { get; set; }
+    public IReadOnlyList<MemberSuggestionSkillResponse> Skills { get; set; }
+    public bool IsScheduleConflict { get; set; }
+    public string ScheduleConflictNote { get; set; }
+    public IReadOnlyList<MemberConflictSessionResponse> ConflictSessions { get; set; }
 }

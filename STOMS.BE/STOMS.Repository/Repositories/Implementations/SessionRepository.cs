@@ -241,5 +241,29 @@ GetPagedWithDetailsAsync(
                 .Where(x => x.ReservationId == reservationId)
                 .ToListAsync();
         }
+
+        public async Task<IReadOnlyList<Session>> GetOverlappingSessionsForSuggestedTeamsAsync(
+            long currentSessionId,
+            DateTime startAt,
+            DateTime endAt,
+            IReadOnlyList<long> teamIds)
+        {
+            if (teamIds == null || teamIds.Count == 0)
+                return Array.Empty<Session>();
+
+            return await _dbContext.Sessions
+                .AsNoTracking()
+                .Where(s =>
+                    s.SessionId != currentSessionId &&
+                    s.StartAt < endAt &&
+                    s.EndAt > startAt &&
+                    s.TeamSessions.Any(ts => teamIds.Contains(ts.TeamId)))
+                .Include(s => s.TeamSessions.Where(ts => teamIds.Contains(ts.TeamId)))
+                .Include(s => s.Assignments)
+                    .ThenInclude(a => a.StaffMember)
+                        .ThenInclude(m => m.User)
+                            .ThenInclude(u => u.Role)
+                .ToListAsync();
+        }
     }
 }

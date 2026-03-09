@@ -57,93 +57,61 @@ namespace STOMS.Service.Services.Implementations
             }
         }
 
-        public async Task<IReadOnlyList<SuitableTeamSuggestionBM>> SuggestSuitableTeamsAsync(long sessionId)
+        public async Task<IReadOnlyList<SuitableTeamSuggestionBM>?> SuggestSuitableTeamsAsync(long sessionId)
         {
             var session = await UnitOfWork.SessionRepository.GetByIdWithTopicAndSkillDataAsync(sessionId);
             if (session == null)
+                return null;
+
+            var (topicIds, skillIds) = ExtractSessionSuggestionCriteria(session);
+            var teams = await UnitOfWork.TeamRepository.GetTeamsWithMembersAndSkillsAsync(topicIds);
+            if (teams == null || teams.Count == 0)
                 return Array.Empty<SuitableTeamSuggestionBM>();
 
-            IReadOnlyList<long> topicIds = null;
-            IReadOnlyList<long> skillIds;
-
-            if (session.EventSessionId.HasValue && session.EventSession != null)
-            {
-                var eventSession = session.EventSession;
-                var topics = eventSession.EventSessionTopics?
-                    .Where(est => est.IsActive)
-                    .Select(est => est.TopicId)
-                    .ToList();
-                topicIds = topics != null && topics.Count > 0 ? topics : null;
-                var skills = eventSession.EventSessionSkills?
-                    .Where(ess => ess.IsActive)
-                    .Select(ess => ess.SkillId)
-                    .ToList();
-                skillIds = skills ?? (IReadOnlyList<long>)Array.Empty<long>();
-            }
-            else if (session.SubjectSessionId.HasValue && session.SubjectSession?.Subject != null)
-            {
-                var subject = session.SubjectSession.Subject;
-                topicIds = subject.TopicId.HasValue
-                    ? new List<long> { subject.TopicId.Value }
-                    : null;
-                var skills = subject.SubjectSkills?
-                    .Where(ss => ss.IsActive)
-                    .Select(ss => ss.SkillId)
-                    .ToList();
-                skillIds = skills ?? (IReadOnlyList<long>)Array.Empty<long>();
-            }
-            else
-            {
-                skillIds = Array.Empty<long>();
-            }
-
-            var teams = await UnitOfWork.TeamRepository.GetTeamsWithMembersAndSkillsAsync(topicIds);
             var requiredSkillSet = skillIds.Count > 0 ? new HashSet<long>(skillIds) : null;
-            const string teacherRoleName = "Teacher";
-            const string taRoleName = "TA";
+            var teamIds = teams.Select(t => t.TeamId).ToList();
+            var overlappingSessions = await UnitOfWork.SessionRepository
+                .GetOverlappingSessionsForSuggestedTeamsAsync(
+                    session.SessionId,
+                    session.StartAt,
+                    session.EndAt,
+                    teamIds);
+
+            var teacherRoleId = (long)StaffRole.Teacher;
+            var taRoleId = (long)StaffRole.Ta;
+            var requiredTeachers = session.TeachersRequired ?? 0;
+            var requiredTas = session.TasRequired ?? 0;
+            var occupancyByTeamId = BuildTeamOccupancyMap(overlappingSessions);
 
             var result = new List<SuitableTeamSuggestionBM>();
             foreach (var team in teams)
             {
-                var members = team.Members ?? new List<Member>();
-                int matchingSkillTeacherCount = 0;
-                int matchingSkillTaCount = 0;
+                var rosterMembers = GetTeamRosterMembers(team);
+                occupancyByTeamId.TryGetValue(team.TeamId, out var occupancy);
+                occupancy ??= new TeamOccupancySummary();
 
-                if (requiredSkillSet != null && requiredSkillSet.Count > 0)
-                {
-                    foreach (var member in members)
-                    {
-                        var memberSkillIds = member.MemberSkills?
-                            .Where(ms => ms.IsActive)
-                            .Select(ms => ms.SkillId)
-                            .ToHashSet() ?? new HashSet<long>();
-                        if (!memberSkillIds.Overlaps(requiredSkillSet))
-                            continue;
-                        var roleName = member.User?.Role?.RoleName?.Trim() ?? string.Empty;
-                        if (string.Equals(roleName, teacherRoleName, StringComparison.OrdinalIgnoreCase))
-                            matchingSkillTeacherCount++;
-                        else if (string.Equals(roleName, taRoleName, StringComparison.OrdinalIgnoreCase))
-                            matchingSkillTaCount++;
-                    }
-                }
-                else
-                {
-                    foreach (var member in members)
-                    {
-                        var roleName = member.User?.Role?.RoleName?.Trim() ?? string.Empty;
-                        if (string.Equals(roleName, teacherRoleName, StringComparison.OrdinalIgnoreCase))
-                            matchingSkillTeacherCount++;
-                        else if (string.Equals(roleName, taRoleName, StringComparison.OrdinalIgnoreCase))
-                            matchingSkillTaCount++;
-                    }
-                }
+                var totalTeacherCount = CountMembersByRole(rosterMembers, teacherRoleId);
+                var totalTaCount = CountMembersByRole(rosterMembers, taRoleId);
+                var availableTeacherCount = Math.Max(totalTeacherCount - occupancy.ReservedTeacherCount, 0);
+                var availableTaCount = Math.Max(totalTaCount - occupancy.ReservedTaCount, 0);
+                var conflictedMemberIds = occupancy.ConflictSessionsByMemberId.Keys.ToHashSet();
 
-                var memberItems = members
-                    .Select(m => _mapper.Map<MemberSuggestionItemBM>(m))
+                var matchingSkillTeacherCount = Math.Min(
+                    CountMatchingMembersByRole(rosterMembers, requiredSkillSet, teacherRoleId, conflictedMemberIds),
+                    availableTeacherCount);
+                var matchingSkillTaCount = Math.Min(
+                    CountMatchingMembersByRole(rosterMembers, requiredSkillSet, taRoleId, conflictedMemberIds),
+                    availableTaCount);
+
+                var memberItems = rosterMembers
+                    .Where(member => team.LeaderMember == null || member.MemberId != team.LeaderMember.MemberId)
+                    .Select(member => BuildMemberSuggestionItem(member, occupancy))
                     .ToList();
-                var leaderItem = team.LeaderMember != null
-                    ? _mapper.Map<MemberSuggestionItemBM>(team.LeaderMember)
-                    : null;
+
+                var leaderItem = team.LeaderMember == null
+                    ? null
+                    : memberItems.FirstOrDefault(m => m.MemberId == team.LeaderMember.MemberId)
+                        ?? BuildMemberSuggestionItem(team.LeaderMember, occupancy);
 
                 result.Add(new SuitableTeamSuggestionBM
                 {
@@ -154,14 +122,236 @@ namespace STOMS.Service.Services.Implementations
                     UpdatedAt = team.UpdatedAt,
                     Leader = leaderItem,
                     Members = memberItems,
+                    TotalTeacherCount = totalTeacherCount,
+                    TotalTaCount = totalTaCount,
+                    AvailableTeacherCount = availableTeacherCount,
+                    AvailableTaCount = availableTaCount,
                     MatchingSkillTeacherCount = matchingSkillTeacherCount,
                     MatchingSkillTaCount = matchingSkillTaCount
                 });
             }
 
             return result
-                .OrderByDescending(x => x.MatchingSkillTeacherCount + x.MatchingSkillTaCount)
+                .OrderByDescending(x => x.AvailableTeacherCount >= requiredTeachers)
+                .ThenByDescending(x => x.AvailableTaCount >= requiredTas)
+                .ThenByDescending(x => x.MatchingSkillTeacherCount + x.MatchingSkillTaCount)
+                .ThenByDescending(x => x.AvailableTeacherCount + x.AvailableTaCount)
                 .ToList();
+        }
+
+        private static (IReadOnlyList<long>? TopicIds, IReadOnlyList<long> SkillIds) ExtractSessionSuggestionCriteria(Session session)
+        {
+            IReadOnlyList<long>? topicIds = null;
+            IReadOnlyList<long> skillIds;
+
+            if (session.EventSessionId.HasValue && session.EventSession != null)
+            {
+                var eventSession = session.EventSession;
+                var topics = eventSession.EventSessionTopics?
+                    .Where(est => est.IsActive)
+                    .Select(est => est.TopicId)
+                    .Distinct()
+                    .ToList();
+                topicIds = topics != null && topics.Count > 0 ? topics : null;
+
+                var skills = eventSession.EventSessionSkills?
+                    .Where(ess => ess.IsActive)
+                    .Select(ess => ess.SkillId)
+                    .Distinct()
+                    .ToList();
+                skillIds = skills ?? (IReadOnlyList<long>)Array.Empty<long>();
+            }
+            else if (session.SubjectSessionId.HasValue && session.SubjectSession?.Subject != null)
+            {
+                var subject = session.SubjectSession.Subject;
+                topicIds = subject.TopicId.HasValue
+                    ? new List<long> { subject.TopicId.Value }
+                    : null;
+
+                var skills = subject.SubjectSkills?
+                    .Where(ss => ss.IsActive)
+                    .Select(ss => ss.SkillId)
+                    .Distinct()
+                    .ToList();
+                skillIds = skills ?? (IReadOnlyList<long>)Array.Empty<long>();
+            }
+            else
+            {
+                skillIds = Array.Empty<long>();
+            }
+
+            return (topicIds, skillIds);
+        }
+
+        private static Dictionary<long, TeamOccupancySummary> BuildTeamOccupancyMap(
+            IReadOnlyList<Session> overlappingSessions)
+        {
+            var result = new Dictionary<long, TeamOccupancySummary>();
+
+            foreach (var overlapSession in overlappingSessions ?? Array.Empty<Session>())
+            {
+                if (!ShouldAffectAvailability(overlapSession.Status))
+                    continue;
+
+                var conflictSession = new MemberConflictSessionBM
+                {
+                    SessionId = overlapSession.SessionId,
+                    StartAt = overlapSession.StartAt,
+                    EndAt = overlapSession.EndAt,
+                    Status = (SessionStatus)overlapSession.Status
+                };
+
+                foreach (var teamSession in overlapSession.TeamSessions ?? Enumerable.Empty<TeamSession>())
+                {
+                    if (!result.TryGetValue(teamSession.TeamId, out var occupancy))
+                    {
+                        occupancy = new TeamOccupancySummary();
+                        result[teamSession.TeamId] = occupancy;
+                    }
+
+                    var validAssignments = (overlapSession.Assignments ?? Enumerable.Empty<Assignment>())
+                        .Where(a =>
+                            a.StaffMemberId.HasValue &&
+                            a.StaffMember != null &&
+                            a.StaffMember.TeamId == teamSession.TeamId &&
+                            a.Status != (short)AssignmentStatus.Rejected &&
+                            a.Status != (short)AssignmentStatus.Cancelled)
+                        .ToList();
+
+                    var assignedTeacherCount = 0;
+                    var assignedTaCount = 0;
+
+                    foreach (var assignment in validAssignments)
+                    {
+                        var memberId = assignment.StaffMemberId!.Value;
+                        var assignedRoleId = assignment.StaffMember?.User?.RoleId;
+
+                        if (assignedRoleId == (long)StaffRole.Teacher)
+                        {
+                            if (occupancy.ConflictedTeacherMemberIds.Add(memberId))
+                                occupancy.ReservedTeacherCount++;
+                            assignedTeacherCount++;
+                        }
+                        else if (assignedRoleId == (long)StaffRole.Ta)
+                        {
+                            if (occupancy.ConflictedTaMemberIds.Add(memberId))
+                                occupancy.ReservedTaCount++;
+                            assignedTaCount++;
+                        }
+
+                        if (!occupancy.ConflictSessionsByMemberId.TryGetValue(memberId, out var conflicts))
+                        {
+                            conflicts = new List<MemberConflictSessionBM>();
+                            occupancy.ConflictSessionsByMemberId[memberId] = conflicts;
+                        }
+
+                        if (!conflicts.Any(c => c.SessionId == conflictSession.SessionId))
+                            conflicts.Add(conflictSession);
+                    }
+
+                    occupancy.ReservedTeacherCount += Math.Max((teamSession.TeachersRequired ?? 0) - assignedTeacherCount, 0);
+                    occupancy.ReservedTaCount += Math.Max((teamSession.TasRequired ?? 0) - assignedTaCount, 0);
+                }
+            }
+
+            return result;
+        }
+
+        private static bool ShouldAffectAvailability(short sessionStatus)
+        {
+            return sessionStatus != (short)SessionStatus.Pending &&
+                   sessionStatus != (short)SessionStatus.Rejected &&
+                   sessionStatus != (short)SessionStatus.Cancelled;
+        }
+
+        private static List<Member> GetTeamRosterMembers(Team team)
+        {
+            var roster = new List<Member>();
+
+            if (team.LeaderMember != null)
+                roster.Add(team.LeaderMember);
+
+            foreach (var member in team.Members ?? Enumerable.Empty<Member>())
+            {
+                if (roster.Any(existing => existing.MemberId == member.MemberId))
+                    continue;
+
+                roster.Add(member);
+            }
+
+            return roster;
+        }
+
+        private static int CountMembersByRole(IEnumerable<Member> members, long roleId)
+        {
+            return members.Count(member => member.User?.RoleId == roleId);
+        }
+
+        private static int CountMatchingMembersByRole(
+            IEnumerable<Member> members,
+            HashSet<long>? requiredSkillSet,
+            long roleId,
+            ISet<long> conflictedMemberIds)
+        {
+            var count = 0;
+
+            foreach (var member in members)
+            {
+                if (member.User?.RoleId != roleId)
+                    continue;
+
+                if (conflictedMemberIds.Contains(member.MemberId))
+                    continue;
+
+                if (requiredSkillSet == null || requiredSkillSet.Count == 0)
+                {
+                    count++;
+                    continue;
+                }
+
+                var memberSkillIds = member.MemberSkills?
+                    .Where(ms => ms.IsActive)
+                    .Select(ms => ms.SkillId)
+                    .ToHashSet() ?? new HashSet<long>();
+
+                if (memberSkillIds.Overlaps(requiredSkillSet))
+                    count++;
+            }
+
+            return count;
+        }
+
+        private MemberSuggestionItemBM BuildMemberSuggestionItem(Member member, TeamOccupancySummary occupancy)
+        {
+            var item = _mapper.Map<MemberSuggestionItemBM>(member);
+
+            if (item.Skills == null)
+                item.Skills = Array.Empty<MemberSuggestionSkillBM>();
+
+            if (!occupancy.ConflictSessionsByMemberId.TryGetValue(member.MemberId, out var conflicts))
+            {
+                item.IsScheduleConflict = false;
+                item.ScheduleConflictNote = string.Empty;
+                item.ConflictSessions = Array.Empty<MemberConflictSessionBM>();
+                return item;
+            }
+
+            item.IsScheduleConflict = true;
+            item.ScheduleConflictNote = "Da bi trung lich";
+            item.ConflictSessions = conflicts
+                .OrderBy(c => c.StartAt)
+                .ToList();
+
+            return item;
+        }
+
+        private sealed class TeamOccupancySummary
+        {
+            public int ReservedTeacherCount { get; set; }
+            public int ReservedTaCount { get; set; }
+            public HashSet<long> ConflictedTeacherMemberIds { get; } = new();
+            public HashSet<long> ConflictedTaMemberIds { get; } = new();
+            public Dictionary<long, List<MemberConflictSessionBM>> ConflictSessionsByMemberId { get; } = new();
         }
     }
 }

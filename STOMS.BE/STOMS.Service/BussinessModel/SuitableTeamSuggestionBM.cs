@@ -12,6 +12,10 @@ public class SuitableTeamSuggestionBM
     public DateTime? UpdatedAt { get; set; }
     public MemberSuggestionItemBM Leader { get; set; }
     public IReadOnlyList<MemberSuggestionItemBM> Members { get; set; }
+    public int TotalTeacherCount { get; set; }
+    public int TotalTaCount { get; set; }
+    public int AvailableTeacherCount { get; set; }
+    public int AvailableTaCount { get; set; }
     public int MatchingSkillTeacherCount { get; set; }
     public int MatchingSkillTaCount { get; set; }
 }

@@ -1,3 +1,5 @@
+using System.Collections.Generic;
+
 namespace STOMS.Service.BussinessModel;
 
 /// <summary>
@@ -10,4 +12,8 @@ public class MemberSuggestionItemBM
     public string FullName { get; set; }
     public string RoleName { get; set; }
     public string AvatarUrl { get; set; }
+    public IReadOnlyList<MemberSuggestionSkillBM> Skills { get; set; }
+    public bool IsScheduleConflict { get; set; }
+    public string ScheduleConflictNote { get; set; }
+    public IReadOnlyList<MemberConflictSessionBM> ConflictSessions { get; set; }
 }

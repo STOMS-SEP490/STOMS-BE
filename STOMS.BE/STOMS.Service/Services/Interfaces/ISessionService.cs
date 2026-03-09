@@ -7,6 +7,6 @@ namespace STOMS.Service.Services.Interfaces
 {
     public interface ISessionService : ICrudService<SessionBM>
     {
-        Task<IReadOnlyList<SuitableTeamSuggestionBM>> SuggestSuitableTeamsAsync(long sessionId);
+        Task<IReadOnlyList<SuitableTeamSuggestionBM>?> SuggestSuitableTeamsAsync(long sessionId);
     }
 }
