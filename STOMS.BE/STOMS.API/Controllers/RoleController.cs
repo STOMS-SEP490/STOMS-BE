@@ -28,11 +28,10 @@ namespace STOMS.API.Controllers
         {
             var filter = _mapper.Map<RoleBM>(request);
 
-            // Note: RoleFilterRequest doesn't have PageNumber/PageSize, using defaults
             var paged = await _service.GetPagedFilteredAsync(
                 filter,
-                1, // Default page number
-                10); // Default page size
+                request.PageNumber,
+                request.PageSize);
 
             return Ok(_mapper.Map<PagedResponse<RoleResponse>>(paged));
         }
