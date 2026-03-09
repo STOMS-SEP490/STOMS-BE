@@ -1,13 +1,14 @@
-﻿using STOMS.Repository.Models;
-using System;
+using STOMS.Repository.Models;
 using System.Collections.Generic;
-using System.Linq;
-using System.Text;
 using System.Threading.Tasks;
 
 namespace STOMS.Repository.Repositories.Interfaces
 {
     public interface ITeamRepository : IEntityRepository<Team>
     {
+        /// <summary>
+        /// Gets teams with members and their skills. If topicIds is not null/empty, only teams that have at least one matching topic are returned.
+        /// </summary>
+        Task<IReadOnlyList<Team>> GetTeamsWithMembersAndSkillsAsync(IReadOnlyList<long>? topicIds);
     }
 }

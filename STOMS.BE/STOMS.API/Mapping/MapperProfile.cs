@@ -16,6 +16,7 @@ namespace STOMS.API.Mapping
             CreateMap<AssignmentFilterRequest, AssignmentBM>().ReverseMap();
             CreateMap<AssignmentUpdateRequest, AssignmentBM>().ReverseMap();
             CreateMap<AssignmentBM, AssignmentResponse>().ReverseMap();
+            CreateMap<AssignMemberItemRequest, AssignMemberItemBM>().ReverseMap();
 
             // Attachment
             CreateMap<AttachmentFilterRequest, AttachmentBM>().ReverseMap();
@@ -271,6 +272,8 @@ namespace STOMS.API.Mapping
             CreateMap<MemberUpdateRequest, MemberBM>().ReverseMap();
             CreateMap<MemberFilterRequest, MemberBM>().ReverseMap();
             CreateMap<MemberBM, MemberResponse>().ReverseMap();
+            CreateMap<MemberSuggestionItemBM, MemberSuggestionItemResponse>().ReverseMap();
+            CreateMap<SuitableTeamSuggestionBM, SuitableTeamSuggestionResponse>().ReverseMap();
 
             // MemberSkill
             CreateMap<MemberSkillFilterRequest, MemberSkillBM>()

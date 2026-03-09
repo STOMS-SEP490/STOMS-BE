@@ -1,4 +1,5 @@
-﻿using AutoMapper;
+using AutoMapper;
+using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using STOMS.API.Models.RequestModel;
 using STOMS.API.Models.ResponseModel;
@@ -89,6 +90,41 @@ namespace STOMS.API.Controllers
                 return NotFound();
 
             return NoContent();
+        }
+
+        // PUT: api/assignments/session/5/assign-members
+        [HttpPut("session/{sessionId:long}/assign-members")]
+        [Authorize]
+        public async Task<ActionResult<List<AssignmentResponse>>> AssignMembers(
+            long sessionId,
+            [FromBody] AssignMembersRequest request)
+        {
+            var memberId = GetMemberIdFromClaims();
+            if (memberId == null)
+                return Unauthorized();
+
+            if (request == null || request.Items == null || !request.Items.Any())
+                return BadRequest("Danh sách phân công không được để trống.");
+
+            try
+            {
+                var items = _mapper.Map<IReadOnlyList<AssignMemberItemBM>>(request.Items);
+                var result = await _service.AssignMembersAsync(sessionId, items, memberId.Value);
+                return Ok(_mapper.Map<List<AssignmentResponse>>(result));
+            }
+            catch (ArgumentException ex)
+            {
+                return BadRequest(ex.Message);
+            }
+        }
+
+        private long? GetMemberIdFromClaims()
+        {
+            var memberClaim = User.FindFirst("memberId");
+            if (memberClaim == null)
+                return null;
+
+            return long.TryParse(memberClaim.Value, out var id) ? id : null;
         }
     }
 }

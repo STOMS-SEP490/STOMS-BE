@@ -2,10 +2,8 @@ using Microsoft.EntityFrameworkCore;
 using STOMS.Repository.DBContext;
 using STOMS.Repository.Models;
 using STOMS.Repository.Repositories.Interfaces;
-using System;
 using System.Collections.Generic;
 using System.Linq;
-using System.Text;
 using System.Threading.Tasks;
 
 namespace STOMS.Repository.Repositories.Implementations
@@ -103,5 +101,28 @@ GetPagedWithDetailsAsync(
             return (items, total);
         }
 
+        public async Task<IReadOnlyList<Team>> GetTeamsWithMembersAndSkillsAsync(IReadOnlyList<long>? topicIds)
+        {
+            var query = _dbContext.Teams
+                .AsNoTracking()
+                .Include(t => t.LeaderMember)
+                    .ThenInclude(lm => lm.User)
+                        .ThenInclude(u => u.Role)
+                .Include(t => t.Members)
+                    .ThenInclude(m => m.MemberSkills)
+                .Include(t => t.Members)
+                    .ThenInclude(m => m.User)
+                        .ThenInclude(u => u.Role)
+                .Include(t => t.TeamTopics)
+                .AsQueryable();
+
+            if (topicIds != null && topicIds.Count > 0)
+            {
+                query = query.Where(t => t.TeamTopics
+                    .Any(tt => tt.IsActive && topicIds.Contains(tt.TopicId)));
+            }
+
+            return await query.ToListAsync();
+        }
     }
 }
