@@ -12,5 +12,7 @@ namespace STOMS.Repository.Repositories.Interfaces
         /// Gets session by id with EventSession (skills, topics) or SubjectSession (subject with skills and topic) for suggest-team logic.
         /// </summary>
         Task<Session?> GetByIdWithTopicAndSkillDataAsync(long sessionId);
+        Task<List<Session>> GetByIdsAsync(List<long> ids);
+        Task<List<Session>> GetByReservationIdAsync(long reservationId);
     }
 }

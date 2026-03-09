@@ -4,7 +4,23 @@ using STOMS.Repository.Models;
 
 namespace STOMS.API.Models.ResponseModel;
 
-public class CategoryResponse
+    public class CategoryResponse
+    {
+        public long CategoryId { get; set; }
+
+        public string CategoryName { get; set; }
+
+        public string Description { get; set; }
+
+        public DateTime? CreatedAt { get; set; }
+        public int TotalEquipment { get; set; }
+
+
+        public IReadOnlyList<CategoryEquipmentItem> Equipment { get; set; }
+
+
+    }
+public class CategoryFilterResponse
 {
     public long CategoryId { get; set; }
 
@@ -13,8 +29,7 @@ public class CategoryResponse
     public string Description { get; set; }
 
     public DateTime? CreatedAt { get; set; }
-
-    public IReadOnlyList<CategoryEquipmentItem> Equipment { get; set; }
+    public int TotalEquipment { get; set; }
 
 
 }

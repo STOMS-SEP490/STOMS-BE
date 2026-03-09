@@ -71,79 +71,126 @@ namespace STOMS.Service.Services.Implementations
             if (equipment.Status != (short)EquipmentStatus.Available)
                 throw new ArgumentException("Thiết bị không khả dụng");
 
-            // 6. Check Reservation (Hybrid logic giống CreateBorrowing)
+            // 6. Check Reservation - giống CreateBorrowing
 
             var borrowStart = now;
             var borrowEnd = borrowing.ReturnedDueDate.Value;
 
-            // Lấy session của borrowing nếu có
-            var session = borrowing.Sessions.FirstOrDefault();
+            var sessions = borrowing.Sessions.ToList();
+            var equipmentIds = new List<long> { request.EquipmentId };
 
-            // CASE 1: Borrowing có session + session có reservation
-            if (session != null && session.ReservationId != null)
+            // Lấy overlapping reservations
+            var overlappingReservations =
+                await UnitOfWork.EquipmentReservationRepository
+                    .GetOverlappingReservationsAsync(equipmentIds, borrowStart, borrowEnd);
+
+            var sessionIds = sessions.Select(x => x.SessionId).ToList();
+
+
+            // CASE 1: Borrow có Session
+            if (sessions.Any())
             {
-                var reservation =
-                    await UnitOfWork.ReservationRepository
-                    .GetReservationWithEquipmentsAsync(session.ReservationId.Value);
-
-                if (reservation == null)
-                    throw new ArgumentException("Reservation không tồn tại");
-
-                var reservedEquipmentIds = reservation.EquipmentReservations
-                    .Where(x => !x.IsTemporarilyCancelled)
-                    .Select(x => x.EquipmentId)
+                // Rule giống Create
+                var wrongSessionReservations = overlappingReservations
+                    .Where(r =>
+                        r.Reservation.Sessions.Any() &&
+                        !r.Reservation.Sessions.Any(s => sessionIds.Contains(s.SessionId)))
                     .ToList();
 
-                // Thiết bị phải nằm trong reservation
-                if (!reservedEquipmentIds.Contains(request.EquipmentId))
+                if (wrongSessionReservations.Any())
                 {
+                    var message = string.Join("\n",
+                        wrongSessionReservations.Select(x =>
+                            $"Equipment: {x.Equipment.EquipmentCode} | " +
+                            $"ReservationId: {x.ReservationId} | " +
+                            $"Sessions: {string.Join(",", x.Reservation.Sessions.Select(s => s.SessionId))} | " +
+                            $"Time: {x.Reservation.StartAt:yyyy-MM-dd HH:mm} - {x.Reservation.EndAt:yyyy-MM-dd HH:mm}"
+                        ));
+
                     throw new ArgumentException(
-                        "Thiết bị không nằm trong reservation của session");
+                        $"Thiết bị đã được đặt cho session khác:\n{message}");
                 }
 
-                // Thời gian mượn phải nằm trong reservation
-                if (borrowStart < reservation.StartAt ||
-                    borrowEnd > reservation.EndAt)
+                foreach (var session in sessions)
                 {
-                    throw new ArgumentException(
-                        $"Thời gian mượn phải nằm trong khoảng " +
-                        $"{reservation.StartAt:HH:mm} - {reservation.EndAt:HH:mm}");
-                }
-            }
-            else
-            {
-                // CASE 2: Borrowing không có reservation → check conflict
-
-                var overlappingReservation =
-                    await UnitOfWork.EquipmentReservationRepository
-                    .GetOverlappingReservationAsync(
-                        request.EquipmentId,
-                        borrowStart,
-                        borrowEnd);
-
-                if (overlappingReservation != null)
-                {
-                    // Reservation thuộc session khác
-                    if (overlappingReservation.Sessions.Any() &&
-                         (session == null || !overlappingReservation.Sessions
-                              .Any(s => s.SessionId == session.SessionId)))
+                    // SESSION CÓ RESERVATION
+                    if (session.ReservationId != null)
                     {
-                        throw new ArgumentException(
-                            "Thiết bị đã được đặt trước cho session khác");
+                        var reservation =
+                            await UnitOfWork.ReservationRepository
+                                .GetReservationWithEquipmentsAsync(session.ReservationId.Value);
+
+                        var reservedEquipmentIds = reservation.EquipmentReservations
+                            .Where(x => !x.IsTemporarilyCancelled)
+                            .Select(x => x.EquipmentId)
+                            .ToList();
+
+                        // equipment ∈ reservation -> OK
+                        if (reservedEquipmentIds.Contains(request.EquipmentId))
+                            continue;
+
+                        // equipment ∉ reservation -> check overlap
+                        var conflict = overlappingReservations
+                            .FirstOrDefault(x =>
+                                x.EquipmentId == request.EquipmentId &&
+                                x.ReservationId != reservation.ReservationId);
+
+                        if (conflict != null)
+                        {
+                            throw new ArgumentException(
+                                $"Thiết bị {conflict.Equipment.EquipmentCode} đã được đặt bởi Reservation {conflict.ReservationId} " +
+                                $"từ {conflict.Reservation.StartAt:yyyy-MM-dd HH:mm} " +
+                                $"đến {conflict.Reservation.EndAt:yyyy-MM-dd HH:mm}");
+                        }
                     }
 
-                    // Borrow vượt khung reservation
+                    // SESSION KHÔNG RESERVATION
+                    else
+                    {
+                        var conflict = overlappingReservations
+                            .FirstOrDefault(x => x.EquipmentId == request.EquipmentId);
+
+                        if (conflict != null)
+                        {
+                            throw new ArgumentException(
+                                $"Thiết bị {conflict.Equipment.EquipmentCode} đã có reservation {conflict.ReservationId} " +
+                                $"từ {conflict.Reservation.StartAt:yyyy-MM-dd HH:mm} " +
+                                $"đến {conflict.Reservation.EndAt:yyyy-MM-dd HH:mm}");
+                        }
+                    }
+                }
+            }
+
+
+            // CASE 2: Borrow KHÔNG session
+            else
+            {
+                var conflicts = overlappingReservations
+                    .Where(x => x.EquipmentId == request.EquipmentId)
+                    .ToList();
+
+                foreach (var conflict in conflicts)
+                {
+                    // reservation có session -> reject
+                    if (conflict.Reservation.Sessions.Any())
+                    {
+                        throw new ArgumentException(
+                            $"Thiết bị {conflict.Equipment.EquipmentCode} thuộc Reservation {conflict.ReservationId} " +
+                            $"và chỉ dành cho Session: {string.Join(",", conflict.Reservation.Sessions.Select(s => s.SessionId))}");
+                    }
+
+                    // reservation không session -> check window
                     bool insideReservation =
-                        borrowStart >= overlappingReservation.StartAt &&
-                        borrowEnd <= overlappingReservation.EndAt;
+                        borrowStart >= conflict.Reservation.StartAt &&
+                        borrowEnd <= conflict.Reservation.EndAt;
 
                     if (!insideReservation)
                     {
                         throw new ArgumentException(
-                            $"Thiết bị đã có lịch đặt từ " +
-                            $"{overlappingReservation.StartAt:HH:mm} đến " +
-                            $"{overlappingReservation.EndAt:HH:mm}. " +
-                            $"Bạn không thể mượn vượt quá khung giờ này.");
+                            $"Thiết bị {conflict.Equipment.EquipmentCode} đã được đặt từ " +
+                            $"{conflict.Reservation.StartAt:yyyy-MM-dd HH:mm} đến " +
+                            $"{conflict.Reservation.EndAt:yyyy-MM-dd HH:mm}. " +
+                            $"Borrow time: {borrowStart:yyyy-MM-dd HH:mm} - {borrowEnd:yyyy-MM-dd HH:mm}");
                     }
                 }
             }
@@ -151,36 +198,36 @@ namespace STOMS.Service.Services.Implementations
             // 7. Transaction thêm thiết bị
 
             await using var transaction =
-                await UnitOfWork.BeginTransactionAsync();
+                    await UnitOfWork.BeginTransactionAsync();
 
-            try
-            {
-                var newEquipmentBorrowing = new EquipmentBorrowing
+                try
                 {
-                    BorrowingId = borrowing.BorrowingId,
-                    EquipmentId = request.EquipmentId,
-                    Status = (short)EquipmentBorrowingStatus.Borrowed,
-                    CheckinAt = null,
-                    CheckoutAt = now
-                };
+                    var newEquipmentBorrowing = new EquipmentBorrowing
+                    {
+                        BorrowingId = borrowing.BorrowingId,
+                        EquipmentId = request.EquipmentId,
+                        Status = (short)EquipmentBorrowingStatus.Borrowed,
+                        CheckinAt = null,
+                        CheckoutAt = now
+                    };
 
-                await UnitOfWork.EquipmentBorrowingRepository
-                    .AddAsync(newEquipmentBorrowing);
+                    await UnitOfWork.EquipmentBorrowingRepository
+                        .AddAsync(newEquipmentBorrowing);
 
-                equipment.Status = (short)EquipmentStatus.Borrowed;
+                    equipment.Status = (short)EquipmentStatus.Borrowed;
 
-                await UnitOfWork.SaveChangesAsync();
+                    await UnitOfWork.SaveChangesAsync();
 
-                await transaction.CommitAsync();
+                    await transaction.CommitAsync();
 
-                return await GetByIdAsync(newEquipmentBorrowing.EquipmentBorrowingId);
+                    return await GetByIdAsync(newEquipmentBorrowing.EquipmentBorrowingId);
+                }
+                catch
+                {
+                    await transaction.RollbackAsync();
+                    throw;
+                }
             }
-            catch
-            {
-                await transaction.RollbackAsync();
-                throw;
-            }
-        }
 
         public async Task<BorrowingBM> UpdateEquipmentBorrowingsAsync(long borrowingId, EquipmentBorrowingUpdateBM request)
         {
@@ -210,11 +257,11 @@ namespace STOMS.Service.Services.Implementations
                     throw new ArgumentException("Phiếu mượn không có thiết bị nào");
 
                 //  Check duplicate
-                                var duplicateIds = request.Items
-                                    .GroupBy(x => x.EquipmentBorrowingId)
-                                    .Where(g => g.Count() > 1)
-                                    .Select(g => g.Key)
-                                    .ToList();
+                var duplicateIds = request.Items
+                    .GroupBy(x => x.EquipmentBorrowingId)
+                    .Where(g => g.Count() > 1)
+                    .Select(g => g.Key)
+                    .ToList();
 
                 if (duplicateIds.Any())
                     throw new ArgumentException(
@@ -290,7 +337,7 @@ namespace STOMS.Service.Services.Implementations
                             er.IsTemporarilyCancelled = true;
                         }
                     }
-                    
+
                 }
 
 
