@@ -147,19 +147,25 @@ namespace STOMS.API.Mapping
             // Event Session Skill
             CreateMap<EventSessionSkillCreateRequest, EventSessionSkillBM>().ReverseMap();
             CreateMap<EventSessionSkillFilterRequest, EventSessionSkillBM>().ReverseMap();
-            CreateMap<EventSessionSkillBM, EventSessionSkillResponse>().ReverseMap();
+            CreateMap<EventSessionSkillBM, EventSessionSkillResponse>()
+                .ForMember(dest => dest.SkillName, opt => opt.MapFrom(src => src.Skill != null ? src.Skill.SkillName : null))
+                .ReverseMap();
 
             // Event Session Topic
             CreateMap<EventSessionTopicCreateRequest, EventSessionTopicBM>().ReverseMap();
             CreateMap<EventSessionTopicFilterRequest, EventSessionTopicBM>().ReverseMap();
-            CreateMap<EventSessionTopicBM, EventSessionTopicResponse>().ReverseMap();
+            CreateMap<EventSessionTopicBM, EventSessionTopicResponse>()
+                .ForMember(dest => dest.TopicName, opt => opt.MapFrom(src => src.Topic != null ? src.Topic.TopicName : null))
+                .ReverseMap();
 
             // Subject
             CreateMap<SubjectSessionItemRequest, SubjectSessionBM>();
             CreateMap<SubjectCreateRequest, SubjectBM>().ReverseMap();
             CreateMap<SubjectUpdateRequest, SubjectBM>().ReverseMap();
             CreateMap<SubjectFilterRequest, SubjectBM>().ReverseMap();
-            CreateMap<SubjectBM, SubjectResponse>().ReverseMap();
+            CreateMap<SubjectBM, SubjectResponse>()
+                .ForMember(dest => dest.TopicName, opt => opt.MapFrom(src => src.Topic != null ? src.Topic.TopicName : null))
+                .ReverseMap();
 
             // Subject Session
             CreateMap<SubjectSessionCreateRequest, SubjectSessionBM>().ReverseMap();
@@ -191,7 +197,9 @@ namespace STOMS.API.Mapping
             // Team Topic
             CreateMap<TeamTopicCreateRequest, TeamTopicBM>().ReverseMap();
             CreateMap<TeamTopicFilterRequest, TeamTopicBM>().ReverseMap();
-            CreateMap<TeamTopicBM, TeamTopicResponse>().ReverseMap();
+            CreateMap<TeamTopicBM, TeamTopicResponse>()
+                .ForMember(dest => dest.TopicName, opt => opt.MapFrom(src => src.Topic != null ? src.Topic.TopicName : null))
+                .ReverseMap();
 
             // Topic
             CreateMap<TopicCreateRequest, TopicBM>().ReverseMap();

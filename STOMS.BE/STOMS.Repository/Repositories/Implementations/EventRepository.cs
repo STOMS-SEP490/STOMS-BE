@@ -24,8 +24,10 @@ namespace STOMS.Repository.Repositories.Implementations
             return await _dbContext.Events
                 .Include(x => x.EventSessions)
                     .ThenInclude(es => es.EventSessionSkills)
+                    .ThenInclude(ess => ess.Skill)
                 .Include(x => x.EventSessions)
                     .ThenInclude(es => es.EventSessionTopics)
+                    .ThenInclude(est => est.Topic)
                 .Include(x => x.EventSessions)
                     .ThenInclude(es => es.Sessions)
                 .Include(x => x.Requests)

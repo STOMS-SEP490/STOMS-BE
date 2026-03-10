@@ -76,7 +76,7 @@ namespace STOMS.Service.Services.Implementations
         public async Task<EventBM> DeactivateAsync(long id)
         {
             if (await UnitOfWork.RequestRepository.HasAnySessionByEventIdAsync(id))
-                throw new ArgumentException("Event đã được thực hiện ở các session. Không thể deactivate.");
+                throw new ArgumentException("Sự kiện đã được thực hiện ở các tiết học rồi. Không thể vô hiệu hóa.");
 
             var existing = await GetRepository().GetByIdAsync(id, trackChanges: true);
             if (existing == null)
@@ -105,7 +105,7 @@ namespace STOMS.Service.Services.Implementations
         public override async Task<EventBM> UpdateAsync(long id, EventBM model)
         {
             if (await UnitOfWork.RequestRepository.ExistsByEventIdAsync(id))
-                throw new ArgumentException("Event đã được thực hiện ở các yêu cầu. Vui lòng tạo event mới.");
+                throw new ArgumentException("Sự kiện đã được thực hiện ở các yêu cầu. Vui lòng tạo sự kiện mới.");
 
             var existing = await GetRepository().GetByIdAsync(id, trackChanges: true);
             if (existing == null)

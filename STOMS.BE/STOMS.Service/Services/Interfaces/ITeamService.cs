@@ -13,5 +13,7 @@ namespace STOMS.Service.Services.Interfaces
         Task<TeamBM?> AssignLeaderAsync(long teamId, long leaderMemberId);
 
         Task AddMembersAsync(long teamId, IReadOnlyList<long> memberIds);
+
+        Task RemoveMembersAsync(IReadOnlyList<long> memberIds);
     }
 }

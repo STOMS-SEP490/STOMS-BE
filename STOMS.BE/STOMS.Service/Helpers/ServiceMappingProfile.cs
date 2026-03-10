@@ -37,7 +37,29 @@ namespace STOMS.Service.Services.Helpers
             CreateMap<EquipmentBorrowing, EquipmentBorrowingBM>().ReverseMap();
             CreateMap<EquipmentReservation, EquipmentReservationBM>().ReverseMap();
             CreateMap<Event, EventBM>().ReverseMap();
-            CreateMap<EventSession, EventSessionBM>().ReverseMap();
+
+            // EventSession: khi update (PUT) chỉ cho sửa Title/Description,
+            // không được phép map đè key (EventSessionId) hay FK (EventId).
+            CreateMap<EventSession, EventSessionBM>();
+            CreateMap<EventSessionBM, EventSession>()
+                .ForMember(dest => dest.EventSessionId, opt => opt.Ignore())
+                .ForMember(dest => dest.EventId, opt => opt.Ignore())
+                // Duration/SessionNo: cho phép map khi create (có giá trị),
+                // nhưng không được overwrite thành null khi update (request không gửi).
+                .ForMember(dest => dest.Duration, opt =>
+                {
+                    opt.PreCondition(src => src.Duration.HasValue);
+                    opt.MapFrom(src => src.Duration);
+                })
+                .ForMember(dest => dest.SessionNo, opt =>
+                {
+                    opt.PreCondition(src => src.SessionNo.HasValue);
+                    opt.MapFrom(src => src.SessionNo);
+                })
+                .ForMember(dest => dest.Event, opt => opt.Ignore())
+                .ForMember(dest => dest.EventSessionSkills, opt => opt.Ignore())
+                .ForMember(dest => dest.EventSessionTopics, opt => opt.Ignore())
+                .ForMember(dest => dest.Sessions, opt => opt.Ignore());
             CreateMap<EventSessionSkill, EventSessionSkillBM>().ReverseMap();
             CreateMap<EventSessionTopic, EventSessionTopicBM>().ReverseMap();
             CreateMap<Member, MemberBM>().ReverseMap();
@@ -98,7 +120,25 @@ namespace STOMS.Service.Services.Helpers
                 .ForMember(dest => dest.Subject, opt => opt.Ignore());
             CreateMap<SubjectSkill, SubjectSkillBM>().ReverseMap();
             CreateMap<TaskReport, TaskReportBM>().ReverseMap();
-            CreateMap<Team, TeamBM>().ReverseMap();
+
+            // Team
+            CreateMap<Team, TeamBM>();
+            CreateMap<TeamBM, Team>()
+                .ForMember(dest => dest.TeamId, opt => opt.Ignore())
+                // Preserve CreatedAt (DB-generated) when updating
+                .ForMember(dest => dest.CreatedAt, opt => opt.Ignore())
+                // Only map UpdatedAt when có giá trị trong BM (update path)
+                .ForMember(dest => dest.UpdatedAt, opt =>
+                {
+                    opt.PreCondition(src => src.UpdatedAt.HasValue);
+                    opt.MapFrom(src => src.UpdatedAt);
+                })
+                .ForMember(dest => dest.Members, opt => opt.Ignore())
+                .ForMember(dest => dest.TeamSessions, opt => opt.Ignore())
+                .ForMember(dest => dest.TeamTopics, opt => opt.Ignore())
+                .ForMember(dest => dest.LeaderMember, opt => opt.Ignore());
+
+            // Team Session / Topic
             CreateMap<TeamSession, TeamSessionBM>().ReverseMap();
             CreateMap<TeamTopic, TeamTopicBM>().ReverseMap();
             CreateMap<Topic, TopicBM>();
