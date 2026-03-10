@@ -27,7 +27,7 @@ namespace STOMS.Repository.Repositories.Implementations
                 .Include(x => x.SubjectSkills)
                     .ThenInclude(ss => ss.Skill)
                 .Include(x => x.Topic)
-                .Include(x => x.SubjectSessions)
+                .Include(x => x.SubjectSessions.OrderBy(ss => ss.SessionNo))
                 .FirstOrDefaultAsync(x => x.SubjectId == id);
         }
 

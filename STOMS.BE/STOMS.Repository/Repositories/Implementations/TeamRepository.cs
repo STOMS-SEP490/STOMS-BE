@@ -22,6 +22,7 @@ namespace STOMS.Repository.Repositories.Implementations
             return await _dbContext.Teams
                 .Include(x => x.TeamSessions)
                 .Include(x => x.TeamTopics)
+                    .ThenInclude(tt => tt.Topic)
                 .Include(x => x.Members)
                 .Include(x => x.LeaderMember)
                 .AsNoTracking()
@@ -118,6 +119,7 @@ GetPagedWithDetailsAsync(
                     .ThenInclude(m => m.User)
                         .ThenInclude(u => u.Role)
                 .Include(t => t.TeamTopics)
+                    .ThenInclude(tt => tt.Topic)
                 .AsQueryable();
 
             if (topicIds != null && topicIds.Count > 0)

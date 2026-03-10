@@ -117,6 +117,24 @@ namespace STOMS.API.Controllers
             }
         }
 
+        // DELETE: api/team-members
+        [HttpDelete("/api/team-members")]
+        public async Task<IActionResult> RemoveMembers([FromBody] TeamMemberRemoveRequest request)
+        {
+            if (request?.MemberIds == null || request.MemberIds.Count == 0)
+                return BadRequest(new { message = "Danh sách MemberIds là bắt buộc và không được để trống." });
+
+            try
+            {
+                await _service.RemoveMembersAsync(request.MemberIds);
+                return NoContent();
+            }
+            catch (ArgumentException ex)
+            {
+                return BadRequest(new { message = ex.Message });
+            }
+        }
+
         // DELETE: api/teams/5
         [HttpDelete("{id:long}")]
         public async Task<IActionResult> Delete(long id)
