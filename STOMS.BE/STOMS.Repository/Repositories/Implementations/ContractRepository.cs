@@ -27,6 +27,12 @@ namespace STOMS.Repository.Repositories.Implementations
         {
             var query = _dbContext.Contracts
                 .AsNoTracking()
+                .Include(x => x.Session)
+                .ThenInclude(x => x.Request)
+                .Include(x => x.Session)
+                .ThenInclude(x => x.SubjectSession)
+                .Include(x => x.Session)
+                .ThenInclude(x => x.EventSession)
                 .Include(x => x.CreatedByMember)
                 .ThenInclude(x => x.User)
                 .AsQueryable();
