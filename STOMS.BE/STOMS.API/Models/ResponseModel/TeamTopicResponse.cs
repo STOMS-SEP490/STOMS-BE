@@ -6,6 +6,11 @@ public class TeamTopicResponse
 
     public long TopicId { get; set; }
 
+    /// <summary>
+    /// Tên chủ đề (lấy từ Topic khi include details).
+    /// </summary>
+    public string TopicName { get; set; }
+
     public bool IsActive { get; set; }
 
     public DateTime? CreatedAt { get; set; }

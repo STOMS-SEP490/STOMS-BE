@@ -17,6 +17,11 @@ public class SubjectResponse
 
     public long? TopicId { get; set; }
 
+    /// <summary>
+    /// Tên chủ đề (lấy từ Topic khi GetById includeDetails).
+    /// </summary>
+    public string TopicName { get; set; }
+
     public int NumberOfSession { get; set; }
 
     public DateTime? CreatedAt { get; set; }
