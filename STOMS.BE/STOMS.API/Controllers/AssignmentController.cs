@@ -13,13 +13,16 @@ namespace STOMS.API.Controllers
     public class AssignmentsController : ControllerBase
     {
         private readonly IAssignmentService _service;
+        private readonly ISessionService _sessionService;
         private readonly IMapper _mapper;
 
         public AssignmentsController(
             IAssignmentService service,
+            ISessionService sessionService,
             IMapper mapper)
         {
             _service = service;
+            _sessionService = sessionService;
             _mapper = mapper;
         }
 
@@ -144,7 +147,6 @@ namespace STOMS.API.Controllers
                 return BadRequest(ex.Message);
             }
         }
-
         private long? GetMemberIdFromClaims()
         {
             var memberClaim = User.FindFirst("memberId");
@@ -153,5 +155,34 @@ namespace STOMS.API.Controllers
 
             return long.TryParse(memberClaim.Value, out var id) ? id : null;
         }
+
+        // GET: api/assignments/members/5/sessions
+        [HttpGet("members/{memberId:long}/sessions")]
+        public async Task<ActionResult<PagedResponse<DashboardTeachingHistoryItemResponse>>> GetSessionsByMember(
+            long memberId,
+            [FromQuery] bool? hasContract,
+            [FromQuery] int pageNumber = 1,
+            [FromQuery] int pageSize = 10)
+        {
+            var result = await _sessionService
+                .GetSessionsForMemberWithContractFilterAsync(memberId, hasContract, pageNumber, pageSize);
+
+            var items = _mapper.Map<IReadOnlyList<DashboardTeachingHistoryItemResponse>>(
+                result.Items,
+                opt => opt.Items["memberId"] = memberId
+            );
+
+            var response = new PagedResponse<DashboardTeachingHistoryItemResponse>
+            {
+                PageNumber = result.PageNumber,
+                PageSize = result.PageSize,
+                TotalItems = result.TotalItems,
+                TotalPages = result.TotalPages,
+                Items = items
+            };
+
+            return Ok(response);
+        }
+
     }
 }

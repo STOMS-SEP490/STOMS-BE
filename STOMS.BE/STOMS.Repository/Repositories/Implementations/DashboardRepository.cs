@@ -100,6 +100,9 @@ public class DashboardRepository : IDashboardRepository
                 .ThenInclude(s => s.EventSession)
             .Include(a => a.Session)
                 .ThenInclude(s => s.Attendances)
+            .Include(a => a.Session)
+            .ThenInclude(s => s.Contracts
+                .Where(c => c.CreatedByMemberId == memberId))
             .AsQueryable();
 
         if (!string.IsNullOrWhiteSpace(keyword))

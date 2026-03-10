@@ -265,5 +265,52 @@ GetPagedWithDetailsAsync(
                             .ThenInclude(u => u.Role)
                 .ToListAsync();
         }
+
+        public async Task<List<Session>> GetSessionsForMemberWithContractFilterAsync(
+    long memberId,
+    bool? hasContract)
+        {
+
+            var query = _dbContext.Sessions
+                .AsNoTracking()
+                .Include(s=>s.SubjectSession)
+                .Include(s => s.EventSession)
+                .Include(s => s.Assignments)
+                .Include(s => s.Attendances)
+                .Include(s => s.Contracts)
+                    .ThenInclude(c => c.CreatedByMember)
+                        .ThenInclude(m => m.User)
+                .Include(s => s.Request)
+                .AsQueryable();
+
+
+            query = query.Where(s =>
+                s.Status == 9 &&
+                s.Assignments.Any(a =>
+                    a.StaffMemberId == memberId &&
+                    a.Status == 2) &&
+                s.Attendances.Any(att =>
+                    att.MemberId == memberId &&
+                    att.CheckinAt != null &&
+                    att.CheckoutAt != null));
+
+            if (hasContract.HasValue)
+            {
+                if (hasContract.Value)
+                {
+                    query = query.Where(s =>
+                        s.Contracts.Any(c => c.CreatedByMemberId == memberId));
+                }
+                else
+                {
+                    query = query.Where(s =>
+                        !s.Contracts.Any(c => c.CreatedByMemberId == memberId));
+                }
+            }
+
+            return await query
+                .OrderByDescending(s => s.StartAt)
+                .ToListAsync();
+        }
     }
 }

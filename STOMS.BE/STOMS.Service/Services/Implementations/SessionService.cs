@@ -5,6 +5,7 @@ using STOMS.Repository.Repositories.Interfaces;
 using STOMS.Repository.UnitOfWork;
 using STOMS.Service.BussinessModel;
 using STOMS.Service.Common;
+using STOMS.Service.Services.Common;
 using STOMS.Service.Services.Interfaces;
 using System;
 using System.Collections.Generic;
@@ -352,6 +353,43 @@ namespace STOMS.Service.Services.Implementations
             public HashSet<long> ConflictedTeacherMemberIds { get; } = new();
             public HashSet<long> ConflictedTaMemberIds { get; } = new();
             public Dictionary<long, List<MemberConflictSessionBM>> ConflictSessionsByMemberId { get; } = new();
+        }
+
+
+        public async Task<PagedResult<SessionBM>> GetSessionsForMemberWithContractFilterAsync(
+    long memberId,
+    bool? hasContract,
+    int pageNumber,
+    int pageSize)
+        {
+            if (memberId <= 0)
+                throw new ArgumentException("MemberId người dùng là bắt buộc");
+
+            var memberExists = await UnitOfWork.MemberRepository.ExistsByIdAsync(memberId);
+
+            if (!memberExists)
+                throw new ArgumentException("MemberId không tồn tại");
+
+            var sessions = await UnitOfWork.SessionRepository
+                .GetSessionsForMemberWithContractFilterAsync(memberId, hasContract);
+
+            var totalItems = sessions.Count;
+
+            var pagedItems = sessions
+                .Skip((pageNumber - 1) * pageSize)
+                .Take(pageSize)
+                .ToList();
+
+            var items = _mapper.Map<IReadOnlyList<SessionBM>>(pagedItems);
+
+            return new PagedResult<SessionBM>
+            {
+                PageNumber = pageNumber,
+                PageSize = pageSize,
+                TotalItems = totalItems,
+                TotalPages = (int)Math.Ceiling(totalItems / (double)pageSize),
+                Items = items
+            };
         }
     }
 }

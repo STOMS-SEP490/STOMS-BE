@@ -112,6 +112,11 @@ namespace STOMS.Repository.Repositories.Implementations
         {
             return await _dbContext.Contracts
                 .Include(x => x.Session)
+                .ThenInclude(x => x.Request)
+                .Include(x => x.Session)
+                .ThenInclude(x => x.SubjectSession)
+                .Include(x => x.Session)
+                .ThenInclude(x => x.EventSession)
                 .Include(x => x.CreatedByMember)
                 .ThenInclude(x => x.User)
                 .AsNoTracking()
