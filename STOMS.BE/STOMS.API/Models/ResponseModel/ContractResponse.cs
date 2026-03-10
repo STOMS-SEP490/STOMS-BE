@@ -62,7 +62,7 @@ public class SessionContractItemResponse
     public int SessionNo { get; set; }
 
     public DateTime StartAt { get; set; }
-    public string Title { get; set; }
+    public string SessionTitle { get; set; }
 
     public DateTime EndAt { get; set; }
     public string Status { get; set; }

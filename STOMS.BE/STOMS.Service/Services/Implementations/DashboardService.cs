@@ -1,19 +1,22 @@
+using AutoMapper;
+using STOMS.Repository.Models;
 using STOMS.Repository.UnitOfWork;
 using STOMS.Service.BussinessModel;
 using STOMS.Service.Common;
+using STOMS.Service.Services.Common;
 using STOMS.Service.Services.Helpers;
 using STOMS.Service.Services.Interfaces;
-using STOMS.Service.Services.Common;
 
 namespace STOMS.Service.Services.Implementations;
 
 public class DashboardService : IDashboardService
 {
     private readonly IUnitOfWork _unitOfWork;
-
-    public DashboardService(IUnitOfWork unitOfWork)
+    private readonly IMapper _mapper;
+    public DashboardService(IUnitOfWork unitOfWork, IMapper mapper)
     {
         _unitOfWork = unitOfWork;
+        _mapper = mapper;
     }
 
     public async Task<DashboardUsersSummaryBM> GetUsersSummaryAsync()
@@ -139,7 +142,10 @@ public class DashboardService : IDashboardService
              .Select(a => new DashboardTeachingHistoryItemBM
              {
                  SessionId = a.SessionId,
-                 SessionName =
+                 SessionNo = a.Session.SubjectSession?.SessionNo
+                     ?? a.Session.EventSession?.SessionNo
+                     ?? 0,
+                 SessionTitle =
                      a.Session.SubjectSession?.Title
                      ?? a.Session.EventSession?.Title
                      ?? string.Empty,
@@ -150,7 +156,11 @@ public class DashboardService : IDashboardService
                  Role = Enum.TryParse<StaffRole>(a.StaffRole, true, out var role)
                     ? role
                     : null,
-                 Status = (SessionStatus)a.Session.Status
+                 Status = (SessionStatus)a.Session.Status,
+                 Request = _mapper.Map<RequestBM>(a.Session.Request),
+                 Contract = _mapper.Map<ContractBM>(
+                            a.Session.Contracts
+                                .FirstOrDefault(x => x.CreatedByMemberId == memberId))
              })
              .ToList();
 

@@ -71,6 +71,7 @@ namespace STOMS.API.Mapping
             CreateMap<ContractFilterRequest, ContractBM>().ReverseMap();
             CreateMap<ContractBM, ContractResponse>().ForMember(dest => dest.CreatedByUser, opt => opt.MapFrom(src => src.CreatedByMember.User))
                 .ForMember(dest => dest.Request, opt => opt.MapFrom(src => src.Session.Request));
+            CreateMap<ContractBM, ContractItemResponse>();
 
             // Course
             CreateMap<CourseCreateRequest, CourseBM>().ReverseMap();
@@ -219,7 +220,7 @@ namespace STOMS.API.Mapping
             CreateMap<SessionFilterRequest, SessionBM>().ReverseMap();
             CreateMap<SessionBM, SessionResponse>().ReverseMap();
             CreateMap<SessionBM, SessionContractItemResponse>()
-                         .ForMember(dest => dest.Title, opt => opt.MapFrom(src =>
+                         .ForMember(dest => dest.SessionTitle, opt => opt.MapFrom(src =>
                              src.SubjectSession != null && src.SubjectSession.Title != null
                                  ? src.SubjectSession.Title
                                  : src.EventSession != null && src.EventSession.Title != null
@@ -227,7 +228,24 @@ namespace STOMS.API.Mapping
                                          : string.Empty
                          ));
             CreateMap<SessionBM, SessionReservationResponse>();
-
+            CreateMap<SessionBM, DashboardTeachingHistoryItemResponse>()
+                 .ForMember(dest => dest.SessionTitle, opt => opt.MapFrom(src =>
+                     src.SubjectSession != null && src.SubjectSession.Title != null
+                         ? src.SubjectSession.Title
+                         : src.EventSession != null && src.EventSession.Title != null
+                             ? src.EventSession.Title
+                             : string.Empty
+                 ))
+                 .ForMember(dest => dest.Request, opt => opt.MapFrom(src => src.Request))
+                    .ForMember(dest => dest.Role,
+                            opt => opt.MapFrom((src, dest, _, context) =>
+                                src.Assignments
+                                    .FirstOrDefault(a => a.StaffMemberId == (long)context.Items["memberId"])
+                                    ?.StaffRole ?? string.Empty))
+                  .ForMember(dest => dest.Contract,
+                     opt => opt.MapFrom((src, dest, _, context) =>
+                         src.Contracts.FirstOrDefault(c =>
+                             c.CreatedByMemberId == (long)context.Items["memberId"])));
 
             // TaskReport
             CreateMap<TaskReportCreateRequest, TaskReportBM>().ReverseMap();
@@ -338,7 +356,9 @@ namespace STOMS.API.Mapping
             CreateMap<DashboardUsersSummaryBM, DashboardUsersSummaryResponse>().ReverseMap();
             CreateMap<DashboardUserRoleDistributionBM, DashboardUserRoleDistributionResponse>().ReverseMap();
             CreateMap<DashboardUsersOverviewBM, DashboardUsersOverviewResponse>().ReverseMap();
-            CreateMap<DashboardTeachingHistoryItemBM, DashboardTeachingHistoryItemResponse>().ReverseMap();
+            CreateMap<DashboardTeachingHistoryItemBM, DashboardTeachingHistoryItemResponse>()
+                .ForMember(dest => dest.Request, opt => opt.MapFrom(src => src.Request))
+                 .ForMember(dest => dest.Contract, opt => opt.MapFrom(src => src.Contract)); ;
 
             CreateMap(typeof(PagedResult<>), typeof(PagedResponse<>));
 

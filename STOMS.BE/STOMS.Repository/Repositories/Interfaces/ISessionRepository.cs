@@ -22,6 +22,8 @@ namespace STOMS.Repository.Repositories.Interfaces
 
         Task<List<Session>> GetByIdsAsync(List<long> ids);
         Task<List<Session>> GetByReservationIdAsync(long reservationId);
-
+        Task<List<Session>> GetSessionsForMemberWithContractFilterAsync(
+     long memberId,
+     bool? hasContract);
     }
 }
