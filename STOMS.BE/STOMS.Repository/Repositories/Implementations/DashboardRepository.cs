@@ -1,5 +1,6 @@
 using Microsoft.EntityFrameworkCore;
 using STOMS.Repository.DBContext;
+using STOMS.Repository.Models;
 using STOMS.Repository.Repositories.Interfaces;
 
 namespace STOMS.Repository.Repositories.Implementations;
@@ -66,6 +67,85 @@ public class DashboardRepository : IDashboardRepository
         return list
             .Select(x => (x.RoleId, x.RoleName, x.UserCount))
             .ToList();
+    }
+
+    public async Task<(IReadOnlyList<Assignment> Items, int Total)>
+        GetUserTeachingHistoryAssignmentsPagedAsync(
+            long memberId,
+            string? keyword,
+            DateTime? from,
+            DateTime? toExclusive,
+            short? sessionStatus,
+            string? staffRole,
+            bool? isOnline,
+            int pageNumber,
+            int pageSize)
+    {
+        if (pageNumber <= 0) pageNumber = 1;
+        if (pageSize <= 0) pageSize = 10;
+
+        // Teaching history is derived from APPROVED Assignments (Teacher/TA)
+        // of the given Member that also have full attendance (check-in & check-out).
+        var query = _dbContext.Assignments
+            .AsNoTracking()
+            .Where(a =>
+                a.StaffMemberId != null &&
+                a.StaffMemberId == memberId &&
+                a.Status == 2) // APPROVED
+            .Include(a => a.Session)
+                .ThenInclude(s => s.Request)
+            .Include(a => a.Session)
+                .ThenInclude(s => s.SubjectSession)
+            .Include(a => a.Session)
+                .ThenInclude(s => s.EventSession)
+            .Include(a => a.Session)
+                .ThenInclude(s => s.Attendances)
+            .AsQueryable();
+
+        if (!string.IsNullOrWhiteSpace(keyword))
+        {
+            var k = keyword.Trim().ToLower();
+            query = query.Where(a =>
+                (a.Session.SubjectSession != null && a.Session.SubjectSession.Title != null && a.Session.SubjectSession.Title.ToLower().Contains(k)) ||
+                (a.Session.EventSession != null && a.Session.EventSession.Title != null && a.Session.EventSession.Title.ToLower().Contains(k)) ||
+                (a.Session.Location != null && a.Session.Location.ToLower().Contains(k)));
+        }
+
+        if (from.HasValue)
+            query = query.Where(a => a.Session.StartAt >= from.Value);
+
+        if (toExclusive.HasValue)
+            query = query.Where(a => a.Session.StartAt < toExclusive.Value);
+
+        if (sessionStatus.HasValue && sessionStatus.Value > 0)
+            query = query.Where(a => a.Session.Status == sessionStatus.Value);
+
+        if (!string.IsNullOrWhiteSpace(staffRole))
+        {
+            var sr = staffRole.Trim().ToLower();
+            query = query.Where(a => a.StaffRole != null && a.StaffRole.ToLower() == sr);
+        }
+
+        if (isOnline.HasValue)
+            query = query.Where(a => a.Session.IsOnline == isOnline.Value);
+
+        // Only keep assignments whose member has both CheckinAt and CheckoutAt.
+        query = query.Where(a =>
+            a.Session.Attendances.Any(att =>
+                att.MemberId == memberId &&
+                att.CheckinAt != null &&
+                att.CheckoutAt != null));
+
+        var total = await query.CountAsync();
+
+        var items = await query
+            .OrderByDescending(a => a.Session.StartAt)
+            .ThenByDescending(a => a.SessionId)
+            .Skip((pageNumber - 1) * pageSize)
+            .Take(pageSize)
+            .ToListAsync();
+
+        return (items, total);
     }
 }
 

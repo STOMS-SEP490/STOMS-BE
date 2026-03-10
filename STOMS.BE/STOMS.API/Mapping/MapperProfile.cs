@@ -69,7 +69,8 @@ namespace STOMS.API.Mapping
             CreateMap<ContractCreateRequest, ContractBM>().ReverseMap();
             CreateMap<ContractInfoUpdateRequest, ContractBM>().ReverseMap();
             CreateMap<ContractFilterRequest, ContractBM>().ReverseMap();
-            CreateMap<ContractBM, ContractResponse>().ForMember(dest => dest.CreatedByUser, opt => opt.MapFrom(src => src.CreatedByMember.User));
+            CreateMap<ContractBM, ContractResponse>().ForMember(dest => dest.CreatedByUser, opt => opt.MapFrom(src => src.CreatedByMember.User))
+                .ForMember(dest => dest.Request, opt => opt.MapFrom(src => src.Session.Request));
 
             // Course
             CreateMap<CourseCreateRequest, CourseBM>().ReverseMap();
@@ -217,7 +218,14 @@ namespace STOMS.API.Mapping
             CreateMap<SessionUpdateRequest, SessionBM>().ReverseMap();
             CreateMap<SessionFilterRequest, SessionBM>().ReverseMap();
             CreateMap<SessionBM, SessionResponse>().ReverseMap();
-            CreateMap<SessionBM, SessionContractItemResponse>();
+            CreateMap<SessionBM, SessionContractItemResponse>()
+                         .ForMember(dest => dest.Title, opt => opt.MapFrom(src =>
+                             src.SubjectSession != null && src.SubjectSession.Title != null
+                                 ? src.SubjectSession.Title
+                                 : src.EventSession != null && src.EventSession.Title != null
+                                     ? src.EventSession.Title
+                                         : string.Empty
+                         ));
             CreateMap<SessionBM, SessionReservationResponse>();
 
 
@@ -248,6 +256,7 @@ namespace STOMS.API.Mapping
                 .ForMember(dest => dest.RequestCode, opt => opt.Ignore());
             CreateMap<RequestFilterRequest, RequestBM>().ReverseMap();
             CreateMap<RequestBM, RequestResponse>().ReverseMap();
+            CreateMap<RequestBM, RequestContractItemResponse>();
 
             // Reservation
             CreateMap<ReservationCreateRequest, ReservationBM>().ForMember(dest => dest.EquipmentReservations, opt => opt.MapFrom(src => src.Equipment));
@@ -329,6 +338,7 @@ namespace STOMS.API.Mapping
             CreateMap<DashboardUsersSummaryBM, DashboardUsersSummaryResponse>().ReverseMap();
             CreateMap<DashboardUserRoleDistributionBM, DashboardUserRoleDistributionResponse>().ReverseMap();
             CreateMap<DashboardUsersOverviewBM, DashboardUsersOverviewResponse>().ReverseMap();
+            CreateMap<DashboardTeachingHistoryItemBM, DashboardTeachingHistoryItemResponse>().ReverseMap();
 
             CreateMap(typeof(PagedResult<>), typeof(PagedResponse<>));
 
