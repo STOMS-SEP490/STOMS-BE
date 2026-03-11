@@ -229,7 +229,68 @@ namespace STOMS.Service.Services.Implementations
                 throw new ArgumentException("Chỉ được reject assignment đang ở trạng thái Pending.");
 
             assignment.Status = (short)AssignmentStatus.Rejected;
-            assignment.Reason = reason;
+            var trimmedReason = reason.Trim();
+
+            // Đếm số lần "Từ chối lần n:" hiện tại để set n tiếp theo
+            var currentReasons = (assignment.Reason ?? string.Empty)
+                .Split('\n', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries)
+                .ToList();
+
+            var rejectLinesCount = currentReasons
+                .Count(line => line.StartsWith("Từ chối lần ", StringComparison.OrdinalIgnoreCase));
+
+            var nextIndex = rejectLinesCount + 1;
+            var newLine = $"Từ chối lần {nextIndex}: {trimmedReason}";
+
+            if (currentReasons.Count == 0)
+            {
+                assignment.Reason = newLine;
+            }
+            else
+            {
+                currentReasons.Add(newLine);
+                assignment.Reason = string.Join('\n', currentReasons);
+            }
+            repo.Update(assignment);
+
+            await UnitOfWork.SaveChangesAsync();
+
+            return _mapper.Map<AssignmentBM>(assignment);
+        }
+
+        public async Task<AssignmentBM> MarkBusyAsync(
+            long assignmentId,
+            long staffMemberId,
+            string reason)
+        {
+            if (string.IsNullOrWhiteSpace(reason))
+                throw new ArgumentException("Lý do báo bận không được để trống.");
+
+            var repo = UnitOfWork.AssignmentRepository;
+            var assignment = await repo.GetByIdAsync(assignmentId, trackChanges: true);
+            if (assignment == null)
+                throw new ArgumentException($"Assignment với Id {assignmentId} không tồn tại.");
+
+            if (!assignment.StaffMemberId.HasValue)
+                throw new ArgumentException("Assignment chưa được gán nhân sự, không thể báo bận.");
+
+            if (assignment.StaffMemberId.Value != staffMemberId)
+                throw new UnauthorizedAccessException("Bạn không phải người được phân công assignment này.");
+
+            if (assignment.Status == (short)AssignmentStatus.Cancelled)
+                throw new ArgumentException("Assignment đã ở trạng thái Cancelled.");
+
+            assignment.Status = (short)AssignmentStatus.Cancelled;
+
+            var busyLine = $"Báo bận: {reason.Trim()}";
+            if (string.IsNullOrWhiteSpace(assignment.Reason))
+            {
+                assignment.Reason = busyLine;
+            }
+            else
+            {
+                assignment.Reason = $"{assignment.Reason}\n{busyLine}";
+            }
             repo.Update(assignment);
 
             await UnitOfWork.SaveChangesAsync();

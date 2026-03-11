@@ -211,6 +211,45 @@ namespace STOMS.API.Controllers
             }
         }
 
+        // PUT: api/assignments/busy
+        [HttpPut("busy")]
+        [Authorize]
+        public async Task<ActionResult<AssignmentResponse>> Busy(
+            [FromBody] AssignmentBusyRequest request)
+        {
+            var memberId = GetMemberIdFromClaims();
+            if (memberId == null)
+                return Unauthorized();
+
+            if (request == null)
+                return BadRequest("Body yêu cầu không được để trống.");
+
+            if (request.AssignmentId <= 0)
+                return BadRequest("AssignmentId không hợp lệ.");
+
+            if (string.IsNullOrWhiteSpace(request.Reason))
+                return BadRequest("Lý do báo bận không được để trống.");
+
+            try
+            {
+                var result = await _service.MarkBusyAsync(
+                    request.AssignmentId,
+                    memberId.Value,
+                    request.Reason);
+
+                var response = _mapper.Map<AssignmentResponse>(result);
+                return Ok(response);
+            }
+            catch (UnauthorizedAccessException)
+            {
+                return Forbid();
+            }
+            catch (ArgumentException ex)
+            {
+                return BadRequest(ex.Message);
+            }
+        }
+
         private long? GetMemberIdFromClaims()
         {
             var memberClaim = User.FindFirst("memberId");

@@ -26,5 +26,10 @@ namespace STOMS.Service.Services.Interfaces
         Task<AssignmentBM> RejectAssignmentAsync(
             long assignmentId,
             string reason);
+
+        Task<AssignmentBM> MarkBusyAsync(
+            long assignmentId,
+            long staffMemberId,
+            string reason);
     }
 }

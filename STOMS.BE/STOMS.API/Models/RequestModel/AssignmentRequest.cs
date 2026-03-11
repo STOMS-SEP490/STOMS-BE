@@ -84,3 +84,10 @@ public class AssignmentRejectRequest
 
     public string Reason { get; set; }
 }
+
+public class AssignmentBusyRequest
+{
+    public long AssignmentId { get; set; }
+
+    public string Reason { get; set; }
+}
