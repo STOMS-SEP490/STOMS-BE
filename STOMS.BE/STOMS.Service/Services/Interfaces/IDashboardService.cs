@@ -27,5 +27,15 @@ public interface IDashboardService
         string? range,
         DateTime? from,
         DateTime? to);
+
+    Task<PagedResult<DashboardAttendanceHistoryItemBM>> GetUserAttendanceHistoryAsync(
+    long memberId,
+    string? keyword,
+    DateTime? from,
+    DateTime? toExclusive,
+    bool? missingCheckin,
+    bool? missingCheckout,
+    int pageNumber,
+    int pageSize);
 }
 

@@ -58,5 +58,24 @@ public class DashboardController : ControllerBase
         var data = await _dashboardService.GetUserWorkloadAsync(memberId, request.Range, request.From, request.To);
         return Ok(_mapper.Map<DashboardUserWorkloadResponse>(data));
     }
+
+    // GET: api/dashboard/users/{memberId}/attendance-history
+    [HttpGet("users/{memberId:long}/attendance-history")]
+    public async Task<ActionResult<PagedResponse<DashboardAttendanceHistoryItemResponse>>> GetUserAttendanceHistory(
+        long memberId,
+        [FromQuery] DashboardAttendanceHistoryFilterRequest request)
+    {
+        var paged = await _dashboardService.GetUserAttendanceHistoryAsync(
+            memberId,
+            request.Keyword,
+            request.From,
+            request.ToExclusive,
+            request.MissingCheckin,
+            request.MissingCheckout,
+            request.PageNumber,
+            request.PageSize);
+
+        return Ok(_mapper.Map<PagedResponse<DashboardAttendanceHistoryItemResponse>>(paged));
+    }
 }
 
