@@ -391,5 +391,56 @@ namespace STOMS.Service.Services.Implementations
                 Items = items
             };
         }
+
+        public async Task<IReadOnlyList<SessionBM>> GetByTeamIdAsync(long teamId)
+        {
+            if (teamId <= 0)
+                throw new ArgumentException("TeamId phải lớn hơn 0.");
+
+            var team = await UnitOfWork.TeamRepository.GetByIdAsync(teamId);
+            if (team == null)
+                throw new ArgumentException($"Team với Id {teamId} không tồn tại.");
+
+            var sessions = await UnitOfWork.SessionRepository.GetByTeamIdAsync(teamId);
+            return _mapper.Map<IReadOnlyList<SessionBM>>(sessions);
+        }
+
+        public async Task<IReadOnlyList<SessionBM>> GetByRequestAndTeamAsync(long requestId, long teamId)
+        {
+            if (requestId <= 0)
+                throw new ArgumentException("RequestId phải lớn hơn 0.");
+            if (teamId <= 0)
+                throw new ArgumentException("TeamId phải lớn hơn 0.");
+
+            var request = await UnitOfWork.RequestRepository.GetByIdAsync(requestId);
+            if (request == null)
+                throw new ArgumentException($"Yêu cầu với Id {requestId} không tồn tại.");
+
+            var team = await UnitOfWork.TeamRepository.GetByIdAsync(teamId);
+            if (team == null)
+                throw new ArgumentException($"Team với Id {teamId} không tồn tại.");
+
+            var sessions = await UnitOfWork.SessionRepository.GetByRequestAndTeamAsync(requestId, teamId);
+            return _mapper.Map<IReadOnlyList<SessionBM>>(sessions);
+        }
+
+        public async Task<IReadOnlyList<SessionBM>> GetByRequestAndMemberAsync(long requestId, long memberId)
+        {
+            if (requestId <= 0)
+                throw new ArgumentException("RequestId phải lớn hơn 0.");
+            if (memberId <= 0)
+                throw new ArgumentException("MemberId phải lớn hơn 0.");
+
+            var request = await UnitOfWork.RequestRepository.GetByIdAsync(requestId);
+            if (request == null)
+                throw new ArgumentException($"Yêu cầu với Id {requestId} không tồn tại.");
+
+            var memberExists = await UnitOfWork.MemberRepository.ExistsByIdAsync(memberId);
+            if (!memberExists)
+                throw new ArgumentException($"Member với Id {memberId} không tồn tại.");
+
+            var sessions = await UnitOfWork.SessionRepository.GetByRequestAndMemberAsync(requestId, memberId);
+            return _mapper.Map<IReadOnlyList<SessionBM>>(sessions);
+        }
     }
 }
