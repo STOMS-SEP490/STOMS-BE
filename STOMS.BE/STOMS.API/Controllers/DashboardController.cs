@@ -48,5 +48,15 @@ public class DashboardController : ControllerBase
 
         return Ok(_mapper.Map<PagedResponse<DashboardTeachingHistoryItemResponse>>(paged));
     }
+
+    // GET: api/dashboard/users/{memberId}/workload
+    [HttpGet("users/{memberId:long}/workload")]
+    public async Task<ActionResult<DashboardUserWorkloadResponse>> GetUserWorkload(
+        long memberId,
+        [FromQuery] DashboardUserWorkloadRequest request)
+    {
+        var data = await _dashboardService.GetUserWorkloadAsync(memberId, request.Range, request.From, request.To);
+        return Ok(_mapper.Map<DashboardUserWorkloadResponse>(data));
+    }
 }
 

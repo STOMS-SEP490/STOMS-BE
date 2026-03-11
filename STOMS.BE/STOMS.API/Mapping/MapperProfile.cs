@@ -359,6 +359,7 @@ namespace STOMS.API.Mapping
             CreateMap<DashboardTeachingHistoryItemBM, DashboardTeachingHistoryItemResponse>()
                 .ForMember(dest => dest.Request, opt => opt.MapFrom(src => src.Request))
                  .ForMember(dest => dest.Contract, opt => opt.MapFrom(src => src.Contract)); ;
+            CreateMap<DashboardUserWorkloadBM, DashboardUserWorkloadResponse>().ReverseMap();
 
             CreateMap(typeof(PagedResult<>), typeof(PagedResponse<>));
 

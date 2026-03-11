@@ -20,5 +20,17 @@ public interface IDashboardRepository
            bool? isOnline,
            int pageNumber,
            int pageSize);
+
+    Task<IReadOnlyList<(
+      long SessionId,
+      DateTime StartAt,
+      DateTime EndAt,
+      short SessionStatus,
+      bool HasCompletedAttendance,
+      double ContractAmount
+  )>> GetUserWorkloadSessionsAsync(
+      long memberId,
+      DateTime startAtInclusive,
+      DateTime endAtExclusive);
 }
 
