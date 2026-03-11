@@ -1,4 +1,5 @@
 using AutoMapper;
+using CloudinaryDotNet.Core;
 using STOMS.Repository.Models;
 using STOMS.Repository.UnitOfWork;
 using STOMS.Service.BussinessModel;
@@ -222,38 +223,37 @@ public class DashboardService : IDashboardService
         // - Else: default This Month
         if (!string.IsNullOrWhiteSpace(range))
         {
-            var key = NormalizeRangeKey(range);
-            switch (key)
+            switch (range)
             {
                 case "today":
-                {
-                    var start = now.Date;
-                    var endEx = start.AddDays(1);
-                    var prevStart = start.AddDays(-1);
-                    return (start, endEx, prevStart, start);
-                }
+                    {
+                        var start = now.Date;
+                        var endEx = start.AddDays(1);
+                        var prevStart = start.AddDays(-1);
+                        return (start, endEx, prevStart, start);
+                    }
                 case "thisweek":
-                {
-                    var start = StartOfWeek(now.Date);
-                    var endEx = start.AddDays(7);
-                    var prevStart = start.AddDays(-7);
-                    return (start, endEx, prevStart, start);
-                }
+                    {
+                        var start = StartOfWeek(now.Date);
+                        var endEx = start.AddDays(7);
+                        var prevStart = start.AddDays(-7);
+                        return (start, endEx, prevStart, start);
+                    }
                 case "thismonth":
-                {
-                    var start = new DateTime(now.Year, now.Month, 1);
-                    var endEx = start.AddMonths(1);
-                    var prevStart = start.AddMonths(-1);
-                    return (start, endEx, prevStart, start);
-                }
+                    {
+                        var start = new DateTime(now.Year, now.Month, 1);
+                        var endEx = start.AddMonths(1);
+                        var prevStart = start.AddMonths(-1);
+                        return (start, endEx, prevStart, start);
+                    }
                 case "last3months":
-                {
-                    var startThisMonth = new DateTime(now.Year, now.Month, 1);
-                    var start = startThisMonth.AddMonths(-2);
-                    var endEx = startThisMonth.AddMonths(1);
-                    var prevStart = start.AddMonths(-3);
-                    return (start, endEx, prevStart, start);
-                }
+                    {
+                        var startThisMonth = new DateTime(now.Year, now.Month, 1);
+                        var start = startThisMonth.AddMonths(-2);
+                        var endEx = startThisMonth.AddMonths(1);
+                        var prevStart = start.AddMonths(-3);
+                        return (start, endEx, prevStart, start);
+                    }
                 case "last6months":
                     {
                         var startThisMonth = new DateTime(now.Year, now.Month, 1);
@@ -263,7 +263,7 @@ public class DashboardService : IDashboardService
                         return (start, endEx, prevStart, start);
                     }
                 default:
-                    throw new ArgumentException("Range không hợp lệ. Giá trị có thể là Today, This Week, This Month, Last 3 Months, Last 6 Months");
+                    throw new ArgumentException("Range không hợp lệ. Giá trị có thể là today, thisweek, thismonth, last3months, last6months");
             }
         }
 
@@ -290,14 +290,10 @@ public class DashboardService : IDashboardService
             return (start, endEx, prevStart, start);
         }
     }
-
-    private static string NormalizeRangeKey(string range)
-        => new string(range.Trim().ToLowerInvariant().Where(char.IsLetterOrDigit).ToArray());
-
     private static DateTime StartOfWeek(DateTime date)
     {
         // ISO-like: Monday is the first day of the week
-        var day = (int)date.DayOfWeek; // Sunday=0 ... Saturday=6
+        var day = (int)date.DayOfWeek; // Sunday=0 ... Saturday=6   
         var delta = day == 0 ? -6 : (1 - day);
         return date.AddDays(delta).Date;
     }
@@ -338,6 +334,93 @@ public class DashboardService : IDashboardService
             CanceledSessions: canceledCount,
             EstimatedIncome: income
         );
+    }
+
+    public async Task<PagedResult<DashboardAttendanceHistoryItemBM>> GetUserAttendanceHistoryAsync(
+    long memberId,
+    string? keyword,
+    DateTime? from,
+    DateTime? toExclusive,
+    bool? missingCheckin,
+    bool? missingCheckout,
+    int pageNumber,
+    int pageSize)
+    {
+        if (memberId <= 0)
+            throw new ArgumentException("MemberId người dùng là bắt buộc");
+
+        var memberExists = await _unitOfWork.MemberRepository.ExistsByIdAsync(memberId);
+
+        if (!memberExists)
+            throw new ArgumentException("MemberId không tồn tại");
+
+        var (items, total) = await _unitOfWork.DashboardRepository.GetUserAttendanceHistoryPagedAsync(
+            memberId,
+            keyword,
+            from,
+            toExclusive,
+            missingCheckin,
+            missingCheckout,
+            pageNumber,
+            pageSize);
+
+        var resultItems = items
+    .Where(a => a.Session != null && a.Session.Request != null)
+    .Select(a => new DashboardAttendanceHistoryItemBM
+    {
+        AttendanceId = a.AttendanceId,
+        CheckinAt = a.CheckinAt,
+        CheckoutAt = a.CheckoutAt,
+        Note = a.Note,
+        AttendanceByMember = a.AttendanceByMember == null
+                            ? null
+                            : new MemberAttendanceBM
+                            {
+                                MemberId = a.AttendanceByMember.MemberId,
+                                UserId = a.AttendanceByMember.UserId,
+                                Email = a.AttendanceByMember.User.Email,
+                                AvatarUrl = a.AttendanceByMember.AvatarUrl,
+                                FullName = a.AttendanceByMember.FullName,
+                                Phone = a.AttendanceByMember.Phone,
+                                Team = a.AttendanceByMember.Team == null
+                                    ? null
+                                    : new TeamAttendanceBM
+                                    {
+                                        TeamId = a.AttendanceByMember.Team.TeamId,
+                                        TeamName = a.AttendanceByMember.Team.TeamName
+                                    }
+                            },
+        Session = new SessionAttendanceBM
+        {
+            SessionId = a.SessionId,
+            SessionNo = a.Session.SubjectSession?.SessionNo
+                     ?? a.Session.EventSession?.SessionNo
+                     ?? 0,
+            SessionTitle =
+                     a.Session.SubjectSession?.Title
+                     ?? a.Session.EventSession?.Title
+                     ?? string.Empty,
+            StartAt = a.Session.StartAt,
+            EndAt = a.Session.EndAt,
+            Location = a.Session.Location,
+            IsOnline = a.Session.IsOnline,
+            Status = (SessionStatus)a.Session.Status
+        },
+
+        Request = _mapper.Map<RequestBM>(a.Session.Request)
+    })
+    .ToList();
+
+        var totalPages = pageSize <= 0 ? 0 : (int)Math.Ceiling(total / (double)pageSize);
+
+        return new PagedResult<DashboardAttendanceHistoryItemBM>
+        {
+            PageNumber = pageNumber <= 0 ? 1 : pageNumber,
+            PageSize = pageSize <= 0 ? 10 : pageSize,
+            TotalItems = total,
+            TotalPages = totalPages,
+            Items = resultItems
+        };
     }
 }
 

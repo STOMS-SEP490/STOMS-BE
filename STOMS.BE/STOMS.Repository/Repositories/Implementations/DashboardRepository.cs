@@ -152,44 +152,42 @@ public class DashboardRepository : IDashboardRepository
     }
 
     public async Task<IReadOnlyList<(
-      long SessionId,
-      DateTime StartAt,
-      DateTime EndAt,
-      short SessionStatus,
-      bool HasCompletedAttendance,
-      double ContractAmount
-  )>> GetUserWorkloadSessionsAsync(
-      long memberId,
-      DateTime startAtInclusive,
-      DateTime endAtExclusive)
+    long SessionId,
+    DateTime StartAt,
+    DateTime EndAt,
+    short SessionStatus,
+    bool HasCompletedAttendance,
+    double ContractAmount
+)>> GetUserWorkloadSessionsAsync(
+    long memberId,
+    DateTime startAtInclusive,
+    DateTime endAtExclusive)
     {
         var rows = await _dbContext.Assignments
             .AsNoTracking()
             .Where(a =>
-                a.StaffMemberId != null &&
                 a.StaffMemberId == memberId &&
                 a.Status == 2 &&
-                a.Session != null &&
                 a.Session.StartAt >= startAtInclusive &&
                 a.Session.StartAt < endAtExclusive)
             .GroupBy(a => a.SessionId)
             .Select(g => new
             {
                 SessionId = g.Key,
-                StartAt = g.Select(x => x.Session.StartAt).FirstOrDefault(),
-                EndAt = g.Select(x => x.Session.EndAt).FirstOrDefault(),
-                SessionStatus = g.Select(x => x.Session.Status).FirstOrDefault(),
 
-                HasCompletedAttendance = g.SelectMany(x => x.Session.Attendances)
+                StartAt = g.First().Session.StartAt,
+                EndAt = g.First().Session.EndAt,
+                SessionStatus = g.First().Session.Status,
+
+                HasCompletedAttendance = g.First().Session.Attendances
                     .Any(att =>
                         att.MemberId == memberId &&
                         att.CheckinAt != null &&
                         att.CheckoutAt != null),
 
-                ContractAmount = g.SelectMany(x => x.Session.Contracts)
+                ContractAmount = g.First().Session.Contracts
                     .Where(c => c.CreatedByMemberId == memberId && c.Amount != null)
-                    .Select(c => c.Amount!.Value)
-                    .Sum()
+                    .Sum(c => (double)c.Amount!.Value)
             })
             .ToListAsync();
 
@@ -201,6 +199,86 @@ public class DashboardRepository : IDashboardRepository
             x.HasCompletedAttendance,
             x.ContractAmount
         )).ToList();
+    }
+    public async Task<(List<Attendance> Items, int Total)> GetUserAttendanceHistoryPagedAsync(
+    long memberId,
+    string? keyword,
+    DateTime? from,
+    DateTime? toExclusive,
+    bool? missingCheckin,
+    bool? missingCheckout,
+    int pageNumber,
+    int pageSize)
+    {
+        var query = _dbContext.Attendances
+            .AsNoTracking()
+            .Where(x => x.MemberId == memberId)
+            .Include(x => x.Session)
+                .ThenInclude(s => s.SubjectSession)
+            .Include(x => x.Session)
+                .ThenInclude(s => s.EventSession)
+            .Include(x => x.Session)
+                .ThenInclude(s => s.Request)
+            .Include(x => x.AttendanceByMember)
+                .ThenInclude(m => m.User)
+            .Include(x => x.AttendanceByMember)
+                .ThenInclude(m => m.Team)
+            .AsQueryable();
+
+        // Filter keyword (tìm theo tên phiên)
+        if (!string.IsNullOrWhiteSpace(keyword))
+        {
+            var kw = keyword.Trim().ToLower();
+
+            query = query.Where(x =>
+                (x.Session.SubjectSession != null &&
+                 x.Session.SubjectSession.Title.ToLower().Contains(kw)) ||
+
+                (x.Session.EventSession != null &&
+                 x.Session.EventSession.Title.ToLower().Contains(kw))
+            );
+        }
+
+        // Filter ngày
+        if (from.HasValue)
+        {
+            query = query.Where(x => x.CheckinAt >= from.Value);
+        }
+
+        if (toExclusive.HasValue)
+        {
+            query = query.Where(x => x.CheckoutAt < toExclusive.Value);
+        }
+
+        // Filter thiếu checkin
+        if (missingCheckin == true)
+        {
+            query = query.Where(x => x.CheckinAt == null);
+        }
+
+        // Filter thiếu checkout
+        if (missingCheckout == true)
+        {
+            query = query.Where(x => x.CheckoutAt == null);
+        }
+
+        var total = await query.CountAsync();
+
+        if (pageNumber <= 0)
+            pageNumber = 1;
+
+        if (pageSize <= 0)
+            pageSize = 10;
+
+        var skip = (pageNumber - 1) * pageSize;
+
+        var items = await query
+            .OrderByDescending(x => x.Session.StartAt)
+            .Skip(skip)
+            .Take(pageSize)
+            .ToListAsync();
+
+        return (items, total);
     }
 }
 

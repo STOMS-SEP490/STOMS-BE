@@ -32,5 +32,15 @@ public interface IDashboardRepository
       long memberId,
       DateTime startAtInclusive,
       DateTime endAtExclusive);
+
+    Task<(List<Attendance> Items, int Total)> GetUserAttendanceHistoryPagedAsync(
+    long memberId,
+    string? keyword,
+    DateTime? from,
+    DateTime? toExclusive,
+    bool? missingCheckin,
+    bool? missingCheckout,
+    int pageNumber,
+    int pageSize);
 }
 
