@@ -21,5 +21,11 @@ public interface IDashboardService
               bool? isOnline,
               int pageNumber,
               int pageSize);
+
+    Task<DashboardUserWorkloadBM> GetUserWorkloadAsync(
+        long memberId,
+        string? range,
+        DateTime? from,
+        DateTime? to);
 }
 

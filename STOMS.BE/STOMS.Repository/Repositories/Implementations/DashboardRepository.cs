@@ -150,5 +150,57 @@ public class DashboardRepository : IDashboardRepository
 
         return (items, total);
     }
+
+    public async Task<IReadOnlyList<(
+      long SessionId,
+      DateTime StartAt,
+      DateTime EndAt,
+      short SessionStatus,
+      bool HasCompletedAttendance,
+      double ContractAmount
+  )>> GetUserWorkloadSessionsAsync(
+      long memberId,
+      DateTime startAtInclusive,
+      DateTime endAtExclusive)
+    {
+        var rows = await _dbContext.Assignments
+            .AsNoTracking()
+            .Where(a =>
+                a.StaffMemberId != null &&
+                a.StaffMemberId == memberId &&
+                a.Status == 2 &&
+                a.Session != null &&
+                a.Session.StartAt >= startAtInclusive &&
+                a.Session.StartAt < endAtExclusive)
+            .GroupBy(a => a.SessionId)
+            .Select(g => new
+            {
+                SessionId = g.Key,
+                StartAt = g.Select(x => x.Session.StartAt).FirstOrDefault(),
+                EndAt = g.Select(x => x.Session.EndAt).FirstOrDefault(),
+                SessionStatus = g.Select(x => x.Session.Status).FirstOrDefault(),
+
+                HasCompletedAttendance = g.SelectMany(x => x.Session.Attendances)
+                    .Any(att =>
+                        att.MemberId == memberId &&
+                        att.CheckinAt != null &&
+                        att.CheckoutAt != null),
+
+                ContractAmount = g.SelectMany(x => x.Session.Contracts)
+                    .Where(c => c.CreatedByMemberId == memberId && c.Amount != null)
+                    .Select(c => c.Amount!.Value)
+                    .Sum()
+            })
+            .ToListAsync();
+
+        return rows.Select(x => (
+            x.SessionId,
+            x.StartAt,
+            x.EndAt,
+            x.SessionStatus,
+            x.HasCompletedAttendance,
+            x.ContractAmount
+        )).ToList();
+    }
 }
 
