@@ -51,7 +51,11 @@ public partial class Member
 
     public virtual ICollection<Contract> Contracts { get; set; } = new List<Contract>();
 
+    public virtual ICollection<Contribution> Contributions { get; set; } = new List<Contribution>();
+
     public virtual ICollection<EquipmentBorrowing> EquipmentBorrowings { get; set; } = new List<EquipmentBorrowing>();
+
+    public virtual ICollection<Expense> Expenses { get; set; } = new List<Expense>();
 
     public virtual ICollection<MemberSkill> MemberSkills { get; set; } = new List<MemberSkill>();
 
@@ -69,9 +73,9 @@ public partial class Member
 
     public virtual ICollection<Team> Teams { get; set; } = new List<Team>();
 
-    public virtual ICollection<Transaction> TransactionApprovedByMembers { get; set; } = new List<Transaction>();
-
-    public virtual ICollection<Transaction> TransactionMembers { get; set; } = new List<Transaction>();
+    public virtual ICollection<Transaction> Transactions { get; set; } = new List<Transaction>();
 
     public virtual User User { get; set; }
+
+    public virtual ICollection<Wallet> Wallets { get; set; } = new List<Wallet>();
 }

@@ -27,11 +27,10 @@ GetPagedWithDetailsAsync(
         {
             var query = _dbContext.TaskReports
                 .AsNoTracking()
-
-                // ===== Include navigation =====
                 .Include(x => x.Session)
-                .Include(x => x.Transactions)
-
+                .Include(x => x.Member)
+                .Include(x => x.Request)
+                .Include(x => x.Expenses)
                 .AsQueryable();
 
             if (filter != null)
