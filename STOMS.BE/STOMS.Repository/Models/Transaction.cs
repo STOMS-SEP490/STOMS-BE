@@ -9,31 +9,25 @@ public partial class Transaction
 {
     public long TransactionId { get; set; }
 
-    public decimal? Amount { get; set; }
+    public long WalletId { get; set; }
 
-    public string PaymentImg { get; set; }
+    public decimal Amount { get; set; }
 
-    public long? MemberId { get; set; }
-
-    public decimal? FundTotal { get; set; }
-
-    public short Type { get; set; }
-
-    public long? TaskReportId { get; set; }
+    public short Transactiontype { get; set; }
 
     public string Description { get; set; }
 
-    public short ApprovalStatus { get; set; }
+    public DateTime? TransactionDate { get; set; }
 
-    public long? ApprovedByMemberId { get; set; }
+    public long? CreatedBy { get; set; }
 
-    public DateTime? ApprovedAt { get; set; }
+    public DateTime? CreatedAt { get; set; }
 
-    public string RejectedReason { get; set; }
+    public virtual ICollection<Contribution> Contributions { get; set; } = new List<Contribution>();
 
-    public virtual Member ApprovedByMember { get; set; }
+    public virtual Member CreatedByNavigation { get; set; }
 
-    public virtual Member Member { get; set; }
+    public virtual ICollection<Expense> Expenses { get; set; } = new List<Expense>();
 
-    public virtual TaskReport TaskReport { get; set; }
+    public virtual Wallet Wallet { get; set; }
 }

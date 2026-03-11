@@ -48,6 +48,9 @@ public class UnitOfWork : IUnitOfWork
     private ITeamTopicRepository _teamTopicRepository;
     private ITopicRepository _topicRepository;
     private ITransactionRepository _transactionRepository;
+    private IExpenseRepository _expenseRepository;
+    private IWalletRepository _walletRepository;
+    private IContributionRepository _contributionRepository;
     private IUserDeviceRepository _userDeviceRepository;
     private IUserRepository _userRepository;
     private IDashboardRepository _dashboardRepository;
@@ -176,6 +179,15 @@ public class UnitOfWork : IUnitOfWork
 
     public ITransactionRepository TransactionRepository
         => _transactionRepository ??= new TransactionRepository(_dbContext);
+
+    public IExpenseRepository ExpenseRepository
+        => _expenseRepository ??= new ExpenseRepository(_dbContext);
+
+    public IWalletRepository WalletRepository
+        => _walletRepository ??= new WalletRepository(_dbContext);
+
+    public IContributionRepository ContributionRepository
+        => _contributionRepository ??= new ContributionRepository(_dbContext);
 
     public IUserDeviceRepository UserDeviceRepository
         => _userDeviceRepository ??= new UserDeviceRepository(_dbContext);

@@ -13,7 +13,7 @@ public partial class Contract
 
     public long SessionId { get; set; }
 
-    public double? Amount { get; set; }
+    public decimal? Amount { get; set; }
 
     public string ContractCode { get; set; }
 

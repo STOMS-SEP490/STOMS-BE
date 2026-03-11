@@ -155,6 +155,9 @@ namespace STOMS.Service.Services.Helpers
                 .ForMember(dest => dest.Subjects, opt => opt.Ignore())
                 .ForMember(dest => dest.TeamTopics, opt => opt.Ignore());
             CreateMap<Transaction, TransactionBM>().ReverseMap();
+            CreateMap<Expense, ExpenseBM>().ReverseMap();
+            CreateMap<Wallet, WalletBM>().ReverseMap();
+            CreateMap<Contribution, ContributionBM>().ReverseMap();
             CreateMap<User, UserBM>().ReverseMap();
             CreateMap<UserDevice, UserDeviceBM>().ReverseMap();
         }

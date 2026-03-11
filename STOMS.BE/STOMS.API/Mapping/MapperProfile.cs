@@ -304,6 +304,24 @@ namespace STOMS.API.Mapping
             CreateMap<TransactionFilterRequest, TransactionBM>().ReverseMap();
             CreateMap<TransactionBM, TransactionResponse>().ReverseMap();
 
+            // Expense
+            CreateMap<ExpenseCreateRequest, ExpenseBM>().ReverseMap();
+            CreateMap<ExpenseUpdateRequest, ExpenseBM>().ReverseMap();
+            CreateMap<ExpenseFilterRequest, ExpenseBM>().ReverseMap();
+            CreateMap<ExpenseBM, ExpenseResponse>().ReverseMap();
+
+            // Wallet
+            CreateMap<WalletCreateRequest, WalletBM>().ReverseMap();
+            CreateMap<WalletUpdateRequest, WalletBM>().ReverseMap();
+            CreateMap<WalletFilterRequest, WalletBM>().ReverseMap();
+            CreateMap<WalletBM, WalletResponse>().ReverseMap();
+
+            // Contribution
+            CreateMap<ContributionCreateRequest, ContributionBM>().ReverseMap();
+            CreateMap<ContributionUpdateRequest, ContributionBM>().ReverseMap();
+            CreateMap<ContributionFilterRequest, ContributionBM>().ReverseMap();
+            CreateMap<ContributionBM, ContributionResponse>().ReverseMap();
+
             // Member
             CreateMap<MemberCreateRequest, MemberBM>().ReverseMap();
             CreateMap<MemberUpdateRequest, MemberBM>().ReverseMap();
