@@ -77,3 +77,10 @@ public class AssignmentApproveRequest
     /// </summary>
     public List<long>? AssignmentIds { get; set; }
 }
+
+public class AssignmentRejectRequest
+{
+    public long AssignmentId { get; set; }
+
+    public string Reason { get; set; }
+}

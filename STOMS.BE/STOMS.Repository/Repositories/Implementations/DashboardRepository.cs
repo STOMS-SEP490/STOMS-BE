@@ -187,7 +187,7 @@ public class DashboardRepository : IDashboardRepository
 
                 ContractAmount = g.First().Session.Contracts
                     .Where(c => c.CreatedByMemberId == memberId && c.Amount != null)
-                    .Sum(c => (double)c.Amount!.Value)
+                    .Sum(c => c.Amount!.Value)
             })
             .ToListAsync();
 

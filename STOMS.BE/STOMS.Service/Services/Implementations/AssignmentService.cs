@@ -176,16 +176,16 @@ namespace STOMS.Service.Services.Implementations
                 var session = await UnitOfWork.SessionRepository.GetByIdAsync(assignment.SessionId);
                 if (session != null)
                 {
-                    var hasConflict = await repo.HasTimeConflictAsync(
+                    var conflict = await repo.GetFirstTimeConflictAsync(
                         assignment.StaffMemberId.Value,
                         assignment.SessionId,
                         session.StartAt,
                         session.EndAt);
 
-                    if (hasConflict)
+                    if (conflict != null)
                     {
                         throw new ArgumentException(
-                            $"Nhân sự {assignment.StaffMemberId} đã có assignment khác trùng thời gian với session {assignment.SessionId}.");
+                            $"Nhân sự {assignment.StaffMemberId} đã có assignment {conflict.AssignmentId} tại session {conflict.SessionId} trùng thời gian.");
                     }
                 }
 
@@ -208,6 +208,33 @@ namespace STOMS.Service.Services.Implementations
 
             await UnitOfWork.SaveChangesAsync();
             return _mapper.Map<IReadOnlyList<AssignmentBM>>(updated);
+        }
+
+        public async Task<AssignmentBM> RejectAssignmentAsync(
+            long assignmentId,
+            string reason)
+        {
+            if (string.IsNullOrWhiteSpace(reason))
+                throw new ArgumentException("Lý do reject không được để trống.");
+
+            var repo = UnitOfWork.AssignmentRepository;
+            var assignment = await repo.GetByIdAsync(assignmentId, trackChanges: true);
+            if (assignment == null)
+                throw new ArgumentException($"Assignment với Id {assignmentId} không tồn tại.");
+
+            if (!assignment.StaffMemberId.HasValue)
+                throw new ArgumentException("Assignment chưa được gán nhân sự, không thể reject.");
+
+            if (assignment.Status != (short)AssignmentStatus.Pending)
+                throw new ArgumentException("Chỉ được reject assignment đang ở trạng thái Pending.");
+
+            assignment.Status = (short)AssignmentStatus.Rejected;
+            assignment.Reason = reason;
+            repo.Update(assignment);
+
+            await UnitOfWork.SaveChangesAsync();
+
+            return _mapper.Map<AssignmentBM>(assignment);
         }
 
         private static long MapAssignmentStaffRoleToRoleId(string staffRole)

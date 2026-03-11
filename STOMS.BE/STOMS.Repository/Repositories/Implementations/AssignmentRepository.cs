@@ -138,20 +138,21 @@ namespace STOMS.Repository.Repositories.Implementations
                 .ToListAsync();
         }
 
-        public async Task<bool> HasTimeConflictAsync(
+        public async Task<Assignment?> GetFirstTimeConflictAsync(
             long staffMemberId,
             long currentSessionId,
             DateTime? currentStartAt,
             DateTime? currentEndAt)
         {
             if (!currentStartAt.HasValue || !currentEndAt.HasValue)
-                return false;
+                return null;
 
             var start = currentStartAt.Value;
             var end = currentEndAt.Value;
 
             return await _dbContext.Assignments
                 .AsNoTracking()
+                .Include(a => a.Session)
                 .Where(a =>
                     a.StaffMemberId.HasValue &&
                     a.StaffMemberId.Value == staffMemberId &&
@@ -161,7 +162,8 @@ namespace STOMS.Repository.Repositories.Implementations
                     a.Session != null &&
                     a.Session.StartAt < end &&
                     a.Session.EndAt > start)
-                .AnyAsync();
+                .OrderBy(a => a.AssignmentId)
+                .FirstOrDefaultAsync();
         }
     }
 }

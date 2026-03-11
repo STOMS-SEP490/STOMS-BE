@@ -22,5 +22,9 @@ namespace STOMS.Service.Services.Interfaces
         Task<IReadOnlyList<AssignmentBM>> ApproveAssignmentsAsync(
             IReadOnlyList<long> assignmentIds,
             long approvedByMemberId);
+
+        Task<AssignmentBM> RejectAssignmentAsync(
+            long assignmentId,
+            string reason);
     }
 }

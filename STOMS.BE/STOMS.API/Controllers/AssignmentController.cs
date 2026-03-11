@@ -177,6 +177,40 @@ namespace STOMS.API.Controllers
             }
         }
 
+        // PUT: api/assignments/reject
+        [HttpPut("reject")]
+        [Authorize(Roles = "1")]
+        public async Task<ActionResult<AssignmentResponse>> Reject(
+            [FromBody] AssignmentRejectRequest request)
+        {
+            var memberId = GetMemberIdFromClaims();
+            if (memberId == null)
+                return Unauthorized();
+
+            if (request == null)
+                return BadRequest("Body yêu cầu không được để trống.");
+
+            if (request.AssignmentId <= 0)
+                return BadRequest("AssignmentId không hợp lệ.");
+
+            if (string.IsNullOrWhiteSpace(request.Reason))
+                return BadRequest("Lý do reject không được để trống.");
+
+            try
+            {
+                var result = await _service.RejectAssignmentAsync(
+                    request.AssignmentId,
+                    request.Reason);
+
+                var response = _mapper.Map<AssignmentResponse>(result);
+                return Ok(response);
+            }
+            catch (ArgumentException ex)
+            {
+                return BadRequest(ex.Message);
+            }
+        }
+
         private long? GetMemberIdFromClaims()
         {
             var memberClaim = User.FindFirst("memberId");

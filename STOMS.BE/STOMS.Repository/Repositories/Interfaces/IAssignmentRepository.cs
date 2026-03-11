@@ -21,7 +21,7 @@ namespace STOMS.Repository.Repositories.Interfaces
             DateTime windowEnd,
             long currentSessionId);
 
-        Task<bool> HasTimeConflictAsync(
+        Task<Assignment?> GetFirstTimeConflictAsync(
             long staffMemberId,
             long currentSessionId,
             DateTime? currentStartAt,
