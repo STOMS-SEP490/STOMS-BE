@@ -330,7 +330,7 @@ public class DashboardService : IDashboardService
             return duration.TotalHours < 0 ? 0 : duration.TotalHours;
         });
 
-        var income = completed.Sum(x => x.ContractAmount);
+        var income = completed.Sum(x => (double)x.ContractAmount);
 
         return (
             TotalTeachingHours: teachingHours,

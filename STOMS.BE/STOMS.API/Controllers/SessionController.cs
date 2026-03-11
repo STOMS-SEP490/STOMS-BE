@@ -39,10 +39,10 @@ namespace STOMS.API.Controllers
             return Ok(_mapper.Map<PagedResponse<SessionResponse>>(paged));
         }
 
-        // GET: api/sessions/suggest-team?sessionId=1 (Manager only: roleId == 1)
-        [HttpGet("suggest-team")]
+        // GET: api/sessions/1/team-suggestions (Manager only: roleId == 1)
+        [HttpGet("{sessionId:long}/team-suggestions")]
         [Authorize(Roles = "1")]
-        public async Task<ActionResult<IReadOnlyList<SuitableTeamSuggestionResponse>>> GetSuggestTeam([FromQuery] long sessionId)
+        public async Task<ActionResult<IReadOnlyList<SuitableTeamSuggestionResponse>>> GetTeamSuggestions(long sessionId)
         {
             var suggestions = await _sessionService.SuggestSuitableTeamsAsync(sessionId);
             if (suggestions == null)

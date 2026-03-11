@@ -69,3 +69,11 @@ public class AssignMemberItemRequest
     public long AssignmentId { get; set; }
     public long StaffMemberId { get; set; }
 }
+
+public class AssignmentApproveRequest
+{
+    /// <summary>
+    /// Danh sách AssignmentId cần duyệt. Nếu để trống, API sẽ duyệt assignment theo id trên route.
+    /// </summary>
+    public List<long>? AssignmentIds { get; set; }
+}

@@ -14,6 +14,9 @@ namespace STOMS.Repository.Repositories.Implementations
     {
         private readonly STOMSContext _dbContext;
 
+        private const short StatusRejected = 3;
+        private const short StatusCancelled = 4;
+
         public AssignmentRepository(STOMSContext dbContext) : base(dbContext)
         {
             _dbContext = dbContext;
@@ -127,12 +130,38 @@ namespace STOMS.Repository.Repositories.Implementations
                     a.StaffMemberId.HasValue &&
                     memberIds.Contains(a.StaffMemberId.Value) &&
                     a.SessionId != currentSessionId &&
-                    a.Status != 3 &&
-                    a.Status != 4 &&
+                    a.Status != StatusRejected &&
+                    a.Status != StatusCancelled &&
                     a.Session.StartAt >= windowStart &&
                     a.Session.StartAt <= windowEnd)
                 .Include(a => a.Session)
                 .ToListAsync();
+        }
+
+        public async Task<bool> HasTimeConflictAsync(
+            long staffMemberId,
+            long currentSessionId,
+            DateTime? currentStartAt,
+            DateTime? currentEndAt)
+        {
+            if (!currentStartAt.HasValue || !currentEndAt.HasValue)
+                return false;
+
+            var start = currentStartAt.Value;
+            var end = currentEndAt.Value;
+
+            return await _dbContext.Assignments
+                .AsNoTracking()
+                .Where(a =>
+                    a.StaffMemberId.HasValue &&
+                    a.StaffMemberId.Value == staffMemberId &&
+                    a.SessionId != currentSessionId &&
+                    a.Status != StatusRejected &&
+                    a.Status != StatusCancelled &&
+                    a.Session != null &&
+                    a.Session.StartAt < end &&
+                    a.Session.EndAt > start)
+                .AnyAsync();
         }
     }
 }

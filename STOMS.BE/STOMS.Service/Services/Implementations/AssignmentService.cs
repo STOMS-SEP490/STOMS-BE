@@ -148,6 +148,68 @@ namespace STOMS.Service.Services.Implementations
             return availableMembers;
         }
 
+        public async Task<IReadOnlyList<AssignmentBM>> ApproveAssignmentsAsync(
+            IReadOnlyList<long> assignmentIds,
+            long approvedByMemberId)
+        {
+            if (assignmentIds == null || !assignmentIds.Any())
+                throw new ArgumentException("Danh sách assignmentId không được để trống.");
+
+            var distinctIds = assignmentIds.Distinct().ToList();
+            var repo = UnitOfWork.AssignmentRepository;
+            var now = VietnamTimeHelper.Now();
+            var updated = new List<Assignment>();
+
+            foreach (var id in distinctIds)
+            {
+                var assignment = await repo.GetByIdAsync(id, trackChanges: true);
+                if (assignment == null)
+                    throw new ArgumentException($"Assignment với Id {id} không tồn tại.");
+
+                // Không duyệt nếu chưa có StaffMemberId
+                if (!assignment.StaffMemberId.HasValue)
+                {
+                    continue;
+                }
+
+                // Kiểm tra trùng lịch với các assignment khác của cùng staff
+                var session = await UnitOfWork.SessionRepository.GetByIdAsync(assignment.SessionId);
+                if (session != null)
+                {
+                    var hasConflict = await repo.HasTimeConflictAsync(
+                        assignment.StaffMemberId.Value,
+                        assignment.SessionId,
+                        session.StartAt,
+                        session.EndAt);
+
+                    if (hasConflict)
+                    {
+                        throw new ArgumentException(
+                            $"Nhân sự {assignment.StaffMemberId} đã có assignment khác trùng thời gian với session {assignment.SessionId}.");
+                    }
+                }
+
+                // Bỏ qua nếu đã Approved hoặc Cancelled
+                if (assignment.Status == (short)AssignmentStatus.Approved ||
+                    assignment.Status == (short)AssignmentStatus.Cancelled)
+                {
+                    continue;
+                }
+
+                assignment.Status = (short)AssignmentStatus.Approved;
+                assignment.ApprovedByMemberId = approvedByMemberId;
+                assignment.ApprovedAt = now;
+                repo.Update(assignment);
+                updated.Add(assignment);
+            }
+
+            if (updated.Count == 0)
+                return Array.Empty<AssignmentBM>();
+
+            await UnitOfWork.SaveChangesAsync();
+            return _mapper.Map<IReadOnlyList<AssignmentBM>>(updated);
+        }
+
         private static long MapAssignmentStaffRoleToRoleId(string staffRole)
         {
             if (!Enum.TryParse<StaffRole>(staffRole, true, out var parsedRole))

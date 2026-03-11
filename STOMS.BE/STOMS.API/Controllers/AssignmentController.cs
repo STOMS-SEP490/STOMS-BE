@@ -26,7 +26,7 @@ namespace STOMS.API.Controllers
             _mapper = mapper;
         }
 
-        // GET: api/Assignments/filter
+        // GET: api/assignments/filter
         [HttpGet("filter")]
         public async Task<ActionResult<PagedResponse<AssignmentResponse>>> GetFilter([FromQuery] AssignmentFilterRequest request)
         {
@@ -147,6 +147,36 @@ namespace STOMS.API.Controllers
                 return BadRequest(ex.Message);
             }
         }
+        // PUT: api/assignments/approve
+        [HttpPut("approve")]
+        [Authorize(Roles = "1")]
+        public async Task<ActionResult<IReadOnlyList<AssignmentResponse>>> Approve(
+            [FromBody] AssignmentApproveRequest request)
+        {
+            var memberId = GetMemberIdFromClaims();
+            if (memberId == null)
+                return Unauthorized();
+
+            if (request == null || request.AssignmentIds == null || !request.AssignmentIds.Any())
+                return BadRequest("Danh sách assignmentId không được để trống.");
+
+            var ids = (IReadOnlyList<long>)request.AssignmentIds;
+
+            try
+            {
+                var result = await _service.ApproveAssignmentsAsync(ids, memberId.Value);
+                if (result == null || result.Count == 0)
+                    return NoContent();
+
+                var response = _mapper.Map<IReadOnlyList<AssignmentResponse>>(result);
+                return Ok(response);
+            }
+            catch (ArgumentException ex)
+            {
+                return BadRequest(ex.Message);
+            }
+        }
+
         private long? GetMemberIdFromClaims()
         {
             var memberClaim = User.FindFirst("memberId");
