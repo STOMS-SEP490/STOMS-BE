@@ -45,9 +45,16 @@ namespace STOMS.Service.Services.Implementations
             var assignmentRepo = UnitOfWork.AssignmentRepository;
             var updatedList = new List<Assignment>();
 
+            // Lấy tất cả assignment của session để kiểm tra trùng và sử dụng lại
+            var allAssignments = await assignmentRepo.GetBySessionIdAsync(sessionId);
+            var usedStaffIds = allAssignments
+                .Where(a => a.StaffMemberId.HasValue)
+                .Select(a => a.StaffMemberId!.Value)
+                .ToHashSet();
+
             foreach (var item in items)
             {
-                var assignment = await assignmentRepo.GetByIdAsync(item.AssignmentId, trackChanges: true);
+                var assignment = allAssignments.FirstOrDefault(a => a.AssignmentId == item.AssignmentId);
                 if (assignment == null)
                     throw new ArgumentException($"Assignment với Id {item.AssignmentId} không tồn tại.");
 
@@ -61,6 +68,11 @@ namespace STOMS.Service.Services.Implementations
                 if (member == null)
                     throw new ArgumentException($"Member với Id {item.StaffMemberId} không tồn tại.");
 
+                // Không cho phép cùng một session có nhiều assignment gán cùng một StaffMemberId
+                if (usedStaffIds.Contains(item.StaffMemberId))
+                    throw new ArgumentException($"Member với Id {item.StaffMemberId} đã được phân công trong session {sessionId}.");
+                usedStaffIds.Add(item.StaffMemberId);
+
                 assignment.StaffMemberId = item.StaffMemberId;
                 assignment.AssignedAt = now;
                 assignmentRepo.Update(assignment);
@@ -70,7 +82,6 @@ namespace STOMS.Service.Services.Implementations
             await UnitOfWork.SaveChangesAsync();
 
             // Sau khi lưu, kiểm tra tất cả assignment của session đã được gán StaffMemberId chưa
-            var allAssignments = await assignmentRepo.GetBySessionIdAsync(sessionId);
             var anyUnassigned = allAssignments.Any(a => a.StaffMemberId == null);
             if (!anyUnassigned)
             {

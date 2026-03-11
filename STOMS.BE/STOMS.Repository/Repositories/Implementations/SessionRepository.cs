@@ -312,5 +312,36 @@ GetPagedWithDetailsAsync(
                 .OrderByDescending(s => s.StartAt)
                 .ToListAsync();
         }
+
+        public async Task<IReadOnlyList<Session>> GetByTeamIdAsync(long teamId)
+        {
+            return await _dbContext.Sessions
+                .AsNoTracking()
+                .Include(s => s.TeamSessions)
+                .Where(s => s.TeamSessions.Any(ts => ts.TeamId == teamId))
+                .ToListAsync();
+        }
+
+        public async Task<IReadOnlyList<Session>> GetByRequestAndTeamAsync(long requestId, long teamId)
+        {
+            return await _dbContext.Sessions
+                .AsNoTracking()
+                .Include(s => s.TeamSessions)
+                .Where(s =>
+                    s.RequestId == requestId &&
+                    s.TeamSessions.Any(ts => ts.TeamId == teamId))
+                .ToListAsync();
+        }
+
+        public async Task<IReadOnlyList<Session>> GetByRequestAndMemberAsync(long requestId, long memberId)
+        {
+            return await _dbContext.Sessions
+                .AsNoTracking()
+                .Include(s => s.Assignments)
+                .Where(s =>
+                    s.RequestId == requestId &&
+                    s.Assignments.Any(a => a.StaffMemberId == memberId))
+                .ToListAsync();
+        }
     }
 }
