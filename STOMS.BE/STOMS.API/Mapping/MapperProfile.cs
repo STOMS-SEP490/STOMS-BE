@@ -188,6 +188,7 @@ namespace STOMS.API.Mapping
                 .ReverseMap()
                 .ForSourceMember(src => src.LeaderMemberName, opt => opt.DoNotValidate());
             CreateMap<TeamBM, TeamBorrowingResponse>().ReverseMap();
+            CreateMap<TeamAttendanceBM, TeamBorrowingResponse>();
 
             // Team Session
             CreateMap<TeamSessionCreateRequest, TeamSessionBM>().ReverseMap();
@@ -246,6 +247,11 @@ namespace STOMS.API.Mapping
                      opt => opt.MapFrom((src, dest, _, context) =>
                          src.Contracts.FirstOrDefault(c =>
                              c.CreatedByMemberId == (long)context.Items["memberId"])));
+            CreateMap<SessionAttendanceBM, SessionAttendanceResponse>()
+            .ForMember(
+                dest => dest.Status,
+                opt => opt.MapFrom(src => src.Status.ToString())
+            );
 
             // TaskReport
             CreateMap<TaskReportCreateRequest, TaskReportBM>().ReverseMap();
@@ -337,6 +343,8 @@ namespace STOMS.API.Mapping
                 .ForMember(dest => dest.MemberId, opt => opt.Ignore())
                 .ForMember(dest => dest.UserId, opt => opt.Ignore());
 
+            CreateMap<MemberAttendanceBM, MemberBorrowingResponse>();
+
             // MemberSkill
             CreateMap<MemberSkillFilterRequest, MemberSkillBM>()
                 .ForMember(dest => dest.MemberId, opt => opt.MapFrom(src => src.MemberId ?? 0))
@@ -378,6 +386,7 @@ namespace STOMS.API.Mapping
                 .ForMember(dest => dest.Request, opt => opt.MapFrom(src => src.Request))
                  .ForMember(dest => dest.Contract, opt => opt.MapFrom(src => src.Contract)); ;
             CreateMap<DashboardUserWorkloadBM, DashboardUserWorkloadResponse>().ReverseMap();
+            CreateMap<DashboardAttendanceHistoryItemBM, DashboardAttendanceHistoryItemResponse>();
 
             CreateMap(typeof(PagedResult<>), typeof(PagedResponse<>));
 
