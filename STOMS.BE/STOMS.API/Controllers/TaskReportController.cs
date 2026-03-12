@@ -53,25 +53,10 @@ namespace STOMS.API.Controllers
             return Ok(_mapper.Map<TaskReportResponse>(item));
         }
 
-        // POST: api/task-reports
+        // POST: api/task-reports — member khai báo task + expenses (upload payment images)
         [HttpPost]
-        public async Task<ActionResult<TaskReportResponse>> Create(TaskReportCreateRequest request)
-        {
-            var created = await _service.CreateAsync(
-                _mapper.Map<TaskReportBM>(request));
-
-            var response = _mapper.Map<TaskReportResponse>(created);
-
-            return CreatedAtAction(
-                nameof(GetById),
-                new { id = response.TaskReportId },
-                response);
-        }
-
-        // POST: api/task-reports/submit — member khai báo task + expenses (upload payment images)
-        [HttpPost("submit")]
         [Authorize]
-        public async Task<ActionResult<TaskReportResponse>> Submit([FromForm] TaskReportSubmitRequest request)
+        public async Task<ActionResult<TaskReportResponse>> Create([FromForm] TaskReportSubmitRequest request)
         {
             var memberId = GetMemberIdFromClaims();
             if (memberId == null)
