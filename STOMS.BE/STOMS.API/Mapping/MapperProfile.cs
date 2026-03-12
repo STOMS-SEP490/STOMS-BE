@@ -390,7 +390,15 @@ namespace STOMS.API.Mapping
                  .ForMember(dest => dest.Contract, opt => opt.MapFrom(src => src.Contract)); ;
             CreateMap<DashboardUserWorkloadBM, DashboardUserWorkloadResponse>().ReverseMap();
             CreateMap<DashboardAttendanceHistoryItemBM, DashboardAttendanceHistoryItemResponse>();
-
+            CreateMap<DashboardTeamStatisticsBM, DashboardTeamStatisticsResponse>();
+            CreateMap<DashboardTeamTopicDistributionBM, DashboardTeamTopicDistributionResponse>();
+            CreateMap<DashboardEquipmentStatisticsBM, DashboardEquipmentStatisticsResponse>();
+            CreateMap<DashboardEquipmentCategoryDistributionBM,DashboardEquipmentCategoryDistributionResponse>();
+            CreateMap<DashboardCourseSummaryBM, DashboardCourseSummaryResponse>();
+            CreateMap<DashboardSubjectTopicDistributionBM, DashboardSubjectTopicDistributionResponse>();
+            CreateMap<DashboardSubjectSessionStatisticsBM, DashboardSubjectSessionStatisticsResponse>();
+            CreateMap<DashboardSessionDistributionBM, DashboardSessionDistributionResponse>();
+            CreateMap<DashboardPopularCourseBM, DashboardPopularCourseResponse>();
             CreateMap(typeof(PagedResult<>), typeof(PagedResponse<>));
 
         }
