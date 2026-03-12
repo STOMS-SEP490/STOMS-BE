@@ -39,10 +39,10 @@ namespace STOMS.API.Controllers
             return Ok(_mapper.Map<PagedResponse<SessionResponse>>(paged));
         }
 
-        // GET: api/sessions/suggest-team?sessionId=1 (Manager only: roleId == 1)
-        [HttpGet("suggest-team")]
+        // GET: api/sessions/1/team-suggestions (Manager only: roleId == 1)
+        [HttpGet("{sessionId:long}/team-suggestions")]
         [Authorize(Roles = "1")]
-        public async Task<ActionResult<IReadOnlyList<SuitableTeamSuggestionResponse>>> GetSuggestTeam([FromQuery] long sessionId)
+        public async Task<ActionResult<IReadOnlyList<SuitableTeamSuggestionResponse>>> GetTeamSuggestions(long sessionId)
         {
             var suggestions = await _sessionService.SuggestSuitableTeamsAsync(sessionId);
             if (suggestions == null)
@@ -50,6 +50,58 @@ namespace STOMS.API.Controllers
 
             var response = suggestions.Select(s => _mapper.Map<SuitableTeamSuggestionResponse>(s)).ToList();
             return Ok(response);
+        }
+
+        // GET: api/sessions/by-team/{teamId}
+        [HttpGet("by-team/{teamId:long}")]
+        public async Task<ActionResult<List<SessionResponse>>> GetByTeam(long teamId)
+        {
+            try
+            {
+                var sessions = await _sessionService.GetByTeamIdAsync(teamId);
+                var response = _mapper.Map<List<SessionResponse>>(sessions);
+                return Ok(response);
+            }
+            catch (ArgumentException ex)
+            {
+                return BadRequest(ex.Message);
+            }
+        }
+
+        // GET: api/sessions/by-request-and-team
+        [HttpGet("by-request-and-team")]
+        public async Task<ActionResult<List<SessionResponse>>> GetByRequestAndTeam(
+            [FromQuery] long requestId,
+            [FromQuery] long teamId)
+        {
+            try
+            {
+                var sessions = await _sessionService.GetByRequestAndTeamAsync(requestId, teamId);
+                var response = _mapper.Map<List<SessionResponse>>(sessions);
+                return Ok(response);
+            }
+            catch (ArgumentException ex)
+            {
+                return BadRequest(ex.Message);
+            }
+        }
+
+        // GET: api/sessions/by-request-and-member
+        [HttpGet("by-request-and-member")]
+        public async Task<ActionResult<List<SessionResponse>>> GetByRequestAndMember(
+            [FromQuery] long requestId,
+            [FromQuery] long memberId)
+        {
+            try
+            {
+                var sessions = await _sessionService.GetByRequestAndMemberAsync(requestId, memberId);
+                var response = _mapper.Map<List<SessionResponse>>(sessions);
+                return Ok(response);
+            }
+            catch (ArgumentException ex)
+            {
+                return BadRequest(ex.Message);
+            }
         }
 
         // GET: api/sessions/1

@@ -45,9 +45,16 @@ namespace STOMS.Service.Services.Implementations
             var assignmentRepo = UnitOfWork.AssignmentRepository;
             var updatedList = new List<Assignment>();
 
+            // Lấy tất cả assignment của session để kiểm tra trùng và sử dụng lại
+            var allAssignments = await assignmentRepo.GetBySessionIdAsync(sessionId);
+            var usedStaffIds = allAssignments
+                .Where(a => a.StaffMemberId.HasValue)
+                .Select(a => a.StaffMemberId!.Value)
+                .ToHashSet();
+
             foreach (var item in items)
             {
-                var assignment = await assignmentRepo.GetByIdAsync(item.AssignmentId, trackChanges: true);
+                var assignment = allAssignments.FirstOrDefault(a => a.AssignmentId == item.AssignmentId);
                 if (assignment == null)
                     throw new ArgumentException($"Assignment với Id {item.AssignmentId} không tồn tại.");
 
@@ -61,6 +68,11 @@ namespace STOMS.Service.Services.Implementations
                 if (member == null)
                     throw new ArgumentException($"Member với Id {item.StaffMemberId} không tồn tại.");
 
+                // Không cho phép cùng một session có nhiều assignment gán cùng một StaffMemberId
+                if (usedStaffIds.Contains(item.StaffMemberId))
+                    throw new ArgumentException($"Member với Id {item.StaffMemberId} đã được phân công trong session {sessionId}.");
+                usedStaffIds.Add(item.StaffMemberId);
+
                 assignment.StaffMemberId = item.StaffMemberId;
                 assignment.AssignedAt = now;
                 assignmentRepo.Update(assignment);
@@ -70,7 +82,6 @@ namespace STOMS.Service.Services.Implementations
             await UnitOfWork.SaveChangesAsync();
 
             // Sau khi lưu, kiểm tra tất cả assignment của session đã được gán StaffMemberId chưa
-            var allAssignments = await assignmentRepo.GetBySessionIdAsync(sessionId);
             var anyUnassigned = allAssignments.Any(a => a.StaffMemberId == null);
             if (!anyUnassigned)
             {
@@ -146,6 +157,156 @@ namespace STOMS.Service.Services.Implementations
                 .ToList();
 
             return availableMembers;
+        }
+
+        public async Task<IReadOnlyList<AssignmentBM>> ApproveAssignmentsAsync(
+            IReadOnlyList<long> assignmentIds,
+            long approvedByMemberId)
+        {
+            if (assignmentIds == null || !assignmentIds.Any())
+                throw new ArgumentException("Danh sách assignmentId không được để trống.");
+
+            var distinctIds = assignmentIds.Distinct().ToList();
+            var repo = UnitOfWork.AssignmentRepository;
+            var now = VietnamTimeHelper.Now();
+            var updated = new List<Assignment>();
+
+            foreach (var id in distinctIds)
+            {
+                var assignment = await repo.GetByIdAsync(id, trackChanges: true);
+                if (assignment == null)
+                    throw new ArgumentException($"Assignment với Id {id} không tồn tại.");
+
+                // Không duyệt nếu chưa có StaffMemberId
+                if (!assignment.StaffMemberId.HasValue)
+                {
+                    continue;
+                }
+
+                // Kiểm tra trùng lịch với các assignment khác của cùng staff
+                var session = await UnitOfWork.SessionRepository.GetByIdAsync(assignment.SessionId);
+                if (session != null)
+                {
+                    var conflict = await repo.GetFirstTimeConflictAsync(
+                        assignment.StaffMemberId.Value,
+                        assignment.SessionId,
+                        session.StartAt,
+                        session.EndAt);
+
+                    if (conflict != null)
+                    {
+                        throw new ArgumentException(
+                            $"Nhân sự {assignment.StaffMemberId} đã có assignment {conflict.AssignmentId} tại session {conflict.SessionId} trùng thời gian.");
+                    }
+                }
+
+                // Bỏ qua nếu đã Approved hoặc Cancelled
+                if (assignment.Status == (short)AssignmentStatus.Approved ||
+                    assignment.Status == (short)AssignmentStatus.Cancelled)
+                {
+                    continue;
+                }
+
+                assignment.Status = (short)AssignmentStatus.Approved;
+                assignment.ApprovedByMemberId = approvedByMemberId;
+                assignment.ApprovedAt = now;
+                repo.Update(assignment);
+                updated.Add(assignment);
+            }
+
+            if (updated.Count == 0)
+                return Array.Empty<AssignmentBM>();
+
+            await UnitOfWork.SaveChangesAsync();
+            return _mapper.Map<IReadOnlyList<AssignmentBM>>(updated);
+        }
+
+        public async Task<AssignmentBM> RejectAssignmentAsync(
+            long assignmentId,
+            string reason)
+        {
+            if (string.IsNullOrWhiteSpace(reason))
+                throw new ArgumentException("Lý do reject không được để trống.");
+
+            var repo = UnitOfWork.AssignmentRepository;
+            var assignment = await repo.GetByIdAsync(assignmentId, trackChanges: true);
+            if (assignment == null)
+                throw new ArgumentException($"Assignment với Id {assignmentId} không tồn tại.");
+
+            if (!assignment.StaffMemberId.HasValue)
+                throw new ArgumentException("Assignment chưa được gán nhân sự, không thể reject.");
+
+            if (assignment.Status != (short)AssignmentStatus.Pending)
+                throw new ArgumentException("Chỉ được reject assignment đang ở trạng thái Pending.");
+
+            assignment.Status = (short)AssignmentStatus.Rejected;
+            var trimmedReason = reason.Trim();
+
+            // Đếm số lần "Từ chối lần n:" hiện tại để set n tiếp theo
+            var currentReasons = (assignment.Reason ?? string.Empty)
+                .Split('\n', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries)
+                .ToList();
+
+            var rejectLinesCount = currentReasons
+                .Count(line => line.StartsWith("Từ chối lần ", StringComparison.OrdinalIgnoreCase));
+
+            var nextIndex = rejectLinesCount + 1;
+            var newLine = $"Từ chối lần {nextIndex}: {trimmedReason}";
+
+            if (currentReasons.Count == 0)
+            {
+                assignment.Reason = newLine;
+            }
+            else
+            {
+                currentReasons.Add(newLine);
+                assignment.Reason = string.Join('\n', currentReasons);
+            }
+            repo.Update(assignment);
+
+            await UnitOfWork.SaveChangesAsync();
+
+            return _mapper.Map<AssignmentBM>(assignment);
+        }
+
+        public async Task<AssignmentBM> MarkBusyAsync(
+            long assignmentId,
+            long staffMemberId,
+            string reason)
+        {
+            if (string.IsNullOrWhiteSpace(reason))
+                throw new ArgumentException("Lý do báo bận không được để trống.");
+
+            var repo = UnitOfWork.AssignmentRepository;
+            var assignment = await repo.GetByIdAsync(assignmentId, trackChanges: true);
+            if (assignment == null)
+                throw new ArgumentException($"Assignment với Id {assignmentId} không tồn tại.");
+
+            if (!assignment.StaffMemberId.HasValue)
+                throw new ArgumentException("Assignment chưa được gán nhân sự, không thể báo bận.");
+
+            if (assignment.StaffMemberId.Value != staffMemberId)
+                throw new UnauthorizedAccessException("Bạn không phải người được phân công assignment này.");
+
+            if (assignment.Status == (short)AssignmentStatus.Cancelled)
+                throw new ArgumentException("Assignment đã ở trạng thái Cancelled.");
+
+            assignment.Status = (short)AssignmentStatus.Cancelled;
+
+            var busyLine = $"Báo bận: {reason.Trim()}";
+            if (string.IsNullOrWhiteSpace(assignment.Reason))
+            {
+                assignment.Reason = busyLine;
+            }
+            else
+            {
+                assignment.Reason = $"{assignment.Reason}\n{busyLine}";
+            }
+            repo.Update(assignment);
+
+            await UnitOfWork.SaveChangesAsync();
+
+            return _mapper.Map<AssignmentBM>(assignment);
         }
 
         private static long MapAssignmentStaffRoleToRoleId(string staffRole)

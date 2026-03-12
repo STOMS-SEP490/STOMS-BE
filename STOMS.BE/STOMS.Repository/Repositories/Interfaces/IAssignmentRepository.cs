@@ -20,5 +20,11 @@ namespace STOMS.Repository.Repositories.Interfaces
             DateTime windowStart,
             DateTime windowEnd,
             long currentSessionId);
+
+        Task<Assignment?> GetFirstTimeConflictAsync(
+            long staffMemberId,
+            long currentSessionId,
+            DateTime? currentStartAt,
+            DateTime? currentEndAt);
     }
 }

@@ -26,7 +26,7 @@ namespace STOMS.API.Controllers
             _mapper = mapper;
         }
 
-        // GET: api/Assignments/filter
+        // GET: api/assignments/filter
         [HttpGet("filter")]
         public async Task<ActionResult<PagedResponse<AssignmentResponse>>> GetFilter([FromQuery] AssignmentFilterRequest request)
         {
@@ -147,6 +147,109 @@ namespace STOMS.API.Controllers
                 return BadRequest(ex.Message);
             }
         }
+        // PUT: api/assignments/approve
+        [HttpPut("approve")]
+        [Authorize(Roles = "1")]
+        public async Task<ActionResult<IReadOnlyList<AssignmentResponse>>> Approve(
+            [FromBody] AssignmentApproveRequest request)
+        {
+            var memberId = GetMemberIdFromClaims();
+            if (memberId == null)
+                return Unauthorized();
+
+            if (request == null || request.AssignmentIds == null || !request.AssignmentIds.Any())
+                return BadRequest("Danh sách assignmentId không được để trống.");
+
+            var ids = (IReadOnlyList<long>)request.AssignmentIds;
+
+            try
+            {
+                var result = await _service.ApproveAssignmentsAsync(ids, memberId.Value);
+                if (result == null || result.Count == 0)
+                    return NoContent();
+
+                var response = _mapper.Map<IReadOnlyList<AssignmentResponse>>(result);
+                return Ok(response);
+            }
+            catch (ArgumentException ex)
+            {
+                return BadRequest(ex.Message);
+            }
+        }
+
+        // PUT: api/assignments/reject
+        [HttpPut("reject")]
+        [Authorize(Roles = "1")]
+        public async Task<ActionResult<AssignmentResponse>> Reject(
+            [FromBody] AssignmentRejectRequest request)
+        {
+            var memberId = GetMemberIdFromClaims();
+            if (memberId == null)
+                return Unauthorized();
+
+            if (request == null)
+                return BadRequest("Body yêu cầu không được để trống.");
+
+            if (request.AssignmentId <= 0)
+                return BadRequest("AssignmentId không hợp lệ.");
+
+            if (string.IsNullOrWhiteSpace(request.Reason))
+                return BadRequest("Lý do reject không được để trống.");
+
+            try
+            {
+                var result = await _service.RejectAssignmentAsync(
+                    request.AssignmentId,
+                    request.Reason);
+
+                var response = _mapper.Map<AssignmentResponse>(result);
+                return Ok(response);
+            }
+            catch (ArgumentException ex)
+            {
+                return BadRequest(ex.Message);
+            }
+        }
+
+        // PUT: api/assignments/busy
+        [HttpPut("busy")]
+        [Authorize]
+        public async Task<ActionResult<AssignmentResponse>> Busy(
+            [FromBody] AssignmentBusyRequest request)
+        {
+            var memberId = GetMemberIdFromClaims();
+            if (memberId == null)
+                return Unauthorized();
+
+            if (request == null)
+                return BadRequest("Body yêu cầu không được để trống.");
+
+            if (request.AssignmentId <= 0)
+                return BadRequest("AssignmentId không hợp lệ.");
+
+            if (string.IsNullOrWhiteSpace(request.Reason))
+                return BadRequest("Lý do báo bận không được để trống.");
+
+            try
+            {
+                var result = await _service.MarkBusyAsync(
+                    request.AssignmentId,
+                    memberId.Value,
+                    request.Reason);
+
+                var response = _mapper.Map<AssignmentResponse>(result);
+                return Ok(response);
+            }
+            catch (UnauthorizedAccessException)
+            {
+                return Forbid();
+            }
+            catch (ArgumentException ex)
+            {
+                return BadRequest(ex.Message);
+            }
+        }
+
         private long? GetMemberIdFromClaims()
         {
             var memberClaim = User.FindFirst("memberId");
