@@ -158,4 +158,38 @@ public class MemberSkillService : IMemberSkillService
         await _unitOfWork.SaveChangesAsync();
         return _mapper.Map<MemberSkillBM>(entity);
     }
+
+    public async Task ActivateManyAsync(long memberId, IEnumerable<long> skillIds)
+    {
+        var idList = skillIds?.Distinct().ToList() ?? new List<long>();
+        if (idList.Count == 0)
+            return;
+        var entities = await _unitOfWork.DbContext.MemberSkills
+            .Where(ms => ms.MemberId == memberId && idList.Contains(ms.SkillId))
+            .ToListAsync();
+        foreach (var e in entities)
+        {
+            e.IsActive = true;
+            _unitOfWork.MemberSkillRepository.Update(e);
+        }
+        if (entities.Count > 0)
+            await _unitOfWork.SaveChangesAsync();
+    }
+
+    public async Task DeactivateManyAsync(long memberId, IEnumerable<long> skillIds)
+    {
+        var idList = skillIds?.Distinct().ToList() ?? new List<long>();
+        if (idList.Count == 0)
+            return;
+        var entities = await _unitOfWork.DbContext.MemberSkills
+            .Where(ms => ms.MemberId == memberId && idList.Contains(ms.SkillId))
+            .ToListAsync();
+        foreach (var e in entities)
+        {
+            e.IsActive = false;
+            _unitOfWork.MemberSkillRepository.Update(e);
+        }
+        if (entities.Count > 0)
+            await _unitOfWork.SaveChangesAsync();
+    }
 }

@@ -63,6 +63,42 @@ namespace STOMS.API.Controllers
                 response);
         }
 
+        // POST: api/event-session-skills/event-session/{eventSessionId}/skills/bulk — gán nhiều skill cho 1 buổi
+        [HttpPost("event-session/{eventSessionId:long}/skills/bulk")]
+        public async Task<IActionResult> AssignMany(long eventSessionId, [FromBody] EventSessionSkillBulkRequest request)
+        {
+            var skillIds = request?.SkillIds ?? new List<long>();
+            if (skillIds.Count == 0)
+                return BadRequest(new { message = "skillIds không được rỗng" });
+
+            await _service.AssignManyAsync(eventSessionId, skillIds);
+            return NoContent();
+        }
+
+        // PUT: api/event-session-skills/event-session/{eventSessionId}/skills/activate — bật nhiều skill
+        [HttpPut("event-session/{eventSessionId:long}/skills/activate")]
+        public async Task<IActionResult> ActivateMany(long eventSessionId, [FromBody] EventSessionSkillBulkRequest request)
+        {
+            var skillIds = request?.SkillIds ?? new List<long>();
+            if (skillIds.Count == 0)
+                return BadRequest(new { message = "skillIds không được rỗng" });
+
+            await _service.ActivateManyAsync(eventSessionId, skillIds);
+            return NoContent();
+        }
+
+        // PUT: api/event-session-skills/event-session/{eventSessionId}/skills/deactivate — tắt nhiều skill
+        [HttpPut("event-session/{eventSessionId:long}/skills/deactivate")]
+        public async Task<IActionResult> DeactivateMany(long eventSessionId, [FromBody] EventSessionSkillBulkRequest request)
+        {
+            var skillIds = request?.SkillIds ?? new List<long>();
+            if (skillIds.Count == 0)
+                return BadRequest(new { message = "skillIds không được rỗng" });
+
+            await _service.DeactivateManyAsync(eventSessionId, skillIds);
+            return NoContent();
+        }
+
         // PATCH: api/event-session-skills/event-session/{eventSessionId}/skill/{skillId}/reactivate - set IsActive = true
         [HttpPatch("event-session/{eventSessionId:long}/skill/{skillId:long}/reactivate")]
         public async Task<ActionResult<EventSessionSkillResponse>> Reactivate(long eventSessionId, long skillId)

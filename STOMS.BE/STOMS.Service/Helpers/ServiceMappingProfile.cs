@@ -43,7 +43,13 @@ namespace STOMS.Service.Services.Helpers
             CreateMap<EventSession, EventSessionBM>();
             CreateMap<EventSessionBM, EventSession>()
                 .ForMember(dest => dest.EventSessionId, opt => opt.Ignore())
-                .ForMember(dest => dest.EventId, opt => opt.Ignore())
+                // EventId: cho phép map khi create (có giá trị),
+                // nhưng không được overwrite thành null khi update (request không gửi).
+                .ForMember(dest => dest.EventId, opt =>
+                {
+                    opt.PreCondition(src => src.EventId.HasValue);
+                    opt.MapFrom(src => src.EventId);
+                })
                 // Duration/SessionNo: cho phép map khi create (có giá trị),
                 // nhưng không được overwrite thành null khi update (request không gửi).
                 .ForMember(dest => dest.Duration, opt =>

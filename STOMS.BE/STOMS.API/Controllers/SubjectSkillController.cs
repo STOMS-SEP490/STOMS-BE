@@ -120,6 +120,18 @@ namespace STOMS.API.Controllers
             }
         }
 
+        // PUT: api/subject-skills/subject/1/skills/deactivate — tắt nhiều skill của môn (body: { "skillIds": [1,2,3] })
+        [HttpPut("subject/{subjectId:long}/skills/deactivate")]
+        public async Task<IActionResult> DeactivateMany(long subjectId, [FromBody] SubjectSkillBulkRemoveRequest request)
+        {
+            var skillIds = request?.SkillIds ?? new List<long>();
+            if (skillIds.Count == 0)
+                return BadRequest("skillIds không được rỗng");
+
+            await _service.DeactivateManyAsync(subjectId, skillIds);
+            return NoContent();
+        }
+
         // PUT: api/subject-skills/subject/1/skill/2/activate
         [HttpPut("subject/{subjectId:long}/skill/{skillId:long}/activate")]
         public async Task<ActionResult<SubjectSkillResponse>> Activate(long subjectId, long skillId)
@@ -128,6 +140,18 @@ namespace STOMS.API.Controllers
             if (updated == null)
                 return NotFound();
             return Ok(_mapper.Map<SubjectSkillResponse>(updated));
+        }
+
+        // PUT: api/subject-skills/subject/1/skills/activate — bật nhiều skill của môn (body: { "skillIds": [1,2,3] })
+        [HttpPut("subject/{subjectId:long}/skills/activate")]
+        public async Task<IActionResult> ActivateMany(long subjectId, [FromBody] SubjectSkillBulkRemoveRequest request)
+        {
+            var skillIds = request?.SkillIds ?? new List<long>();
+            if (skillIds.Count == 0)
+                return BadRequest("skillIds không được rỗng");
+
+            await _service.ActivateManyAsync(subjectId, skillIds);
+            return NoContent();
         }
 
         // DELETE: api/subject-skills/5

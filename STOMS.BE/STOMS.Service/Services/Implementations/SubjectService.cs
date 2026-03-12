@@ -146,7 +146,7 @@ namespace STOMS.Service.Services.Implementations
             GetRepository().Update(existing);
 
             // Activate tất cả CourseSubject liên quan đến subject này (đồng bộ với DeactivateAsync)
-            await UnitOfWork.CourseSubjectRepository.ActivateAllBySubjectIdAsync(id);
+            // await UnitOfWork.CourseSubjectRepository.ActivateAllBySubjectIdAsync(id);
 
             await UnitOfWork.SaveChangesAsync();
             return await GetByIdAsync(id);
