@@ -1,15 +1,13 @@
 using AutoMapper;
-using CloudinaryDotNet;
-using CloudinaryDotNet.Actions;
 using STOMS.Repository.Models;
 using STOMS.Repository.Repositories.Interfaces;
 using STOMS.Repository.UnitOfWork;
 using STOMS.Service.BussinessModel;
+using STOMS.Service.Services.Common;
 using STOMS.Service.Services.Interfaces;
 using System;
 using System.Collections.Generic;
 using System.IO;
-using System.Linq;
 using System.Threading.Tasks;
 
 namespace STOMS.Service.Services.Implementations
@@ -17,45 +15,69 @@ namespace STOMS.Service.Services.Implementations
     public class MemberService : CrudService<Member, MemberBM>, IMemberService
     {
         private readonly IMapper _mapper;
-        private readonly Cloudinary _cloudinary;
+        private readonly IImageStorageService _imageStorageService;
 
-        private static readonly string[] AllowedImageTypes = { "image/jpeg", "image/png", "image/gif", "image/webp" };
-        private const long MaxAvatarSizeBytes = 5 * 1024 * 1024; // 5 MB
-
-        public MemberService(IUnitOfWork unitOfWork, IMapper mapper, Cloudinary cloudinary)
+        public MemberService(IUnitOfWork unitOfWork, IMapper mapper, IImageStorageService imageStorageService)
             : base(unitOfWork, mapper)
         {
             _mapper = mapper;
-            _cloudinary = cloudinary;
+            _imageStorageService = imageStorageService;
         }
 
         protected override IEntityRepository<Member> GetRepository()
             => UnitOfWork.MemberRepository;
 
+        public override async Task<PagedResult<MemberBM>> GetPagedFilteredAsync(MemberBM filter, int pageNumber, int pageSize)
+        {
+            var repo = UnitOfWork.MemberRepository;
+
+            // Tự build filter entity để không bị ảnh hưởng mapping ignore MemberId/UserId
+            var entityFilter = new Member
+            {
+                MemberId = filter.MemberId,
+                UserId = filter.UserId,
+                TeamId = filter.TeamId,
+                FullName = filter.FullName,
+                Phone = filter.Phone,
+                Address = filter.Address,
+                Cin = filter.Cin,
+                BankCode = filter.BankCode,
+                BankName = filter.BankName,
+                TaxNumber = filter.TaxNumber,
+                CreatedAt = filter.CreatedAt,
+                UpdatedAt = filter.UpdatedAt
+            };
+
+            var (entities, total) = await repo.GetPagedWithDetailsAsync(
+                entityFilter,
+                pageNumber,
+                pageSize);
+
+            var items = _mapper.Map<IReadOnlyList<MemberBM>>(entities);
+            var totalPages = (int)Math.Ceiling((double)total / pageSize);
+
+            return new PagedResult<MemberBM>
+            {
+                PageNumber = pageNumber,
+                PageSize = pageSize,
+                TotalItems = total,
+                TotalPages = totalPages,
+                Items = items
+            };
+        }
+
         public async Task<MemberBM?> UploadAvatarAsync(long memberId, Stream fileStream, string fileName, string contentType, long contentLength)
         {
-            if (fileStream == null || contentLength <= 0)
-                throw new ArgumentException("Vui lòng chọn file ảnh.");
-            if (contentLength > MaxAvatarSizeBytes)
-                throw new ArgumentException("Kích thước file tối đa 5 MB.");
-            if (string.IsNullOrEmpty(contentType) || !AllowedImageTypes.Contains(contentType))
-                throw new ArgumentException("Chỉ chấp nhận ảnh: JPEG, PNG, GIF, WebP.");
-
             var existing = await GetRepository().GetByIdAsync(memberId, trackChanges: false);
             if (existing == null)
                 return null;
 
-            string avatarUrl;
-            var uploadParams = new ImageUploadParams
-            {
-                File = new FileDescription(fileName, fileStream),
-                Folder = "members/avatars",
-                PublicId = $"member_{memberId}_{Guid.NewGuid():N}"
-            };
-            var uploadResult = await _cloudinary.UploadAsync(uploadParams);
-            if (uploadResult.Error != null)
-                throw new ArgumentException($"Upload thất bại: {uploadResult.Error.Message}");
-            avatarUrl = uploadResult.SecureUrl.ToString();
+            var avatarUrl = await _imageStorageService.UploadAvatarAsync(
+                memberId,
+                fileStream,
+                fileName,
+                contentType,
+                contentLength);
 
             existing = await GetRepository().GetByIdAsync(memberId, trackChanges: true);
             if (existing == null)

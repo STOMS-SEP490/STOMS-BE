@@ -1,5 +1,7 @@
 namespace STOMS.API.Models.RequestModel;
 
+using Microsoft.AspNetCore.Http;
+
 public class ContributionFilterRequest
 {
     public long? ContributionId { get; set; }
@@ -40,5 +42,14 @@ public class ContributionUpdateRequest
     public string? Description { get; set; }
 
     public string? PaymentImg { get; set; }
+}
+
+public class ContributionSubmitRequest
+{
+    public decimal Amount { get; set; }
+
+    public string? Description { get; set; }
+
+    public IFormFile PaymentImg { get; set; }
 }
 
