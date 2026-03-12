@@ -2,6 +2,7 @@ using Microsoft.EntityFrameworkCore;
 using STOMS.Repository.DBContext;
 using STOMS.Repository.Models;
 using STOMS.Repository.Repositories.Interfaces;
+using System.Linq;
 
 namespace STOMS.Repository.Repositories.Implementations;
 
@@ -279,6 +280,268 @@ public class DashboardRepository : IDashboardRepository
             .ToListAsync();
 
         return (items, total);
+    }
+
+    public async Task<List<(
+    long TeamId,
+    string TeamName,
+    int TotalMembers,
+    int ActiveMembers,
+    int TotalSessions,
+    int CompletedSessions,
+    int CanceledSessions,
+    int UpcomingSessions,
+    double TotalTeachingHours
+)>> GetTeamStatisticsRawAsync(
+    long? teamId,
+    string? keyword,
+    DateTime? from,
+    DateTime? toExclusive)
+    {
+        var query = _dbContext.Teams
+            .Include(x => x.TeamTopics)
+            .ThenInclude(x => x.Topic)
+            .AsNoTracking()
+            .AsQueryable();
+
+                if (teamId.HasValue)
+                    query = query.Where(x => x.TeamId == teamId.Value);
+
+                if (!string.IsNullOrWhiteSpace(keyword))
+                {
+                    keyword = keyword.Trim();
+
+                    query = query.Where(team =>
+                        team.TeamName.ToLower().Contains(keyword.ToLower()) ||
+                        team.TeamTopics.Any(tt => tt.Topic.TopicName.ToLower().Contains(keyword.ToLower()))
+            );
+        }
+
+        var teams = await query
+            .Select(x => new { x.TeamId, x.TeamName })
+            .ToListAsync();
+
+        var result = new List<(
+            long,
+            string,
+            int,
+            int,
+            int,
+            int,
+            int,
+            int,
+            double)>();
+
+        foreach (var team in teams)
+        {
+            var totalMembers = await _dbContext.Members
+                .CountAsync(x => x.TeamId == team.TeamId);
+
+            var activeMembers = await _dbContext.Members
+                .CountAsync(x =>
+                    x.TeamId == team.TeamId &&
+                    x.User.IsActive == true);
+
+            var sessionsQuery = _dbContext.Assignments
+                .Where(a =>
+                    a.Status == 2 &&
+                    a.StaffMember.TeamId == team.TeamId)
+                .Select(a => a.Session)
+                .Where(s => s != null)
+                .Distinct();
+
+            if (from.HasValue)
+                sessionsQuery = sessionsQuery.Where(x => x.StartAt >= from.Value);
+
+            if (toExclusive.HasValue)
+                sessionsQuery = sessionsQuery.Where(x => x.StartAt < toExclusive.Value);
+
+            var sessions = await sessionsQuery.ToListAsync();
+
+            var completed = sessions
+                .Where(x => x.Status == 9)
+                .ToList();
+
+            var canceled = sessions.Count(x => x.Status == 7);
+
+            var upcoming = sessions.Count(x => x.Status == 6 || x.Status == 8);
+
+            var teachingHours = completed.Sum(x =>
+            {
+                var duration = x.EndAt - x.StartAt;
+                return duration.TotalHours < 0 ? 0 : duration.TotalHours;
+            });
+
+            result.Add((
+                team.TeamId,
+                team.TeamName,
+                totalMembers,
+                activeMembers,
+                sessions.Count,
+                completed.Count,
+                canceled,
+                upcoming,
+                teachingHours
+            ));
+        }
+
+        return result;
+    }
+
+    public async Task<List<(long TopicId, string TopicName, int TeamCount)>>
+    GetTopicDistributionRawAsync()
+    {
+        var result = await _dbContext.TeamTopics
+            .AsNoTracking()
+            .GroupBy(x => new { x.TopicId, x.Topic.TopicName })
+            .Select(g => new
+            {
+                TopicId = g.Key.TopicId,
+                TopicName = g.Key.TopicName,
+                TeamCount = g.Select(x => x.TeamId).Distinct().Count()
+            })
+            .OrderByDescending(x => x.TeamCount)
+            .ToListAsync();
+
+        return result
+            .Select(x => (
+                x.TopicId,
+                x.TopicName,
+                x.TeamCount
+            ))
+            .ToList();
+    }
+
+    public async Task<(int TotalEquipment, int Available,  int Borrowed, int Damaged, int Lost, int Unavailable)> GetEquipmentStatisticsRawAsync()
+    {
+        var equipments = await _dbContext.Equipment
+            .AsNoTracking()
+            .ToListAsync();
+
+        var total = equipments.Count;
+
+        var available = equipments.Count(x => x.Status == 1);
+        var borrowed = equipments.Count(x => x.Status == 2);
+        var damaged = equipments.Count(x => x.Status == 3);
+        var lost = equipments.Count(x => x.Status == 4);
+        var unavailable = equipments.Count(x => x.Status == 5);
+
+        return (
+            TotalEquipment: total,
+            Available: available,
+            Borrowed: borrowed,
+            Damaged: damaged,
+            Lost: lost,
+            Unavailable: unavailable
+        );
+    }
+
+    public async Task<List<(long CategoryId, string CategoryName, int TotalEquipment)>>GetEquipmentCategoryDistributionRawAsync()
+    {
+        return await _dbContext.Equipment
+            .AsNoTracking()
+            .GroupBy(x => new { x.CategoryId, x.Category.CategoryName })
+            .Select(g => new ValueTuple<long, string, int>(
+                g.Key.CategoryId,
+                g.Key.CategoryName,
+                g.Count()
+            ))
+            .ToListAsync();
+    }
+
+    public async Task<(int TotalCourses, int ActiveCourses, int TotalSubjects, int TotalSubjectSessions)>GetCourseSummaryRawAsync()
+    {
+        var courseStats = await _dbContext.Courses
+            .AsNoTracking()
+            .GroupBy(x => 1)
+            .Select(g => new
+            {
+                TotalCourses = g.Count(),
+                ActiveCourses = g.Count(x => x.IsActive)
+            })
+            .FirstOrDefaultAsync();
+
+        var subjectStats = await _dbContext.Subjects
+            .GroupBy(x => 1)
+            .Select(g => new
+            {
+                TotalSubjects = g.Count(),
+                TotalSubjectSessions = g.Sum(s => s.SubjectSessions.Count)
+            })
+            .FirstOrDefaultAsync();
+
+        return (
+            courseStats?.TotalCourses ?? 0,
+            courseStats?.ActiveCourses ?? 0,
+            subjectStats?.TotalSubjects ?? 0,
+            subjectStats?.TotalSubjectSessions ?? 0
+        );
+    }
+
+    public async Task<List<(long TopicId, string TopicName, int TotalSubjects)>>GetSubjectTopicDistributionRawAsync()
+    {
+        return await _dbContext.Subjects
+            .AsNoTracking()
+            .Where(x => x.TopicId != null)
+            .GroupBy(x => new { x.TopicId, x.Topic.TopicName })
+            .Select(g => new ValueTuple<long, string, int>(
+                g.Key.TopicId.Value,
+                g.Key.TopicName,
+                g.Count()
+            ))
+            .ToListAsync();
+    }
+    public async Task<List<int>> GetSessionCountPerSubjectAsync()
+    {
+        return await _dbContext.Subjects
+            .AsNoTracking()
+            .Select(x => x.SubjectSessions.Count)
+            .ToListAsync();
+    }
+
+    public async Task<List<(long CourseId, string CourseName, string CourseCode, int TotalEnrollments)>>GetPopularCoursesRawAsync()
+    {
+        var grouped = await _dbContext.Requests
+            .Where(r =>
+                r.CourseId != null &&
+                r.Status == 6)
+            .GroupBy(r => r.CourseId)
+            .Select(g => new
+            {
+                CourseId = g.Key.Value,
+                TotalEnrollments = g.Count()
+            })
+            .OrderByDescending(x => x.TotalEnrollments)
+            .ToListAsync();
+
+        var courseIds = grouped.Select(x => x.CourseId).ToList();
+
+        var courses = await _dbContext.Courses
+            .Where(c => courseIds.Contains(c.CourseId))
+            .Select(c => new
+            {
+                c.CourseId,
+                c.CourseName,
+                c.CourseCode
+            })
+            .ToListAsync();
+
+        var result = grouped
+            .Join(
+                courses,
+                g => g.CourseId,
+                c => c.CourseId,
+                (g, c) => new ValueTuple<long, string, string, int>(
+                    c.CourseId,
+                    c.CourseName,
+                    c.CourseCode,
+                    g.TotalEnrollments
+                )
+            )
+            .OrderByDescending(x => x.Item4)
+            .ToList();
+
+        return result;
     }
 }
 

@@ -42,5 +42,23 @@ public interface IDashboardRepository
     bool? missingCheckout,
     int pageNumber,
     int pageSize);
+
+    Task<List<(long TeamId, string TeamName, int TotalMembers, int ActiveMembers, int TotalSessions, int CompletedSessions, int CanceledSessions, int UpcomingSessions, double TotalTeachingHours)>> GetTeamStatisticsRawAsync(
+    long? teamId,
+    string? keyword,
+    DateTime? from,
+    DateTime? toExclusive);
+
+    Task<List<(long TopicId, string TopicName, int TeamCount)>>
+        GetTopicDistributionRawAsync();
+
+    Task<(int TotalEquipment, int Available, int Borrowed, int Damaged, int Lost, int Unavailable)> GetEquipmentStatisticsRawAsync();
+    Task<List<(long CategoryId, string CategoryName, int TotalEquipment)>>GetEquipmentCategoryDistributionRawAsync();
+
+    Task<(int TotalCourses, int ActiveCourses, int TotalSubjects, int TotalSubjectSessions)>GetCourseSummaryRawAsync();
+    Task<List<(long TopicId, string TopicName, int TotalSubjects)>>GetSubjectTopicDistributionRawAsync();
+
+    Task<List<int>> GetSessionCountPerSubjectAsync();
+    Task<List<(long CourseId, string CourseName, string CourseCode, int TotalEnrollments)>>GetPopularCoursesRawAsync();
 }
 

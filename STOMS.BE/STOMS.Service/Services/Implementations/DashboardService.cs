@@ -422,5 +422,250 @@ public class DashboardService : IDashboardService
             Items = resultItems
         };
     }
+    public async Task<PagedResult<DashboardTeamStatisticsBM>> GetTeamStatisticsAsync(
+    long? teamId,
+    string? keyword,
+    DateTime? from,
+    DateTime? toExclusive,
+    int pageNumber,
+    int pageSize)
+    {
+        if (teamId.HasValue && teamId <= 0)
+            throw new ArgumentException("TeamId phải > 0");
+
+        if (teamId.HasValue)
+        {
+            var teamExists = await _unitOfWork.TeamRepository.GetByIdAsync(teamId.Value);
+            if (teamExists == null)
+                throw new ArgumentException("Team không tồn tại");
+        }
+
+        keyword = keyword?.Trim();
+
+        if (pageNumber <= 0) pageNumber = 1;
+        if (pageSize <= 0) pageSize = 10;
+
+        var rawData = await _unitOfWork.DashboardRepository
+            .GetTeamStatisticsRawAsync(teamId, keyword, from, toExclusive);
+
+        var items = rawData.Select(x =>
+        {
+            var avgHours = x.TotalMembers == 0
+                ? 0
+                : x.TotalTeachingHours / x.TotalMembers;
+
+            var avgSessions = x.TotalMembers == 0
+                ? 0
+                : (double)x.TotalSessions / x.TotalMembers;
+
+            return new DashboardTeamStatisticsBM
+            {
+                TeamId = x.TeamId,
+                TeamName = x.TeamName,
+
+                TotalMembers = x.TotalMembers,
+                ActiveMembers = x.ActiveMembers,
+
+                TotalSessions = x.TotalSessions,
+                CompletedSessions = x.CompletedSessions,
+                CanceledSessions = x.CanceledSessions,
+                UpcomingSessions = x.UpcomingSessions,
+
+                TotalTeachingHours = x.TotalTeachingHours,
+                AverageTeachingHoursPerMember = avgHours,
+                AverageSessionsPerMember = avgSessions
+            };
+        });
+
+        var total = items.Count();
+
+        var pagedItems = items
+            .OrderByDescending(x => x.TotalSessions)
+            .ThenBy(x => x.TeamName)
+            .Skip((pageNumber - 1) * pageSize)
+            .Take(pageSize)
+            .ToList();
+
+        var totalPages = pageSize <= 0 ? 0 : (int)Math.Ceiling(total / (double)pageSize);
+
+        return new PagedResult<DashboardTeamStatisticsBM>
+        {
+            PageNumber = pageNumber,
+            PageSize = pageSize,
+            TotalItems = total,
+            TotalPages = totalPages,
+            Items = pagedItems
+        };
+    }
+
+    public async Task<List<DashboardTeamTopicDistributionBM>> GetTopicDistributionAsync()
+    {
+        var rawData = await _unitOfWork.DashboardRepository
+            .GetTopicDistributionRawAsync();
+
+        var result = rawData.Select(x => new DashboardTeamTopicDistributionBM
+        {
+            TopicId = x.TopicId,
+            TopicName = x.TopicName,
+            TeamCount = x.TeamCount
+        }).ToList();
+
+        return result;
+    }
+
+    public async Task<DashboardEquipmentStatisticsBM> GetEquipmentStatisticsAsync()
+    {
+        var raw = await _unitOfWork.DashboardRepository
+            .GetEquipmentStatisticsRawAsync();
+
+        var total = raw.TotalEquipment == 0 ? 1 : raw.TotalEquipment;
+
+        return new DashboardEquipmentStatisticsBM
+        {
+            TotalEquipment = raw.TotalEquipment,
+            AvailableEquipment = raw.Available,
+            BorrowedEquipment = raw.Borrowed,
+            DamagedEquipment = raw.Damaged,
+            LostEquipment = raw.Lost,
+            UnavailableEquipment = raw.Unavailable,
+
+            AvailablePercent = CalcPercent(raw.Available, raw.TotalEquipment),
+            BorrowedPercent = CalcPercent(raw.Borrowed, raw.TotalEquipment),
+            DamagedPercent = CalcPercent(raw.Damaged, raw.TotalEquipment),
+            LostPercent = CalcPercent(raw.Lost, raw.TotalEquipment),
+            UnavailablePercent = CalcPercent(raw.Unavailable, raw.TotalEquipment)
+        };
+    }
+
+    private static double CalcPercent(int value, int total)
+    {
+        if (total == 0) return 0;
+
+        return Math.Round((double)value / total * 100, 1);
+    }
+
+    public async Task<List<DashboardEquipmentCategoryDistributionBM>> GetEquipmentCategoryDistributionAsync()
+    {
+        var raw = await _unitOfWork.DashboardRepository
+            .GetEquipmentCategoryDistributionRawAsync();
+
+        var total = raw.Sum(x => x.TotalEquipment);
+        if (total == 0) total = 1;
+
+        return raw.Select(x => new DashboardEquipmentCategoryDistributionBM
+        {
+            CategoryId = x.CategoryId,
+            CategoryName = x.CategoryName,
+            TotalEquipment = x.TotalEquipment,
+            Percent = Math.Round((double)x.TotalEquipment / total * 100, 1)
+        }).ToList();
+    }
+
+    public async Task<DashboardCourseSummaryBM> GetCourseSummaryAsync()
+    {
+        var raw = await _unitOfWork.DashboardRepository
+            .GetCourseSummaryRawAsync();
+
+        return new DashboardCourseSummaryBM
+        {
+            TotalCourses = raw.TotalCourses,
+            ActiveCourses = raw.ActiveCourses,
+            TotalSubjects = raw.TotalSubjects,
+            TotalSubjectSessions = raw.TotalSubjectSessions
+        };
+    }
+
+    public async Task<List<DashboardSubjectTopicDistributionBM>> GetSubjectTopicDistributionAsync()
+    {
+        var raw = await _unitOfWork.DashboardRepository
+            .GetSubjectTopicDistributionRawAsync();
+
+        var total = raw.Sum(x => x.TotalSubjects);
+        if (total == 0) total = 1;
+
+        return raw.Select(x => new DashboardSubjectTopicDistributionBM
+        {
+            TopicId = x.TopicId,
+            TopicName = x.TopicName,
+            TotalSubjects = x.TotalSubjects,
+            Percent = Math.Round((double)x.TotalSubjects / total * 100, 1)
+        }).ToList();
+    }
+
+    public async Task<DashboardSubjectSessionStatisticsBM> GetSubjectSessionStatisticsAsync()
+    {
+        var sessionsPerSubject = await _unitOfWork.DashboardRepository
+            .GetSessionCountPerSubjectAsync();
+
+        var totalSubjects = sessionsPerSubject.Count;
+
+        var totalSubjectSessions = sessionsPerSubject.Sum();
+
+        var avg = totalSubjects == 0
+            ? 0
+            : (double)totalSubjectSessions / totalSubjects;
+
+        var max = sessionsPerSubject.Any()
+            ? sessionsPerSubject.Max()
+            : 0;
+
+        var distribution = new List<DashboardSessionDistributionBM>
+    {
+        new()
+        {
+            Range = "0",
+            TotalSubjects = sessionsPerSubject.Count(x => x == 0)
+        },
+        new()
+        {
+            Range = "1-5",
+            TotalSubjects = sessionsPerSubject.Count(x => x >= 1 && x <= 5)
+        },
+        new()
+        {
+            Range = "6-10",
+            TotalSubjects = sessionsPerSubject.Count(x => x >= 6 && x <= 10)
+        },
+        new()
+        {
+            Range = "11-15",
+            TotalSubjects = sessionsPerSubject.Count(x => x >= 11 && x <= 15)
+        },
+        new()
+        {
+            Range = "16+",
+            TotalSubjects = sessionsPerSubject.Count(x => x >= 16)
+        }
+    };
+
+        var percentBase = totalSubjects == 0 ? 1 : totalSubjects;
+
+        foreach (var item in distribution)
+        {
+            item.Percent = Math.Round((double)item.TotalSubjects / percentBase * 100, 2);
+        }
+
+        return new DashboardSubjectSessionStatisticsBM
+        {
+            TotalSubjects = totalSubjects,
+            TotalSubjectSessions = totalSubjectSessions,
+            AverageSessionsPerSubject = Math.Round(avg, 1),
+            MaxSessionsPerSubject = max,
+            SessionDistribution = distribution
+        };
+    }
+    public async Task<List<DashboardPopularCourseBM>> GetPopularCoursesAsync()
+    {
+        var raw = await _unitOfWork.DashboardRepository
+            .GetPopularCoursesRawAsync();
+
+        return raw.Select(x => new DashboardPopularCourseBM
+        {
+            CourseId = x.CourseId,
+            CourseName = x.CourseName,
+            CourseCode = x.CourseCode,
+            TotalEnrollments = x.TotalEnrollments
+        }).ToList();
+    }
 }
 
