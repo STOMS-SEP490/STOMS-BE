@@ -14,4 +14,6 @@ public interface IMemberSkillService
     Task<bool> DeleteAsync(long memberId, long skillId);
     Task<MemberSkillBM> ActivateAsync(long memberId, long skillId);
     Task<MemberSkillBM> DeactivateAsync(long memberId, long skillId);
+    Task ActivateManyAsync(long memberId, IEnumerable<long> skillIds);
+    Task DeactivateManyAsync(long memberId, IEnumerable<long> skillIds);
 }

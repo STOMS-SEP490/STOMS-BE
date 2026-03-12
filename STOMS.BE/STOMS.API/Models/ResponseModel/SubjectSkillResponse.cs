@@ -1,4 +1,4 @@
-﻿
+
 using STOMS.Repository.Models;
 
 namespace STOMS.API.Models.ResponseModel;
@@ -8,6 +8,8 @@ public class SubjectSkillResponse
     public long SubjectId { get; set; }
 
     public long SkillId { get; set; }
+
+    public bool IsActive { get; set; }
 
     public DateTime? CreatedAt { get; set; }
 

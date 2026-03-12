@@ -63,6 +63,42 @@ namespace STOMS.API.Controllers
                 response);
         }
 
+        // POST: api/event-session-topics/event-session/{eventSessionId}/topics/bulk — gán nhiều topic cho 1 buổi
+        [HttpPost("event-session/{eventSessionId:long}/topics/bulk")]
+        public async Task<IActionResult> AssignMany(long eventSessionId, [FromBody] EventSessionTopicBulkRequest request)
+        {
+            var topicIds = request?.TopicIds ?? new List<long>();
+            if (topicIds.Count == 0)
+                return BadRequest(new { message = "topicIds không được rỗng" });
+
+            await _service.AssignManyAsync(eventSessionId, topicIds);
+            return NoContent();
+        }
+
+        // PUT: api/event-session-topics/event-session/{eventSessionId}/topics/activate — bật nhiều topic
+        [HttpPut("event-session/{eventSessionId:long}/topics/activate")]
+        public async Task<IActionResult> ActivateMany(long eventSessionId, [FromBody] EventSessionTopicBulkRequest request)
+        {
+            var topicIds = request?.TopicIds ?? new List<long>();
+            if (topicIds.Count == 0)
+                return BadRequest(new { message = "topicIds không được rỗng" });
+
+            await _service.ActivateManyAsync(eventSessionId, topicIds);
+            return NoContent();
+        }
+
+        // PUT: api/event-session-topics/event-session/{eventSessionId}/topics/deactivate — tắt nhiều topic
+        [HttpPut("event-session/{eventSessionId:long}/topics/deactivate")]
+        public async Task<IActionResult> DeactivateMany(long eventSessionId, [FromBody] EventSessionTopicBulkRequest request)
+        {
+            var topicIds = request?.TopicIds ?? new List<long>();
+            if (topicIds.Count == 0)
+                return BadRequest(new { message = "topicIds không được rỗng" });
+
+            await _service.DeactivateManyAsync(eventSessionId, topicIds);
+            return NoContent();
+        }
+
         // PATCH: api/event-session-topics/event-session/{eventSessionId}/topic/{topicId}/reactivate - set IsActive = true
         [HttpPatch("event-session/{eventSessionId:long}/topic/{topicId:long}/reactivate")]
         public async Task<ActionResult<EventSessionTopicResponse>> Reactivate(long eventSessionId, long topicId)

@@ -22,3 +22,9 @@ public class MemberSkillBulkCreateRequest
     public long MemberId { get; set; }
     public List<long> SkillIds { get; set; } = new();
 }
+
+/// <summary>Body cho bulk activate/deactivate nhiều skill của một member (giống SubjectSkillBulkRemoveRequest).</summary>
+public class MemberSkillBulkSkillIdsRequest
+{
+    public List<long> SkillIds { get; set; } = new();
+}

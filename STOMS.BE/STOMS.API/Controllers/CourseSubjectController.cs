@@ -130,6 +130,28 @@ namespace STOMS.API.Controllers
             return Ok(_mapper.Map<CourseSubjectResponse>(updated));
         }
 
+        // PUT: api/course-subjects/course/{courseId}/subjects/activate — bật nhiều môn trong khóa (body: { "subjectIds": [...] })
+        [HttpPut("course/{courseId:long}/subjects/activate")]
+        public async Task<IActionResult> ActivateMany(long courseId, [FromBody] CourseSubjectBulkRemoveRequest request)
+        {
+            var subjectIds = request?.SubjectIds ?? new List<long>();
+            if (subjectIds.Count == 0)
+                return BadRequest("subjectIds không được rỗng");
+            await _service.ActivateManyAsync(courseId, subjectIds);
+            return NoContent();
+        }
+
+        // PUT: api/course-subjects/course/{courseId}/subjects/deactivate — tắt nhiều môn trong khóa (body: { "subjectIds": [...] })
+        [HttpPut("course/{courseId:long}/subjects/deactivate")]
+        public async Task<IActionResult> DeactivateMany(long courseId, [FromBody] CourseSubjectBulkRemoveRequest request)
+        {
+            var subjectIds = request?.SubjectIds ?? new List<long>();
+            if (subjectIds.Count == 0)
+                return BadRequest("subjectIds không được rỗng");
+            await _service.DeactivateManyAsync(courseId, subjectIds);
+            return NoContent();
+        }
+
         // DELETE: api/course-subjects/5
         [HttpDelete("{id:long}")]
         public async Task<IActionResult> Delete(long id)

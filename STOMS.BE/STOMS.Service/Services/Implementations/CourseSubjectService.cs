@@ -119,5 +119,39 @@ namespace STOMS.Service.Services.Implementations
             var updated = await UnitOfWork.CourseSubjectRepository.GetByCompositeKeyWithDetailsAsync(courseId, subjectId);
             return _mapper.Map<CourseSubjectBM>(updated);
         }
+
+        public async Task ActivateManyAsync(long courseId, IEnumerable<long> subjectIds)
+        {
+            var idList = subjectIds?.Distinct().ToList() ?? new List<long>();
+            if (idList.Count == 0)
+                return;
+
+            var entities = await UnitOfWork.CourseSubjectRepository.GetByCourseAndSubjectIdsAsync(courseId, idList);
+            foreach (var e in entities)
+            {
+                e.IsActive = true;
+                GetRepository().Update(e);
+            }
+
+            if (entities.Count > 0)
+                await UnitOfWork.SaveChangesAsync();
+        }
+
+        public async Task DeactivateManyAsync(long courseId, IEnumerable<long> subjectIds)
+        {
+            var idList = subjectIds?.Distinct().ToList() ?? new List<long>();
+            if (idList.Count == 0)
+                return;
+
+            var entities = await UnitOfWork.CourseSubjectRepository.GetByCourseAndSubjectIdsAsync(courseId, idList);
+            foreach (var e in entities)
+            {
+                e.IsActive = false;
+                GetRepository().Update(e);
+            }
+
+            if (entities.Count > 0)
+                await UnitOfWork.SaveChangesAsync();
+        }
     }
 }

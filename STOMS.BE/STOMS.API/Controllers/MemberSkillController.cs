@@ -100,4 +100,26 @@ public class MemberSkillController : ControllerBase
             return NotFound();
         return Ok(_mapper.Map<MemberSkillResponse>(result));
     }
+
+    /// <summary>Bật nhiều skill của member (PUT api/member-skills/member/{memberId}/skills/activate).</summary>
+    [HttpPut("member/{memberId:long}/skills/activate")]
+    public async Task<IActionResult> ActivateMany(long memberId, [FromBody] MemberSkillBulkSkillIdsRequest request)
+    {
+        var skillIds = request?.SkillIds ?? new List<long>();
+        if (skillIds.Count == 0)
+            return BadRequest("skillIds không được rỗng");
+        await _service.ActivateManyAsync(memberId, skillIds);
+        return NoContent();
+    }
+
+    /// <summary>Tắt nhiều skill của member (PUT api/member-skills/member/{memberId}/skills/deactivate).</summary>
+    [HttpPut("member/{memberId:long}/skills/deactivate")]
+    public async Task<IActionResult> DeactivateMany(long memberId, [FromBody] MemberSkillBulkSkillIdsRequest request)
+    {
+        var skillIds = request?.SkillIds ?? new List<long>();
+        if (skillIds.Count == 0)
+            return BadRequest("skillIds không được rỗng");
+        await _service.DeactivateManyAsync(memberId, skillIds);
+        return NoContent();
+    }
 }

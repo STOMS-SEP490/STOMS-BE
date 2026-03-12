@@ -1,4 +1,4 @@
-﻿
+using System.Collections.Generic;
 
 namespace STOMS.API.Models.RequestModel;
 
@@ -20,4 +20,9 @@ public class EventSessionTopicCreateRequest
 
     public long TopicId { get; set; }
 
+}
+
+public class EventSessionTopicBulkRequest
+{
+    public List<long> TopicIds { get; set; } = new();
 }

@@ -5,6 +5,8 @@ using STOMS.Repository.Repositories.Interfaces;
 using STOMS.Repository.UnitOfWork;
 using STOMS.Service.BussinessModel;
 using STOMS.Service.Services.Interfaces;
+using System.Collections.Generic;
+using System.Linq;
 using System.Threading.Tasks;
 
 namespace STOMS.Service.Services.Implementations
@@ -119,6 +121,83 @@ namespace STOMS.Service.Services.Implementations
                 await transaction.RollbackAsync();
                 throw;
             }
+        }
+
+        public async Task AssignManyAsync(long eventSessionId, IEnumerable<long> skillIds)
+        {
+            var idList = skillIds?.Distinct().ToList() ?? new List<long>();
+            if (idList.Count == 0)
+                return;
+
+            // Tối ưu: lấy hết bản ghi đã tồn tại để quyết định create/activate/skip.
+            var existing = await UnitOfWork.DbContext.EventSessionSkills
+                .Where(x => x.EventSessionId == eventSessionId && idList.Contains(x.SkillId))
+                .ToListAsync();
+
+            var existingMap = existing.ToDictionary(x => x.SkillId, x => x);
+
+            foreach (var skillId in idList)
+            {
+                if (existingMap.TryGetValue(skillId, out var row))
+                {
+                    if (!row.IsActive)
+                    {
+                        row.IsActive = true;
+                        EventSessionSkillRepo.Update(row);
+                    }
+                    continue;
+                }
+
+                // Chưa tồn tại -> tạo mới
+                var model = new EventSessionSkillBM
+                {
+                    EventSessionId = eventSessionId,
+                    SkillId = skillId,
+                    IsActive = true,
+                };
+                // Dùng CreateAsync để reuse validate + transaction boundaries ở service.
+                await CreateAsync(model);
+            }
+        }
+
+        public async Task ActivateManyAsync(long eventSessionId, IEnumerable<long> skillIds)
+        {
+            var idList = skillIds?.Distinct().ToList() ?? new List<long>();
+            if (idList.Count == 0)
+                return;
+
+            var entities = await UnitOfWork.DbContext.EventSessionSkills
+                .Where(x => x.EventSessionId == eventSessionId && idList.Contains(x.SkillId))
+                .ToListAsync();
+
+            foreach (var e in entities)
+            {
+                e.IsActive = true;
+                EventSessionSkillRepo.Update(e);
+            }
+
+            if (entities.Count > 0)
+                await UnitOfWork.SaveChangesAsync();
+        }
+
+        public async Task DeactivateManyAsync(long eventSessionId, IEnumerable<long> skillIds)
+        {
+            var idList = skillIds?.Distinct().ToList() ?? new List<long>();
+            if (idList.Count == 0)
+                return;
+
+            var entities = await UnitOfWork.DbContext.EventSessionSkills
+                .Where(x => x.EventSessionId == eventSessionId && idList.Contains(x.SkillId))
+                .ToListAsync();
+
+            foreach (var e in entities)
+            {
+                e.IsActive = false;
+                EventSessionSkillRepo.Update(e);
+            }
+
+            if (entities.Count > 0)
+                await UnitOfWork.SaveChangesAsync();
         }
     }
 }
