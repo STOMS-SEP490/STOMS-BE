@@ -16,7 +16,7 @@ namespace STOMS.Service.Common
         Rejected = 2,
         Approved = 3,
         Assigning = 4,
-        Public = 5,
+        Published = 5,
         Completed = 6,
         Cancelled = 7
     }

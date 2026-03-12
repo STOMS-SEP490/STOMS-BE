@@ -37,5 +37,22 @@ public interface IDashboardService
     bool? missingCheckout,
     int pageNumber,
     int pageSize);
+
+    Task<PagedResult<DashboardTeamStatisticsBM>> GetTeamStatisticsAsync(
+    long? teamId,
+    string? keyword,
+    DateTime? from,
+    DateTime? toExclusive,
+    int pageNumber,
+    int pageSize);
+    Task<List<DashboardTeamTopicDistributionBM>> GetTopicDistributionAsync();
+
+    Task<DashboardEquipmentStatisticsBM> GetEquipmentStatisticsAsync();
+    Task<List<DashboardEquipmentCategoryDistributionBM>> GetEquipmentCategoryDistributionAsync();
+    Task<DashboardCourseSummaryBM> GetCourseSummaryAsync();
+    Task<List<DashboardSubjectTopicDistributionBM>>GetSubjectTopicDistributionAsync();
+
+    Task<DashboardSubjectSessionStatisticsBM> GetSubjectSessionStatisticsAsync();
+    Task<List<DashboardPopularCourseBM>> GetPopularCoursesAsync();
 }
 
