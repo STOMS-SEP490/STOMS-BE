@@ -22,5 +22,14 @@ public interface IImageStorageService
         string fileName,
         string contentType,
         long contentLength);
+
+    Task<string> UploadExpensePaymentAsync(
+        long memberId,
+        long requestId,
+        long? sessionId,
+        Stream fileStream,
+        string fileName,
+        string contentType,
+        long contentLength);
 }
 

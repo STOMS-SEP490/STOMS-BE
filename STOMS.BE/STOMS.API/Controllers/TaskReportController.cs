@@ -1,9 +1,11 @@
 using AutoMapper;
+using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using STOMS.API.Models.RequestModel;
 using STOMS.API.Models.ResponseModel;
 using STOMS.Service.BussinessModel;
 using STOMS.Service.Services.Interfaces;
+using System.Text.Json;
 
 namespace STOMS.API.Controllers
 {
@@ -12,13 +14,16 @@ namespace STOMS.API.Controllers
     public class TaskReportController : ControllerBase
     {
         private readonly ITaskReportService _service;
+        private readonly IImageStorageService _imageStorageService;
         private readonly IMapper _mapper;
 
         public TaskReportController(
             ITaskReportService service,
+            IImageStorageService imageStorageService,
             IMapper mapper)
         {
             _service = service;
+            _imageStorageService = imageStorageService;
             _mapper = mapper;
         }
 
@@ -61,6 +66,190 @@ namespace STOMS.API.Controllers
                 nameof(GetById),
                 new { id = response.TaskReportId },
                 response);
+        }
+
+        // POST: api/task-reports/submit — member khai báo task + expenses (upload payment images)
+        [HttpPost("submit")]
+        [Authorize]
+        public async Task<ActionResult<TaskReportResponse>> Submit([FromForm] TaskReportSubmitRequest request)
+        {
+            var memberId = GetMemberIdFromClaims();
+            if (memberId == null)
+                return Unauthorized();
+
+            if (request == null)
+                return BadRequest("Body yêu cầu không được để trống.");
+
+            if (string.IsNullOrWhiteSpace(request.Title))
+                return BadRequest("Title không được để trống.");
+
+            if (string.IsNullOrWhiteSpace(request.Description))
+                return BadRequest("Description không được để trống.");
+
+            // Gom tất cả ExpensesJson từ form (Swagger có thể gửi nhiều field cùng tên)
+            List<TaskReportSubmitExpenseItemRequest> expenseItems = new();
+            var rawValues = Request.Form["ExpensesJson"];
+            if (rawValues.Count > 0)
+            {
+                try
+                {
+                    var options = new JsonSerializerOptions
+                    {
+                        PropertyNameCaseInsensitive = true,
+                        AllowTrailingCommas = true
+                    };
+
+                    foreach (var rawValue in rawValues)
+                    {
+                        if (string.IsNullOrWhiteSpace(rawValue))
+                            continue;
+
+                        var raw = rawValue.Trim();
+
+                        // Trường hợp FE gửi nguyên mảng JSON: [...]
+                        if (raw.StartsWith("[") && raw.EndsWith("]"))
+                        {
+                            var list = JsonSerializer.Deserialize<List<TaskReportSubmitExpenseItemRequest>>(raw, options);
+                            if (list != null)
+                                expenseItems.AddRange(list);
+                        }
+                        // Trường hợp FE gửi đúng 1 object: {...}
+                        else if (raw.StartsWith("{") && raw.EndsWith("}"))
+                        {
+                            var single = JsonSerializer.Deserialize<TaskReportSubmitExpenseItemRequest>(raw, options);
+                            if (single != null)
+                                expenseItems.Add(single);
+                        }
+                        else
+                        {
+                            // Thử parse như JSON wrapper (ví dụ chuỗi JSON bên trong)
+                            using var doc = JsonDocument.Parse(raw);
+                            var root = doc.RootElement;
+
+                            if (root.ValueKind == JsonValueKind.String)
+                            {
+                                var inner = root.GetString();
+                                if (string.IsNullOrWhiteSpace(inner))
+                                    throw new JsonException("Giá trị chuỗi rỗng.");
+
+                                inner = inner.Trim();
+                                if (inner.StartsWith("[") && inner.EndsWith("]"))
+                                {
+                                    var list = JsonSerializer.Deserialize<List<TaskReportSubmitExpenseItemRequest>>(inner, options);
+                                    if (list != null)
+                                        expenseItems.AddRange(list);
+                                }
+                                else if (inner.StartsWith("{") && inner.EndsWith("}"))
+                                {
+                                    var single = JsonSerializer.Deserialize<TaskReportSubmitExpenseItemRequest>(inner, options);
+                                    if (single != null)
+                                        expenseItems.Add(single);
+                                }
+                                else
+                                {
+                                    throw new JsonException("Giá trị ExpensesJson không phải JSON hợp lệ.");
+                                }
+                            }
+                            else if (root.ValueKind == JsonValueKind.Array)
+                            {
+                                var list = JsonSerializer.Deserialize<List<TaskReportSubmitExpenseItemRequest>>(raw, options);
+                                if (list != null)
+                                    expenseItems.AddRange(list);
+                            }
+                            else if (root.ValueKind == JsonValueKind.Object)
+                            {
+                                var single = JsonSerializer.Deserialize<TaskReportSubmitExpenseItemRequest>(raw, options);
+                                if (single != null)
+                                    expenseItems.Add(single);
+                            }
+                            else
+                            {
+                                throw new JsonException("Root của ExpensesJson phải là mảng JSON hoặc object JSON.");
+                            }
+                        }
+                    }
+                }
+                catch (Exception ex)
+                {
+                    return BadRequest($"ExpensesJson không hợp lệ: {ex.Message}");
+                }
+            }
+
+            var expensesBm = new List<ExpenseSubmitItemBM>();
+            if (expenseItems != null && expenseItems.Count > 0)
+            {
+                foreach (var e in expenseItems)
+                {
+                    if (e.Amount <= 0)
+                        return BadRequest("Số tiền expense phải lớn hơn 0.");
+
+                    if (string.IsNullOrWhiteSpace(e.Description))
+                        return BadRequest("Description của expense không được để trống.");
+
+                    string? paymentUrl = null;
+                    if (e.PaymentImgIndex.HasValue)
+                    {
+                        if (request.PaymentImgs == null || request.PaymentImgs.Count == 0)
+                            return BadRequest("PaymentImgs không được để trống khi có PaymentImgIndex.");
+
+                        if (e.PaymentImgIndex.Value < 0 || e.PaymentImgIndex.Value >= request.PaymentImgs.Count)
+                            return BadRequest("PaymentImgIndex không hợp lệ.");
+
+                        var file = request.PaymentImgs[e.PaymentImgIndex.Value];
+                        if (file == null)
+                            return BadRequest("File payment image không hợp lệ.");
+
+                        await using var stream = file.OpenReadStream();
+                        paymentUrl = await _imageStorageService.UploadExpensePaymentAsync(
+                            memberId.Value,
+                            request.RequestId ?? 0,
+                            request.SessionId,
+                            stream,
+                            file.FileName,
+                            file.ContentType ?? "",
+                            file.Length);
+                    }
+
+                    expensesBm.Add(new ExpenseSubmitItemBM
+                    {
+                        Amount = e.Amount,
+                        Description = e.Description,
+                        PaymentImgUrl = paymentUrl
+                    });
+                }
+            }
+
+            try
+            {
+                var created = await _service.SubmitTaskReportAsync(
+                    memberId.Value,
+                    request.RequestId,
+                    request.SessionId,
+                    request.Title,
+                    request.Description,
+                    request.StartAt,
+                    request.EndAt,
+                    expensesBm.Count > 0 ? expensesBm : null);
+
+                return Ok(_mapper.Map<TaskReportResponse>(created));
+            }
+            catch (UnauthorizedAccessException)
+            {
+                return Forbid();
+            }
+            catch (ArgumentException ex)
+            {
+                return BadRequest(ex.Message);
+            }
+        }
+
+        private long? GetMemberIdFromClaims()
+        {
+            var memberClaim = User.FindFirst("memberId");
+            if (memberClaim == null)
+                return null;
+
+            return long.TryParse(memberClaim.Value, out var id) ? id : null;
         }
 
         // PUT: api/task-reports/5
