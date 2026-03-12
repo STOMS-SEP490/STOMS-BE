@@ -24,6 +24,9 @@ public class ContractResponse
     public UserContractItemResponse CreatedByUser { get; set; }
 
     public SessionContractItemResponse Session { get; set; }
+
+    public RequestContractItemResponse Request { get; set; }
+
 }
 
 public class UserContractItemResponse
@@ -59,6 +62,7 @@ public class SessionContractItemResponse
     public int SessionNo { get; set; }
 
     public DateTime StartAt { get; set; }
+    public string SessionTitle { get; set; }
 
     public DateTime EndAt { get; set; }
     public string Status { get; set; }
@@ -66,6 +70,15 @@ public class SessionContractItemResponse
     public string Location { get; set; }
 
     public bool? IsOnline { get; set; }
+
+}
+public class RequestContractItemResponse
+{
+    public long RequestId { get; set; }
+
+    public string RequestCode { get; set; }
+
+    public string RequestName { get; set; }
 
 
 }

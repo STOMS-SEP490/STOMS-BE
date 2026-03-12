@@ -8,29 +8,21 @@ public class TransactionResponse
 {
     public long TransactionId { get; set; }
 
-    public decimal? Amount { get; set; }
+    public long WalletId { get; set; }
 
-    public string PaymentImg { get; set; }
+    public decimal Amount { get; set; }
 
-    public long? MemberId { get; set; }
-
-    public decimal? FundTotal { get; set; }
-
-    public string Type { get; set; }
-
-    public long? TaskReportId { get; set; }
+    public short TransactionType { get; set; }
 
     public string Description { get; set; }
 
-    public string ApprovalStatus { get; set; }
+    public DateTime? TransactionDate { get; set; }
 
-    public long? ApprovedByMemberId { get; set; }
+    public long? CreatedBy { get; set; }
 
-    public DateTime? ApprovedAt { get; set; }
+    public DateTime? CreatedAt { get; set; }
 
-    public string RejectedReason { get; set; }
+    public WalletResponse Wallet { get; set; }
 
-
-    public TaskReportResponse TaskReport { get; set; }
-
+    public MemberResponse CreatedByMember { get; set; }
 }

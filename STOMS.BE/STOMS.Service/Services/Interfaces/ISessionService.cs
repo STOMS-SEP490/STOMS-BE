@@ -8,5 +8,17 @@ namespace STOMS.Service.Services.Interfaces
     public interface ISessionService : ICrudService<SessionBM>
     {
         Task<IReadOnlyList<SuitableTeamSuggestionBM>?> SuggestSuitableTeamsAsync(long sessionId);
+
+        Task<PagedResult<SessionBM>> GetSessionsForMemberWithContractFilterAsync(
+    long memberId,
+    bool? hasContract,
+    int pageNumber,
+    int pageSize);
+
+        Task<IReadOnlyList<SessionBM>> GetByTeamIdAsync(long teamId);
+
+        Task<IReadOnlyList<SessionBM>> GetByRequestAndTeamAsync(long requestId, long teamId);
+
+        Task<IReadOnlyList<SessionBM>> GetByRequestAndMemberAsync(long requestId, long memberId);
     }
 }

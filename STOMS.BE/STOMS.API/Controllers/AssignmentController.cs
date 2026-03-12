@@ -13,17 +13,20 @@ namespace STOMS.API.Controllers
     public class AssignmentsController : ControllerBase
     {
         private readonly IAssignmentService _service;
+        private readonly ISessionService _sessionService;
         private readonly IMapper _mapper;
 
         public AssignmentsController(
             IAssignmentService service,
+            ISessionService sessionService,
             IMapper mapper)
         {
             _service = service;
+            _sessionService = sessionService;
             _mapper = mapper;
         }
 
-        // GET: api/Assignments/filter
+        // GET: api/assignments/filter
         [HttpGet("filter")]
         public async Task<ActionResult<PagedResponse<AssignmentResponse>>> GetFilter([FromQuery] AssignmentFilterRequest request)
         {
@@ -144,6 +147,108 @@ namespace STOMS.API.Controllers
                 return BadRequest(ex.Message);
             }
         }
+        // PUT: api/assignments/approve
+        [HttpPut("approve")]
+        [Authorize(Roles = "1")]
+        public async Task<ActionResult<IReadOnlyList<AssignmentResponse>>> Approve(
+            [FromBody] AssignmentApproveRequest request)
+        {
+            var memberId = GetMemberIdFromClaims();
+            if (memberId == null)
+                return Unauthorized();
+
+            if (request == null || request.AssignmentIds == null || !request.AssignmentIds.Any())
+                return BadRequest("Danh sách assignmentId không được để trống.");
+
+            var ids = (IReadOnlyList<long>)request.AssignmentIds;
+
+            try
+            {
+                var result = await _service.ApproveAssignmentsAsync(ids, memberId.Value);
+                if (result == null || result.Count == 0)
+                    return NoContent();
+
+                var response = _mapper.Map<IReadOnlyList<AssignmentResponse>>(result);
+                return Ok(response);
+            }
+            catch (ArgumentException ex)
+            {
+                return BadRequest(ex.Message);
+            }
+        }
+
+        // PUT: api/assignments/reject
+        [HttpPut("reject")]
+        [Authorize(Roles = "1")]
+        public async Task<ActionResult<AssignmentResponse>> Reject(
+            [FromBody] AssignmentRejectRequest request)
+        {
+            var memberId = GetMemberIdFromClaims();
+            if (memberId == null)
+                return Unauthorized();
+
+            if (request == null)
+                return BadRequest("Body yêu cầu không được để trống.");
+
+            if (request.AssignmentId <= 0)
+                return BadRequest("AssignmentId không hợp lệ.");
+
+            if (string.IsNullOrWhiteSpace(request.Reason))
+                return BadRequest("Lý do reject không được để trống.");
+
+            try
+            {
+                var result = await _service.RejectAssignmentAsync(
+                    request.AssignmentId,
+                    request.Reason);
+
+                var response = _mapper.Map<AssignmentResponse>(result);
+                return Ok(response);
+            }
+            catch (ArgumentException ex)
+            {
+                return BadRequest(ex.Message);
+            }
+        }
+
+        // PUT: api/assignments/busy
+        [HttpPut("busy")]
+        [Authorize]
+        public async Task<ActionResult<AssignmentResponse>> Busy(
+            [FromBody] AssignmentBusyRequest request)
+        {
+            var memberId = GetMemberIdFromClaims();
+            if (memberId == null)
+                return Unauthorized();
+
+            if (request == null)
+                return BadRequest("Body yêu cầu không được để trống.");
+
+            if (request.AssignmentId <= 0)
+                return BadRequest("AssignmentId không hợp lệ.");
+
+            if (string.IsNullOrWhiteSpace(request.Reason))
+                return BadRequest("Lý do báo bận không được để trống.");
+
+            try
+            {
+                var result = await _service.MarkBusyAsync(
+                    request.AssignmentId,
+                    memberId.Value,
+                    request.Reason);
+
+                var response = _mapper.Map<AssignmentResponse>(result);
+                return Ok(response);
+            }
+            catch (UnauthorizedAccessException)
+            {
+                return Forbid();
+            }
+            catch (ArgumentException ex)
+            {
+                return BadRequest(ex.Message);
+            }
+        }
 
         private long? GetMemberIdFromClaims()
         {
@@ -153,5 +258,34 @@ namespace STOMS.API.Controllers
 
             return long.TryParse(memberClaim.Value, out var id) ? id : null;
         }
+
+        // GET: api/assignments/members/5/sessions
+        [HttpGet("members/{memberId:long}/sessions")]
+        public async Task<ActionResult<PagedResponse<DashboardTeachingHistoryItemResponse>>> GetSessionsByMember(
+            long memberId,
+            [FromQuery] bool? hasContract,
+            [FromQuery] int pageNumber = 1,
+            [FromQuery] int pageSize = 10)
+        {
+            var result = await _sessionService
+                .GetSessionsForMemberWithContractFilterAsync(memberId, hasContract, pageNumber, pageSize);
+
+            var items = _mapper.Map<IReadOnlyList<DashboardTeachingHistoryItemResponse>>(
+                result.Items,
+                opt => opt.Items["memberId"] = memberId
+            );
+
+            var response = new PagedResponse<DashboardTeachingHistoryItemResponse>
+            {
+                PageNumber = result.PageNumber,
+                PageSize = result.PageSize,
+                TotalItems = result.TotalItems,
+                TotalPages = result.TotalPages,
+                Items = items
+            };
+
+            return Ok(response);
+        }
+
     }
 }

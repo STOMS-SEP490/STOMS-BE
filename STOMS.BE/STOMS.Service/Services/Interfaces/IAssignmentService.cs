@@ -18,5 +18,18 @@ namespace STOMS.Service.Services.Interfaces
         Task<IReadOnlyList<SuggestedStaffBM>?> SuggestStaffAsync(
             long assignmentId,
             long currentMemberId);
+
+        Task<IReadOnlyList<AssignmentBM>> ApproveAssignmentsAsync(
+            IReadOnlyList<long> assignmentIds,
+            long approvedByMemberId);
+
+        Task<AssignmentBM> RejectAssignmentAsync(
+            long assignmentId,
+            string reason);
+
+        Task<AssignmentBM> MarkBusyAsync(
+            long assignmentId,
+            long staffMemberId,
+            string reason);
     }
 }
