@@ -70,16 +70,26 @@ namespace STOMS.Service.Services.Helpers
             CreateMap<EventSessionTopic, EventSessionTopicBM>().ReverseMap();
             CreateMap<Member, MemberBM>().ReverseMap();
             CreateMap<Member, MemberSuggestionItemBM>()
-                .ForMember(dest => dest.FullName, opt => opt.MapFrom(src => src.FullName ?? string.Empty))
-                .ForMember(dest => dest.RoleName, opt => opt.MapFrom(src => src.User != null && src.User.Role != null ? src.User.Role.RoleName ?? string.Empty : string.Empty))
-                .ForMember(dest => dest.AvatarUrl, opt => opt.MapFrom(src => src.AvatarUrl ?? string.Empty))
+                .ForMember(dest => dest.Email,
+                    opt => opt.MapFrom(src => src.User != null ? src.User.Email ?? string.Empty : string.Empty))
+                .ForMember(dest => dest.FullName,
+                    opt => opt.MapFrom(src => src.FullName ?? string.Empty))
+                .ForMember(dest => dest.RoleName,
+                    opt => opt.MapFrom(src => src.User != null && src.User.Role != null
+                        ? src.User.Role.RoleName ?? string.Empty
+                        : string.Empty))
+                .ForMember(dest => dest.AvatarUrl,
+                    opt => opt.MapFrom(src => src.AvatarUrl ?? string.Empty))
                 .ForMember(dest => dest.Skills, opt => opt.MapFrom(src =>
                     src.MemberSkills
                         .Where(ms => ms.IsActive && ms.Skill != null)
                         .Select(ms => ms.Skill)))
-                .ForMember(dest => dest.ScheduleConflictNote, opt => opt.MapFrom(_ => string.Empty))
-                .ForMember(dest => dest.ConflictSessions, opt => opt.MapFrom(_ => Array.Empty<MemberConflictSessionBM>()));
+                .ForMember(dest => dest.ScheduleConflictNote,
+                    opt => opt.MapFrom(_ => string.Empty))
+                .ForMember(dest => dest.ConflictSessions,
+                    opt => opt.MapFrom(_ => Array.Empty<MemberConflictSessionBM>()));
             CreateMap<Member, SuggestedStaffBM>()
+                .ForMember(dest => dest.Email, opt => opt.MapFrom(src => src.User != null ? src.User.Email ?? string.Empty : string.Empty))
                 .ForMember(dest => dest.FullName, opt => opt.MapFrom(src => src.FullName ?? string.Empty))
                 .ForMember(dest => dest.RoleName, opt => opt.MapFrom(src => src.User != null && src.User.Role != null ? src.User.Role.RoleName ?? string.Empty : string.Empty))
                 .ForMember(dest => dest.AvatarUrl, opt => opt.MapFrom(src => src.AvatarUrl ?? string.Empty))
