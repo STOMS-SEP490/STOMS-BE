@@ -168,6 +168,7 @@ namespace STOMS.Service.Services.Implementations
 
             var distinctIds = assignmentIds.Distinct().ToList();
             var repo = UnitOfWork.AssignmentRepository;
+            var attendanceRepo = UnitOfWork.AttendanceRepository;
             var now = VietnamTimeHelper.Now();
             var updated = new List<Assignment>();
 
@@ -212,6 +213,22 @@ namespace STOMS.Service.Services.Implementations
                 assignment.ApprovedAt = now;
                 repo.Update(assignment);
                 updated.Add(assignment);
+
+                // Tạo attendance cho staff của assignment sau khi duyệt
+                if (assignment.StaffMemberId.HasValue)
+                {
+                    var attendance = new Attendance
+                    {
+                        MemberId = assignment.StaffMemberId.Value,
+                        SessionId = assignment.SessionId,
+                        CheckinAt = null,
+                        CheckoutAt = null,
+                        AttendanceByMemberId = assignment.AssignedByMemberId,
+                        Note = null
+                    };
+
+                    await attendanceRepo.AddAsync(attendance);
+                }
             }
 
             if (updated.Count == 0)
