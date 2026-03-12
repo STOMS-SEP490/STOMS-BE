@@ -302,7 +302,10 @@ namespace STOMS.API.Mapping
             CreateMap<RoleFilterRequest, RoleBM>().ReverseMap();
             CreateMap<RoleCreateRequest, RoleBM>().ReverseMap();
             CreateMap<RoleUpdateRequest, RoleBM>().ReverseMap();
-            CreateMap<RoleBM, RoleResponse>().ReverseMap();
+            // Tránh vòng lặp Role <-> User <-> Role khi serialize
+            CreateMap<RoleBM, RoleResponse>()
+                .ForMember(dest => dest.Users, opt => opt.Ignore())
+                .ReverseMap();
 
             // Transaction
             CreateMap<TransactionCreateRequest, TransactionBM>().ReverseMap();

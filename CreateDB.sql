@@ -992,7 +992,6 @@ EXECUTE FUNCTION trg_course_subjects_delta_course();
 
 -- ---------------------------------------------------------
 -- J.4) OPTIONAL: One-time backfill/reset totals (FAST)
--- ---------------------------------------------------------
 CREATE OR REPLACE FUNCTION fn_recalc_all_aggregates_full()
 RETURNS void AS $$
 BEGIN
@@ -1016,7 +1015,6 @@ BEGIN
       updated_at = CURRENT_TIMESTAMP
   WHERE subject_id NOT IN (SELECT DISTINCT subject_id FROM subject_sessions WHERE subject_id IS NOT NULL);
 
-
   -- Events
   UPDATE events e
   SET duration = COALESCE(x.sum_dur, interval '0'),
@@ -1037,8 +1035,7 @@ BEGIN
       updated_at = CURRENT_TIMESTAMP
   WHERE event_id NOT IN (SELECT DISTINCT event_id FROM event_sessions WHERE event_id IS NOT NULL);
 
-
-   -- Courses (only course_subjects.is_active = true)
+  -- Courses (only course_subjects.is_active = true)
   UPDATE courses c
   SET duration = COALESCE(x.sum_dur, interval '0'),
       number_of_session = COALESCE(x.sum_cnt, 0),
@@ -1062,5 +1059,84 @@ BEGIN
       number_of_subject = 0,
       updated_at = CURRENT_TIMESTAMP
   WHERE course_id NOT IN (SELECT DISTINCT course_id FROM course_subjects WHERE is_active = true);
+
+END;
+$$ LANGUAGE plpgsql;   -- ← đóng đúng chỗ này, TRƯỚC wallet trigger
+
+
+-- =========================================================
+-- WALLET BALANCE AUTO-UPDATE TRIGGER
+-- =========================================================
+CREATE OR REPLACE FUNCTION trg_transactions_wallet_balance_delta()
+RETURNS TRIGGER AS $$
+DECLARE
+  v_old_effect numeric := 0;
+  v_new_effect numeric := 0;
+BEGIN
+  IF TG_OP = 'INSERT' THEN
+    v_new_effect := CASE NEW.transactiontype
+      WHEN 2 THEN  NEW.amount
+      WHEN 1 THEN -NEW.amount
+      ELSE 0
+    END;
+
+    UPDATE wallets
+    SET balance    = balance + v_new_effect,
+        updated_at = CURRENT_TIMESTAMP
+    WHERE wallet_id = NEW.wallet_id;
+
+    RETURN NEW;
+
+  ELSIF TG_OP = 'DELETE' THEN
+    v_old_effect := CASE OLD.transactiontype
+      WHEN 2 THEN  OLD.amount
+      WHEN 1 THEN -OLD.amount
+      ELSE 0
+    END;
+
+    UPDATE wallets
+    SET balance    = balance - v_old_effect,
+        updated_at = CURRENT_TIMESTAMP
+    WHERE wallet_id = OLD.wallet_id;
+
+    RETURN OLD;
+
+  ELSE -- UPDATE
+    v_old_effect := CASE OLD.transactiontype
+      WHEN 2 THEN  OLD.amount
+      WHEN 1 THEN -OLD.amount
+      ELSE 0
+    END;
+
+    v_new_effect := CASE NEW.transactiontype
+      WHEN 2 THEN  NEW.amount
+      WHEN 1 THEN -NEW.amount
+      ELSE 0
+    END;
+
+    IF OLD.wallet_id IS DISTINCT FROM NEW.wallet_id THEN
+      UPDATE wallets
+      SET balance    = balance - v_old_effect,
+          updated_at = CURRENT_TIMESTAMP
+      WHERE wallet_id = OLD.wallet_id;
+
+      UPDATE wallets
+      SET balance    = balance + v_new_effect,
+          updated_at = CURRENT_TIMESTAMP
+      WHERE wallet_id = NEW.wallet_id;
+    ELSE
+      UPDATE wallets
+      SET balance    = balance + (v_new_effect - v_old_effect),
+          updated_at = CURRENT_TIMESTAMP
+      WHERE wallet_id = NEW.wallet_id;
+    END IF;
+
+    RETURN NEW;
+  END IF;
 END;
 $$ LANGUAGE plpgsql;
+
+CREATE TRIGGER trg_transactions_aiud
+AFTER INSERT OR UPDATE OR DELETE ON transactions
+FOR EACH ROW
+EXECUTE FUNCTION trg_transactions_wallet_balance_delta();

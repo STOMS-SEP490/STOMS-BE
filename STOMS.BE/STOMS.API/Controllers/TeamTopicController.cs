@@ -63,6 +63,44 @@ namespace STOMS.API.Controllers
                 response);
         }
 
+        // POST: api/team-topics/bulk — gán nhiều topic cho một team
+        [HttpPost("bulk")]
+        public async Task<ActionResult<IReadOnlyList<TeamTopicResponse>>> CreateManyForTeam(TeamTopicBulkCreateRequest request)
+        {
+            if (request?.TopicIds == null || request.TopicIds.Count == 0)
+                return Ok(Array.Empty<TeamTopicResponse>());
+
+            try
+            {
+                var created = await _service.CreateManyForTeamAsync(request.TeamId, request.TopicIds);
+                var response = created.Select(_mapper.Map<TeamTopicResponse>).ToList();
+                return Ok(response);
+            }
+            catch (ArgumentException ex)
+            {
+                return BadRequest(new { message = ex.Message });
+            }
+        }
+
+        // DELETE: api/team-topics/team/{teamId}/topics — gỡ từ 1 đến nhiều topic khỏi team (body: { "topicIds": [1,2,3] })
+        [HttpDelete("team/{teamId:long}/topics")]
+        public async Task<IActionResult> RemoveTopicsFromTeam(long teamId, [FromBody] TeamTopicBulkRemoveRequest request)
+        {
+            var topicIds = request?.TopicIds ?? new List<long>();
+            if (topicIds.Count == 0)
+                return BadRequest(new { message = "topicIds không được rỗng" });
+
+            try
+            {
+                await _service.RemoveTopicsFromTeamAsync(teamId, topicIds);
+                return NoContent();
+            }
+            catch (ArgumentException ex)
+            {
+                return BadRequest(new { message = ex.Message });
+            }
+        }
+
         // PATCH: api/team-topics/team/{teamId}/topic/{topicId}/reactivate - set IsActive = true
         [HttpPatch("team/{teamId:long}/topic/{topicId:long}/reactivate")]
         public async Task<ActionResult<TeamTopicResponse>> Reactivate(long teamId, long topicId)
@@ -84,6 +122,28 @@ namespace STOMS.API.Controllers
             if (!ok)
                 return NotFound();
 
+            return NoContent();
+        }
+
+        // PUT: api/team-topics/team/{teamId}/topics/activate — bật nhiều topic của team (body: { "topicIds": [...] })
+        [HttpPut("team/{teamId:long}/topics/activate")]
+        public async Task<IActionResult> ActivateMany(long teamId, [FromBody] TeamTopicBulkRemoveRequest request)
+        {
+            var topicIds = request?.TopicIds ?? new List<long>();
+            if (topicIds.Count == 0)
+                return BadRequest(new { message = "topicIds không được rỗng" });
+            await _service.ActivateManyAsync(teamId, topicIds);
+            return NoContent();
+        }
+
+        // PUT: api/team-topics/team/{teamId}/topics/deactivate — tắt nhiều topic của team (body: { "topicIds": [...] })
+        [HttpPut("team/{teamId:long}/topics/deactivate")]
+        public async Task<IActionResult> DeactivateMany(long teamId, [FromBody] TeamTopicBulkRemoveRequest request)
+        {
+            var topicIds = request?.TopicIds ?? new List<long>();
+            if (topicIds.Count == 0)
+                return BadRequest(new { message = "topicIds không được rỗng" });
+            await _service.DeactivateManyAsync(teamId, topicIds);
             return NoContent();
         }
     }

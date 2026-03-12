@@ -1,4 +1,5 @@
 using AutoMapper;
+using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using STOMS.API.Models.RequestModel;
 using STOMS.API.Models.ResponseModel;
@@ -12,11 +13,15 @@ namespace STOMS.API.Controllers;
 public class WalletController : ControllerBase
 {
     private readonly IWalletService _service;
+    private readonly IContributionService _contributionService;
     private readonly IMapper _mapper;
 
-    public WalletController(IWalletService service, IMapper mapper)
+    private const long MaxPaymentImgSizeBytes = 10 * 1024 * 1024; // 10 MB
+
+    public WalletController(IWalletService service, IContributionService contributionService, IMapper mapper)
     {
         _service = service;
+        _contributionService = contributionService;
         _mapper = mapper;
     }
 
@@ -87,6 +92,61 @@ public class WalletController : ControllerBase
             return NotFound();
 
         return NoContent();
+    }
+
+    // POST: api/wallets/5/contributions — member đóng góp quỹ (upload payment image lên Cloudinary)
+    [HttpPost("{walletId:long}/contributions")]
+    [Authorize]
+    [RequestSizeLimit(MaxPaymentImgSizeBytes)]
+    public async Task<ActionResult<ContributionResponse>> SubmitContribution(
+        long walletId,
+        [FromForm] ContributionSubmitRequest request)
+    {
+        var memberId = GetMemberIdFromClaims();
+        if (memberId == null)
+            return Unauthorized();
+
+        if (request == null)
+            return BadRequest("Body yêu cầu không được để trống.");
+
+        if (request.Amount <= 0)
+            return BadRequest("Số tiền đóng góp phải lớn hơn 0.");
+
+        if (request.PaymentImg == null)
+            return BadRequest("Vui lòng upload ảnh thanh toán.");
+
+        try
+        {
+            await using var stream = request.PaymentImg.OpenReadStream();
+            var created = await _contributionService.SubmitContributionAsync(
+                walletId,
+                memberId.Value,
+                request.Amount,
+                request.Description,
+                stream,
+                request.PaymentImg.FileName,
+                request.PaymentImg.ContentType ?? "",
+                request.PaymentImg.Length);
+
+            return Ok(_mapper.Map<ContributionResponse>(created));
+        }
+        catch (UnauthorizedAccessException)
+        {
+            return Forbid();
+        }
+        catch (ArgumentException ex)
+        {
+            return BadRequest(ex.Message);
+        }
+    }
+
+    private long? GetMemberIdFromClaims()
+    {
+        var memberClaim = User.FindFirst("memberId");
+        if (memberClaim == null)
+            return null;
+
+        return long.TryParse(memberClaim.Value, out var id) ? id : null;
     }
 }
 
