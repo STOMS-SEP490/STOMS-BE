@@ -70,21 +70,24 @@ namespace STOMS.Service.Services.Implementations
 
         public async Task<CourseBM> DeactivateAsync(long id)
         {
-            if (await UnitOfWork.RequestRepository.HasAnySessionByCourseIdAsync(id))
+            if (await UnitOfWork.RequestRepository.ExistsByCourseIdAsync(id))
                 throw new ArgumentException("Course đã được thực hiện ở các session. Không thể deactivate.");
 
             var existing = await GetRepository().GetByIdAsync(id, trackChanges: true);
             if (existing == null)
                 return default;
 
+            await using var tran = await UnitOfWork.BeginTransactionAsync();
+
             existing.IsActive = false;
             existing.UpdatedAt = DateTime.SpecifyKind(DateTime.UtcNow, DateTimeKind.Unspecified);
             GetRepository().Update(existing);
-
-            // Deactivate tất cả CourseSubject của course (không quan tâm Subject.IsActive)
-            await UnitOfWork.CourseSubjectRepository.DeactivateAllByCourseIdAsync(id);
-
             await UnitOfWork.SaveChangesAsync();
+
+            await UnitOfWork.CourseSubjectRepository.DeactivateAllByCourseIdAsync(id);
+            await UnitOfWork.SaveChangesAsync();
+
+            await tran.CommitAsync();
             return await GetByIdAsync(id, includeDetails: true);
         }
 
@@ -94,14 +97,17 @@ namespace STOMS.Service.Services.Implementations
             if (existing == null)
                 return default;
 
+            await using var tran = await UnitOfWork.BeginTransactionAsync();
+
             existing.IsActive = true;
             existing.UpdatedAt = DateTime.SpecifyKind(DateTime.UtcNow, DateTimeKind.Unspecified);
             GetRepository().Update(existing);
-
-            // Activate CourseSubject của course này; chỉ cập nhật khi Subject tương ứng đang IsActive = true
-            await UnitOfWork.CourseSubjectRepository.ActivateAllByCourseIdAsync(id);
-
             await UnitOfWork.SaveChangesAsync();
+
+            await UnitOfWork.CourseSubjectRepository.ActivateAllByCourseIdAsync(id);
+            await UnitOfWork.SaveChangesAsync();
+
+            await tran.CommitAsync();
             return await GetByIdAsync(id, includeDetails: true);
         }
 

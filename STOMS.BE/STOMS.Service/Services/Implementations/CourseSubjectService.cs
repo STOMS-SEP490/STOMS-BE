@@ -127,13 +127,18 @@ namespace STOMS.Service.Services.Implementations
                 return;
 
             var entities = await UnitOfWork.CourseSubjectRepository.GetByCourseAndSubjectIdsAsync(courseId, idList);
+            var hasChanges = false;
             foreach (var e in entities)
             {
+                if (e.IsActive)
+                    continue;
+
                 e.IsActive = true;
                 GetRepository().Update(e);
+                hasChanges = true;
             }
 
-            if (entities.Count > 0)
+            if (hasChanges)
                 await UnitOfWork.SaveChangesAsync();
         }
 
@@ -144,13 +149,18 @@ namespace STOMS.Service.Services.Implementations
                 return;
 
             var entities = await UnitOfWork.CourseSubjectRepository.GetByCourseAndSubjectIdsAsync(courseId, idList);
+            var hasChanges = false;
             foreach (var e in entities)
             {
+                if (!e.IsActive)
+                    continue;
+
                 e.IsActive = false;
                 GetRepository().Update(e);
+                hasChanges = true;
             }
 
-            if (entities.Count > 0)
+            if (hasChanges)
                 await UnitOfWork.SaveChangesAsync();
         }
     }
