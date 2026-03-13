@@ -1,4 +1,4 @@
-﻿using STOMS.Service.BussinessModel;
+using STOMS.Service.BussinessModel;
 using STOMS.Service.Services.Common;
 using System;
 using System.Collections.Generic;
@@ -10,6 +10,8 @@ namespace STOMS.Service.Services.Interfaces
 {
     public interface INotificationService : ICrudService<NotificationBM>
     {
-
+        Task<NotificationBM> MarkAsReadAsync(
+            long notificationId,
+            long memberId);
     }
 }

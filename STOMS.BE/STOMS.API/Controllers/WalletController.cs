@@ -51,47 +51,115 @@ public class WalletController : ControllerBase
         return Ok(_mapper.Map<WalletResponse>(item));
     }
 
-    // POST: api/wallets
+    // POST: api/wallets - member tạo ví, balance mặc định = 0
     [HttpPost]
+    [Authorize]
     public async Task<ActionResult<WalletResponse>> Create(WalletCreateRequest request)
     {
-        var created = await _service.CreateAsync(
-            _mapper.Map<WalletBM>(request));
+        var memberId = GetMemberIdFromClaims();
+        if (memberId == null)
+            return Unauthorized();
 
-        var response = _mapper.Map<WalletResponse>(created);
+        if (request == null)
+            return BadRequest("Body yêu cầu không được để trống.");
 
-        return CreatedAtAction(
-            nameof(GetById),
-            new { id = response.WalletId },
-            response);
+        if (string.IsNullOrWhiteSpace(request.WalletName))
+            return BadRequest("WalletName không được để trống.");
+
+        try
+        {
+            var created = await _service.CreateForMemberAsync(
+                memberId.Value,
+                request.WalletName,
+                request.Description);
+
+            var response = _mapper.Map<WalletResponse>(created);
+
+            return CreatedAtAction(
+                nameof(GetById),
+                new { id = response.WalletId },
+                response);
+        }
+        catch (ArgumentException ex)
+        {
+            return BadRequest(ex.Message);
+        }
     }
 
-    // PUT: api/wallets/5
+    // PUT: api/wallets/5 - chỉ owner hoặc manager được sửa name/description
     [HttpPut("{id:long}")]
+    [Authorize]
     public async Task<ActionResult<WalletResponse>> Update(
         long id,
         WalletUpdateRequest request)
     {
-        var updated = await _service.UpdateAsync(
-            id,
-            _mapper.Map<WalletBM>(request));
+        var memberId = GetMemberIdFromClaims();
+        if (memberId == null)
+            return Unauthorized();
 
-        if (updated == null)
-            return NotFound();
+        if (request == null)
+            return BadRequest("Body yêu cầu không được để trống.");
 
-        return Ok(_mapper.Map<WalletResponse>(updated));
+        if (string.IsNullOrWhiteSpace(request.WalletName))
+            return BadRequest("WalletName không được để trống.");
+
+        var isManager = User.IsInRole("1");
+
+        try
+        {
+            var updated = await _service.UpdateForAuthorizedAsync(
+                id,
+                memberId.Value,
+                isManager,
+                request.WalletName,
+                request.Description);
+
+            if (updated == null)
+                return NotFound();
+
+            return Ok(_mapper.Map<WalletResponse>(updated));
+        }
+        catch (UnauthorizedAccessException)
+        {
+            return Forbid();
+        }
+        catch (ArgumentException ex)
+        {
+            return BadRequest(ex.Message);
+        }
     }
 
-    // DELETE: api/wallets/5
+    // DELETE: api/wallets/5 - chỉ owner hoặc manager được xoá, và ví chưa có transaction
     [HttpDelete("{id:long}")]
+    [Authorize]
     public async Task<IActionResult> Delete(long id)
     {
-        var ok = await _service.DeleteAsync(id);
+        var memberId = GetMemberIdFromClaims();
+        if (memberId == null)
+            return Unauthorized();
 
-        if (!ok)
-            return NotFound();
+        var isManager = User.IsInRole("1");
 
-        return NoContent();
+        try
+        {
+            var ok = await _service.DeleteForAuthorizedAsync(
+                id,
+                memberId.Value,
+                isManager);
+
+            if (!ok)
+                return NotFound();
+
+            return NoContent();
+        }
+        catch (UnauthorizedAccessException)
+        {
+            return Forbid();
+        }
+        catch (ArgumentException ex)
+        {
+            return BadRequest(ex.Message);
+        }
     }
 
     // POST: api/wallets/5/contributions — member đóng góp quỹ (upload payment image lên Cloudinary)
