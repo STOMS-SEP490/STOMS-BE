@@ -52,3 +52,17 @@ public class ExpenseUpdateRequest
     public short? Status { get; set; }
 }
 
+public class ExpenseApproveRequest
+{
+    public long WalletId { get; set; }
+
+    public List<long>? ExpenseIds { get; set; }
+}
+
+public class ExpenseRejectRequest
+{
+    public long ExpenseId { get; set; }
+
+    public string Reason { get; set; }
+}
+

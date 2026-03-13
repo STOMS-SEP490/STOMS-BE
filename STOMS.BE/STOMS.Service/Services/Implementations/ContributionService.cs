@@ -3,6 +3,7 @@ using STOMS.Repository.Models;
 using STOMS.Repository.Repositories.Interfaces;
 using STOMS.Repository.UnitOfWork;
 using STOMS.Service.BussinessModel;
+using STOMS.Service.Common;
 using STOMS.Service.Services.Interfaces;
 using STOMS.Service.Services.Helpers;
 using System;
@@ -71,7 +72,7 @@ public class ContributionService : CrudService<Contribution, ContributionBM>, IC
         {
             WalletId = walletId,
             Amount = amount,
-            Transactiontype = 2,
+            Transactiontype = (short)TransactionType.Contribute,
             Description = finalDescription,
             TransactionDate = now,
             CreatedBy = memberId,
