@@ -19,8 +19,19 @@ namespace STOMS.Repository.Repositories.Implementations
             _dbContext = dbContext;
         }
 
+        public override async Task<TaskReport> GetByIdWithDetailsAsync(long id)
+        {
+            return await _dbContext.TaskReports
+                .AsNoTracking()
+                .Include(x => x.Session)
+                .Include(x => x.Member)
+                .Include(x => x.Request)
+                .Include(x => x.Expenses)
+                .FirstOrDefaultAsync(x => x.TaskReportId == id);
+        }
+
         public override async Task<(IReadOnlyList<TaskReport> Items, int Total)>
-GetPagedWithDetailsAsync(
+        GetPagedWithDetailsAsync(
     TaskReport? filter,
     int pageNumber,
     int pageSize)

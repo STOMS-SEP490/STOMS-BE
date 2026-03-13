@@ -58,6 +58,27 @@ public class ImageStorageService : IImageStorageService
             $"contribution_{walletId}_{memberId}_{Guid.NewGuid():N}");
     }
 
+    public Task<string> UploadExpensePaymentAsync(
+        long memberId,
+        long requestId,
+        long? sessionId,
+        Stream fileStream,
+        string fileName,
+        string contentType,
+        long contentLength)
+    {
+        var sessionPart = sessionId.HasValue && sessionId.Value > 0 ? $"s{sessionId.Value}_" : string.Empty;
+        return UploadImageInternalAsync(
+            fileStream,
+            fileName,
+            contentType,
+            contentLength,
+            MaxPaymentImgSizeBytes,
+            "Kích thước ảnh thanh toán tối đa 10 MB.",
+            "task-reports/expenses",
+            $"expense_{requestId}_{sessionPart}{memberId}_{Guid.NewGuid():N}");
+    }
+
     private async Task<string> UploadImageInternalAsync(
         Stream fileStream,
         string fileName,
