@@ -4,6 +4,7 @@ using STOMS.Repository.Repositories.Interfaces;
 using STOMS.Repository.UnitOfWork;
 using STOMS.Service.BussinessModel;
 using STOMS.Service.Common;
+using STOMS.Service.Services.Common;
 using STOMS.Service.Services.Helpers;
 using STOMS.Service.Services.Interfaces;
 using System;
@@ -673,6 +674,39 @@ namespace STOMS.Service.Services.Implementations
                 await transaction.RollbackAsync();
                 throw;
             }
+        }
+
+        public async Task<PagedResult<RequestBM>> GetPagedByTeamAsync(
+            long teamId,
+            int pageNumber,
+            int pageSize)
+        {
+            if (teamId <= 0)
+                throw new ArgumentException("TeamId phải lớn hơn 0.");
+
+            var team = await UnitOfWork.TeamRepository.GetByIdAsync(teamId);
+            if (team == null)
+                throw new ArgumentException($"Team với Id {teamId} không tồn tại.");
+
+            if (pageNumber <= 0)
+                pageNumber = 1;
+            if (pageSize <= 0)
+                pageSize = 10;
+
+            var (entities, total) = await UnitOfWork.RequestRepository
+                .GetPagedByTeamAsync(teamId, pageNumber, pageSize);
+
+            var items = _mapper.Map<IReadOnlyList<RequestBM>>(entities);
+            var totalPages = (int)Math.Ceiling((double)total / pageSize);
+
+            return new PagedResult<RequestBM>
+            {
+                PageNumber = pageNumber,
+                PageSize = pageSize,
+                TotalItems = total,
+                TotalPages = totalPages,
+                Items = items
+            };
         }
 
     }
