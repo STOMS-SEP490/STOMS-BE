@@ -91,6 +91,25 @@ namespace STOMS.Service.Services.Implementations
                     sessionEntity.Status = (short)SessionStatus.Assigning;
                     sessionEntity.UpdatedAt = now;
                     UnitOfWork.SessionRepository.Update(sessionEntity);
+
+                    // Nếu tất cả session của request đều đang ở trạng thái ASSIGNING (4)
+                    // và request đang ở trạng thái APPROVED (3) thì chuyển request sang ASSIGNING (4)
+                    var request = await UnitOfWork.RequestRepository.GetByIdAsync(sessionEntity.RequestId, trackChanges: true);
+                    if (request != null && request.Status == (short)RequestStatus.Approved)
+                    {
+                        var allSessionsAssigning = await UnitOfWork.SessionRepository
+                            .AreAllSessionsAssigningForRequestAsync(
+                                sessionEntity.RequestId,
+                                (short)SessionStatus.Assigning);
+
+                        if (allSessionsAssigning)
+                        {
+                            request.Status = (short)RequestStatus.Assigning;
+                            request.UpdatedAt = now;
+                            UnitOfWork.RequestRepository.Update(request);
+                        }
+                    }
+
                     await UnitOfWork.SaveChangesAsync();
                 }
             }
@@ -281,6 +300,15 @@ namespace STOMS.Service.Services.Implementations
             }
             repo.Update(assignment);
 
+            // Nếu session của assignment đang ở trạng thái ASSIGNING (4)
+            // thì chuyển sang ASSIGNMENT_REJECTED (5)
+            var session = await UnitOfWork.SessionRepository.GetByIdAsync(assignment.SessionId, trackChanges: true);
+            if (session != null && session.Status == (short)SessionStatus.Assigning)
+            {
+                session.Status = (short)SessionStatus.AssignmentRejected;
+                UnitOfWork.SessionRepository.Update(session);
+            }
+
             await UnitOfWork.SaveChangesAsync();
 
             return _mapper.Map<AssignmentBM>(assignment);
@@ -291,6 +319,8 @@ namespace STOMS.Service.Services.Implementations
             long staffMemberId,
             string reason)
         {
+            var now = VietnamTimeHelper.Now();
+
             if (string.IsNullOrWhiteSpace(reason))
                 throw new ArgumentException("Lý do báo bận không được để trống.");
 
@@ -308,6 +338,15 @@ namespace STOMS.Service.Services.Implementations
             if (assignment.Status == (short)AssignmentStatus.Cancelled)
                 throw new ArgumentException("Assignment đã ở trạng thái Cancelled.");
 
+            // Chỉ cho phép báo bận trước khi session bắt đầu 2 ngày
+            var session = await UnitOfWork.SessionRepository.GetByIdAsync(assignment.SessionId);
+            if (session == null)
+                throw new ArgumentException($"Session với Id {assignment.SessionId} không tồn tại.");
+
+            var busyDeadline = session.StartAt.AddDays(-2);
+            if (now >= busyDeadline)
+                throw new ArgumentException("Chỉ được báo bận trước khi session bắt đầu ít nhất 2 ngày.");
+
             assignment.Status = (short)AssignmentStatus.Cancelled;
 
             var busyLine = $"Báo bận: {reason.Trim()}";
@@ -320,6 +359,31 @@ namespace STOMS.Service.Services.Implementations
                 assignment.Reason = $"{assignment.Reason}\n{busyLine}";
             }
             repo.Update(assignment);
+
+            // Xóa attendance hiện tại của member này ở session của assignment
+            if (assignment.StaffMemberId.HasValue)
+            {
+                await UnitOfWork.AttendanceRepository.DeleteByMemberAndSessionAsync(
+                    assignment.StaffMemberId.Value,
+                    assignment.SessionId);
+            }
+
+            // Tạo một assignment mới thay thế trong cùng session,
+            // giữ nguyên staff_role và assigned_by_member_id nhưng chưa gán staff_member_id
+            var replacementAssignment = new Assignment
+            {
+                SessionId = assignment.SessionId,
+                StaffMemberId = null,
+                StaffRole = assignment.StaffRole,
+                Status = (short)AssignmentStatus.Pending,
+                AssignedByMemberId = assignment.AssignedByMemberId,
+                AssignedAt = null,
+                Reason = null,
+                ApprovedAt = null,
+                ApprovedByMemberId = null
+            };
+
+            await repo.AddAsync(replacementAssignment);
 
             await UnitOfWork.SaveChangesAsync();
 
