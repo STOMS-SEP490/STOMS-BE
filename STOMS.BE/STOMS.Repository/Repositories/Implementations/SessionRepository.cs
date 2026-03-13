@@ -343,5 +343,20 @@ GetPagedWithDetailsAsync(
                     s.Assignments.Any(a => a.StaffMemberId == memberId))
                 .ToListAsync();
         }
+
+        public async Task<bool> AreAllSessionsAssigningForRequestAsync(long requestId, short assigningStatus)
+        {
+            // Nếu request không có session nào, coi như không "all assigning"
+            var statuses = await _dbContext.Sessions
+                .AsNoTracking()
+                .Where(s => s.RequestId == requestId)
+                .Select(s => s.Status)
+                .ToListAsync();
+
+            if (statuses.Count == 0)
+                return false;
+
+            return statuses.All(status => status == assigningStatus);
+        }
     }
 }
