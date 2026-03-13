@@ -1,4 +1,4 @@
-﻿
+
 namespace STOMS.Service.BussinessModel;
 
 public  class MemberBM
@@ -45,4 +45,6 @@ public  class MemberBM
     public IReadOnlyList<TeamBM> Teams { get; set; } 
 
     public  UserBM User { get; set; }
+
+    public IReadOnlyList<MemberSkillBM> MemberSkills { get; set; }
 }
