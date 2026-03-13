@@ -442,5 +442,14 @@ namespace STOMS.Service.Services.Implementations
             var sessions = await UnitOfWork.SessionRepository.GetByRequestAndMemberAsync(requestId, memberId);
             return _mapper.Map<IReadOnlyList<SessionBM>>(sessions);
         }
+
+        public async Task<SessionBM?> GetDetailsByIdAsync(long id)
+        {
+            if (id <= 0)
+                throw new ArgumentException("SessionId phải lớn hơn 0.");
+
+            var entity = await UnitOfWork.SessionRepository.GetByIdWithDetailsForAssignmentStaffAsync(id);
+            return _mapper.Map<SessionBM>(entity);
+        }
     }
 }

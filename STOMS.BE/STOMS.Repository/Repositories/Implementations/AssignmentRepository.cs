@@ -31,6 +31,7 @@ namespace STOMS.Repository.Repositories.Implementations
                 .AsNoTracking()
                 .Include(x => x.Session)
                 .Include(x => x.StaffMember)
+                    .ThenInclude(m => m.User)
                 .AsQueryable();
 
             if (filter != null)
@@ -82,6 +83,16 @@ namespace STOMS.Repository.Repositories.Implementations
                 .ToListAsync();
 
             return (items, total);
+        }
+
+        public override async Task<Assignment> GetByIdWithDetailsAsync(long id)
+        {
+            return await _dbContext.Assignments
+                .AsNoTracking()
+                .Include(a => a.Session)
+                .Include(a => a.StaffMember)
+                    .ThenInclude(m => m.User)
+                .FirstOrDefaultAsync(a => a.AssignmentId == id);
         }
         public async Task<bool> IsStaffAssignedToSessionAsync(long sessionId, long staffMemberId)
         {

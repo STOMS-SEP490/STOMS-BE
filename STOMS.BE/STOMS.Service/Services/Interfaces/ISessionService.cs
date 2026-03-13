@@ -20,5 +20,7 @@ namespace STOMS.Service.Services.Interfaces
         Task<IReadOnlyList<SessionBM>> GetByRequestAndTeamAsync(long requestId, long teamId);
 
         Task<IReadOnlyList<SessionBM>> GetByRequestAndMemberAsync(long requestId, long memberId);
+
+        Task<SessionBM?> GetDetailsByIdAsync(long id);
     }
 }
