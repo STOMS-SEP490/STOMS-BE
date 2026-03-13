@@ -116,5 +116,37 @@ public class ExpenseService : CrudService<Expense, ExpenseBM>, IExpenseService
 
         return _mapper.Map<ExpenseBM>(expense);
     }
+
+    public async Task<bool> DeletePendingExpenseForTaskReportOwnerAsync(
+        long expenseId,
+        long memberId)
+    {
+        if (expenseId <= 0)
+            throw new ArgumentException("ExpenseId không hợp lệ.");
+
+        if (memberId <= 0)
+            throw new ArgumentException("MemberId không hợp lệ.");
+
+        var expense = await UnitOfWork.ExpenseRepository.GetByIdAsync(expenseId, trackChanges: true);
+        if (expense == null)
+            return false;
+
+        if (expense.Status != (short)ExpenseStatus.Pending)
+            throw new ArgumentException("Chỉ được xoá expense đang ở trạng thái Pending.");
+
+        if (!expense.TaskReportId.HasValue || expense.TaskReportId.Value <= 0)
+            throw new UnauthorizedAccessException("Expense không thuộc task report hợp lệ.");
+
+        var taskReport = await UnitOfWork.TaskReportRepository.GetByIdAsync(expense.TaskReportId.Value, trackChanges: false);
+        if (taskReport == null || !taskReport.MemberId.HasValue)
+            throw new UnauthorizedAccessException("Task report không hợp lệ.");
+
+        if (taskReport.MemberId.Value != memberId)
+            throw new UnauthorizedAccessException("Bạn không có quyền xoá expense này.");
+
+        UnitOfWork.ExpenseRepository.Delete(expense);
+        await UnitOfWork.SaveChangesAsync();
+        return true;
+    }
 }
 
