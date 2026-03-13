@@ -24,5 +24,10 @@ namespace STOMS.Repository.Repositories.Interfaces
         Task<bool> HasAnySessionByEventIdAsync(long eventId);
         Task<bool> HasAnySessionByCourseIdAsync(long courseId);
         Task<bool> HasAnySessionBySubjectIdAsync(long subjectId);
+
+        Task<(IReadOnlyList<Request> Items, int Total)> GetPagedByTeamAsync(
+            long teamId,
+            int pageNumber,
+            int pageSize);
     }
 }
