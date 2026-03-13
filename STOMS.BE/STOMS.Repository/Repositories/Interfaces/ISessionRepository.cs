@@ -28,6 +28,8 @@ namespace STOMS.Repository.Repositories.Interfaces
 
         Task<IReadOnlyList<Session>> GetByTeamIdAsync(long teamId);
 
+        Task<Session?> GetByIdWithDetailsForAssignmentStaffAsync(long id);
+
         Task<IReadOnlyList<Session>> GetByRequestAndTeamAsync(long requestId, long teamId);
 
         Task<IReadOnlyList<Session>> GetByRequestAndMemberAsync(long requestId, long memberId);

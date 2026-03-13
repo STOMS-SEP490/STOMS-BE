@@ -220,6 +220,14 @@ namespace STOMS.API.Mapping
             CreateMap<SessionUpdateRequest, SessionBM>().ReverseMap();
             CreateMap<SessionFilterRequest, SessionBM>().ReverseMap();
             CreateMap<SessionBM, SessionResponse>().ReverseMap();
+            CreateMap<UserBM, UserEmailOnlyResponse>()
+                .ForMember(dest => dest.Email, opt => opt.MapFrom(src => src.Email ?? string.Empty));
+            CreateMap<MemberSkillBM, MemberSkillLiteResponse>()
+                .ForMember(dest => dest.SkillName, opt => opt.MapFrom(src => src.Skill != null ? src.Skill.SkillName ?? string.Empty : string.Empty));
+            CreateMap<MemberBM, MemberWithEmailAndSkillsResponse>()
+                .ForMember(dest => dest.FullName, opt => opt.MapFrom(src => src.FullName ?? string.Empty));
+            CreateMap<AssignmentBM, AssignmentDetailsResponse>();
+            CreateMap<SessionBM, SessionDetailsResponse>();
             CreateMap<SessionBM, SessionContractItemResponse>()
                          .ForMember(dest => dest.SessionTitle, opt => opt.MapFrom(src =>
                              src.SubjectSession != null && src.SubjectSession.Title != null
