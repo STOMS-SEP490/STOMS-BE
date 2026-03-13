@@ -47,19 +47,56 @@ public class ExpenseController : ControllerBase
         return Ok(_mapper.Map<ExpenseResponse>(item));
     }
 
-    // POST: api/expenses
+    // POST: api/expenses - member tạo expense cho task report
     [HttpPost]
-    public async Task<ActionResult<ExpenseResponse>> Create(ExpenseCreateRequest request)
+    [Authorize]
+    public async Task<ActionResult<ExpenseResponse>> Create([FromForm] ExpenseCreateRequest request)
     {
-        var created = await _service.CreateAsync(
-            _mapper.Map<ExpenseBM>(request));
+        var memberId = GetMemberIdFromClaims();
+        if (memberId == null)
+            return Unauthorized();
 
-        var response = _mapper.Map<ExpenseResponse>(created);
+        if (request == null)
+            return BadRequest("Body yêu cầu không được để trống.");
 
-        return CreatedAtAction(
-            nameof(GetById),
-            new { id = response.ExpenseId },
-            response);
+        if (request.TaskReportId <= 0)
+            return BadRequest("TaskReportId không hợp lệ.");
+
+        if (request.Amount <= 0)
+            return BadRequest("Số tiền expense phải lớn hơn 0.");
+
+        if (string.IsNullOrWhiteSpace(request.Description))
+            return BadRequest("Description không được để trống.");
+
+        try
+        {
+            await using var stream = request.PaymentImg?.OpenReadStream();
+
+            var created = await _service.CreateForTaskReportAsync(
+                memberId.Value,
+                request.TaskReportId,
+                request.Amount,
+                request.Description,
+                stream,
+                request.PaymentImg?.FileName,
+                request.PaymentImg?.ContentType,
+                request.PaymentImg?.Length);
+
+            var response = _mapper.Map<ExpenseResponse>(created);
+
+            return CreatedAtAction(
+                nameof(GetById),
+                new { id = response.ExpenseId },
+                response);
+        }
+        catch (UnauthorizedAccessException)
+        {
+            return Forbid();
+        }
+        catch (ArgumentException ex)
+        {
+            return BadRequest(ex.Message);
+        }
     }
 
     // PUT: api/expenses/5

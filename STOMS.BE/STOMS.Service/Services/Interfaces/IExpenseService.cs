@@ -17,5 +17,15 @@ public interface IExpenseService : ICrudService<ExpenseBM>
     Task<bool> DeletePendingExpenseForTaskReportOwnerAsync(
         long expenseId,
         long memberId);
+
+    Task<ExpenseBM> CreateForTaskReportAsync(
+        long memberId,
+        long taskReportId,
+        decimal amount,
+        string description,
+        Stream? paymentImgStream,
+        string? fileName,
+        string? contentType,
+        long? contentLength);
 }
 

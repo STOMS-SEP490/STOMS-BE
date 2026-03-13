@@ -17,5 +17,9 @@ namespace STOMS.Service.Services.Interfaces
             DateTime? startAt,
             DateTime? endAt,
             IReadOnlyList<ExpenseSubmitItemBM>? expenses);
+
+        Task<bool> DeleteTaskReportForOwnerAsync(
+            long taskReportId,
+            long memberId);
     }
 }

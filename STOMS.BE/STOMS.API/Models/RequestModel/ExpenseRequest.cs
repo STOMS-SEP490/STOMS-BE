@@ -1,5 +1,7 @@
 namespace STOMS.API.Models.RequestModel;
 
+using Microsoft.AspNetCore.Http;
+
 public class ExpenseFilterRequest
 {
     public long? ExpenseId { get; set; }
@@ -30,15 +32,13 @@ public class ExpenseFilterRequest
 
 public class ExpenseCreateRequest
 {
-    public long? TaskReportId { get; set; }
-
-    public long? TransactionId { get; set; }
+    public long TaskReportId { get; set; }
 
     public decimal Amount { get; set; }
 
     public string? Description { get; set; }
 
-    public string? PaymentImg { get; set; }
+    public IFormFile? PaymentImg { get; set; }
 }
 
 public class ExpenseUpdateRequest

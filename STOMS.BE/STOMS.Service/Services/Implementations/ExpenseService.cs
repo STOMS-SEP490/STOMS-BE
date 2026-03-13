@@ -16,11 +16,13 @@ namespace STOMS.Service.Services.Implementations;
 public class ExpenseService : CrudService<Expense, ExpenseBM>, IExpenseService
 {
     private readonly IMapper _mapper;
+    private readonly IImageStorageService _imageStorageService;
 
-    public ExpenseService(IUnitOfWork unitOfWork, IMapper mapper)
+    public ExpenseService(IUnitOfWork unitOfWork, IMapper mapper, IImageStorageService imageStorageService)
         : base(unitOfWork, mapper)
     {
         _mapper = mapper;
+        _imageStorageService = imageStorageService;
     }
 
     protected override IEntityRepository<Expense> GetRepository()
@@ -147,6 +149,67 @@ public class ExpenseService : CrudService<Expense, ExpenseBM>, IExpenseService
         UnitOfWork.ExpenseRepository.Delete(expense);
         await UnitOfWork.SaveChangesAsync();
         return true;
+    }
+
+    public async Task<ExpenseBM> CreateForTaskReportAsync(
+        long memberId,
+        long taskReportId,
+        decimal amount,
+        string description,
+        Stream? paymentImgStream,
+        string? fileName,
+        string? contentType,
+        long? contentLength)
+    {
+        if (memberId <= 0)
+            throw new ArgumentException("MemberId không hợp lệ.");
+        if (taskReportId <= 0)
+            throw new ArgumentException("TaskReportId không hợp lệ.");
+        if (amount <= 0)
+            throw new ArgumentException("Số tiền expense phải lớn hơn 0.");
+        if (string.IsNullOrWhiteSpace(description))
+            throw new ArgumentException("Description không được để trống.");
+
+        var taskReport = await UnitOfWork.TaskReportRepository.GetByIdAsync(taskReportId, trackChanges: false);
+        if (taskReport == null)
+            throw new ArgumentException($"Task report với Id {taskReportId} không tồn tại.");
+
+        if (!taskReport.MemberId.HasValue || taskReport.MemberId.Value != memberId)
+            throw new UnauthorizedAccessException("Bạn không có quyền tạo expense cho task này.");
+
+        var now = VietnamTimeHelper.Now();
+        string? paymentUrl = null;
+
+        if (paymentImgStream != null && contentLength.HasValue && contentLength.Value > 0)
+        {
+            paymentUrl = await _imageStorageService.UploadExpensePaymentAsync(
+                memberId,
+                taskReport.RequestId,
+                taskReport.SessionId,
+                paymentImgStream,
+                fileName ?? string.Empty,
+                contentType ?? string.Empty,
+                contentLength.Value);
+        }
+
+        var expense = new Expense
+        {
+            TaskReportId = taskReportId,
+            TransactionId = null,
+            Amount = amount,
+            Description = description.Trim(),
+            PaymentImg = paymentUrl,
+            ApprovedByMemberId = null,
+            ApprovedAt = null,
+            RejectReason = null,
+            Status = (short)ExpenseStatus.Pending,
+            CreatedAt = now
+        };
+
+        await UnitOfWork.ExpenseRepository.AddAsync(expense);
+        await UnitOfWork.SaveChangesAsync();
+
+        return _mapper.Map<ExpenseBM>(expense);
     }
 }
 
