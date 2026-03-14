@@ -1,0 +1,10 @@
+**/bin/
+**/obj/
+**/out/
+.git
+.gitignore
+**/.vs/
+**/appsettings.Development.local.json
+**/Key/
+**/*.user
+*.md
