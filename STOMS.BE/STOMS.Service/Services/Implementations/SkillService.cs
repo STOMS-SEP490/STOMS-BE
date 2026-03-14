@@ -51,9 +51,12 @@ namespace STOMS.Service.Services.Implementations
             if (existing == null)
                 return default;
 
+            await using var tran = await UnitOfWork.BeginTransactionAsync();
+
             // Deactivate Skill
             existing.IsActive = false;
             GetRepository().Update(existing);
+            await UnitOfWork.SaveChangesAsync();
 
             // Deactivate all SubjectSkill (Subject–Skill many-to-many) for this skill
             await UnitOfWork.SubjectSkillRepository.DeactivateAllBySkillIdAsync(id);
@@ -61,7 +64,11 @@ namespace STOMS.Service.Services.Implementations
             // Deactivate all EventSessionSkill (EventSession–Skill many-to-many) for this skill
             await UnitOfWork.EventSessionSkillRepository.DeactivateAllBySkillIdAsync(id);
 
+            // Deactivate all MemberSkill (Member–Skill many-to-many) for this skill
+            await UnitOfWork.MemberSkillRepository.DeactivateAllBySkillIdAsync(id);
+
             await UnitOfWork.SaveChangesAsync();
+            await tran.CommitAsync();
             return await GetByIdAsync(id, includeDetails: true);
         }
     }

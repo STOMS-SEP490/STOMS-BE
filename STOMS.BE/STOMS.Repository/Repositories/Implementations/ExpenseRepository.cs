@@ -14,6 +14,15 @@ public class ExpenseRepository : EntityRepository<Expense>, IExpenseRepository
         _dbContext = dbContext;
     }
 
+    public override Task<Expense> GetByIdWithDetailsAsync(long id)
+    {
+        return _dbContext.Expenses
+            .Include(x => x.TaskReport)
+            .Include(x => x.ApprovedByMember)
+            .Include(x => x.Transaction)
+            .FirstOrDefaultAsync(x => x.ExpenseId == id);
+    }
+
     public override async Task<(IReadOnlyList<Expense> Items, int Total)> GetPagedWithDetailsAsync(
         Expense? filter,
         int pageNumber,
