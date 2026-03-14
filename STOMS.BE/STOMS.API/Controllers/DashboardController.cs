@@ -162,5 +162,87 @@ public class DashboardController : ControllerBase
 
         return Ok(response);
     }
+
+    [HttpGet("events/summary")]
+    public async Task<IActionResult> GetEventSummary()
+    {
+        var result = await _dashboardService.GetEventSummaryAsync();
+
+        var response = _mapper.Map<DashboardEventSummaryResponse>(result);
+
+        return Ok(response);
+    }
+
+    [HttpGet("events/status-distribution")]
+    public async Task<IActionResult> GetEventStatusDistribution()
+    {
+        var result = await _dashboardService.GetEventStatusDistributionAsync();
+
+        var response = _mapper.Map<List<DashboardEventStatusDistributionResponse>>(result);
+
+        return Ok(response);
+    }
+
+    [HttpGet("events/session-statistics")]
+    public async Task<IActionResult> GetEventSessionStatistics()
+    {
+        var result = await _dashboardService
+            .GetEventSessionStatisticsAsync();
+
+        var response = _mapper.Map<DashboardEventSessionStatisticsResponse>(result);
+
+        return Ok(response);
+    }
+
+    [HttpGet("events/upcoming")]
+    public async Task<ActionResult<PagedResponse<DashboardUpcomingEventResponse>>> GetUpcomingEvents(
+    [FromQuery] string? keyword,
+    [FromQuery] DateOnly? fromDate,
+    [FromQuery] DateOnly? toDate,
+    [FromQuery] int pageNumber = 1,
+    [FromQuery] int pageSize = 10)
+    {
+        var result = await _dashboardService.GetUpcomingEventsAsync(
+            keyword,
+            fromDate,
+            toDate,
+            pageNumber,
+            pageSize);
+        return Ok(_mapper.Map<PagedResponse<DashboardUpcomingEventResponse>>(result));
+    }
+
+    [HttpGet("contracts/summary")]
+    public async Task<IActionResult> GetContractSummary()
+    {
+        var result = await _dashboardService.GetContractSummaryAsync();
+
+        var response = _mapper.Map<DashboardContractSummaryResponse>(result);
+
+        return Ok(response);
+    }
+
+    [HttpGet("contracts/value-statistics")]
+    public async Task<IActionResult> GetContractValueStatistics()
+    {
+        var result = await _dashboardService.GetContractValueStatisticsAsync();
+
+        var response = _mapper.Map<DashboardContractValueStatisticsResponse>(result);
+
+        return Ok(response);
+    }
+
+    [HttpGet("members/{memberId:long}/contracts-statistics")]
+    public async Task<IActionResult> GetMemberContracts(long memberId,
+    [FromQuery] DashboardMemberContractSummaryRequest request)
+    {
+        var bm = _mapper.Map<DashboardMemberContractBM>(request);
+
+        var result = await _dashboardService
+            .GetMemberContractsAsync(memberId,bm);
+
+        var response = _mapper.Map<DashboardMemberContractSummaryResponse>(result);
+
+        return Ok(response);
+    }
 }
 

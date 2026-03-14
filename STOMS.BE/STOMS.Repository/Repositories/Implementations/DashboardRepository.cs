@@ -187,7 +187,7 @@ public class DashboardRepository : IDashboardRepository
                         att.CheckoutAt != null),
 
                 ContractAmount = g.First().Session.Contracts
-                    .Where(c => c.CreatedByMemberId == memberId && c.Amount != null)
+                    .Where(c => c.CreatedByMemberId == memberId && c.Amount != null && c.IsPaid == true)
                     .Sum(c => c.Amount!.Value)
             })
             .ToListAsync();
@@ -542,6 +542,232 @@ public class DashboardRepository : IDashboardRepository
             .ToList();
 
         return result;
+    }
+
+    public async Task<(int TotalEvents, int ActiveEvents, int TotalSessions, int UpcomingEvents)>GetEventSummaryAsync()
+    {
+        var eventStats = await _dbContext.Events
+            .AsNoTracking()
+            .GroupBy(x => 1)
+            .Select(g => new
+            {
+                TotalEvents = g.Count(),
+                ActiveEvents = g.Count(x => x.IsActive)
+            })
+            .FirstOrDefaultAsync();
+
+        var totalSessions = await _dbContext.EventSessions
+            .AsNoTracking()
+            .CountAsync();
+
+        var upcomingEvents = await _dbContext.Requests
+            .AsNoTracking()
+            .Where(r => r.EventId != null && r.Status == 5)
+            .Select(r => r.EventId)
+            .Distinct()
+            .CountAsync();
+
+        return (
+            eventStats?.TotalEvents ?? 0,
+            eventStats?.ActiveEvents ?? 0,
+            totalSessions,
+            upcomingEvents
+        );
+    }
+
+    public async Task<List<(string Status, int TotalEvents)>> GetEventStatusDistributionRawAsync()
+    {
+        var eventStats = await _dbContext.Events
+            .AsNoTracking()
+            .GroupBy(x => 1)
+            .Select(g => new
+            {
+                ActiveEvents = g.Count(x => x.IsActive),
+                InactiveEvents = g.Count(x => !x.IsActive)
+            })
+            .FirstOrDefaultAsync();
+
+        var requestStats = await _dbContext.Requests
+            .AsNoTracking()
+            .Where(r => r.EventId != null)
+            .GroupBy(x => 1)
+            .Select(g => new
+            {
+                CompletedEvents = g
+                    .Where(r => r.Status == 6)
+                    .Select(r => r.EventId)
+                    .Distinct()
+                    .Count(),
+
+                CancelledEvents = g
+                    .Where(r => r.Status == 7)
+                    .Select(r => r.EventId)
+                    .Distinct()
+                    .Count()
+            })
+            .FirstOrDefaultAsync();
+
+        return new List<(string Status, int TotalEvents)>
+    {
+        ("Active", eventStats?.ActiveEvents ?? 0),
+        ("Inactive", eventStats?.InactiveEvents ?? 0),
+        ("Completed", requestStats?.CompletedEvents ?? 0),
+        ("Cancelled", requestStats?.CancelledEvents ?? 0)
+    };
+    }
+    public async Task<List<int>> GetSessionCountPerEventAsync()
+    {
+        return await _dbContext.Events
+            .AsNoTracking()
+            .Select(x => x.EventSessions.Count)
+            .ToListAsync();
+    }
+
+    public async Task<(List<Request> Requests, int TotalItems)> GetUpcomingEventRequestsAsync(
+    string? keyword,
+    DateOnly currentDate,
+    DateOnly? fromDate,
+    DateOnly? toDate,
+    int pageNumber,
+    int pageSize)
+    {
+        var query = _dbContext.Requests
+            .AsNoTracking()
+            .Include(x => x.Event)
+            .ThenInclude(x => x.EventSessions)
+            .Where(x =>
+                x.EventId != null &&
+                x.StartDate >= currentDate);
+
+        if (!string.IsNullOrWhiteSpace(keyword))
+        {
+            query = query.Where(x =>
+                x.RequestName.ToLower().Contains(keyword.ToLower()) ||
+                x.RequestCode.ToLower().Contains(keyword.ToLower()) ||
+                x.Event.EventName.ToLower().Contains(keyword.ToLower()));
+        }
+
+        if (fromDate.HasValue)
+        {
+            query = query.Where(x => x.StartDate >= fromDate.Value);
+        }
+
+        if (toDate.HasValue)
+        {
+            query = query.Where(x => x.StartDate <= toDate.Value);
+        }
+
+        var totalItems = await query.CountAsync();
+
+        var requests = await query
+            .OrderBy(x => x.StartDate)
+            .Skip((pageNumber - 1) * pageSize)
+            .Take(pageSize)
+            .ToListAsync();
+
+        return (requests, totalItems);
+    }
+
+
+    public async Task<(int TotalContracts, int PaidContracts, int UnpaidContracts)> GetContractSummaryAsync()
+    {
+        var data = await _dbContext.Contracts
+            .GroupBy(x => 1)
+            .Select(g => new
+            {
+                Total = g.Count(),
+                Paid = g.Count(x => x.IsPaid == true),
+                Unpaid = g.Count(x => x.IsPaid == false || x.IsPaid == null)
+            })
+            .FirstOrDefaultAsync();
+
+        return (data?.Total ?? 0, data?.Paid ?? 0, data?.Unpaid ?? 0);
+    }
+
+    public async Task<(decimal TotalValue, decimal HighestValue, decimal LowestValue, int TotalContracts)>
+    GetContractValueStatisticsAsync()
+    {
+        var data = await _dbContext.Contracts
+            .Where(x => x.Amount != null && x.IsPaid == true)
+            .GroupBy(x => 1)
+            .Select(g => new
+            {
+                TotalValue = g.Sum(x => x.Amount!.Value),
+                HighestValue = g.Max(x => x.Amount!.Value),
+                LowestValue = g.Min(x => x.Amount!.Value),
+                TotalContracts = g.Count()
+            })
+            .FirstOrDefaultAsync();
+
+        return (
+            data?.TotalValue ?? 0,
+            data?.HighestValue ?? 0,
+            data?.LowestValue ?? 0,
+            data?.TotalContracts ?? 0
+        );
+    }
+
+    public async Task<(int totalContracts,
+                   int paidContracts,
+                   int unpaidContracts,
+                   decimal paidValue,
+                   decimal unpaidValue)> GetMemberContractSummaryAsync(long memberId)
+    {
+        var result = await _dbContext.Contracts
+            .Where(x => x.CreatedByMemberId == memberId)
+            .GroupBy(x => 1)
+            .Select(g => new
+            {
+                totalContracts = g.Count(),
+                paidContracts = g.Count(x => x.IsPaid == true),
+                unpaidContracts = g.Count(x => x.IsPaid != true),
+                paidValue = g.Where(x => x.IsPaid == true).Sum(x => x.Amount ?? 0),
+                unpaidValue = g.Where(x => x.IsPaid != true).Sum(x => x.Amount ?? 0)
+            })
+            .FirstOrDefaultAsync();
+
+        return (
+            result?.totalContracts ?? 0,
+            result?.paidContracts ?? 0,
+            result?.unpaidContracts ?? 0,
+            result?.paidValue ?? 0,
+            result?.unpaidValue ?? 0
+        );
+    }
+
+    public async Task<(List<Contract> Items, int TotalItems)>GetMemberContractsAsync(
+    long memberId,
+    string? keyword,
+    DateTime? fromDate,
+    DateTime? toDate,
+    int pageNumber,
+    int pageSize)
+    {
+        var query = _dbContext.Contracts
+            .Include(x => x.Session)
+                .ThenInclude(s => s.SubjectSession)
+            .Include(x => x.Session)
+                .ThenInclude(s => s.EventSession)
+            .Where(x => x.CreatedByMemberId == memberId);
+
+        if (!string.IsNullOrWhiteSpace(keyword))
+            query = query.Where(x => x.ContractCode.Contains(keyword));
+
+        if (fromDate.HasValue)
+            query = query.Where(x => x.CreatedAt >= fromDate.Value);
+
+        if (toDate.HasValue)
+            query = query.Where(x => x.CreatedAt <= toDate.Value);
+
+        var totalItems = await query.CountAsync();
+
+        var items = await query
+            .OrderByDescending(x => x.CreatedAt)
+            .Skip((pageNumber - 1) * pageSize)
+            .Take(pageSize)
+            .ToListAsync();
+
+        return (items, totalItems);
     }
 }
 
