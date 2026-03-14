@@ -82,5 +82,15 @@ public interface IDashboardRepository
                       decimal paidValue,
                       decimal unpaidValue)> GetMemberContractSummaryAsync(long memberId);
     Task<(List<Contract> Items, int TotalItems)>GetMemberContractsAsync(long memberId, string? keyword, DateTime? fromDate, DateTime? toDate, int pageNumber, int pageSize);
+    Task<(int TotalSkills, int ActiveSkills, int MembersWithSkill, int TotalMemberSkills)> GetSkillStatisticsSummaryAsync();
+    Task<List<(long SkillId, string SkillName, int MemberCount)>> GetSkillDistributionAsync();
+    Task<List<Wallet>> GetWalletsWithTransactionsAsync(long? walletId);
+    Task<List<Transaction>> GetWalletTransactionsAsync(long? walletId,DateTime start, DateTime end);
+
+    Task<(decimal TotalContribution, decimal TotalExpense)>GetWalletMetricsAsync(long? walletId, DateTime start, DateTime end);
+    Task<List<Transaction>> GetContributionTransactionsAsync(
+    long? walletId,
+    DateTime from,
+    DateTime to);
 }
 

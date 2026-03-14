@@ -69,5 +69,12 @@ public interface IDashboardService
     Task<DashboardContractValueStatisticsBM> GetContractValueStatisticsAsync();
 
     Task<DashboardMemberContractSummaryBM> GetMemberContractsAsync(long memberId, DashboardMemberContractBM request);
+    Task<DashboardSkillStatisticsBM> GetSkillStatisticsAsync();
+
+    Task<List<DashboardWalletSummaryBM>> GetWalletSummaryAsync(DashboardWalletBMRequest request);
+
+    Task<List<DashboardWalletMetricsBM>> GetWalletMetricsAsync(DashboardWalletBMRequest request);
+
+    Task<List<DashboardWalletTopContributorsResultBM>>GetWalletTopContributorsAsync(DashboardWalletTopContributorsBM request);
 }
 

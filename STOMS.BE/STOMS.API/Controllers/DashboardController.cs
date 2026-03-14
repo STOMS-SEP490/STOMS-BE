@@ -244,5 +244,47 @@ public class DashboardController : ControllerBase
 
         return Ok(response);
     }
+
+    [HttpGet("skills/statistics")]
+    public async Task<IActionResult> GetSkillStatistics()
+    {
+        var result = await _dashboardService.GetSkillStatisticsAsync();
+
+        var response = _mapper.Map<DashboardSkillStatisticsResponse>(result);
+
+        return Ok(response);
+    }
+
+    [HttpGet("wallet/summary")]
+    public async Task<IActionResult> GetWalletSummary([FromQuery] DashboardWalletRequest request)
+    {
+        var result = await _dashboardService.GetWalletSummaryAsync(_mapper.Map<DashboardWalletBMRequest>(request));
+
+        var response = _mapper.Map<List<DashboardWalletSummaryResponse>>(result);
+
+        return Ok(response);
+    }
+
+    [HttpGet("wallet/metrics")]
+    public async Task<IActionResult> GetWalletMetrics([FromQuery] DashboardWalletRequest request)
+    {
+        var result = await _dashboardService
+            .GetWalletMetricsAsync(_mapper.Map<DashboardWalletBMRequest>(request));
+
+        var response = _mapper.Map<List<DashboardWalletMetricsResponse>>(result);
+        return Ok(response);
+    }
+
+    [HttpGet("wallet/top-contributors")]
+    public async Task<IActionResult> GetWalletTopContributors([FromQuery] DashboardWalletTopContributorsRequest request)
+    {
+        var bm = _mapper.Map<DashboardWalletTopContributorsBM>(request);
+
+        var result = await _dashboardService.GetWalletTopContributorsAsync(bm);
+
+        var response = _mapper.Map<List<DashboardWalletTopContributorsResponse>>(result);
+
+        return Ok(response);
+    }
 }
 
