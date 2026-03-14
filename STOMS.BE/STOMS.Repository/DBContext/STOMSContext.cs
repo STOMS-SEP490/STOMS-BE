@@ -1111,8 +1111,6 @@ public partial class STOMSContext : DbContext
 
             entity.HasIndex(e => e.SubjectId, "idx_subject_sessions_subject_id");
 
-            entity.HasIndex(e => e.Title, "subject_sessions_title_key").IsUnique();
-
             entity.Property(e => e.SubjectSessionId).HasColumnName("subject_session_id");
             entity.Property(e => e.CreatedAt)
                 .HasDefaultValueSql("CURRENT_TIMESTAMP")

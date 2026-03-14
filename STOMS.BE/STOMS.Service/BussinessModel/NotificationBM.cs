@@ -1,12 +1,12 @@
-﻿
+
 
 namespace STOMS.Service.BussinessModel;
 
-public  class NotificationBM
+public class NotificationBM
 {
     public long NotificationId { get; set; }
 
-    public long UserId { get; set; }
+    public long MemberId { get; set; }
 
     public string Type { get; set; }
 
@@ -18,5 +18,5 @@ public  class NotificationBM
 
     public DateTime? ReadAt { get; set; }
 
-    public  UserBM User { get; set; }
+    public MemberBM Member { get; set; }
 }

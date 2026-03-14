@@ -1,4 +1,5 @@
 using AutoMapper;
+using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using STOMS.API.Models.RequestModel;
 using STOMS.API.Models.ResponseModel;
@@ -89,6 +90,39 @@ namespace STOMS.API.Controllers
                 return NotFound();
 
             return NoContent();
+        }
+
+        // PUT: api/notifications/{id}/read - member đánh dấu đã đọc
+        [HttpPut("{id:long}/read")]
+        [Authorize]
+        public async Task<ActionResult<NotificationResponse>> MarkAsRead(long id)
+        {
+            var memberId = GetMemberIdFromClaims();
+            if (memberId == null)
+                return Unauthorized();
+
+            try
+            {
+                var result = await _service.MarkAsReadAsync(id, memberId.Value);
+                return Ok(_mapper.Map<NotificationResponse>(result));
+            }
+            catch (UnauthorizedAccessException)
+            {
+                return Forbid();
+            }
+            catch (ArgumentException ex)
+            {
+                return BadRequest(ex.Message);
+            }
+        }
+
+        private long? GetMemberIdFromClaims()
+        {
+            var memberClaim = User.FindFirst("memberId");
+            if (memberClaim == null)
+                return null;
+
+            return long.TryParse(memberClaim.Value, out var id) ? id : null;
         }
     }
 }

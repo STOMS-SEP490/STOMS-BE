@@ -116,6 +116,19 @@ namespace STOMS.API.Controllers
             return Ok(_mapper.Map<SessionResponse>(item));
         }
 
+        // GET: api/sessions/1/details
+        // Trả Session kèm Assignments -> StaffMember -> User.Email (chỉ lấy Email)
+        [HttpGet("{id:long}/details")]
+        public async Task<ActionResult<SessionDetailsResponse>> GetDetailsById(long id)
+        {
+            var item = await _sessionService.GetDetailsByIdAsync(id);
+
+            if (item == null)
+                return NotFound();
+
+            return Ok(_mapper.Map<SessionDetailsResponse>(item));
+        }
+
         // POST: api/sessions
         [HttpPost]
         public async Task<ActionResult<SessionResponse>> Create(SessionCreateRequest request)

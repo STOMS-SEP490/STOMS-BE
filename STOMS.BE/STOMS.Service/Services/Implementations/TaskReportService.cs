@@ -149,5 +149,52 @@ namespace STOMS.Service.Services.Implementations
             var created = await UnitOfWork.TaskReportRepository.GetByIdWithDetailsAsync(taskReport.TaskReportId);
             return _mapper.Map<TaskReportBM>(created);
         }
+
+        public async Task<bool> DeleteTaskReportForOwnerAsync(
+            long taskReportId,
+            long memberId)
+        {
+            if (taskReportId <= 0)
+                throw new ArgumentException("TaskReportId không hợp lệ.");
+
+            if (memberId <= 0)
+                throw new ArgumentException("MemberId không hợp lệ.");
+
+            // Lấy task report kèm expenses để kiểm tra
+            var taskReport = await UnitOfWork.TaskReportRepository
+                .GetByIdAsync(taskReportId, trackChanges: true, tr => tr.Expenses);
+
+            if (taskReport == null)
+                return false;
+
+            if (!taskReport.MemberId.HasValue || taskReport.MemberId.Value != memberId)
+                throw new UnauthorizedAccessException("Bạn không có quyền xoá task này.");
+
+            // Chỉ cho phép xoá khi tất cả expense đều đang Pending
+            if (taskReport.Expenses != null && taskReport.Expenses.Count > 0)
+            {
+                var hasNonPending = taskReport.Expenses
+                    .Any(e => e.Status != (short)ExpenseStatus.Pending);
+
+                if (hasNonPending)
+                    throw new ArgumentException("Chỉ được xoá task khi tất cả expense đang ở trạng thái Pending.");
+            }
+
+            // Xoá expenses trước
+            if (taskReport.Expenses != null && taskReport.Expenses.Count > 0)
+            {
+                foreach (var expense in taskReport.Expenses)
+                {
+                    UnitOfWork.ExpenseRepository.Delete(expense);
+                }
+            }
+
+            // Xoá task report
+            UnitOfWork.TaskReportRepository.Delete(taskReport);
+
+            await UnitOfWork.SaveChangesAsync();
+
+            return true;
+        }
     }
 }

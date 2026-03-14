@@ -216,6 +216,31 @@ GetPagedWithDetailsAsync(
             return (items, total);
         }
 
+        public async Task<(IReadOnlyList<Request> Items, int Total)> GetPagedByTeamAsync(
+            long teamId,
+            int pageNumber,
+            int pageSize)
+        {
+            var query = _dbContext.Requests
+                .AsNoTracking()
+                .Include(x => x.Attachments)
+                .Include(x => x.Sessions)
+                    .ThenInclude(s => s.TeamSessions)
+                .Include(x => x.TaskReports)
+                .Where(r => r.Sessions.Any(
+                    s => s.TeamSessions.Any(ts => ts.TeamId == teamId)));
+
+            var total = await query.CountAsync();
+
+            var items = await query
+                .OrderByDescending(x => x.CreatedAt)
+                .Skip((pageNumber - 1) * pageSize)
+                .Take(pageSize)
+                .ToListAsync();
+
+            return (items, total);
+        }
+
         public override async Task<Request> GetByIdWithDetailsAsync(long id)
         {
             return await _dbContext.Requests

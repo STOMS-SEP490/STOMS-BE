@@ -1,6 +1,4 @@
-﻿
 
-using STOMS.Repository.Models;
 
 namespace STOMS.API.Models.ResponseModel;
 
@@ -8,7 +6,7 @@ public class NotificationResponse
 {
     public long NotificationId { get; set; }
 
-    public long UserId { get; set; }
+    public long MemberId { get; set; }
 
     public string Type { get; set; }
 
@@ -20,6 +18,5 @@ public class NotificationResponse
 
     public DateTime? ReadAt { get; set; }
 
-    public UserResponse User { get; set; }
-
+    public MemberResponse Member { get; set; }
 }
