@@ -31,7 +31,25 @@ public class ExpenseController : ControllerBase
             request.PageNumber,
             request.PageSize);
 
-        return Ok(_mapper.Map<PagedResponse<ExpenseResponse>>(paged));
+        // Không include thêm thông tin (ApprovedByMember, TaskReport, Transaction) ở API filter
+        var items = _mapper.Map<IReadOnlyList<ExpenseResponse>>(paged.Items);
+        foreach (var item in items)
+        {
+            item.ApprovedByMember = null;
+            item.TaskReport = null;
+            item.Transaction = null;
+        }
+
+        var response = new PagedResponse<ExpenseResponse>
+        {
+            PageNumber = paged.PageNumber,
+            PageSize = paged.PageSize,
+            TotalItems = paged.TotalItems,
+            TotalPages = paged.TotalPages,
+            Items = items
+        };
+
+        return Ok(response);
     }
 
     // GET: api/expenses/1

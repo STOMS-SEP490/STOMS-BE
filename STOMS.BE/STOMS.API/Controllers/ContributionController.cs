@@ -31,7 +31,24 @@ public class ContributionController : ControllerBase
             request.PageNumber,
             request.PageSize);
 
-        return Ok(_mapper.Map<PagedResponse<ContributionResponse>>(paged));
+        // Không include thêm thông tin (Member, Transaction) ở API filter
+        var items = _mapper.Map<IReadOnlyList<ContributionResponse>>(paged.Items);
+        foreach (var item in items)
+        {
+            item.Member = null;
+            item.Transaction = null;
+        }
+
+        var response = new PagedResponse<ContributionResponse>
+        {
+            PageNumber = paged.PageNumber,
+            PageSize = paged.PageSize,
+            TotalItems = paged.TotalItems,
+            TotalPages = paged.TotalPages,
+            Items = items
+        };
+
+        return Ok(response);
     }
 
     // GET: api/contributions/1
