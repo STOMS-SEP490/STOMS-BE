@@ -22,11 +22,7 @@ public class WalletFilterRequest
 
 public class WalletCreateRequest
 {
-    public long MemberId { get; set; }
-
     public string WalletName { get; set; }
-
-    public decimal Balance { get; set; }
 
     public string? Description { get; set; }
 }
@@ -34,8 +30,6 @@ public class WalletCreateRequest
 public class WalletUpdateRequest
 {
     public string WalletName { get; set; }
-
-    public decimal Balance { get; set; }
 
     public string? Description { get; set; }
 }

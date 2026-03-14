@@ -255,14 +255,29 @@ namespace STOMS.API.Controllers
 
         // DELETE: api/task-reports/5
         [HttpDelete("{id:long}")]
+        [Authorize]
         public async Task<IActionResult> Delete(long id)
         {
-            var ok = await _service.DeleteAsync(id);
+            var memberId = GetMemberIdFromClaims();
+            if (memberId == null)
+                return Unauthorized();
 
-            if (!ok)
-                return NotFound();
+            try
+            {
+                var ok = await _service.DeleteTaskReportForOwnerAsync(id, memberId.Value);
 
-            return NoContent();
+                if (!ok)
+                    return NotFound();
+                return NoContent();
+            }
+            catch (UnauthorizedAccessException)
+            {
+                return Forbid();
+            }
+            catch (ArgumentException ex)
+            {
+                return BadRequest(ex.Message);
+            }
         }
     }
 }

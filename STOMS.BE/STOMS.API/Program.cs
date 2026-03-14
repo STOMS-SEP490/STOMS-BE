@@ -1,4 +1,6 @@
 using CloudinaryDotNet;
+using Hangfire;
+using Hangfire.MemoryStorage;
 using Microsoft.AspNetCore.Authentication.JwtBearer;
 using Microsoft.AspNetCore.Cors.Infrastructure;
 using Microsoft.AspNetCore.Diagnostics;
@@ -173,6 +175,16 @@ builder.Services.AddScoped<IUnitOfWork, UnitOfWork>();
 builder.Services.AddScoped<JwtHelper>();
 builder.Services.AddScoped<IAuthService, AuthService>();
 
+// Background jobs (Hangfire)
+builder.Services.AddHangfire(config =>
+{
+    config.UseSimpleAssemblyNameTypeSerializer()
+          .UseRecommendedSerializerSettings()
+          .UseMemoryStorage();
+});
+builder.Services.AddHangfireServer();
+builder.Services.AddScoped<IBackgroundJobService, BackgroundJobService>();
+
 
 var app = builder.Build();
 
@@ -208,5 +220,19 @@ app.UseAuthentication();
 app.UseAuthorization();
 
 app.MapControllers();
+
+// Hangfire Dashboard (no auth configured here; add later if needed)
+app.UseHangfireDashboard("/hangfire");
+
+// Register recurring jobs
+RecurringJob.AddOrUpdate<IBackgroundJobService>(
+    "process-session-statuses",
+    svc => svc.ProcessSessionStatusesAsync(),
+    "*/5 * * * *"); // every 5 minutes
+
+RecurringJob.AddOrUpdate<IBackgroundJobService>(
+    "process-borrowing-statuses",
+    svc => svc.ProcessBorrowingStatusesAsync(),
+    "0 */12 * * *"); // every 12 hours
 
 app.Run();

@@ -210,6 +210,24 @@ GetPagedWithDetailsAsync(
                 .FirstOrDefaultAsync(x => x.SessionId == id);
         }
 
+        public async Task<Session?> GetByIdWithDetailsForAssignmentStaffAsync(long id)
+        {
+            return await _dbContext.Sessions
+                .AsNoTracking()
+                .Include(s => s.Assignments)
+                    .ThenInclude(a => a.StaffMember)
+                        .ThenInclude(m => m.User)
+                .Include(s => s.Assignments)
+                    .ThenInclude(a => a.StaffMember)
+                        .ThenInclude(m => m.MemberSkills)
+                            .ThenInclude(ms => ms.Skill)
+                .Include(s => s.Attendances)
+                .Include(s => s.Contracts)
+                .Include(s => s.TaskReports)
+                .Include(s => s.TeamSessions)
+                .FirstOrDefaultAsync(s => s.SessionId == id);
+        }
+
         public async Task<Session?> GetByIdAsync(long sessionId)
         {
             return await _dbContext.Sessions
@@ -342,6 +360,21 @@ GetPagedWithDetailsAsync(
                     s.RequestId == requestId &&
                     s.Assignments.Any(a => a.StaffMemberId == memberId))
                 .ToListAsync();
+        }
+
+        public async Task<bool> AreAllSessionsAssigningForRequestAsync(long requestId, short assigningStatus)
+        {
+            // Nếu request không có session nào, coi như không "all assigning"
+            var statuses = await _dbContext.Sessions
+                .AsNoTracking()
+                .Where(s => s.RequestId == requestId)
+                .Select(s => s.Status)
+                .ToListAsync();
+
+            if (statuses.Count == 0)
+                return false;
+
+            return statuses.All(status => status == assigningStatus);
         }
     }
 }

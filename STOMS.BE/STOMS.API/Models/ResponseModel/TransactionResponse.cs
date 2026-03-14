@@ -20,7 +20,7 @@ public class TransactionResponse
 
     public long? CreatedBy { get; set; }
 
-    public DateTime? CreatedAt { get; set; }
+    public DateTime? ApprovedAt { get; set; }
 
     public WalletResponse Wallet { get; set; }
 

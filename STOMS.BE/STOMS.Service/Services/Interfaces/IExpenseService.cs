@@ -5,5 +5,27 @@ namespace STOMS.Service.Services.Interfaces;
 
 public interface IExpenseService : ICrudService<ExpenseBM>
 {
+    Task<IReadOnlyList<ExpenseBM>> ApproveExpensesAsync(
+        long walletId,
+        IReadOnlyList<long> expenseIds,
+        long approvedByMemberId);
+
+    Task<ExpenseBM> RejectExpenseAsync(
+        long expenseId,
+        string reason);
+
+    Task<bool> DeletePendingExpenseForTaskReportOwnerAsync(
+        long expenseId,
+        long memberId);
+
+    Task<ExpenseBM> CreateForTaskReportAsync(
+        long memberId,
+        long taskReportId,
+        decimal amount,
+        string description,
+        Stream? paymentImgStream,
+        string? fileName,
+        string? contentType,
+        long? contentLength);
 }
 
