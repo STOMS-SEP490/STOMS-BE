@@ -24,9 +24,10 @@ namespace STOMS.Repository.Repositories.Implementations
             return await _dbContext.Subjects
                 .AsNoTracking()
                 .Include(x => x.CourseSubjects)
-                .Include(x => x.SubjectSessions)
                 .Include(x => x.SubjectSkills)
+                    .ThenInclude(ss => ss.Skill)
                 .Include(x => x.Topic)
+                .Include(x => x.SubjectSessions.OrderBy(ss => ss.SessionNo))
                 .FirstOrDefaultAsync(x => x.SubjectId == id);
         }
 

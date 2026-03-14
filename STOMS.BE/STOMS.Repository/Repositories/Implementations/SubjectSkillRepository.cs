@@ -1,4 +1,4 @@
-﻿using Microsoft.EntityFrameworkCore;
+using Microsoft.EntityFrameworkCore;
 using STOMS.Repository.DBContext;
 using STOMS.Repository.Models;
 using STOMS.Repository.Repositories.Interfaces;
@@ -73,5 +73,17 @@ GetPagedWithDetailsAsync(
             return (items, total);
         }
 
+        public async Task<int> DeactivateAllBySkillIdAsync(long skillId)
+        {
+            var toDeactivate = await _dbContext.SubjectSkills
+                .Where(ss => ss.SkillId == skillId && ss.IsActive)
+                .ToListAsync();
+            foreach (var ss in toDeactivate)
+            {
+                ss.IsActive = false;
+                Update(ss);
+            }
+            return toDeactivate.Count;
+        }
     }
 }

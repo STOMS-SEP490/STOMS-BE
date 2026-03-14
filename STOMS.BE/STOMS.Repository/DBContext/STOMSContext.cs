@@ -30,6 +30,8 @@ public partial class STOMSContext : DbContext
 
     public virtual DbSet<Contract> Contracts { get; set; }
 
+    public virtual DbSet<Contribution> Contributions { get; set; }
+
     public virtual DbSet<Course> Courses { get; set; }
 
     public virtual DbSet<CourseSubject> CourseSubjects { get; set; }
@@ -47,6 +49,8 @@ public partial class STOMSContext : DbContext
     public virtual DbSet<EventSessionSkill> EventSessionSkills { get; set; }
 
     public virtual DbSet<EventSessionTopic> EventSessionTopics { get; set; }
+
+    public virtual DbSet<Expense> Expenses { get; set; }
 
     public virtual DbSet<Member> Members { get; set; }
 
@@ -85,6 +89,8 @@ public partial class STOMSContext : DbContext
     public virtual DbSet<User> Users { get; set; }
 
     public virtual DbSet<UserDevice> UserDevices { get; set; }
+
+    public virtual DbSet<Wallet> Wallets { get; set; }
 
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {
@@ -330,7 +336,9 @@ public partial class STOMSContext : DbContext
             entity.HasIndex(e => e.ContractCode, "contracts_contract_code_key").IsUnique();
 
             entity.Property(e => e.ContractId).HasColumnName("contract_id");
-            entity.Property(e => e.Amount).HasColumnName("amount");
+            entity.Property(e => e.Amount)
+                .HasPrecision(14, 2)
+                .HasColumnName("amount");
             entity.Property(e => e.ContractCode)
                 .HasColumnType("character varying")
                 .HasColumnName("contract_code");
@@ -352,6 +360,41 @@ public partial class STOMSContext : DbContext
             entity.HasOne(d => d.Session).WithMany(p => p.Contracts)
                 .HasForeignKey(d => d.SessionId)
                 .HasConstraintName("contracts_session_id_fkey");
+        });
+
+        modelBuilder.Entity<Contribution>(entity =>
+        {
+            entity.HasKey(e => e.ContributionId).HasName("contributions_pkey");
+
+            entity.ToTable("contributions");
+
+            entity.HasIndex(e => e.MemberId, "idx_contributions_member_id");
+
+            entity.HasIndex(e => e.TransactionId, "idx_contributions_transaction_id");
+
+            entity.Property(e => e.ContributionId).HasColumnName("contribution_id");
+            entity.Property(e => e.Amount)
+                .HasPrecision(14, 2)
+                .HasColumnName("amount");
+            entity.Property(e => e.CreatedAt)
+                .HasDefaultValueSql("CURRENT_TIMESTAMP")
+                .HasColumnType("timestamp without time zone")
+                .HasColumnName("created_at");
+            entity.Property(e => e.Description).HasColumnName("description");
+            entity.Property(e => e.MemberId).HasColumnName("member_id");
+            entity.Property(e => e.PaymentImg)
+                .HasMaxLength(200)
+                .HasColumnName("payment_img");
+            entity.Property(e => e.TransactionId).HasColumnName("transaction_id");
+
+            entity.HasOne(d => d.Member).WithMany(p => p.Contributions)
+                .HasForeignKey(d => d.MemberId)
+                .OnDelete(DeleteBehavior.Restrict)
+                .HasConstraintName("contributions_member_id_fkey");
+
+            entity.HasOne(d => d.Transaction).WithMany(p => p.Contributions)
+                .HasForeignKey(d => d.TransactionId)
+                .HasConstraintName("contributions_transaction_id_fkey");
         });
 
         modelBuilder.Entity<Course>(entity =>
@@ -378,6 +421,9 @@ public partial class STOMSContext : DbContext
             entity.Property(e => e.NumberOfSession)
                 .HasDefaultValue(0)
                 .HasColumnName("number_of_session");
+            entity.Property(e => e.NumberOfSubject)
+                .HasDefaultValue(0)
+                .HasColumnName("number_of_subject");
             entity.Property(e => e.UpdatedAt)
                 .HasDefaultValueSql("CURRENT_TIMESTAMP")
                 .HasColumnType("timestamp without time zone")
@@ -640,6 +686,55 @@ public partial class STOMSContext : DbContext
             entity.HasOne(d => d.Topic).WithMany(p => p.EventSessionTopics)
                 .HasForeignKey(d => d.TopicId)
                 .HasConstraintName("event_session_topics_topic_id_fkey");
+        });
+
+        modelBuilder.Entity<Expense>(entity =>
+        {
+            entity.HasKey(e => e.ExpenseId).HasName("expenses_pkey");
+
+            entity.ToTable("expenses");
+
+            entity.HasIndex(e => e.TaskReportId, "idx_expenses_task_report_id");
+
+            entity.HasIndex(e => e.TransactionId, "idx_expenses_transaction_id");
+
+            entity.Property(e => e.ExpenseId).HasColumnName("expense_id");
+            entity.Property(e => e.Amount)
+                .HasPrecision(14, 2)
+                .HasColumnName("amount");
+            entity.Property(e => e.ApprovedAt)
+                .HasColumnType("timestamp without time zone")
+                .HasColumnName("approved_at");
+            entity.Property(e => e.ApprovedByMemberId).HasColumnName("approved_by_member_id");
+            entity.Property(e => e.CreatedAt)
+                .HasDefaultValueSql("CURRENT_TIMESTAMP")
+                .HasColumnType("timestamp without time zone")
+                .HasColumnName("created_at");
+            entity.Property(e => e.Description).HasColumnName("description");
+            entity.Property(e => e.PaymentImg)
+                .HasMaxLength(200)
+                .HasColumnName("payment_img");
+            entity.Property(e => e.RejectReason).HasColumnName("reject_reason");
+            entity.Property(e => e.Status)
+                .HasDefaultValue((short)1)
+                .HasColumnName("status");
+            entity.Property(e => e.TaskReportId).HasColumnName("task_report_id");
+            entity.Property(e => e.TransactionId).HasColumnName("transaction_id");
+
+            entity.HasOne(d => d.ApprovedByMember).WithMany(p => p.Expenses)
+                .HasForeignKey(d => d.ApprovedByMemberId)
+                .OnDelete(DeleteBehavior.SetNull)
+                .HasConstraintName("expenses_approved_by_member_id_fkey");
+
+            entity.HasOne(d => d.TaskReport).WithMany(p => p.Expenses)
+                .HasForeignKey(d => d.TaskReportId)
+                .OnDelete(DeleteBehavior.SetNull)
+                .HasConstraintName("expenses_task_report_id_fkey");
+
+            entity.HasOne(d => d.Transaction).WithMany(p => p.Expenses)
+                .HasForeignKey(d => d.TransactionId)
+                .OnDelete(DeleteBehavior.Cascade)
+                .HasConstraintName("expenses_transaction_id_fkey");
         });
 
         modelBuilder.Entity<Member>(entity =>
@@ -1016,8 +1111,6 @@ public partial class STOMSContext : DbContext
 
             entity.HasIndex(e => e.SubjectId, "idx_subject_sessions_subject_id");
 
-            entity.HasIndex(e => e.Title, "subject_sessions_title_key").IsUnique();
-
             entity.Property(e => e.SubjectSessionId).HasColumnName("subject_session_id");
             entity.Property(e => e.CreatedAt)
                 .HasDefaultValueSql("CURRENT_TIMESTAMP")
@@ -1231,41 +1324,35 @@ public partial class STOMSContext : DbContext
 
             entity.ToTable("transactions");
 
-            entity.HasIndex(e => e.TaskReportId, "idx_transactions_task_report_id");
+            entity.HasIndex(e => e.CreatedBy, "idx_transactions_created_by");
+
+            entity.HasIndex(e => e.WalletId, "idx_transactions_wallet_id");
 
             entity.Property(e => e.TransactionId).HasColumnName("transaction_id");
-            entity.Property(e => e.Amount).HasColumnName("amount");
-            entity.Property(e => e.ApprovalStatus)
-                .HasDefaultValue((short)1)
-                .HasColumnName("approval_status");
-            entity.Property(e => e.ApprovedAt)
+            entity.Property(e => e.Amount)
+                .HasPrecision(14, 2)
+                .HasColumnName("amount");
+            entity.Property(e => e.CreatedAt)
+                .HasDefaultValueSql("CURRENT_TIMESTAMP")
                 .HasColumnType("timestamp without time zone")
-                .HasColumnName("approved_at");
-            entity.Property(e => e.ApprovedByMemberId).HasColumnName("approved_by_member_id");
+                .HasColumnName("created_at");
+            entity.Property(e => e.CreatedBy).HasColumnName("created_by");
             entity.Property(e => e.Description).HasColumnName("description");
-            entity.Property(e => e.FundTotal).HasColumnName("fund_total");
-            entity.Property(e => e.MemberId).HasColumnName("member_id");
-            entity.Property(e => e.PaymentImg)
-                .HasMaxLength(200)
-                .HasColumnName("payment_img");
-            entity.Property(e => e.RejectedReason).HasColumnName("rejected_reason");
-            entity.Property(e => e.TaskReportId).HasColumnName("task_report_id");
-            entity.Property(e => e.Type).HasColumnName("type");
+            entity.Property(e => e.TransactionDate)
+                .HasColumnType("timestamp without time zone")
+                .HasColumnName("transaction_date");
+            entity.Property(e => e.Transactiontype).HasColumnName("transactiontype");
+            entity.Property(e => e.WalletId).HasColumnName("wallet_id");
 
-            entity.HasOne(d => d.ApprovedByMember).WithMany(p => p.TransactionApprovedByMembers)
-                .HasForeignKey(d => d.ApprovedByMemberId)
+            entity.HasOne(d => d.CreatedByNavigation).WithMany(p => p.Transactions)
+                .HasForeignKey(d => d.CreatedBy)
                 .OnDelete(DeleteBehavior.SetNull)
-                .HasConstraintName("transactions_approved_by_member_id_fkey");
+                .HasConstraintName("transactions_created_by_fkey");
 
-            entity.HasOne(d => d.Member).WithMany(p => p.TransactionMembers)
-                .HasForeignKey(d => d.MemberId)
-                .OnDelete(DeleteBehavior.SetNull)
-                .HasConstraintName("transactions_member_id_fkey");
-
-            entity.HasOne(d => d.TaskReport).WithMany(p => p.Transactions)
-                .HasForeignKey(d => d.TaskReportId)
-                .OnDelete(DeleteBehavior.SetNull)
-                .HasConstraintName("transactions_task_report_id_fkey");
+            entity.HasOne(d => d.Wallet).WithMany(p => p.Transactions)
+                .HasForeignKey(d => d.WalletId)
+                .OnDelete(DeleteBehavior.Restrict)
+                .HasConstraintName("transactions_wallet_id_fkey");
         });
 
         modelBuilder.Entity<User>(entity =>
@@ -1345,6 +1432,36 @@ public partial class STOMSContext : DbContext
             entity.HasOne(d => d.User).WithMany(p => p.UserDevices)
                 .HasForeignKey(d => d.UserId)
                 .HasConstraintName("user_devices_user_id_fkey");
+        });
+
+        modelBuilder.Entity<Wallet>(entity =>
+        {
+            entity.HasKey(e => e.WalletId).HasName("wallets_pkey");
+
+            entity.ToTable("wallets");
+
+            entity.HasIndex(e => e.MemberId, "idx_wallets_member_id");
+
+            entity.Property(e => e.WalletId).HasColumnName("wallet_id");
+            entity.Property(e => e.Balance).HasColumnName("balance");
+            entity.Property(e => e.CreatedAt)
+                .HasDefaultValueSql("CURRENT_TIMESTAMP")
+                .HasColumnType("timestamp without time zone")
+                .HasColumnName("created_at");
+            entity.Property(e => e.Description).HasColumnName("description");
+            entity.Property(e => e.MemberId).HasColumnName("member_id");
+            entity.Property(e => e.UpdatedAt)
+                .HasDefaultValueSql("CURRENT_TIMESTAMP")
+                .HasColumnType("timestamp without time zone")
+                .HasColumnName("updated_at");
+            entity.Property(e => e.WalletName)
+                .IsRequired()
+                .HasMaxLength(200)
+                .HasColumnName("wallet_name");
+
+            entity.HasOne(d => d.Member).WithMany(p => p.Wallets)
+                .HasForeignKey(d => d.MemberId)
+                .HasConstraintName("wallets_member_id_fkey");
         });
 
         OnModelCreatingPartial(modelBuilder);

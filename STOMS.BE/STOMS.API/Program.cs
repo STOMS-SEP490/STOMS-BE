@@ -1,4 +1,6 @@
 using CloudinaryDotNet;
+using Hangfire;
+using Hangfire.MemoryStorage;
 using Microsoft.AspNetCore.Authentication.JwtBearer;
 using Microsoft.AspNetCore.Cors.Infrastructure;
 using Microsoft.AspNetCore.Diagnostics;
@@ -13,6 +15,11 @@ using STOMS.Service.Services.Interfaces;
 using System.Text;
 
 var builder = WebApplication.CreateBuilder(args);
+
+// Load appsettings.Development.local.json khi chạy Development (file chứa key local, đã gitignore)
+if (builder.Environment.IsDevelopment())
+    builder.Configuration.AddJsonFile("appsettings.Development.local.json", optional: true, reloadOnChange: true);
+
 // Cấu hình để chạy trên Docker/Render
 builder.WebHost.ConfigureKestrel(serverOptions =>
 {
@@ -78,18 +85,15 @@ builder.Services.AddControllers().AddJsonOptions(options =>
     options.JsonSerializerOptions.ReferenceHandler = System.Text.Json.Serialization.ReferenceHandler.IgnoreCycles;
 });
 
-// Add CORS
+// Add CORS (origins từ config/env để deploy Render: CORS__AllowedOrigins hoặc Cors:AllowedOrigins)
+var allowedOrigins = builder.Configuration["Cors:AllowedOrigins"]?.Split(';', StringSplitOptions.RemoveEmptyEntries)
+    ?? new[] { "http://localhost:5173", "http://localhost:3000", "http://127.0.0.1:5500", "http://localhost:5500" };
 builder.Services.AddCors(options =>
 {
     options.AddPolicy("AllowFrontend",
-        builder =>
+        policyBuilder =>
         {
-            builder.WithOrigins(
-                    "http://localhost:5173",
-                    "http://localhost:3000",
-                    "http://127.0.0.1:5500",
-                    "http://localhost:5500"
-                 )
+            policyBuilder.WithOrigins(allowedOrigins)
                 .AllowAnyHeader()
                 .AllowAnyMethod()
                 .AllowCredentials()
@@ -128,6 +132,7 @@ builder.Services.AddAutoMapper(cfg =>
 });
 
 // Services
+builder.Services.AddScoped<IImageStorageService, ImageStorageService>();
 builder.Services.AddScoped<IAssignmentService, AssignmentService>();
 builder.Services.AddScoped<IAttachmentService, AttachmentService>();
 builder.Services.AddScoped<IAttendanceService, AttendanceService>();
@@ -162,11 +167,25 @@ builder.Services.AddScoped<ITeamSessionService, TeamSessionService>();
 builder.Services.AddScoped<ITeamTopicService, TeamTopicService>();
 builder.Services.AddScoped<ITopicService, TopicService>();
 builder.Services.AddScoped<ITransactionService, TransactionService>();
+builder.Services.AddScoped<IExpenseService, ExpenseService>();
+builder.Services.AddScoped<IWalletService, WalletService>();
+builder.Services.AddScoped<IContributionService, ContributionService>();
 builder.Services.AddScoped<IUserDeviceService, UserDeviceService>();
 builder.Services.AddScoped<IUserService, UserService>();
+builder.Services.AddScoped<IDashboardService, DashboardService>();
 builder.Services.AddScoped<IUnitOfWork, UnitOfWork>();
 builder.Services.AddScoped<JwtHelper>();
 builder.Services.AddScoped<IAuthService, AuthService>();
+
+// Background jobs (Hangfire)
+builder.Services.AddHangfire(config =>
+{
+    config.UseSimpleAssemblyNameTypeSerializer()
+          .UseRecommendedSerializerSettings()
+          .UseMemoryStorage();
+});
+builder.Services.AddHangfireServer();
+builder.Services.AddScoped<IBackgroundJobService, BackgroundJobService>();
 
 
 var app = builder.Build();
@@ -203,5 +222,19 @@ app.UseAuthentication();
 app.UseAuthorization();
 
 app.MapControllers();
+
+// Hangfire Dashboard (no auth configured here; add later if needed)
+app.UseHangfireDashboard("/hangfire");
+
+// Register recurring jobs
+RecurringJob.AddOrUpdate<IBackgroundJobService>(
+    "process-session-statuses",
+    svc => svc.ProcessSessionStatusesAsync(),
+    "*/5 * * * *"); // every 5 minutes
+
+RecurringJob.AddOrUpdate<IBackgroundJobService>(
+    "process-borrowing-statuses",
+    svc => svc.ProcessBorrowingStatusesAsync(),
+    "0 */12 * * *"); // every 12 hours
 
 app.Run();

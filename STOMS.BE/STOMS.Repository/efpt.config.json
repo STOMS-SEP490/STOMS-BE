@@ -48,6 +48,10 @@
          "ObjectType": 0
       },
       {
+         "Name": "public.contributions",
+         "ObjectType": 0
+      },
+      {
          "Name": "public.course_subjects",
          "ObjectType": 0
       },
@@ -81,6 +85,10 @@
       },
       {
          "Name": "public.events",
+         "ObjectType": 0
+      },
+      {
+         "Name": "public.expenses",
          "ObjectType": 0
       },
       {
@@ -157,6 +165,10 @@
       },
       {
          "Name": "public.users",
+         "ObjectType": 0
+      },
+      {
+         "Name": "public.wallets",
          "ObjectType": 0
       }
    ],

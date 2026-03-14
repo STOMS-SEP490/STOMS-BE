@@ -45,3 +45,8 @@ public class TeamMemberAddRequest
 
     public IReadOnlyList<long> MemberIds { get; set; } = Array.Empty<long>();
 }
+
+public class TeamMemberRemoveRequest
+{
+    public IReadOnlyList<long> MemberIds { get; set; } = Array.Empty<long>();
+}

@@ -25,11 +25,11 @@ public partial class TaskReport
 
     public DateTime? CreatedAt { get; set; }
 
+    public virtual ICollection<Expense> Expenses { get; set; } = new List<Expense>();
+
     public virtual Member Member { get; set; }
 
     public virtual Request Request { get; set; }
 
     public virtual Session Session { get; set; }
-
-    public virtual ICollection<Transaction> Transactions { get; set; } = new List<Transaction>();
 }

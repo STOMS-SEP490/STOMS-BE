@@ -16,6 +16,7 @@ namespace STOMS.API.Mapping
             CreateMap<AssignmentFilterRequest, AssignmentBM>().ReverseMap();
             CreateMap<AssignmentUpdateRequest, AssignmentBM>().ReverseMap();
             CreateMap<AssignmentBM, AssignmentResponse>().ReverseMap();
+            CreateMap<AssignMemberItemRequest, AssignMemberItemBM>().ReverseMap();
 
             // Attachment
             CreateMap<AttachmentFilterRequest, AttachmentBM>().ReverseMap();
@@ -53,14 +54,24 @@ namespace STOMS.API.Mapping
             CreateMap<CategoryCreateRequest, CategoryBM>().ReverseMap();
             CreateMap<CategoryUpdateRequest, CategoryBM>().ReverseMap();
             CreateMap<CategoryFilterRequest, CategoryBM>().ReverseMap();
-            CreateMap<CategoryBM, CategoryResponse>().ReverseMap();
+            CreateMap<CategoryBM, CategoryResponse>()
+                .ForMember(
+                    dest => dest.TotalEquipment,
+                    opt => opt.MapFrom(src => src.Equipment != null ? src.Equipment.Count : 0)
+                );
             CreateMap<EquipmentBM, CategoryEquipmentItem>().ReverseMap();
-
+            CreateMap<CategoryBM, CategoryFilterResponse>()
+                .ForMember(
+                    dest => dest.TotalEquipment,
+                    opt => opt.MapFrom(src => src.Equipment != null ? src.Equipment.Count : 0)
+                );
             // Contract
             CreateMap<ContractCreateRequest, ContractBM>().ReverseMap();
             CreateMap<ContractInfoUpdateRequest, ContractBM>().ReverseMap();
             CreateMap<ContractFilterRequest, ContractBM>().ReverseMap();
-            CreateMap<ContractBM, ContractResponse>().ForMember(dest => dest.CreatedByUser, opt => opt.MapFrom(src => src.CreatedByMember.User));
+            CreateMap<ContractBM, ContractResponse>().ForMember(dest => dest.CreatedByUser, opt => opt.MapFrom(src => src.CreatedByMember.User))
+                .ForMember(dest => dest.Request, opt => opt.MapFrom(src => src.Session.Request));
+            CreateMap<ContractBM, ContractItemResponse>();
 
             // Course
             CreateMap<CourseCreateRequest, CourseBM>().ReverseMap();
@@ -83,6 +94,8 @@ namespace STOMS.API.Mapping
             CreateMap<EquipmentInfoUpdateRequest, EquipmentBM>().ReverseMap();
             CreateMap<EquipmentFilterRequest, EquipmentBM>().ReverseMap();
             CreateMap<EquipmentBM, EquipmentResponse>()
+                .ForMember(dest => dest.CategoryName,
+                    opt => opt.MapFrom(src => src.Category.CategoryName))
                 .ForMember(dest => dest.CurrentBorrowings,
                     opt => opt.MapFrom(src => src.EquipmentBorrowings))
                 .ForMember(dest => dest.UpcomingReservations,
@@ -135,19 +148,25 @@ namespace STOMS.API.Mapping
             // Event Session Skill
             CreateMap<EventSessionSkillCreateRequest, EventSessionSkillBM>().ReverseMap();
             CreateMap<EventSessionSkillFilterRequest, EventSessionSkillBM>().ReverseMap();
-            CreateMap<EventSessionSkillBM, EventSessionSkillResponse>().ReverseMap();
+            CreateMap<EventSessionSkillBM, EventSessionSkillResponse>()
+                .ForMember(dest => dest.SkillName, opt => opt.MapFrom(src => src.Skill != null ? src.Skill.SkillName : null))
+                .ReverseMap();
 
             // Event Session Topic
             CreateMap<EventSessionTopicCreateRequest, EventSessionTopicBM>().ReverseMap();
             CreateMap<EventSessionTopicFilterRequest, EventSessionTopicBM>().ReverseMap();
-            CreateMap<EventSessionTopicBM, EventSessionTopicResponse>().ReverseMap();
+            CreateMap<EventSessionTopicBM, EventSessionTopicResponse>()
+                .ForMember(dest => dest.TopicName, opt => opt.MapFrom(src => src.Topic != null ? src.Topic.TopicName : null))
+                .ReverseMap();
 
             // Subject
             CreateMap<SubjectSessionItemRequest, SubjectSessionBM>();
             CreateMap<SubjectCreateRequest, SubjectBM>().ReverseMap();
             CreateMap<SubjectUpdateRequest, SubjectBM>().ReverseMap();
             CreateMap<SubjectFilterRequest, SubjectBM>().ReverseMap();
-            CreateMap<SubjectBM, SubjectResponse>().ReverseMap();
+            CreateMap<SubjectBM, SubjectResponse>()
+                .ForMember(dest => dest.TopicName, opt => opt.MapFrom(src => src.Topic != null ? src.Topic.TopicName : null))
+                .ReverseMap();
 
             // Subject Session
             CreateMap<SubjectSessionCreateRequest, SubjectSessionBM>().ReverseMap();
@@ -164,8 +183,12 @@ namespace STOMS.API.Mapping
             CreateMap<TeamCreateRequest, TeamBM>().ReverseMap();
             CreateMap<TeamUpdateRequest, TeamBM>().ReverseMap();
             CreateMap<TeamFilterRequest, TeamBM>().ReverseMap();
-            CreateMap<TeamBM, TeamResponse>().ReverseMap();
+            CreateMap<TeamBM, TeamResponse>()
+                .ForMember(dest => dest.LeaderMemberName, opt => opt.MapFrom(src => src.LeaderMember != null ? src.LeaderMember.FullName : null))
+                .ReverseMap()
+                .ForSourceMember(src => src.LeaderMemberName, opt => opt.DoNotValidate());
             CreateMap<TeamBM, TeamBorrowingResponse>().ReverseMap();
+            CreateMap<TeamAttendanceBM, TeamBorrowingResponse>();
 
             // Team Session
             CreateMap<TeamSessionCreateRequest, TeamSessionBM>().ReverseMap();
@@ -176,7 +199,9 @@ namespace STOMS.API.Mapping
             // Team Topic
             CreateMap<TeamTopicCreateRequest, TeamTopicBM>().ReverseMap();
             CreateMap<TeamTopicFilterRequest, TeamTopicBM>().ReverseMap();
-            CreateMap<TeamTopicBM, TeamTopicResponse>().ReverseMap();
+            CreateMap<TeamTopicBM, TeamTopicResponse>()
+                .ForMember(dest => dest.TopicName, opt => opt.MapFrom(src => src.Topic != null ? src.Topic.TopicName : null))
+                .ReverseMap();
 
             // Topic
             CreateMap<TopicCreateRequest, TopicBM>().ReverseMap();
@@ -195,9 +220,46 @@ namespace STOMS.API.Mapping
             CreateMap<SessionUpdateRequest, SessionBM>().ReverseMap();
             CreateMap<SessionFilterRequest, SessionBM>().ReverseMap();
             CreateMap<SessionBM, SessionResponse>().ReverseMap();
-            CreateMap<SessionBM, SessionContractItemResponse>();
+            CreateMap<UserBM, UserEmailOnlyResponse>()
+                .ForMember(dest => dest.Email, opt => opt.MapFrom(src => src.Email ?? string.Empty));
+            CreateMap<MemberSkillBM, MemberSkillLiteResponse>()
+                .ForMember(dest => dest.SkillName, opt => opt.MapFrom(src => src.Skill != null ? src.Skill.SkillName ?? string.Empty : string.Empty));
+            CreateMap<MemberBM, MemberWithEmailAndSkillsResponse>()
+                .ForMember(dest => dest.FullName, opt => opt.MapFrom(src => src.FullName ?? string.Empty));
+            CreateMap<AssignmentBM, AssignmentDetailsResponse>();
+            CreateMap<SessionBM, SessionDetailsResponse>();
+            CreateMap<SessionBM, SessionContractItemResponse>()
+                         .ForMember(dest => dest.SessionTitle, opt => opt.MapFrom(src =>
+                             src.SubjectSession != null && src.SubjectSession.Title != null
+                                 ? src.SubjectSession.Title
+                                 : src.EventSession != null && src.EventSession.Title != null
+                                     ? src.EventSession.Title
+                                         : string.Empty
+                         ));
             CreateMap<SessionBM, SessionReservationResponse>();
-
+            CreateMap<SessionBM, DashboardTeachingHistoryItemResponse>()
+                 .ForMember(dest => dest.SessionTitle, opt => opt.MapFrom(src =>
+                     src.SubjectSession != null && src.SubjectSession.Title != null
+                         ? src.SubjectSession.Title
+                         : src.EventSession != null && src.EventSession.Title != null
+                             ? src.EventSession.Title
+                             : string.Empty
+                 ))
+                 .ForMember(dest => dest.Request, opt => opt.MapFrom(src => src.Request))
+                    .ForMember(dest => dest.Role,
+                            opt => opt.MapFrom((src, dest, _, context) =>
+                                src.Assignments
+                                    .FirstOrDefault(a => a.StaffMemberId == (long)context.Items["memberId"])
+                                    ?.StaffRole ?? string.Empty))
+                  .ForMember(dest => dest.Contract,
+                     opt => opt.MapFrom((src, dest, _, context) =>
+                         src.Contracts.FirstOrDefault(c =>
+                             c.CreatedByMemberId == (long)context.Items["memberId"])));
+            CreateMap<SessionAttendanceBM, SessionAttendanceResponse>()
+            .ForMember(
+                dest => dest.Status,
+                opt => opt.MapFrom(src => src.Status.ToString())
+            );
 
             // TaskReport
             CreateMap<TaskReportCreateRequest, TaskReportBM>().ReverseMap();
@@ -226,6 +288,7 @@ namespace STOMS.API.Mapping
                 .ForMember(dest => dest.RequestCode, opt => opt.Ignore());
             CreateMap<RequestFilterRequest, RequestBM>().ReverseMap();
             CreateMap<RequestBM, RequestResponse>().ReverseMap();
+            CreateMap<RequestBM, RequestContractItemResponse>();
 
             // Reservation
             CreateMap<ReservationCreateRequest, ReservationBM>().ForMember(dest => dest.EquipmentReservations, opt => opt.MapFrom(src => src.Equipment));
@@ -245,7 +308,12 @@ namespace STOMS.API.Mapping
 
             // Role
             CreateMap<RoleFilterRequest, RoleBM>().ReverseMap();
-            CreateMap<RoleBM, RoleResponse>().ReverseMap();
+            CreateMap<RoleCreateRequest, RoleBM>().ReverseMap();
+            CreateMap<RoleUpdateRequest, RoleBM>().ReverseMap();
+            // Tránh vòng lặp Role <-> User <-> Role khi serialize
+            CreateMap<RoleBM, RoleResponse>()
+                .ForMember(dest => dest.Users, opt => opt.Ignore())
+                .ReverseMap();
 
             // Transaction
             CreateMap<TransactionCreateRequest, TransactionBM>().ReverseMap();
@@ -253,11 +321,44 @@ namespace STOMS.API.Mapping
             CreateMap<TransactionFilterRequest, TransactionBM>().ReverseMap();
             CreateMap<TransactionBM, TransactionResponse>().ReverseMap();
 
+            // Expense
+            CreateMap<ExpenseCreateRequest, ExpenseBM>().ReverseMap();
+            CreateMap<ExpenseUpdateRequest, ExpenseBM>().ReverseMap();
+            CreateMap<ExpenseFilterRequest, ExpenseBM>().ReverseMap();
+            CreateMap<ExpenseBM, ExpenseResponse>().ReverseMap();
+
+            // Wallet
+            CreateMap<WalletCreateRequest, WalletBM>().ReverseMap();
+            CreateMap<WalletUpdateRequest, WalletBM>().ReverseMap();
+            CreateMap<WalletFilterRequest, WalletBM>().ReverseMap();
+            CreateMap<WalletBM, WalletResponse>().ReverseMap();
+
+            // Contribution
+            CreateMap<ContributionCreateRequest, ContributionBM>().ReverseMap();
+            CreateMap<ContributionUpdateRequest, ContributionBM>().ReverseMap();
+            CreateMap<ContributionFilterRequest, ContributionBM>().ReverseMap();
+            CreateMap<ContributionBM, ContributionResponse>().ReverseMap();
+
             // Member
             CreateMap<MemberCreateRequest, MemberBM>().ReverseMap();
             CreateMap<MemberUpdateRequest, MemberBM>().ReverseMap();
             CreateMap<MemberFilterRequest, MemberBM>().ReverseMap();
             CreateMap<MemberBM, MemberResponse>().ReverseMap();
+            CreateMap<MemberSuggestionSkillBM, MemberSuggestionSkillResponse>().ReverseMap();
+            CreateMap<MemberConflictSessionBM, MemberConflictSessionResponse>().ReverseMap();
+            CreateMap<MemberSuggestionItemBM, MemberSuggestionItemResponse>().ReverseMap();
+            CreateMap<SuggestedStaffBM, SuggestedStaffResponse>().ReverseMap();
+            CreateMap<SuitableTeamSuggestionBM, SuitableTeamSuggestionResponse>().ReverseMap();
+            // Khi Map(memberBM, existing) trong UpdateAsync: không ghi đè MemberId và UserId (FK)
+            CreateMap<MemberBM, Member>()
+                .ForMember(dest => dest.MemberId, opt => opt.Ignore())
+                .ForMember(dest => dest.UserId, opt => opt.Ignore());
+
+            CreateMap<MemberAttendanceBM, MemberBorrowingResponse>();
+            CreateMap<MemberTeachingScheduleRequest, MemberTeachingScheduleBM>();
+            CreateMap<MemberTeachingScheduleBMResponse, MemberTeachingScheduleResponse>();
+            CreateMap<RequestScheduleBM, RequestScheduleItem>();
+            CreateMap<MemberScheduleBM, MemberScheduleItem>();
 
             // MemberSkill
             CreateMap<MemberSkillFilterRequest, MemberSkillBM>()
@@ -266,22 +367,60 @@ namespace STOMS.API.Mapping
             CreateMap<MemberSkillCreateRequest, MemberSkillBM>().ReverseMap();
             CreateMap<MemberSkillBM, MemberSkillResponse>().ReverseMap();
             CreateMap<MemberBM, MemberContractItemResponse>();
-            CreateMap<MemberBM, MemberBorrowingResponse>();
+            CreateMap<MemberBM, MemberBorrowingResponse>()
+             .ForMember(dest => dest.Email, opt => opt.MapFrom(src => src.User.Email));
             CreateMap<MemberBM, CreateByUserReservationResponse>();
-
 
             // User
             CreateMap<UserCreateRequest, UserBM>().ReverseMap();
-            CreateMap<UserUpdateRequest, UserBM>().ReverseMap();
+            CreateMap<UserUpdateRequest, UserBM>()
+                .ForMember(dest => dest.PasswordHash, opt => opt.Ignore())
+                .ForMember(dest => dest.UserId, opt => opt.Ignore())
+                .ForMember(dest => dest.CreatedAt, opt => opt.Ignore())
+                .ForMember(dest => dest.UpdatedAt, opt => opt.Ignore())
+                .ForMember(dest => dest.LockedAt, opt => opt.Ignore());
             CreateMap<UserFilterRequest, UserBM>().ReverseMap();
             CreateMap<UserBulkItemRequest, UserBulkItemBM>();
             CreateMap<UserBM, UserResponse>().ReverseMap();
+            // Khi Map(userBM, existing) trong UpdateAsync: không ghi đè khóa chính và mật khẩu (PUT user chỉ Email, Role, IsActive)
+            CreateMap<UserBM, User>()
+                .ForMember(dest => dest.UserId, opt => opt.Ignore())
+                .ForMember(dest => dest.PasswordHash, opt => opt.Condition(src => !string.IsNullOrEmpty(src.PasswordHash)));
             CreateMap<UserBM, UserContractItemResponse>().ForMember(dest => dest.Member, opt => opt.MapFrom(src => src.Member));
 
             // User Device
             CreateMap<UserDeviceFilterRequest, UserDeviceBM>().ReverseMap();
             CreateMap<UserDeviceBM, UserDeviceResponse>().ReverseMap();
 
+            // Dashboard
+            CreateMap<DashboardUsersSummaryBM, DashboardUsersSummaryResponse>().ReverseMap();
+            CreateMap<DashboardUserRoleDistributionBM, DashboardUserRoleDistributionResponse>().ReverseMap();
+            CreateMap<DashboardUsersOverviewBM, DashboardUsersOverviewResponse>().ReverseMap();
+            CreateMap<DashboardTeachingHistoryItemBM, DashboardTeachingHistoryItemResponse>()
+                .ForMember(dest => dest.Request, opt => opt.MapFrom(src => src.Request))
+                 .ForMember(dest => dest.Contract, opt => opt.MapFrom(src => src.Contract)); ;
+            CreateMap<DashboardUserWorkloadBM, DashboardUserWorkloadResponse>().ReverseMap();
+            CreateMap<DashboardAttendanceHistoryItemBM, DashboardAttendanceHistoryItemResponse>();
+            CreateMap<DashboardTeamStatisticsBM, DashboardTeamStatisticsResponse>();
+            CreateMap<DashboardTeamTopicDistributionBM, DashboardTeamTopicDistributionResponse>();
+            CreateMap<DashboardEquipmentStatisticsBM, DashboardEquipmentStatisticsResponse>();
+            CreateMap<DashboardEquipmentCategoryDistributionBM,DashboardEquipmentCategoryDistributionResponse>();
+            CreateMap<DashboardCourseSummaryBM, DashboardCourseSummaryResponse>();
+            CreateMap<DashboardSubjectTopicDistributionBM, DashboardSubjectTopicDistributionResponse>();
+            CreateMap<DashboardSubjectSessionStatisticsBM, DashboardSubjectSessionStatisticsResponse>();
+            CreateMap<DashboardSessionDistributionBM, DashboardSessionDistributionResponse>();
+            CreateMap<DashboardPopularCourseBM, DashboardPopularCourseResponse>();
+            CreateMap<DashboardEventSummaryBM, DashboardEventSummaryResponse>();
+            CreateMap<DashboardEventStatusDistributionBM, DashboardEventStatusDistributionResponse>();
+            CreateMap<DashboardEventSessionStatisticsBM, DashboardEventSessionStatisticsResponse>();
+            CreateMap<DashboardEventSessionDistributionBM,DashboardEventSessionDistributionResponse>();
+            CreateMap<DashboardUpcomingEventBM, DashboardUpcomingEventResponse>();
+            CreateMap<DashboardContractSummaryBM, DashboardContractSummaryResponse>();
+            CreateMap<DashboardContractValueStatisticsBM, DashboardContractValueStatisticsResponse>();
+            CreateMap<DashboardMemberContractSummaryRequest, DashboardMemberContractBM>();
+            CreateMap<DashboardMemberInfoBM, DashboardMemberInfoResponse>();
+            CreateMap<DashboardMemberContractItemBM, DashboardMemberContractItemResponse>();
+            CreateMap<DashboardMemberContractSummaryBM, DashboardMemberContractSummaryResponse>();
             CreateMap(typeof(PagedResult<>), typeof(PagedResponse<>));
 
         }

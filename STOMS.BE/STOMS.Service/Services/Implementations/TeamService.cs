@@ -70,5 +70,24 @@ namespace STOMS.Service.Services.Implementations
 
             await UnitOfWork.SaveChangesAsync();
         }
+
+        public async Task RemoveMembersAsync(IReadOnlyList<long> memberIds)
+        {
+            if (memberIds == null || memberIds.Count == 0)
+                return;
+
+            foreach (var memberId in memberIds.Distinct())
+            {
+                var member = await UnitOfWork.MemberRepository.GetByIdAsync(memberId, trackChanges: true);
+                if (member == null)
+                    throw new ArgumentException($"Thành viên {memberId} không tồn tại.");
+
+                member.TeamId = null;
+                member.UpdatedAt = VietnamTimeHelper.Now();
+                UnitOfWork.MemberRepository.Update(member);
+            }
+
+            await UnitOfWork.SaveChangesAsync();
+        }
     }
 }

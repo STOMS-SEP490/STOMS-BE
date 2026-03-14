@@ -14,5 +14,9 @@ namespace STOMS.Service.Services.Interfaces
         Task<bool> RemoveSubjectFromCourseAsync(long courseId, long subjectId);
         /// <summary>Gỡ từ 1 đến nhiều môn khỏi khóa. Trả về số bản ghi đã xóa.</summary>
         Task<int> RemoveSubjectsFromCourseAsync(long courseId, IEnumerable<long> subjectIds);
+        Task<CourseSubjectBM> DeactivateAsync(long courseId, long subjectId);
+        Task<CourseSubjectBM> ActivateAsync(long courseId, long subjectId);
+        Task ActivateManyAsync(long courseId, IEnumerable<long> subjectIds);
+        Task DeactivateManyAsync(long courseId, IEnumerable<long> subjectIds);
     }
 }

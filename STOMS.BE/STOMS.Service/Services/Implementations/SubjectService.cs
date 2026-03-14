@@ -123,9 +123,14 @@ namespace STOMS.Service.Services.Implementations
             if (existing == null)
                 return default;
 
+            // Deactivate Subject
             existing.IsActive = false;
             existing.UpdatedAt = DateTime.SpecifyKind(DateTime.UtcNow, DateTimeKind.Unspecified);
             GetRepository().Update(existing);
+
+            // Deactivate all CourseSubject (Course–Subject many-to-many) for this subject
+            await UnitOfWork.CourseSubjectRepository.DeactivateAllBySubjectIdAsync(id);
+
             await UnitOfWork.SaveChangesAsync();
             return await GetByIdAsync(id);
         }
@@ -139,6 +144,10 @@ namespace STOMS.Service.Services.Implementations
             existing.IsActive = true;
             existing.UpdatedAt = DateTime.SpecifyKind(DateTime.UtcNow, DateTimeKind.Unspecified);
             GetRepository().Update(existing);
+
+            // Activate tất cả CourseSubject liên quan đến subject này (đồng bộ với DeactivateAsync)
+            // await UnitOfWork.CourseSubjectRepository.ActivateAllBySubjectIdAsync(id);
+
             await UnitOfWork.SaveChangesAsync();
             return await GetByIdAsync(id);
         }

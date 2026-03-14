@@ -1,0 +1,35 @@
+using System.IO;
+using System.Threading.Tasks;
+
+namespace STOMS.Service.Services.Interfaces;
+
+/// <summary>
+/// Dịch vụ dùng chung để upload ảnh (Cloudinary).
+/// </summary>
+public interface IImageStorageService
+{
+    Task<string> UploadAvatarAsync(
+        long memberId,
+        Stream fileStream,
+        string fileName,
+        string contentType,
+        long contentLength);
+
+    Task<string> UploadContributionPaymentAsync(
+        long walletId,
+        long memberId,
+        Stream fileStream,
+        string fileName,
+        string contentType,
+        long contentLength);
+
+    Task<string> UploadExpensePaymentAsync(
+        long memberId,
+        long requestId,
+        long? sessionId,
+        Stream fileStream,
+        string fileName,
+        string contentType,
+        long contentLength);
+}
+

@@ -33,7 +33,7 @@ namespace STOMS.API.Controllers
                 request.PageNumber,
                 request.PageSize);
 
-            return Ok(_mapper.Map<PagedResponse<CategoryResponse>>(paged));
+            return Ok(_mapper.Map<PagedResponse<CategoryFilterResponse>>(paged));
         }
 
         // GET: api/categories/1

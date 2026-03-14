@@ -1,4 +1,5 @@
-﻿
+using System.Collections.Generic;
+
 namespace STOMS.API.Models.RequestModel;
 
 public class EventSessionSkillFilterRequest
@@ -19,4 +20,9 @@ public class EventSessionSkillCreateRequest
 
     public long SkillId { get; set; }
 
+}
+
+public class EventSessionSkillBulkRequest
+{
+    public List<long> SkillIds { get; set; } = new();
 }

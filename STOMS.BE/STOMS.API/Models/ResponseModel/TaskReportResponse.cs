@@ -1,14 +1,11 @@
-﻿
-using STOMS.Repository.Models;
 
 namespace STOMS.API.Models.ResponseModel;
 
 public class TaskReportResponse
-
 {
     public long TaskReportId { get; set; }
 
-    public long? UserId { get; set; }
+    public long? MemberId { get; set; }
 
     public long RequestId { get; set; }
 
@@ -24,7 +21,11 @@ public class TaskReportResponse
 
     public DateTime? CreatedAt { get; set; }
 
-    public  SessionResponse Session { get; set; }
+    public SessionResponse Session { get; set; }
 
-    public IReadOnlyList<TransactionResponse> Transactions { get; set; }
+    public RequestResponse Request { get; set; }
+
+    public MemberResponse Member { get; set; }
+
+    public IReadOnlyList<ExpenseResponse> Expenses { get; set; }
 }

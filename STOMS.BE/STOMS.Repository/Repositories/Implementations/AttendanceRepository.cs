@@ -1,4 +1,4 @@
-﻿using Microsoft.EntityFrameworkCore;
+using Microsoft.EntityFrameworkCore;
 using STOMS.Repository.DBContext;
 using STOMS.Repository.Models;
 using STOMS.Repository.Repositories.Interfaces;
@@ -92,6 +92,25 @@ namespace STOMS.Repository.Repositories.Implementations
 
             return (items, total);
         }
+        public async Task<bool> HasCompletedAttendanceAsync(long sessionId, long memberId)
+        {
+            return await _dbContext.Attendances.AnyAsync(x =>
+                x.SessionId == sessionId &&
+                x.MemberId == memberId &&
+                x.CheckinAt != null &&
+                x.CheckoutAt != null);
+        }
 
+        public async Task DeleteByMemberAndSessionAsync(long memberId, long sessionId)
+        {
+            var items = await _dbContext.Attendances
+                .Where(a => a.MemberId == memberId && a.SessionId == sessionId)
+                .ToListAsync();
+
+            if (items.Count == 0)
+                return;
+
+            _dbContext.Attendances.RemoveRange(items);
+        }
     }
 }

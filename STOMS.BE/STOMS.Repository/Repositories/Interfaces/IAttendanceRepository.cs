@@ -1,4 +1,4 @@
-﻿using STOMS.Repository.Models;
+using STOMS.Repository.Models;
 using System;
 using System.Collections.Generic;
 using System.Linq;
@@ -9,5 +9,8 @@ namespace STOMS.Repository.Repositories.Interfaces
 {
     public interface IAttendanceRepository : IEntityRepository<Attendance>
     {
+        Task<bool> HasCompletedAttendanceAsync(long sessionId, long memberId);
+
+        Task DeleteByMemberAndSessionAsync(long memberId, long sessionId);
     }
 }

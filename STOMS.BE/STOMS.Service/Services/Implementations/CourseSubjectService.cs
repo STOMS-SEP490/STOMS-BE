@@ -1,5 +1,5 @@
 using AutoMapper;
-using Microsoft.EntityFrameworkCore;
+using Microsoft.EntityFrameworkCore.Storage;
 using STOMS.Repository.Models;
 using STOMS.Repository.Repositories.Interfaces;
 using STOMS.Repository.UnitOfWork;
@@ -35,7 +35,7 @@ namespace STOMS.Service.Services.Implementations
             if (!courseExists)
                 throw new ArgumentException("Course không tồn tại");
 
-            await using var transaction = await UnitOfWork.DbContext.Database.BeginTransactionAsync();
+            await using IDbContextTransaction transaction = await UnitOfWork.BeginTransactionAsync();
             try
             {
                 var created = new List<CourseSubjectBM>();
@@ -45,8 +45,7 @@ namespace STOMS.Service.Services.Implementations
                     if (!subjectExists)
                         throw new ArgumentException($"SubjectId {subjectId} không tồn tại");
 
-                    var alreadyExists = await UnitOfWork.DbContext.CourseSubjects
-                        .AnyAsync(cs => cs.CourseId == courseId && cs.SubjectId == subjectId);
+                    var alreadyExists = await UnitOfWork.CourseSubjectRepository.ExistsByCourseAndSubjectAsync(courseId, subjectId);
                     if (alreadyExists)
                         throw new ArgumentException($"Course đã có SubjectId {subjectId}");
 
@@ -74,8 +73,7 @@ namespace STOMS.Service.Services.Implementations
 
         public async Task<bool> RemoveSubjectFromCourseAsync(long courseId, long subjectId)
         {
-            var entity = await UnitOfWork.DbContext.CourseSubjects
-                .FirstOrDefaultAsync(cs => cs.CourseId == courseId && cs.SubjectId == subjectId);
+            var entity = await UnitOfWork.CourseSubjectRepository.GetByCompositeKeyAsync(courseId, subjectId, trackChanges: true);
             if (entity == null)
                 return false;
 
@@ -90,14 +88,80 @@ namespace STOMS.Service.Services.Implementations
             if (idList.Count == 0)
                 return 0;
 
-            var toRemove = await UnitOfWork.DbContext.CourseSubjects
-                .Where(cs => cs.CourseId == courseId && idList.Contains(cs.SubjectId))
-                .ToListAsync();
+            var toRemove = await UnitOfWork.CourseSubjectRepository.GetByCourseAndSubjectIdsAsync(courseId, idList);
             foreach (var entity in toRemove)
                 GetRepository().Delete(entity);
             if (toRemove.Count > 0)
                 await UnitOfWork.SaveChangesAsync();
             return toRemove.Count;
+        }
+
+        public async Task<CourseSubjectBM> DeactivateAsync(long courseId, long subjectId)
+        {
+            var existing = await UnitOfWork.CourseSubjectRepository.GetByCompositeKeyAsync(courseId, subjectId, trackChanges: true);
+            if (existing == null)
+                return default;
+            existing.IsActive = false;
+            GetRepository().Update(existing);
+            await UnitOfWork.SaveChangesAsync();
+            var updated = await UnitOfWork.CourseSubjectRepository.GetByCompositeKeyWithDetailsAsync(courseId, subjectId);
+            return _mapper.Map<CourseSubjectBM>(updated);
+        }
+
+        public async Task<CourseSubjectBM> ActivateAsync(long courseId, long subjectId)
+        {
+            var existing = await UnitOfWork.CourseSubjectRepository.GetByCompositeKeyAsync(courseId, subjectId, trackChanges: true);
+            if (existing == null)
+                return default;
+            existing.IsActive = true;
+            GetRepository().Update(existing);
+            await UnitOfWork.SaveChangesAsync();
+            var updated = await UnitOfWork.CourseSubjectRepository.GetByCompositeKeyWithDetailsAsync(courseId, subjectId);
+            return _mapper.Map<CourseSubjectBM>(updated);
+        }
+
+        public async Task ActivateManyAsync(long courseId, IEnumerable<long> subjectIds)
+        {
+            var idList = subjectIds?.Distinct().ToList() ?? new List<long>();
+            if (idList.Count == 0)
+                return;
+
+            var entities = await UnitOfWork.CourseSubjectRepository.GetByCourseAndSubjectIdsAsync(courseId, idList);
+            var hasChanges = false;
+            foreach (var e in entities)
+            {
+                if (e.IsActive)
+                    continue;
+
+                e.IsActive = true;
+                GetRepository().Update(e);
+                hasChanges = true;
+            }
+
+            if (hasChanges)
+                await UnitOfWork.SaveChangesAsync();
+        }
+
+        public async Task DeactivateManyAsync(long courseId, IEnumerable<long> subjectIds)
+        {
+            var idList = subjectIds?.Distinct().ToList() ?? new List<long>();
+            if (idList.Count == 0)
+                return;
+
+            var entities = await UnitOfWork.CourseSubjectRepository.GetByCourseAndSubjectIdsAsync(courseId, idList);
+            var hasChanges = false;
+            foreach (var e in entities)
+            {
+                if (!e.IsActive)
+                    continue;
+
+                e.IsActive = false;
+                GetRepository().Update(e);
+                hasChanges = true;
+            }
+
+            if (hasChanges)
+                await UnitOfWork.SaveChangesAsync();
         }
     }
 }

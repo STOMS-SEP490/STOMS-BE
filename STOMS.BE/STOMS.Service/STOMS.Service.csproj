@@ -10,11 +10,11 @@
     <ProjectReference Include="..\STOMS.Repository\STOMS.Repository.csproj" />
 	  <PackageReference Include="CloudinaryDotNet" Version="1.28.0" />
 	  <PackageReference Include="BCrypt.Net-Next" Version="4.0.3" />
-	  <PackageReference Include="AutoMapper" Version="15.0.1" />
+	  <PackageReference Include="AutoMapper" Version="16.1.1" />
 	  <PackageReference Include="Microsoft.AspNetCore.Http.Features" Version="5.0.17" />
 	  <PackageReference Include="Microsoft.AspNetCore.Http.Abstractions" Version="2.1.1" />
 	  <PackageReference Include="System.IdentityModel.Tokens.Jwt" Version="8.0.1" />
-	  <PackageReference Include="Microsoft.IdentityModel.Tokens" Version="8.0.1" />
+	  <PackageReference Include="Microsoft.IdentityModel.Tokens" Version="8.14.0" />
 
   </ItemGroup>
 	<ItemGroup>

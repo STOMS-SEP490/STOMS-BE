@@ -1,4 +1,4 @@
-﻿
+
 
 using STOMS.Repository.Models;
 
@@ -9,6 +9,8 @@ public class CourseSubjectResponse
     public long CourseId { get; set; }
 
     public long SubjectId { get; set; }
+
+    public bool IsActive { get; set; }
 
     public DateTime? CreatedAt { get; set; }
 

@@ -14,6 +14,9 @@ namespace STOMS.Repository.Repositories.Implementations
     {
         private readonly STOMSContext _dbContext;
 
+        private const short StatusRejected = 3;
+        private const short StatusCancelled = 4;
+
         public AssignmentRepository(STOMSContext dbContext) : base(dbContext)
         {
             _dbContext = dbContext;
@@ -28,6 +31,7 @@ namespace STOMS.Repository.Repositories.Implementations
                 .AsNoTracking()
                 .Include(x => x.Session)
                 .Include(x => x.StaffMember)
+                    .ThenInclude(m => m.User)
                 .AsQueryable();
 
             if (filter != null)
@@ -81,5 +85,96 @@ namespace STOMS.Repository.Repositories.Implementations
             return (items, total);
         }
 
+        public override async Task<Assignment> GetByIdWithDetailsAsync(long id)
+        {
+            return await _dbContext.Assignments
+                .AsNoTracking()
+                .Include(a => a.Session)
+                .Include(a => a.StaffMember)
+                    .ThenInclude(m => m.User)
+                .FirstOrDefaultAsync(a => a.AssignmentId == id);
+        }
+        public async Task<bool> IsStaffAssignedToSessionAsync(long sessionId, long staffMemberId)
+        {
+            return await _dbContext.Assignments.AnyAsync(x =>
+                x.SessionId == sessionId &&
+                x.StaffMemberId == staffMemberId &&
+                x.Status == 2);
+        }
+
+        public async Task<IReadOnlyList<Assignment>> GetBySessionIdAsync(long sessionId)
+        {
+            return await _dbContext.Assignments
+                .Where(x => x.SessionId == sessionId)
+                .ToListAsync();
+        }
+
+        public async Task<Assignment?> GetByIdForStaffSuggestionAsync(long assignmentId)
+        {
+            return await _dbContext.Assignments
+                .AsNoTracking()
+                .Include(a => a.AssignedByMember)
+                    .ThenInclude(m => m.User)
+                        .ThenInclude(u => u.Role)
+                .Include(a => a.Session)
+                    .ThenInclude(s => s.EventSession)
+                        .ThenInclude(es => es.EventSessionSkills)
+                .Include(a => a.Session)
+                    .ThenInclude(s => s.SubjectSession)
+                        .ThenInclude(ss => ss.Subject)
+                            .ThenInclude(sub => sub.SubjectSkills)
+                .FirstOrDefaultAsync(a => a.AssignmentId == assignmentId);
+        }
+
+        public async Task<IReadOnlyList<Assignment>> GetAssignmentsForMembersWithinWindowAsync(
+            IReadOnlyList<long> memberIds,
+            DateTime windowStart,
+            DateTime windowEnd,
+            long currentSessionId)
+        {
+            if (memberIds == null || memberIds.Count == 0)
+                return Array.Empty<Assignment>();
+
+            return await _dbContext.Assignments
+                .AsNoTracking()
+                .Where(a =>
+                    a.StaffMemberId.HasValue &&
+                    memberIds.Contains(a.StaffMemberId.Value) &&
+                    a.SessionId != currentSessionId &&
+                    a.Status != StatusRejected &&
+                    a.Status != StatusCancelled &&
+                    a.Session.StartAt >= windowStart &&
+                    a.Session.StartAt <= windowEnd)
+                .Include(a => a.Session)
+                .ToListAsync();
+        }
+
+        public async Task<Assignment?> GetFirstTimeConflictAsync(
+            long staffMemberId,
+            long currentSessionId,
+            DateTime? currentStartAt,
+            DateTime? currentEndAt)
+        {
+            if (!currentStartAt.HasValue || !currentEndAt.HasValue)
+                return null;
+
+            var start = currentStartAt.Value;
+            var end = currentEndAt.Value;
+
+            return await _dbContext.Assignments
+                .AsNoTracking()
+                .Include(a => a.Session)
+                .Where(a =>
+                    a.StaffMemberId.HasValue &&
+                    a.StaffMemberId.Value == staffMemberId &&
+                    a.SessionId != currentSessionId &&
+                    a.Status != StatusRejected &&
+                    a.Status != StatusCancelled &&
+                    a.Session != null &&
+                    a.Session.StartAt < end &&
+                    a.Session.EndAt > start)
+                .OrderBy(a => a.AssignmentId)
+                .FirstOrDefaultAsync();
+        }
     }
 }

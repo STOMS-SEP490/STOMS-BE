@@ -13,5 +13,9 @@ namespace STOMS.Service.Services.Interfaces
         Task<IReadOnlyList<SubjectSkillBM>> CreateManyForSubjectAsync(long subjectId, IEnumerable<long> skillIds);
         Task<bool> RemoveSkillFromSubjectAsync(long subjectId, long skillId);
         Task<int> RemoveSkillsFromSubjectAsync(long subjectId, IEnumerable<long> skillIds);
+        Task<SubjectSkillBM> DeactivateAsync(long subjectId, long skillId);
+        Task<SubjectSkillBM> ActivateAsync(long subjectId, long skillId);
+        Task<int> DeactivateManyAsync(long subjectId, IEnumerable<long> skillIds);
+        Task<int> ActivateManyAsync(long subjectId, IEnumerable<long> skillIds);
     }
 }

@@ -10,6 +10,8 @@ public class SkillBM
 
     public string Description { get; set; }
 
+    public bool? IsActive { get; set; }
+
     public DateTime? CreatedAt { get; set; }
 
     public  IReadOnlyList<EventSessionSkillBM> EventSessionSkills { get; set; }

@@ -1,0 +1,232 @@
+using AutoMapper;
+using Microsoft.AspNetCore.Authorization;
+using Microsoft.AspNetCore.Mvc;
+using STOMS.API.Models.RequestModel;
+using STOMS.API.Models.ResponseModel;
+using STOMS.Service.BussinessModel;
+using STOMS.Service.Services.Interfaces;
+
+namespace STOMS.API.Controllers;
+
+[ApiController]
+[Route("api/expenses")]
+public class ExpenseController : ControllerBase
+{
+    private readonly IExpenseService _service;
+    private readonly IMapper _mapper;
+
+    public ExpenseController(IExpenseService service, IMapper mapper)
+    {
+        _service = service;
+        _mapper = mapper;
+    }
+
+    // GET: api/expenses/filter
+    [HttpGet("filter")]
+    public async Task<ActionResult<PagedResponse<ExpenseResponse>>> GetFilter([FromQuery] ExpenseFilterRequest request)
+    {
+        var filter = _mapper.Map<ExpenseBM>(request);
+
+        var paged = await _service.GetPagedFilteredAsync(
+            filter,
+            request.PageNumber,
+            request.PageSize);
+
+        return Ok(_mapper.Map<PagedResponse<ExpenseResponse>>(paged));
+    }
+
+    // GET: api/expenses/1
+    [HttpGet("{id:long}")]
+    public async Task<ActionResult<ExpenseResponse>> GetById(long id)
+    {
+        var item = await _service.GetByIdAsync(id, includeDetails: true);
+
+        if (item == null)
+            return NotFound();
+
+        return Ok(_mapper.Map<ExpenseResponse>(item));
+    }
+
+    // POST: api/expenses - member tạo expense cho task report
+    [HttpPost]
+    [Authorize]
+    public async Task<ActionResult<ExpenseResponse>> Create([FromForm] ExpenseCreateRequest request)
+    {
+        var memberId = GetMemberIdFromClaims();
+        if (memberId == null)
+            return Unauthorized();
+
+        if (request == null)
+            return BadRequest("Body yêu cầu không được để trống.");
+
+        if (request.TaskReportId <= 0)
+            return BadRequest("TaskReportId không hợp lệ.");
+
+        if (request.Amount <= 0)
+            return BadRequest("Số tiền expense phải lớn hơn 0.");
+
+        if (string.IsNullOrWhiteSpace(request.Description))
+            return BadRequest("Description không được để trống.");
+
+        try
+        {
+            await using var stream = request.PaymentImg?.OpenReadStream();
+
+            var created = await _service.CreateForTaskReportAsync(
+                memberId.Value,
+                request.TaskReportId,
+                request.Amount,
+                request.Description,
+                stream,
+                request.PaymentImg?.FileName,
+                request.PaymentImg?.ContentType,
+                request.PaymentImg?.Length);
+
+            var response = _mapper.Map<ExpenseResponse>(created);
+
+            return CreatedAtAction(
+                nameof(GetById),
+                new { id = response.ExpenseId },
+                response);
+        }
+        catch (UnauthorizedAccessException)
+        {
+            return Forbid();
+        }
+        catch (ArgumentException ex)
+        {
+            return BadRequest(ex.Message);
+        }
+    }
+
+    // PUT: api/expenses/5
+    [HttpPut("{id:long}")]
+    public async Task<ActionResult<ExpenseResponse>> Update(
+        long id,
+        ExpenseUpdateRequest request)
+    {
+        var updated = await _service.UpdateAsync(
+            id,
+            _mapper.Map<ExpenseBM>(request));
+
+        if (updated == null)
+            return NotFound();
+
+        return Ok(_mapper.Map<ExpenseResponse>(updated));
+    }
+
+    // DELETE: api/expenses/5
+    [HttpDelete("{id:long}")]
+    [Authorize]
+    public async Task<IActionResult> Delete(long id)
+    {
+        var memberId = GetMemberIdFromClaims();
+        if (memberId == null)
+            return Unauthorized();
+
+        try
+        {
+            var ok = await _service.DeletePendingExpenseForTaskReportOwnerAsync(id, memberId.Value);
+            if (!ok)
+                return NotFound();
+
+            return NoContent();
+        }
+        catch (UnauthorizedAccessException)
+        {
+            return Forbid();
+        }
+        catch (ArgumentException ex)
+        {
+            return BadRequest(ex.Message);
+        }
+    }
+
+    // PUT: api/expenses/approve (Manager only)
+    [HttpPut("approve")]
+    [Authorize(Roles = "1")]
+    public async Task<ActionResult<IReadOnlyList<ExpenseResponse>>> Approve(
+        [FromBody] ExpenseApproveRequest request)
+    {
+        var memberId = GetMemberIdFromClaims();
+        if (memberId == null)
+            return Unauthorized();
+
+        if (request == null)
+            return BadRequest("Body yêu cầu không được để trống.");
+
+        if (request.WalletId <= 0)
+            return BadRequest("WalletId không hợp lệ.");
+
+        if (request.ExpenseIds == null || request.ExpenseIds.Count == 0)
+            return BadRequest("Danh sách expenseId không được để trống.");
+
+        try
+        {
+            var result = await _service.ApproveExpensesAsync(
+                request.WalletId,
+                request.ExpenseIds,
+                memberId.Value);
+
+            if (result == null || result.Count == 0)
+                return NoContent();
+
+            return Ok(_mapper.Map<IReadOnlyList<ExpenseResponse>>(result));
+        }
+        catch (UnauthorizedAccessException)
+        {
+            return Forbid();
+        }
+        catch (ArgumentException ex)
+        {
+            return BadRequest(ex.Message);
+        }
+    }
+
+    // PUT: api/expenses/reject (Manager only)
+    [HttpPut("reject")]
+    [Authorize(Roles = "1")]
+    public async Task<ActionResult<ExpenseResponse>> Reject(
+        [FromBody] ExpenseRejectRequest request)
+    {
+        var memberId = GetMemberIdFromClaims();
+        if (memberId == null)
+            return Unauthorized();
+
+        if (request == null)
+            return BadRequest("Body yêu cầu không được để trống.");
+
+        if (request.ExpenseId <= 0)
+            return BadRequest("ExpenseId không hợp lệ.");
+
+        if (string.IsNullOrWhiteSpace(request.Reason))
+            return BadRequest("Lý do reject không được để trống.");
+
+        try
+        {
+            var result = await _service.RejectExpenseAsync(
+                request.ExpenseId,
+                request.Reason);
+
+            return Ok(_mapper.Map<ExpenseResponse>(result));
+        }
+        catch (UnauthorizedAccessException)
+        {
+            return Forbid();
+        }
+        catch (ArgumentException ex)
+        {
+            return BadRequest(ex.Message);
+        }
+    }
+
+    private long? GetMemberIdFromClaims()
+    {
+        var memberClaim = User.FindFirst("memberId");
+        if (memberClaim == null)
+            return null;
+
+        return long.TryParse(memberClaim.Value, out var id) ? id : null;
+    }
+}
+

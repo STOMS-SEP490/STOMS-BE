@@ -86,5 +86,18 @@ GetPagedWithDetailsAsync(
 
             return await query.FirstOrDefaultAsync();
         }
+
+        public async Task<int> DeactivateAllByTopicIdAsync(long topicId)
+        {
+            var toDeactivate = await _dbContext.TeamTopics
+                .Where(tt => tt.TopicId == topicId && tt.IsActive)
+                .ToListAsync();
+            foreach (var tt in toDeactivate)
+            {
+                tt.IsActive = false;
+                Update(tt);
+            }
+            return toDeactivate.Count;
+        }
     }
 }

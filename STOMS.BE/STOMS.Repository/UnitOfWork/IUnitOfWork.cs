@@ -48,8 +48,12 @@ public interface IUnitOfWork : IDisposable
     ITeamTopicRepository TeamTopicRepository { get; }
     ITopicRepository TopicRepository { get; }
     ITransactionRepository TransactionRepository { get; }
+    IExpenseRepository ExpenseRepository { get; }
+    IWalletRepository WalletRepository { get; }
+    IContributionRepository ContributionRepository { get; }
     IUserDeviceRepository UserDeviceRepository { get; }
     IUserRepository UserRepository { get; }
+    IDashboardRepository DashboardRepository { get; }
 
     Task<IDbContextTransaction> BeginTransactionAsync();
 

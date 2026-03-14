@@ -1,0 +1,114 @@
+classDiagram
+    %% =====================================================
+    %%  Architecture for createTask
+    %%  Pattern: Controller -> Service -> IUnitOfWork
+    %%           -> TaskRepository (interface + impl)
+    %%           -> EntityRepository -> GenericRepository -> Task
+    %% =====================================================
+
+    %% ==== Controller layer ====
+    class TaskController {
+        +CreateTask(request)
+    }
+
+    %% ==== Service layer ====
+    class ITaskService {
+        <<interface>>
+        +CreateTask(request)
+    }
+
+    class TaskService {
+        -unitOfWork IUnitOfWork
+        +CreateTask(request)
+    }
+
+    %% ==== UnitOfWork ====
+    class IUnitOfWork {
+        <<interface>>
+        +TaskRepository ITaskRepository
+        +SaveChangesAsync()
+    }
+
+    class UnitOfWork {
+        -dbContext STOMSContext
+        +TaskRepository ITaskRepository
+        +SaveChangesAsync()
+    }
+
+    class STOMSContext
+
+    %% ==== Repository interfaces & implementations ====
+    class IGenericRepository {
+        <<interface>>
+        +AddAsync(entity)
+        +GetByIdAsync(id)
+        +GetAllAsync(...)
+        +CountAsync(...)
+        +Update(entity)
+        +Delete(entity)
+        +GetPagedWithDetailsAsync(filter, pageNumber, pageSize)
+    }
+
+    class IEntityRepository {
+        <<interface>>
+        +GetByIdWithDetailsAsync(id)
+        +GetPagedWithDetailsAsync(pageNumber, pageSize)
+    }
+
+    class ITaskRepository {
+        <<interface>>
+        +AddAsync(entity)
+        +GetByIdAsync(id)
+    }
+
+    %% Base repositories (generic)
+    class GenericRepository {
+        +AddAsync(entity)
+        +GetByIdAsync(id)
+        +Update(entity)
+        +Delete(entity)
+        +GetPagedWithDetailsAsync(filter, pageNumber, pageSize)
+    }
+
+    class EntityRepository
+
+    class TaskRepository
+
+    %% ==== Entity ====
+    class Task {
+        +TaskId
+        +TaskCode
+        +Title
+        +Description
+        +DueDate
+        +Status
+        +Priority
+        +CreatedAt
+        +UpdatedAt
+    }
+
+    %% ==== Relationships (flow) ====
+    TaskController --> ITaskService : calls
+    ITaskService <|.. TaskService   : impl
+
+    TaskService --> IUnitOfWork     : uses
+
+    IUnitOfWork <|.. UnitOfWork     : impl
+    UnitOfWork --> STOMSContext     : uses
+
+    IUnitOfWork --> ITaskRepository : exposes
+
+    %% Repository interface hierarchy
+    IGenericRepository <|.. IEntityRepository
+    IEntityRepository <|.. ITaskRepository
+
+    %% Repository implementation hierarchy
+    ITaskRepository <|.. TaskRepository
+    IEntityRepository <|.. EntityRepository
+    IGenericRepository <|.. GenericRepository
+
+    TaskRepository --|> EntityRepository
+    EntityRepository --|> GenericRepository
+
+    %% GenericRepository is the place that actually works with the entity type (TEntity)
+    GenericRepository ..> Task : uses

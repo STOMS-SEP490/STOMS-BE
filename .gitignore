@@ -345,6 +345,12 @@ ScaffoldingReadMe.txt
 .env.*
 !.env.example
 
+# Local appsettings (secrets) - không commit
+appsettings.Development.local.json
+appsettings.*.local.json
+**/Key/
+**/firebase-adminsdk*.json
+
 # Logs
 *.log
 logs/

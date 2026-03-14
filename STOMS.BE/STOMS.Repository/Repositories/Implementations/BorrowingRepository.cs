@@ -26,12 +26,18 @@ namespace STOMS.Repository.Repositories.Implementations
         int pageNumber,
         int pageSize)
         {
-            var query = _dbContext.Borrowings
+                var query = _dbContext.Borrowings
                 .AsNoTracking()
                 .Include(x => x.BorrowedByMember)
-                         .ThenInclude(x => x.Team)
+                    .ThenInclude(x => x.Team)
+                .Include(x => x.BorrowedByMember)
+                    .ThenInclude(x => x.User)
+
                 .Include(x => x.LentByMember)
-                         .ThenInclude(x => x.Team)
+                    .ThenInclude(x => x.Team)
+                .Include(x => x.LentByMember)
+                    .ThenInclude(x => x.User)
+
                 .AsQueryable();
 
             if (filter != null)
@@ -112,10 +118,15 @@ namespace STOMS.Repository.Repositories.Implementations
         {
             return await _dbContext.Borrowings
                 .AsNoTracking()
-                .Include(x => x.BorrowedByMember)
+                 .Include(x => x.BorrowedByMember)
                     .ThenInclude(x => x.Team)
+                .Include(x => x.BorrowedByMember)
+                    .ThenInclude(x => x.User)
+
                 .Include(x => x.LentByMember)
                     .ThenInclude(x => x.Team)
+                .Include(x => x.LentByMember)
+                    .ThenInclude(x => x.User)
 
                 .Include(x => x.EquipmentBorrowings)
                     .ThenInclude(x => x.Equipment)
@@ -127,6 +138,39 @@ namespace STOMS.Repository.Repositories.Implementations
                         .ThenInclude(x => x.Team)
 
                 .FirstOrDefaultAsync(x => x.BorrowingId == id);
+        }
+        public async Task<Borrowing?> GetBorrowingWithEquipmentsAsync(long borrowingId)
+        {
+            return await _dbContext.Borrowings
+                .Include(b => b.EquipmentBorrowings)
+                .FirstOrDefaultAsync(b => b.BorrowingId == borrowingId);
+        }
+        public async Task<Borrowing?> GetDetailAsync(long borrowingId)
+        {
+            return await _dbContext.Borrowings
+                .Include(x => x.EquipmentBorrowings)
+                    .ThenInclude(x => x.Equipment)
+                .FirstOrDefaultAsync(x => x.BorrowingId == borrowingId);
+        }
+        public async Task<Borrowing?> GetFullDetailAsync(long borrowingId)
+        {
+            return await _dbContext.Borrowings
+                .Include(x => x.BorrowedByMember)
+                    .ThenInclude(x => x.Team)
+
+                .Include(x => x.LentByMember)
+                    .ThenInclude(x => x.Team)
+
+                .Include(x => x.EquipmentBorrowings)
+                    .ThenInclude(x => x.Equipment)
+                        .ThenInclude(x => x.Category)
+
+                .Include(x => x.EquipmentBorrowings)
+                    .ThenInclude(x => x.ReceivedByMember)
+                        .ThenInclude(x => x.Team)
+
+                .AsSplitQuery()
+                .FirstOrDefaultAsync(x => x.BorrowingId == borrowingId);
         }
     }
 }

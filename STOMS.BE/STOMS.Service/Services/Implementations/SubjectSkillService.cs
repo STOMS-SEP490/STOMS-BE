@@ -54,6 +54,7 @@ namespace STOMS.Service.Services.Implementations
                     {
                         SubjectId = subjectId,
                         SkillId = skillId,
+                        IsActive = true,
                         CreatedAt = DateTime.SpecifyKind(DateTime.UtcNow, DateTimeKind.Unspecified)
                     };
                     await UnitOfWork.SubjectSkillRepository.AddAsync(entity);
@@ -97,6 +98,84 @@ namespace STOMS.Service.Services.Implementations
             if (toRemove.Count > 0)
                 await UnitOfWork.SaveChangesAsync();
             return toRemove.Count;
+        }
+
+        public async Task<int> DeactivateManyAsync(long subjectId, IEnumerable<long> skillIds)
+        {
+            var idList = skillIds?.Distinct().ToList() ?? new List<long>();
+            if (idList.Count == 0)
+                return 0;
+
+            var toUpdate = await UnitOfWork.DbContext.SubjectSkills
+                .Where(ss => ss.SubjectId == subjectId && idList.Contains(ss.SkillId))
+                .ToListAsync();
+
+            foreach (var entity in toUpdate)
+            {
+                entity.IsActive = false;
+                GetRepository().Update(entity);
+            }
+
+            if (toUpdate.Count > 0)
+                await UnitOfWork.SaveChangesAsync();
+
+            return toUpdate.Count;
+        }
+
+        public async Task<int> ActivateManyAsync(long subjectId, IEnumerable<long> skillIds)
+        {
+            var idList = skillIds?.Distinct().ToList() ?? new List<long>();
+            if (idList.Count == 0)
+                return 0;
+
+            var toUpdate = await UnitOfWork.DbContext.SubjectSkills
+                .Where(ss => ss.SubjectId == subjectId && idList.Contains(ss.SkillId))
+                .ToListAsync();
+
+            foreach (var entity in toUpdate)
+            {
+                entity.IsActive = true;
+                GetRepository().Update(entity);
+            }
+
+            if (toUpdate.Count > 0)
+                await UnitOfWork.SaveChangesAsync();
+
+            return toUpdate.Count;
+        }
+
+        public async Task<SubjectSkillBM> DeactivateAsync(long subjectId, long skillId)
+        {
+            var existing = await UnitOfWork.DbContext.SubjectSkills
+                .FirstOrDefaultAsync(ss => ss.SubjectId == subjectId && ss.SkillId == skillId);
+            if (existing == null)
+                return default;
+            existing.IsActive = false;
+            GetRepository().Update(existing);
+            await UnitOfWork.SaveChangesAsync();
+            var updated = await UnitOfWork.DbContext.SubjectSkills
+                .AsNoTracking()
+                .Include(ss => ss.Skill)
+                .Include(ss => ss.Subject)
+                .FirstOrDefaultAsync(ss => ss.SubjectId == subjectId && ss.SkillId == skillId);
+            return _mapper.Map<SubjectSkillBM>(updated);
+        }
+
+        public async Task<SubjectSkillBM> ActivateAsync(long subjectId, long skillId)
+        {
+            var existing = await UnitOfWork.DbContext.SubjectSkills
+                .FirstOrDefaultAsync(ss => ss.SubjectId == subjectId && ss.SkillId == skillId);
+            if (existing == null)
+                return default;
+            existing.IsActive = true;
+            GetRepository().Update(existing);
+            await UnitOfWork.SaveChangesAsync();
+            var updated = await UnitOfWork.DbContext.SubjectSkills
+                .AsNoTracking()
+                .Include(ss => ss.Skill)
+                .Include(ss => ss.Subject)
+                .FirstOrDefaultAsync(ss => ss.SubjectId == subjectId && ss.SkillId == skillId);
+            return _mapper.Map<SubjectSkillBM>(updated);
         }
     }
 }

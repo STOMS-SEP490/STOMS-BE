@@ -27,6 +27,12 @@ namespace STOMS.Repository.Repositories.Implementations
         {
             var query = _dbContext.Contracts
                 .AsNoTracking()
+                .Include(x => x.Session)
+                .ThenInclude(x => x.Request)
+                .Include(x => x.Session)
+                .ThenInclude(x => x.SubjectSession)
+                .Include(x => x.Session)
+                .ThenInclude(x => x.EventSession)
                 .Include(x => x.CreatedByMember)
                 .ThenInclude(x => x.User)
                 .AsQueryable();
@@ -106,10 +112,38 @@ namespace STOMS.Repository.Repositories.Implementations
         {
             return await _dbContext.Contracts
                 .Include(x => x.Session)
+                .ThenInclude(x => x.Request)
+                .Include(x => x.Session)
+                .ThenInclude(x => x.SubjectSession)
+                .Include(x => x.Session)
+                .ThenInclude(x => x.EventSession)
                 .Include(x => x.CreatedByMember)
                 .ThenInclude(x => x.User)
                 .AsNoTracking()
                 .FirstOrDefaultAsync(x => x.ContractId == id);
+        }
+        public async Task<bool> IsContractCodeExistsAsync(string contractCode)
+        {
+            contractCode = contractCode.Trim();
+
+            return await _dbContext.Contracts.AnyAsync(x =>
+                x.ContractCode == contractCode);
+        }
+
+        public async Task<bool> ExistsByMemberAndSessionAsync(long sessionId, long memberId)
+        {
+            return await _dbContext.Contracts.AnyAsync(x =>
+                x.SessionId == sessionId &&
+                x.CreatedByMemberId == memberId);
+        }
+
+        public async Task<bool> IsContractCodeDuplicateAsync(long id, string contractCode)
+        {
+            contractCode = contractCode.Trim();
+
+            return await _dbContext.Contracts.AnyAsync(x =>
+                x.ContractId != id &&
+                x.ContractCode == contractCode);
         }
     }
 }

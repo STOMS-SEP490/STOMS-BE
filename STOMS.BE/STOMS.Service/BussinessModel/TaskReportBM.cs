@@ -1,12 +1,11 @@
-﻿
+
 namespace STOMS.Service.BussinessModel;
 
-public  class TaskReportBM
-
+public class TaskReportBM
 {
     public long TaskReportId { get; set; }
 
-    public long? UserId { get; set; }
+    public long? MemberId { get; set; }
 
     public long RequestId { get; set; }
 
@@ -22,11 +21,11 @@ public  class TaskReportBM
 
     public DateTime? CreatedAt { get; set; }
 
-    public  RequestBM Request { get; set; }
+    public RequestBM Request { get; set; }
 
-    public  SessionBM Session { get; set; }
+    public SessionBM Session { get; set; }
 
-    public IReadOnlyList<TransactionBM> Transactions { get; set; }
+    public MemberBM Member { get; set; }
 
-    public  UserBM User { get; set; }
+    public IReadOnlyList<ExpenseBM> Expenses { get; set; }
 }

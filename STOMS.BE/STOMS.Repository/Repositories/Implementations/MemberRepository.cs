@@ -19,6 +19,15 @@ namespace STOMS.Repository.Repositories.Implementations
             _dbContext = dbContext;
         }
 
+        public override async Task<Member?> GetByIdWithDetailsAsync(long id)
+        {
+            return await _dbContext.Members
+                .AsNoTracking()
+                .Include(x => x.User)
+                .Include(x => x.Team)
+                .FirstOrDefaultAsync(x => x.MemberId == id);
+        }
+
         public override async Task<(IReadOnlyList<Member> Items, int Total)>
 GetPagedWithDetailsAsync(
     Member? filter,
@@ -135,6 +144,98 @@ GetPagedWithDetailsAsync(
                 .AsNoTracking()
                 .FirstOrDefaultAsync(m => m.UserId == userId);
         }
+        public async Task<bool> ExistsByIdAsync(long memberId)
+        {
+            return await _dbContext.Members
+                .AnyAsync(x => x.MemberId == memberId);
+        }
+        public async Task<Member?> GetByIdAsync(long memberId)
+        {
+            return await _dbContext.Members.FirstOrDefaultAsync(x => x.MemberId == memberId);
+        }
 
+        public async Task<IReadOnlyList<Member>> GetTeamMembersWithSkillsAsync(long teamId, long roleId)
+        {
+            return await _dbContext.Members
+                .AsNoTracking()
+                .Where(m => m.TeamId == teamId && m.User != null && m.User.RoleId == roleId)
+                .Include(m => m.User)
+                    .ThenInclude(u => u.Role)
+                .Include(m => m.MemberSkills)
+                    .ThenInclude(ms => ms.Skill)
+                .ToListAsync();
+        }
+
+
+        public async Task<(List<Session> Sessions, int TotalItems)> GetMemberTeachingScheduleAsync(
+                 long memberId,
+                 DateTime? fromDate,
+                 DateTime? toDate,
+                 string? keyword,
+                 short? status,
+                 int pageNumber,
+                 int pageSize)
+        {
+            var query = _dbContext.Assignments
+                        .AsNoTracking()
+                        .Where(a =>
+                            a.StaffMemberId == memberId &&
+                            a.Status == 2 &&
+                            (
+                                a.Session.Request.Status == 5 ||
+                                a.Session.Request.Status == 6 ||
+                                a.Session.Request.Status == 7
+                            ))
+                        .Include(a => a.Session)
+                            .ThenInclude(s => s.Request)
+                        .Include(a => a.Session)
+                            .ThenInclude(s => s.SubjectSession)
+                        .Include(a => a.Session)
+                            .ThenInclude(s => s.EventSession)
+                        .Include(a => a.Session)
+                            .ThenInclude(s => s.Assignments)
+                                .ThenInclude(x => x.StaffMember)
+                                    .ThenInclude(m => m.User)
+                        .Include(a => a.Session)
+                            .ThenInclude(s => s.Assignments)
+                                .ThenInclude(x => x.StaffMember)
+                                    .ThenInclude(m => m.Team)
+                        .Select(a => a.Session)
+                        .AsQueryable();
+
+            // Filter Date
+            if (fromDate.HasValue)
+                query = query.Where(s => s.StartAt >= fromDate.Value);
+
+            if (toDate.HasValue)
+                query = query.Where(s => s.StartAt <= toDate.Value);
+
+            // Filter Status
+            if (status.HasValue)
+                query = query.Where(s => s.Status == (short)status.Value);
+
+            // Filter Keyword
+            if (!string.IsNullOrWhiteSpace(keyword))
+            {
+                keyword = keyword.Trim();
+
+                query = query.Where(s =>
+                    s.Request.RequestCode.Contains(keyword) ||
+                    s.Request.RequestName.Contains(keyword) ||
+                    (s.SubjectSession != null && s.SubjectSession.Title.Contains(keyword)) ||
+                    (s.EventSession != null && s.EventSession.Title.Contains(keyword)));
+            }
+
+            var totalItems = await query.CountAsync();
+
+            var sessions = await query
+                .OrderBy(s => s.StartAt)
+                .Skip((pageNumber - 1) * pageSize)
+                .Take(pageSize)
+                .ToListAsync();
+
+            return (sessions, totalItems);
+        }
     }
+
 }

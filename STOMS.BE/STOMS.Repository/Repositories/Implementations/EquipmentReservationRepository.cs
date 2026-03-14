@@ -72,5 +72,76 @@ namespace STOMS.Repository.Repositories.Implementations
                 return (items, total);
             }
 
+        public async Task<List<EquipmentReservation>> GetOverlappingReservationsAsync(List<long> equipmentIds,DateTime borrowStart, DateTime borrowEnd)
+        {
+            return await _dbContext.EquipmentReservations
+                .Include(x => x.Equipment)
+                .Include(x => x.Reservation)
+                    .ThenInclude(r => r.Sessions)
+                .Where(er =>
+                    equipmentIds.Contains(er.EquipmentId) &&
+                    er.IsTemporarilyCancelled != true &&
+                    borrowEnd > er.Reservation.StartAt &&
+                    borrowStart < er.Reservation.EndAt)
+                .ToListAsync();
         }
+
+        public async Task<Reservation?> GetOverlappingReservationAsync( long equipmentId,  DateTime borrowStart,  DateTime borrowEnd)
+        {
+            return await _dbContext.EquipmentReservations
+                .Where(er =>
+                    er.EquipmentId == equipmentId &&
+                    er.IsTemporarilyCancelled != true &&
+                    borrowEnd > er.Reservation.StartAt &&
+                    borrowStart < er.Reservation.EndAt)
+                .Select(er => er.Reservation)
+                .FirstOrDefaultAsync();
+        }
+        public async Task<List<EquipmentReservation>> GetFutureReservationsAsync(long equipmentId, DateTime now)
+        {
+            return await _dbContext.EquipmentReservations   
+                .Include(er => er.Reservation)
+                .Where(er =>
+                    er.EquipmentId == equipmentId &&
+                    er.Reservation.EndAt >= now)
+                .ToListAsync();
+        }
+        public async Task<List<EquipmentReservation>> GetReservationConflictsAsync( List<long> equipmentIds,  DateTime startAt, DateTime endAt)
+        {
+            return await _dbContext.EquipmentReservations
+                .AsNoTracking()
+                .Include(er => er.Equipment)
+                .Include(er => er.Reservation)
+                .Where(er =>
+                    equipmentIds.Contains(er.EquipmentId) &&
+                    er.IsTemporarilyCancelled == false &&
+                    er.Reservation.StartAt < endAt &&
+                    er.Reservation.EndAt > startAt)
+                .ToListAsync();
+        }
+
+        public async Task<List<EquipmentReservation>> GetReservationConflictsAsync(
+    List<long> equipmentIds,
+    long reservationId,
+    DateTime startAt,
+    DateTime endAt)
+        {
+            return await _dbContext.EquipmentReservations
+                .AsNoTracking()
+                .Include(x => x.Equipment)
+                .Include(x => x.Reservation)
+                .Where(er =>
+                    equipmentIds.Contains(er.EquipmentId) &&
+                    er.ReservationId != reservationId &&
+                    er.IsTemporarilyCancelled == false &&
+                    er.Reservation.StartAt < endAt &&
+                    er.Reservation.EndAt > startAt)
+                .ToListAsync();
+        }
+
+        public void RemoveRange(IEnumerable<EquipmentReservation> entities)
+        {
+            _dbContext.EquipmentReservations.RemoveRange(entities);
+        }
+    }
 }

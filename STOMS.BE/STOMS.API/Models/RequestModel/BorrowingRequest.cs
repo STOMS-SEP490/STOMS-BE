@@ -31,7 +31,7 @@ public class BorrowingCreateRequest
     [MaxLength(255, ErrorMessage = "Note tối đa 255 ký tự")]
     public string Note { get; set; }
 
-    public long? SessionId { get; set; }
+    public List<long> SessionIds { get; set; }
 
 
     [Required(ErrorMessage = "BorrowedByMemberId là bắt buộc")]
