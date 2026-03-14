@@ -3,6 +3,8 @@ using Microsoft.AspNetCore.Mvc;
 using STOMS.API.Models.RequestModel;
 using STOMS.API.Models.ResponseModel;
 using STOMS.Service.BussinessModel;
+using STOMS.Service.Services.Common;
+using STOMS.Service.Services.Implementations;
 using STOMS.Service.Services.Interfaces;
 
 namespace STOMS.API.Controllers
@@ -111,6 +113,21 @@ namespace STOMS.API.Controllers
                 return NotFound();
 
             return NoContent();
+        }
+
+
+        [HttpGet("{memberId:long}/teaching-schedule")]
+        public async Task<ActionResult<PagedResponse<MemberTeachingScheduleResponse>>>GetMemberTeachingSchedule(
+            [FromRoute] long memberId,
+            [FromQuery] MemberTeachingScheduleRequest request)
+        {
+            var bm = _mapper.Map<MemberTeachingScheduleBM>(request);
+
+            var result = await _service.GetMemberTeachingScheduleAsync(memberId, bm);
+
+            var response = _mapper.Map<PagedResponse<MemberTeachingScheduleResponse>>(result);
+
+            return Ok(response);
         }
     }
 }

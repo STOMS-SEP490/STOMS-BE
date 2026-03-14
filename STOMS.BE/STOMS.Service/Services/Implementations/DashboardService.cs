@@ -613,11 +613,6 @@ public class DashboardService : IDashboardService
     {
         new()
         {
-            Range = "0",
-            TotalSubjects = sessionsPerSubject.Count(x => x == 0)
-        },
-        new()
-        {
             Range = "1-5",
             TotalSubjects = sessionsPerSubject.Count(x => x >= 1 && x <= 5)
         },
@@ -642,7 +637,7 @@ public class DashboardService : IDashboardService
 
         foreach (var item in distribution)
         {
-            item.Percent = Math.Round((double)item.TotalSubjects / percentBase * 100, 2);
+            item.Percent = Math.Round((double)item.TotalSubjects / percentBase * 100, 0);
         }
 
         return new DashboardSubjectSessionStatisticsBM
@@ -666,6 +661,274 @@ public class DashboardService : IDashboardService
             CourseCode = x.CourseCode,
             TotalEnrollments = x.TotalEnrollments
         }).ToList();
+    }
+
+    public async Task<DashboardEventSummaryBM> GetEventSummaryAsync()
+    {
+        var result = await _unitOfWork.DashboardRepository.GetEventSummaryAsync();
+
+        return new DashboardEventSummaryBM
+        {
+            TotalEvents = result.TotalEvents,
+            ActiveEvents = result.ActiveEvents,
+            TotalSessions = result.TotalSessions,
+            UpcomingEvents = result.UpcomingEvents
+        };
+    }
+
+    public async Task<List<DashboardEventStatusDistributionBM>> GetEventStatusDistributionAsync()
+    {
+        var raw = await _unitOfWork
+            .DashboardRepository
+            .GetEventStatusDistributionRawAsync();
+
+        var eventTotal = raw
+            .Where(x => x.Status == "Active" || x.Status == "Inactive")
+            .Sum(x => x.TotalEvents);
+
+        var requestTotal = raw
+            .Where(x => x.Status == "Completed" || x.Status == "Cancelled")
+            .Sum(x => x.TotalEvents);
+
+        return raw.Select(x =>
+        {
+            var total = (x.Status == "Active" || x.Status == "Inactive")
+                ? eventTotal
+                : requestTotal;
+
+            return new DashboardEventStatusDistributionBM
+            {
+                Status = x.Status,
+                TotalEvents = x.TotalEvents,
+                Percent = total == 0
+                    ? 0
+                    : Math.Round((double)x.TotalEvents / total * 100, 1)
+            };
+        }).ToList();
+    }
+
+    public async Task<DashboardEventSessionStatisticsBM> GetEventSessionStatisticsAsync()
+    {
+        var sessionsPerEvent = await _unitOfWork.DashboardRepository
+            .GetSessionCountPerEventAsync();
+
+        var totalEvents = sessionsPerEvent.Count;
+
+        var totalEventSessions = sessionsPerEvent.Sum();
+
+        var avg = totalEvents == 0
+            ? 0
+            : (double)totalEventSessions / totalEvents;
+
+        var max = sessionsPerEvent.Any()
+            ? sessionsPerEvent.Max()
+            : 0;
+
+        var distribution = new List<DashboardEventSessionDistributionBM>
+    {
+        new()
+        {
+            Range = "1-5",
+            TotalEvents = sessionsPerEvent.Count(x => x >= 1 && x <= 5)
+        },
+        new()
+        {
+            Range = "6-10",
+            TotalEvents = sessionsPerEvent.Count(x => x >= 6 && x <= 10)
+        },
+        new()
+        {
+            Range = "11-15",
+            TotalEvents = sessionsPerEvent.Count(x => x >= 11 && x <= 15)
+        },
+        new()
+        {
+            Range = "16+",
+            TotalEvents = sessionsPerEvent.Count(x => x >= 16)
+        }
+    };
+
+        var percentBase = totalEvents == 0 ? 1 : totalEvents;
+
+        foreach (var item in distribution)
+        {
+            item.Percent = Math.Round((double)item.TotalEvents / percentBase * 100, 0);
+        }
+
+        return new DashboardEventSessionStatisticsBM
+        {
+            TotalEvents = totalEvents,
+            TotalEventSessions = totalEventSessions,
+            AverageSessionsPerEvent = Math.Round(avg, 1),
+            MaxSessionsPerEvent = max,
+            SessionDistribution = distribution
+        };
+    }
+
+    public async Task<PagedResult<DashboardUpcomingEventBM>> GetUpcomingEventsAsync(
+    string? keyword,
+    DateOnly? fromDate,
+    DateOnly? toDate,
+    int pageNumber,
+    int pageSize)
+    {
+        var currentDate = DateOnly.FromDateTime(VietnamTimeHelper.Now());
+
+        var result = await _unitOfWork.DashboardRepository
+            .GetUpcomingEventRequestsAsync(
+                keyword,
+                currentDate,
+                fromDate,
+                toDate,
+                pageNumber,
+                pageSize);
+
+        var items = result.Requests.Select(x =>
+        {
+            var startDate = x.StartDate;
+
+            return new DashboardUpcomingEventBM
+            {
+                RequestId = x.RequestId,
+                StartDate = startDate,
+                SessionsRequired = x.SessionsRequired,
+                RequestCode = x.RequestCode,
+                RequestName = x.RequestName,
+                CustomerName = x.CustomerName,
+
+                EventId = x.EventId!.Value,
+                EventName = x.Event.EventName,
+                EventCode = x.Event.EventCode,
+
+                DaysRemaining = startDate.DayNumber - currentDate.DayNumber
+            };
+        }).ToList();
+
+        var totalPages = (int)Math.Ceiling((double)result.TotalItems / pageSize);
+
+        return new PagedResult<DashboardUpcomingEventBM>
+        {
+            PageNumber = pageNumber,
+            PageSize = pageSize,
+            TotalItems = result.TotalItems,
+            TotalPages = totalPages,
+            Items = items
+        };
+    }
+    public async Task<DashboardContractSummaryBM> GetContractSummaryAsync()
+    {
+        var data = await _unitOfWork.DashboardRepository.GetContractSummaryAsync();
+
+        double paidPercent = 0;
+        double unpaidPercent = 0;
+
+        if (data.TotalContracts > 0)
+        {
+            paidPercent = (double)data.PaidContracts / data.TotalContracts * 100;
+            unpaidPercent = (double)data.UnpaidContracts / data.TotalContracts * 100;
+        }
+
+        return new DashboardContractSummaryBM
+        {
+            TotalContracts = data.TotalContracts,
+            PaidContracts = data.PaidContracts,
+            UnpaidContracts = data.UnpaidContracts,
+            PaidPercent = Math.Round(paidPercent, 2),
+            UnpaidPercent = Math.Round(unpaidPercent, 2)
+        };
+    }
+
+    public async Task<DashboardContractValueStatisticsBM> GetContractValueStatisticsAsync()
+    {
+        var data = await _unitOfWork.DashboardRepository.GetContractValueStatisticsAsync();
+
+        decimal average = 0;
+
+        if (data.TotalContracts > 0)
+        {
+            average = data.TotalValue / data.TotalContracts;
+        }
+
+        return new DashboardContractValueStatisticsBM
+        {
+            TotalValue = data.TotalValue,
+            HighestContractValue = data.HighestValue,
+            LowestContractValue = data.LowestValue,
+            TotalContracts = data.TotalContracts,
+            AverageValue = Math.Round(average, 0)
+        };
+    }
+
+    public async Task<DashboardMemberContractSummaryBM> GetMemberContractsAsync(long memberId,
+    DashboardMemberContractBM request)
+    {
+
+        var member = await _unitOfWork.MemberRepository
+            .GetByIdWithDetailsAsync(memberId);
+
+        if (member == null)
+            throw new Exception("Member not found");
+
+        var summary = await _unitOfWork.DashboardRepository
+            .GetMemberContractSummaryAsync(memberId);
+
+        var pagedContracts = await _unitOfWork.DashboardRepository
+            .GetMemberContractsAsync(memberId,
+                request.Keyword,
+                request.FromDate,
+                request.ToDate,
+                request.PageNumber,
+                request.PageSize);
+
+        return new DashboardMemberContractSummaryBM
+        {
+            Member = new DashboardMemberInfoBM
+            {
+                MemberId = member.MemberId,
+                UserId = member.UserId,
+                RoleId = member.User.RoleId,
+                TeamId = member.TeamId,
+                FullName = member.FullName,
+                Email = member.User.Email,
+                AvatarUrl = member.AvatarUrl,
+                Phone = member.Phone,
+                Address = member.Address,
+                Cin = member.Cin,
+                BankCode = member.BankCode,
+                BankName = member.BankName,
+                TaxNumber = member.TaxNumber,
+                TeamName = member.Team?.TeamName
+            },
+
+            TotalContracts = summary.totalContracts,
+            PaidContracts = summary.paidContracts,
+            UnpaidContracts = summary.unpaidContracts,
+            PaidValue = summary.paidValue,
+            UnpaidValue = summary.unpaidValue,
+
+            Contracts = new PagedResult<DashboardMemberContractItemBM>
+            {
+                PageNumber = request.PageNumber,
+                PageSize = request.PageSize,
+                TotalItems = pagedContracts.TotalItems,
+                TotalPages = (int)Math.Ceiling((double)pagedContracts.TotalItems / request.PageSize),
+
+                Items = pagedContracts.Items.Select(x => new DashboardMemberContractItemBM
+                {
+                    ContractId = x.ContractId,
+                    ContractCode = x.ContractCode,
+                    Amount = x.Amount,
+                    IsPaid = x.IsPaid,
+                    SessionId = x.SessionId,
+                    SessionTitle =
+                        x.Session?.SubjectSession?.Title
+                        ?? x.Session?.EventSession?.Title
+                        ?? string.Empty,
+                    CreatedAt = x.CreatedAt,
+                    UpdatedAt = x.UpdatedAt
+                }).ToList()
+            }
+        };
     }
 }
 

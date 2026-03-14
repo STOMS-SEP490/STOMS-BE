@@ -54,5 +54,20 @@ public interface IDashboardService
 
     Task<DashboardSubjectSessionStatisticsBM> GetSubjectSessionStatisticsAsync();
     Task<List<DashboardPopularCourseBM>> GetPopularCoursesAsync();
+
+    Task<DashboardEventSummaryBM> GetEventSummaryAsync();
+
+    Task<List<DashboardEventStatusDistributionBM>>GetEventStatusDistributionAsync();
+    Task<DashboardEventSessionStatisticsBM> GetEventSessionStatisticsAsync();
+    Task<PagedResult<DashboardUpcomingEventBM>> GetUpcomingEventsAsync(
+    string? keyword,
+    DateOnly? fromDate,
+    DateOnly? toDate,
+    int pageNumber,
+    int pageSize);
+    Task<DashboardContractSummaryBM> GetContractSummaryAsync();
+    Task<DashboardContractValueStatisticsBM> GetContractValueStatisticsAsync();
+
+    Task<DashboardMemberContractSummaryBM> GetMemberContractsAsync(long memberId, DashboardMemberContractBM request);
 }
 

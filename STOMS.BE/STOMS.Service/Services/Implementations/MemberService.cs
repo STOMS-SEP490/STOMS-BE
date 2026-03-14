@@ -3,6 +3,7 @@ using STOMS.Repository.Models;
 using STOMS.Repository.Repositories.Interfaces;
 using STOMS.Repository.UnitOfWork;
 using STOMS.Service.BussinessModel;
+using STOMS.Service.Common;
 using STOMS.Service.Services.Common;
 using STOMS.Service.Services.Interfaces;
 using System;
@@ -87,6 +88,77 @@ namespace STOMS.Service.Services.Implementations
             GetRepository().Update(existing);
             await UnitOfWork.SaveChangesAsync();
             return await GetByIdAsync(memberId, includeDetails: true);
+        }
+    
+
+    public async Task<PagedResult<MemberTeachingScheduleBMResponse>> GetMemberTeachingScheduleAsync(long memberId, MemberTeachingScheduleBM request)
+        {
+
+            var member = await UnitOfWork.MemberRepository.GetByIdAsync(memberId);
+
+            if (member == null)
+                throw new ArgumentException("MemberId không tồn tại");
+
+            var (sessions, totalItems) = await UnitOfWork.MemberRepository
+            .GetMemberTeachingScheduleAsync(
+                memberId,
+                request.FromDate,
+                request.ToDate,
+                request.Keyword,
+                request.Status.HasValue ? (short)request.Status.Value : (short?)null,
+                request.PageNumber,
+                request.PageSize);
+
+            var items = sessions.Select(s => new MemberTeachingScheduleBMResponse
+            {
+                        SessionId = s.SessionId,
+                        SessionNo = s.SessionNo,
+                        SessionTitle =
+                 s.SubjectSession?.Title
+                 ?? s.EventSession?.Title
+                 ?? string.Empty,
+
+                        StartAt = s.StartAt,
+                        EndAt = s.EndAt,
+                        Location = s.Location,
+                        IsOnline = s.IsOnline,
+                        Notes = s.Notes,
+                        Status = (SessionStatus)s.Status,
+
+                        Request = s.Request == null ? null : new RequestScheduleBM
+                        {
+                            RequestId = s.Request.RequestId,
+                            RequestCode = s.Request.RequestCode,
+                            RequestName = s.Request.RequestName,
+                            StartDate = s.Request.StartDate,
+                            Note = s.Request.Note,
+                            Status = (RequestStatus)s.Request.Status
+                        },
+
+                        Members = s.Assignments?
+                .Where(a => a.Status == (short)AssignmentStatus.Approved && a.StaffMember != null)
+                .Select(a => new MemberScheduleBM
+                {
+                    MemberId = a.StaffMember.MemberId,
+                    UserId = a.StaffMember.UserId,
+                    Email = a.StaffMember.User?.Email,
+                    TeamId = a.StaffMember.TeamId,
+                    AvatarUrl = a.StaffMember.AvatarUrl,
+                    FullName = a.StaffMember.FullName,
+                    Phone = a.StaffMember.Phone,
+                    StaffRole = a.StaffRole,
+                    TeamName = a.StaffMember.Team?.TeamName
+                })
+                .ToList() ?? new List<MemberScheduleBM>()
+            }).ToList();
+
+            return new PagedResult<MemberTeachingScheduleBMResponse>
+            {
+                Items = items,
+                TotalItems = totalItems,
+                PageNumber = request.PageNumber,
+                PageSize = request.PageSize
+            };
         }
     }
 }

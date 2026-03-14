@@ -1,3 +1,4 @@
+using Microsoft.EntityFrameworkCore;
 using STOMS.Repository.Models;
 
 namespace STOMS.Repository.Repositories.Interfaces;
@@ -60,5 +61,26 @@ public interface IDashboardRepository
 
     Task<List<int>> GetSessionCountPerSubjectAsync();
     Task<List<(long CourseId, string CourseName, string CourseCode, int TotalEnrollments)>>GetPopularCoursesRawAsync();
+
+    Task<(int TotalEvents, int ActiveEvents, int TotalSessions, int UpcomingEvents)> GetEventSummaryAsync();
+    Task<List<(string Status, int TotalEvents)>> GetEventStatusDistributionRawAsync();
+    Task<List<int>> GetSessionCountPerEventAsync();
+
+    Task<(List<Request> Requests, int TotalItems)> GetUpcomingEventRequestsAsync(
+    string? keyword,
+    DateOnly currentDate,
+    DateOnly? fromDate,
+    DateOnly? toDate,
+    int pageNumber,
+    int pageSize);
+
+    Task<(int TotalContracts, int PaidContracts, int UnpaidContracts)> GetContractSummaryAsync();
+    Task<(decimal TotalValue, decimal HighestValue, decimal LowestValue, int TotalContracts)> GetContractValueStatisticsAsync();
+    Task<(int totalContracts,
+                      int paidContracts,
+                      int unpaidContracts,
+                      decimal paidValue,
+                      decimal unpaidValue)> GetMemberContractSummaryAsync(long memberId);
+    Task<(List<Contract> Items, int TotalItems)>GetMemberContractsAsync(long memberId, string? keyword, DateTime? fromDate, DateTime? toDate, int pageNumber, int pageSize);
 }
 
