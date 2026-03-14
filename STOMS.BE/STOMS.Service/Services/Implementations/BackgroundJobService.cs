@@ -51,10 +51,33 @@ public class BackgroundJobService : IBackgroundJobService
             _unitOfWork.SessionRepository.Update(session);
         }
 
+        // Ghi session xuống DB trước khi kiểm tra request, để query sessions theo request_id thấy đúng status 9
         if (assignedSessions.Count > 0 || ongoingSessions.Count > 0)
-        {
             await _unitOfWork.SaveChangesAsync();
+
+        // 3) Request đang PUBLISHED (5) mà tất cả session đều COMPLETED (9) hoặc CANCELLED (7) → chuyển request sang COMPLETED (6)
+        var publishedRequests = await _unitOfWork.RequestRepository
+            .GetAllAsync(r => r.Status == (short)RequestStatus.Published);
+        var requestUpdated = false;
+        foreach (var request in publishedRequests)
+        {
+            var requestSessions = await _unitOfWork.SessionRepository
+                .GetAllAsync(s => s.RequestId == request.RequestId);
+            var allDone = requestSessions.Count > 0 && requestSessions
+                .All(s => s.Status == (short)SessionStatus.Completed || s.Status == (short)SessionStatus.Cancelled);
+            if (!allDone) continue;
+
+            var requestToUpdate = await _unitOfWork.RequestRepository.GetByIdAsync(request.RequestId, trackChanges: true);
+            if (requestToUpdate == null) continue;
+
+            requestToUpdate.Status = (short)RequestStatus.Completed;
+            requestToUpdate.UpdatedAt = now;
+            _unitOfWork.RequestRepository.Update(requestToUpdate);
+            requestUpdated = true;
         }
+
+        if (requestUpdated)
+            await _unitOfWork.SaveChangesAsync();
     }
 
     public async Task ProcessBorrowingStatusesAsync()
