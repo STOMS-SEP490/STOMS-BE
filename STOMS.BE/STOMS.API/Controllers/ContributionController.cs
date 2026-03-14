@@ -31,11 +31,10 @@ public class ContributionController : ControllerBase
             request.PageNumber,
             request.PageSize);
 
-        // Không include thêm thông tin (Member, Transaction) ở API filter
+        // Trả về kèm Member (FullName); không trả Transaction ở list để giảm tải
         var items = _mapper.Map<IReadOnlyList<ContributionResponse>>(paged.Items);
         foreach (var item in items)
         {
-            item.Member = null;
             item.Transaction = null;
         }
 

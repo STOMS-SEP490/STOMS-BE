@@ -201,7 +201,7 @@ public class ExpenseController : ControllerBase
         }
     }
 
-    // PUT: api/expenses/reject (Manager only)
+    // PUT: api/expenses/reject (Manager only) 
     [HttpPut("reject")]
     [Authorize(Roles = "1")]
     public async Task<ActionResult<ExpenseResponse>> Reject(
