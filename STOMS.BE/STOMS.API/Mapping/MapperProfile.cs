@@ -347,6 +347,10 @@ namespace STOMS.API.Mapping
                 .ForMember(dest => dest.UserId, opt => opt.Ignore());
 
             CreateMap<MemberAttendanceBM, MemberBorrowingResponse>();
+            CreateMap<MemberTeachingScheduleRequest, MemberTeachingScheduleBM>();
+            CreateMap<MemberTeachingScheduleBMResponse, MemberTeachingScheduleResponse>();
+            CreateMap<RequestScheduleBM, RequestScheduleItem>();
+            CreateMap<MemberScheduleBM, MemberScheduleItem>();
 
             // MemberSkill
             CreateMap<MemberSkillFilterRequest, MemberSkillBM>()
@@ -358,7 +362,6 @@ namespace STOMS.API.Mapping
             CreateMap<MemberBM, MemberBorrowingResponse>()
              .ForMember(dest => dest.Email, opt => opt.MapFrom(src => src.User.Email));
             CreateMap<MemberBM, CreateByUserReservationResponse>();
-
 
             // User
             CreateMap<UserCreateRequest, UserBM>().ReverseMap();
@@ -399,6 +402,17 @@ namespace STOMS.API.Mapping
             CreateMap<DashboardSubjectSessionStatisticsBM, DashboardSubjectSessionStatisticsResponse>();
             CreateMap<DashboardSessionDistributionBM, DashboardSessionDistributionResponse>();
             CreateMap<DashboardPopularCourseBM, DashboardPopularCourseResponse>();
+            CreateMap<DashboardEventSummaryBM, DashboardEventSummaryResponse>();
+            CreateMap<DashboardEventStatusDistributionBM, DashboardEventStatusDistributionResponse>();
+            CreateMap<DashboardEventSessionStatisticsBM, DashboardEventSessionStatisticsResponse>();
+            CreateMap<DashboardEventSessionDistributionBM,DashboardEventSessionDistributionResponse>();
+            CreateMap<DashboardUpcomingEventBM, DashboardUpcomingEventResponse>();
+            CreateMap<DashboardContractSummaryBM, DashboardContractSummaryResponse>();
+            CreateMap<DashboardContractValueStatisticsBM, DashboardContractValueStatisticsResponse>();
+            CreateMap<DashboardMemberContractSummaryRequest, DashboardMemberContractBM>();
+            CreateMap<DashboardMemberInfoBM, DashboardMemberInfoResponse>();
+            CreateMap<DashboardMemberContractItemBM, DashboardMemberContractItemResponse>();
+            CreateMap<DashboardMemberContractSummaryBM, DashboardMemberContractSummaryResponse>();
             CreateMap(typeof(PagedResult<>), typeof(PagedResponse<>));
 
         }

@@ -12,5 +12,7 @@ namespace STOMS.Service.Services.Interfaces
     {
         /// <summary>Upload ảnh avatar lên Cloudinary và cập nhật AvatarUrl. Ném <see cref="ArgumentException"/> khi validate hoặc upload lỗi.</summary>
         Task<MemberBM?> UploadAvatarAsync(long memberId, Stream fileStream, string fileName, string contentType, long contentLength);
+
+        Task<PagedResult<MemberTeachingScheduleBMResponse>>GetMemberTeachingScheduleAsync(long memberId,MemberTeachingScheduleBM request);
     }
 }
