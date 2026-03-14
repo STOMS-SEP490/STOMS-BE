@@ -769,5 +769,123 @@ public class DashboardRepository : IDashboardRepository
 
         return (items, totalItems);
     }
+
+    public async Task<(int TotalSkills, int ActiveSkills, int MembersWithSkill, int TotalMemberSkills)>GetSkillStatisticsSummaryAsync()
+    {
+        var totalSkills = await _dbContext.Skills.CountAsync();
+
+        var activeSkills = await _dbContext.Skills
+            .Where(x => x.IsActive)
+            .CountAsync();
+
+        var totalMemberSkills = await _dbContext.MemberSkills
+            .Where(x => x.IsActive)
+            .CountAsync();
+
+        var membersWithSkill = await _dbContext.MemberSkills
+            .Where(x => x.IsActive)
+            .Select(x => x.MemberId)
+            .Distinct()
+            .CountAsync();
+
+        return (totalSkills, activeSkills, membersWithSkill, totalMemberSkills);
+    }
+
+
+    public async Task<List<(long SkillId, string SkillName, int MemberCount)>> GetSkillDistributionAsync()
+    {
+        var result = await _dbContext.MemberSkills
+            .AsNoTracking()
+            .GroupBy(x => new { x.SkillId, x.Skill.SkillName })
+            .Select(g => new
+            {
+                SkillId = g.Key.SkillId,
+                SkillName = g.Key.SkillName,
+                MemberCount = g.Count()
+            })
+            .OrderByDescending(x => x.MemberCount)
+            .ToListAsync();
+
+        return result
+            .Select(x => (x.SkillId, x.SkillName, x.MemberCount))
+            .ToList();
+    }
+
+    public async Task<List<Wallet>> GetWalletsWithTransactionsAsync(long? walletId)
+    {
+        var query = _dbContext.Wallets
+            .Include(w => w.Transactions)
+                .ThenInclude(t => t.Contributions)
+            .Include(w => w.Transactions)
+                .ThenInclude(t => t.Expenses)
+            .AsQueryable();
+
+        if (walletId.HasValue)
+        {
+            query = query.Where(w => w.WalletId == walletId.Value);
+        }
+
+        return await query.ToListAsync();
+    }
+
+    public async Task<List<Transaction>> GetWalletTransactionsAsync( long? walletId, DateTime start, DateTime end)
+    {
+        var query = _dbContext.Transactions
+            .Where(t =>
+                t.TransactionDate >= start &&
+                t.TransactionDate < end);
+
+        if (walletId.HasValue)
+        {
+            query = query.Where(t => t.WalletId == walletId.Value);
+        }
+
+        return await query.ToListAsync();
+    }
+
+    public async Task<(decimal TotalContribution, decimal TotalExpense)>GetWalletMetricsAsync(long? walletId, DateTime start, DateTime end)
+    {
+        var query = _dbContext.Transactions
+            .Where(t =>
+                t.TransactionDate >= start &&
+                t.TransactionDate < end);
+
+        if (walletId.HasValue)
+        {
+            query = query.Where(t => t.WalletId == walletId.Value);
+        }
+
+        var totalContribution = await query
+            .Where(t => t.Transactiontype == 2)
+            .SumAsync(t => t.Amount);
+
+        var totalExpense = await query
+            .Where(t => t.Transactiontype == 1)
+            .SumAsync(t => t.Amount);
+
+        return (totalContribution, totalExpense);
+    }
+
+    public async Task<List<Transaction>> GetContributionTransactionsAsync(
+    long? walletId,
+    DateTime from,
+    DateTime to)
+    {
+        var query = _dbContext.Transactions
+            .Include(t => t.CreatedByNavigation)
+                .ThenInclude(m => m.User)
+            .Include(t => t.CreatedByNavigation)
+                .ThenInclude(m => m.Team)
+            .Include(t => t.Wallet)
+            .Where(t =>
+                t.Transactiontype == 2 &&
+                t.TransactionDate >= from &&
+                t.TransactionDate < to);
+
+        if (walletId.HasValue)
+            query = query.Where(t => t.WalletId == walletId.Value);
+
+        return await query.ToListAsync();
+    }
 }
 
