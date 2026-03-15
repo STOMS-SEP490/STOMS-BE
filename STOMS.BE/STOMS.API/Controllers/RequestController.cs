@@ -36,10 +36,10 @@ namespace STOMS.API.Controllers
             return Ok(_mapper.Map<PagedResponse<RequestResponse>>(paged));
         }
 
-        // GET: api/requests/by-team
-        [HttpGet("by-team")]
+        // GET: api/teams/{teamId}/requests
+        [HttpGet("~/api/teams/{teamId:long}/requests")]
         public async Task<ActionResult<PagedResponse<RequestResponse>>> GetByTeam(
-            [FromQuery] long teamId,
+            long teamId,
             [FromQuery] int pageNumber = 1,
             [FromQuery] int pageSize = 10)
         {
