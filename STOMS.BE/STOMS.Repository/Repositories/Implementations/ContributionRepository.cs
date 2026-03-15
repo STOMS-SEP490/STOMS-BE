@@ -14,6 +14,14 @@ public class ContributionRepository : EntityRepository<Contribution>, IContribut
         _dbContext = dbContext;
     }
 
+    public override Task<Contribution> GetByIdWithDetailsAsync(long id)
+    {
+        return _dbContext.Contributions
+            .Include(x => x.Member)
+            .Include(x => x.Transaction)
+            .FirstOrDefaultAsync(x => x.ContributionId == id);
+    }
+
     public override async Task<(IReadOnlyList<Contribution> Items, int Total)> GetPagedWithDetailsAsync(
         Contribution? filter,
         int pageNumber,

@@ -421,6 +421,14 @@ namespace STOMS.API.Mapping
             CreateMap<DashboardMemberInfoBM, DashboardMemberInfoResponse>();
             CreateMap<DashboardMemberContractItemBM, DashboardMemberContractItemResponse>();
             CreateMap<DashboardMemberContractSummaryBM, DashboardMemberContractSummaryResponse>();
+            CreateMap<DashboardSkillStatisticsBM, DashboardSkillStatisticsResponse>();
+            CreateMap<SkillDistributionItemBM, SkillDistributionItem>();
+            CreateMap<DashboardWalletSummaryBM, DashboardWalletSummaryResponse>();
+            CreateMap<DashboardWalletRequest, DashboardWalletBMRequest>();
+            CreateMap<DashboardWalletMetricsBM, DashboardWalletMetricsResponse>();
+            CreateMap<DashboardWalletTopContributorsRequest, DashboardWalletTopContributorsBM>();
+            CreateMap<DashboardWalletTopContributorsResultBM, DashboardWalletTopContributorsResponse>();
+            CreateMap<DashboardWalletContributorBM, DashboardWalletContributorResponse>();
             CreateMap(typeof(PagedResult<>), typeof(PagedResponse<>));
 
         }

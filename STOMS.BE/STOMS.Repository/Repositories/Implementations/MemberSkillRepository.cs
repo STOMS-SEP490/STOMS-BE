@@ -4,6 +4,7 @@ using STOMS.Repository.Models;
 using STOMS.Repository.Repositories.Interfaces;
 using System.Linq;
 using System.Threading.Tasks;
+using System.Collections.Generic;
 
 namespace STOMS.Repository.Repositories.Implementations
 {
@@ -54,6 +55,19 @@ namespace STOMS.Repository.Repositories.Implementations
                 .ToListAsync();
 
             return (items, total);
+        }
+
+        public async Task<int> DeactivateAllBySkillIdAsync(long skillId)
+        {
+            var toDeactivate = await _dbContext.MemberSkills
+                .Where(ms => ms.SkillId == skillId && ms.IsActive)
+                .ToListAsync();
+            foreach (var ms in toDeactivate)
+            {
+                ms.IsActive = false;
+                Update(ms);
+            }
+            return toDeactivate.Count;
         }
     }
 }

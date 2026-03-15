@@ -303,7 +303,9 @@ public class DashboardService : IDashboardService
         if (Math.Abs(previous) < 1e-9)
             return Math.Abs(current) < 1e-9 ? 0 : 100;
 
-        return (current - previous) / previous * 100.0;
+        var percent = (current - previous) / previous * 100.0;
+
+        return Math.Round(percent, 2);
     }
 
     private static double CalculateChangePercent(int current, int previous)
@@ -929,6 +931,306 @@ public class DashboardService : IDashboardService
                 }).ToList()
             }
         };
+    }
+    public async Task<DashboardSkillStatisticsBM> GetSkillStatisticsAsync()
+    {
+        var summary = await _unitOfWork.DashboardRepository
+       .GetSkillStatisticsSummaryAsync();
+
+        var distribution = await _unitOfWork.DashboardRepository
+            .GetSkillDistributionAsync();
+
+        var averageSkills = summary.MembersWithSkill == 0
+            ? 0
+            : (double)summary.TotalMemberSkills / summary.MembersWithSkill;
+
+        var topSkill = distribution.FirstOrDefault();
+
+        return new DashboardSkillStatisticsBM
+        {
+            TotalSkills = summary.TotalSkills,
+            ActiveSkills = summary.ActiveSkills,
+            AverageSkillsPerMember = Math.Round(averageSkills, 1),
+
+            TopSkillName = topSkill.SkillName,
+            TopSkillUsageCount = topSkill.MemberCount,
+
+            SkillDistribution = distribution.Select(x => new SkillDistributionItemBM
+            {
+                SkillId = x.SkillId,
+                SkillName = x.SkillName,
+                MemberCount = x.MemberCount
+            }).ToList()
+        };
+    }
+
+    public async Task<List<DashboardWalletSummaryBM>> GetWalletSummaryAsync(DashboardWalletBMRequest request)
+    {
+        var (from, to) = ResolveDateRange(request);
+
+        if (request.WalletId.HasValue)
+        {
+            var checkWallet = await _unitOfWork.WalletRepository.GetByIdAsync(request.WalletId.Value);
+
+            if (checkWallet == null)
+            {
+                throw new ArgumentException("Wallet not found.");
+            }
+        }
+        var wallets = await _unitOfWork
+         .DashboardRepository
+         .GetWalletsWithTransactionsAsync(request.WalletId);
+
+        var result = wallets.Select(w =>
+        {
+            var transactions = w.Transactions
+            .Where(t => t.TransactionDate >= from && t.TransactionDate < to);
+
+            var contributions = transactions.Where(t => t.Transactiontype == 2);
+
+            var expenses = transactions.Where(t => t.Transactiontype == 1);
+
+            var totalContribution = contributions.Sum(x => x.Amount);
+            var totalExpense = expenses.Sum(x => x.Amount);
+
+            var contributionCount = contributions.Count();
+            var expenseCount = expenses.Count();
+
+            return new DashboardWalletSummaryBM
+            {
+                Balance = w.Balance,
+                UpdatedAt = w.UpdatedAt,
+                Description = w.Description,
+                TotalContribution = totalContribution,
+                WalletId = w.WalletId,
+                WalletName = w.WalletName,
+                TotalExpense = totalExpense,
+
+                TotalContributionTransactions = contributionCount,
+
+                TotalExpenseTransactions = expenseCount,
+
+                TotalContributors = transactions
+                .Where(t => t.Transactiontype == 2)
+                .Select(t => t.CreatedBy)
+                .Distinct()
+                .Count(),
+
+                AverageContribution = contributionCount == 0
+                    ? 0
+                    : totalContribution / contributionCount
+            };
+        }).ToList();
+
+        return result;
+    }
+
+    private (DateTime from, DateTime to) ResolveDateRange(DashboardWalletBMRequest request)
+    {
+        var now = VietnamTimeHelper.Now();
+
+        // Priority 1: Range
+        if (!string.IsNullOrWhiteSpace(request.Range))
+        {
+            switch (request.Range.Trim().ToLower())
+            {
+                case "today":
+                    {
+                        var start = now.Date;
+                        var endEx = start.AddDays(1);
+                        return (start, endEx);
+                    }
+
+                case "thisweek":
+                    {
+                        var start = StartOfWeek(now.Date);
+                        var endEx = start.AddDays(7);
+                        return (start, endEx);
+                    }
+
+                case "thismonth":
+                    {
+                        var start = new DateTime(now.Year, now.Month, 1);
+                        var endEx = start.AddMonths(1);
+                        return (start, endEx);
+                    }
+
+                case "last3months":
+                    {
+                        var startThisMonth = new DateTime(now.Year, now.Month, 1);
+                        var start = startThisMonth.AddMonths(-2);
+                        var endEx = startThisMonth.AddMonths(1);
+                        return (start, endEx);
+                    }
+
+                case "last6months":
+                    {
+                        var startThisMonth = new DateTime(now.Year, now.Month, 1);
+                        var start = startThisMonth.AddMonths(-5);
+                        var endEx = startThisMonth.AddMonths(1);
+                        return (start, endEx);
+                    }
+
+                case "1year":
+                    {
+                        var startThisMonth = new DateTime(now.Year, now.Month, 1);
+                        var start = startThisMonth.AddMonths(-11);
+                        var endEx = startThisMonth.AddMonths(1);
+                        return (start, endEx);
+                    }
+
+                default:
+                    throw new ArgumentException("Range không hợp lệ.");
+            }
+        }
+
+        // Priority 2: Custom range
+        if (request.From.HasValue && request.To.HasValue)
+        {
+            var from = request.From.Value;
+            var toEx = request.To.Value.AddTicks(1); // inclusive To
+
+            if (toEx <= from)
+                throw new ArgumentException("Khoảng thời gian không hợp lệ (To phải >= From)");
+
+            return (from, toEx);
+        }
+
+        // Default: This Month
+        {
+            var start = new DateTime(now.Year, now.Month, 1);
+            var endEx = start.AddMonths(1);
+            return (start, endEx);
+        }
+    }
+
+    public async Task<List<DashboardWalletMetricsBM>> GetWalletMetricsAsync(DashboardWalletBMRequest request)
+    {
+
+        if (request.WalletId.HasValue)
+        {
+            var checkWallet = await _unitOfWork.WalletRepository.GetByIdAsync(request.WalletId.Value);
+
+            if (checkWallet == null)
+            {
+                throw new ArgumentException("Wallet not found.");
+            }
+        }
+        var wallets = await _unitOfWork
+         .DashboardRepository
+         .GetWalletsWithTransactionsAsync(request.WalletId);
+
+        var (currentStart, currentEnd, previousStart, previousEnd) =
+            ResolvePeriods(request.Range, request.From, request.To);
+      
+        var result = new List<DashboardWalletMetricsBM>();
+
+        foreach (var wallet in wallets)
+        {
+            var current = await _unitOfWork.DashboardRepository
+                .GetWalletMetricsAsync(wallet.WalletId, currentStart, currentEnd);
+
+            var previous = await _unitOfWork.DashboardRepository
+                .GetWalletMetricsAsync(wallet.WalletId, previousStart, previousEnd);
+
+            var currentNet = current.TotalContribution - current.TotalExpense;
+            var previousNet = previous.TotalContribution - previous.TotalExpense;
+
+            result.Add(new DashboardWalletMetricsBM
+            {
+                WalletId = wallet.WalletId,
+                WalletName = wallet.WalletName,
+
+                TotalContribution = current.TotalContribution,
+
+                TotalContributionChangePercent =
+                 CalculateChangePercent((double)current.TotalContribution, (double)previous.TotalContribution),
+
+                TotalExpense = current.TotalExpense,
+
+                TotalExpenseChangePercent =
+                 CalculateChangePercent((double)current.TotalExpense, (double)previous.TotalExpense),
+
+                NetAmount = currentNet,
+
+                NetAmountChangePercent =
+                   CalculateChangePercent((double)currentNet, (double)previousNet)
+            });
+        }
+
+        return result;
+    }
+    public async Task<List<DashboardWalletTopContributorsResultBM>> GetWalletTopContributorsAsync(
+    DashboardWalletTopContributorsBM request)
+    {
+        var dashboardWalletBMRequest = new DashboardWalletBMRequest
+        {
+            WalletId = request.WalletId,
+            From = request.From,
+            To = request.To,
+            Range = request.Range
+        };
+
+        var (from, to) = ResolveDateRange(dashboardWalletBMRequest);
+
+        if (request.WalletId.HasValue)
+        {
+            var wallet = await _unitOfWork.WalletRepository.GetByIdAsync(request.WalletId.Value);
+
+            if (wallet == null)
+                throw new ArgumentException("Wallet not found.");
+        }
+
+        var transactions = await _unitOfWork.DashboardRepository
+            .GetContributionTransactionsAsync(request.WalletId, from, to);
+
+        var top = request.Top;
+
+        var result = transactions
+            .GroupBy(t => new { t.WalletId, t.Wallet.WalletName })
+            .Select(walletGroup =>
+            {
+                var contributors = walletGroup
+                    .Where(t => t.CreatedByNavigation != null)
+                    .GroupBy(t => t.CreatedBy)
+                    .Select(g =>
+                    {
+                        var member = g.First().CreatedByNavigation;
+
+                        return new DashboardWalletContributorBM
+                        {
+                            MemberId = member.MemberId,
+                            UserId = member.UserId,
+                            RoleId = member.User.RoleId,
+                            TeamId = member.TeamId,
+                            FullName = member.FullName,
+                            Email = member.User.Email,
+                            AvatarUrl = member.AvatarUrl,
+                            Phone = member.Phone,
+                            Address = member.Address,
+                            Cin = member.Cin,
+                            BankCode = member.BankCode,
+                            BankName = member.BankName,
+                            TaxNumber = member.TaxNumber,
+                            TeamName = member.Team?.TeamName,
+                            TotalContribution = (double)g.Sum(x => x.Amount)
+                        };
+                    })
+                    .OrderByDescending(x => x.TotalContribution)
+                    .Take(top)
+                    .ToList();
+
+                return new DashboardWalletTopContributorsResultBM
+                {
+                    WalletId = walletGroup.Key.WalletId,
+                    WalletName = walletGroup.Key.WalletName,
+                    TotalFund = walletGroup.Sum(x => x.Amount),
+                    TopContributors = contributors
+                };
+            })
+            .ToList();
+
+        return result;
     }
 }
 
