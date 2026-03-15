@@ -35,5 +35,14 @@ namespace STOMS.Repository.Repositories.Interfaces
         Task<IReadOnlyList<Session>> GetByRequestAndMemberAsync(long requestId, long memberId);
 
         Task<bool> AreAllSessionsAssigningForRequestAsync(long requestId, short assigningStatus);
+
+        Task<(IReadOnlyList<Session> Items, int Total)> GetPublishedAsync(
+            int pageNumber,
+            int pageSize);
+
+        Task<(IReadOnlyList<Session> Items, int Total)> GetPublishedByTeamAsync(
+            long teamId,
+            int pageNumber,
+            int pageSize);
     }
 }
