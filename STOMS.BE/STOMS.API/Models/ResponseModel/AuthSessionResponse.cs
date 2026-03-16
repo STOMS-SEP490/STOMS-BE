@@ -1,4 +1,4 @@
-﻿
+
 using STOMS.Repository.Models;
 
 namespace STOMS.API.Models.ResponseModel;
@@ -9,7 +9,7 @@ public class AuthSessionResponse
 
     public long UserId { get; set; }
 
-    public Guid UserDeviceUid { get; set; }
+    public long UserDeviceId { get; set; }
 
     public string RefreshTokenHash { get; set; }
 
@@ -25,5 +25,5 @@ public class AuthSessionResponse
 
     public UserResponse User { get; set; }
 
-    public UserDeviceResponse UserDeviceU { get; set; }
+    public UserDeviceResponse UserDevice { get; set; }
 }

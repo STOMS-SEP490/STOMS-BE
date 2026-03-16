@@ -306,10 +306,38 @@ namespace STOMS.Service.Services.Implementations
                         sessionEntity.Status = (short)SessionStatus.Assigned;
                         sessionEntity.UpdatedAt = now;
                         UnitOfWork.SessionRepository.Update(sessionEntity);
+
+                        // Lưu thay đổi của session trước khi kiểm tra các session khác của request
+                        await UnitOfWork.SaveChangesAsync();
+
+                        // Khi tất cả session của request đều ở trạng thái ASSIGNED (6) hoặc CANCELLED (7)
+                        // và có ít nhất một session ASSIGNED (6), thì chuyển request sang PUBLISHED (5)
+                        var request = await UnitOfWork.RequestRepository.GetByIdAsync(sessionEntity.RequestId, trackChanges: true);
+                        if (request != null && request.Status == (short)RequestStatus.Assigning)
+                        {
+                            var sessionsOfRequest = await UnitOfWork.SessionRepository
+                                .GetAllAsync(s => s.RequestId == sessionEntity.RequestId);
+
+                            var anyAssigned = sessionsOfRequest.Any(s =>
+                                s.Status == (short)SessionStatus.Assigned);
+
+                            var allAssignedOrCancelled = sessionsOfRequest.Count > 0 && sessionsOfRequest.All(s =>
+                                s.Status == (short)SessionStatus.Assigned ||
+                                s.Status == (short)SessionStatus.Cancelled);
+
+                            if (anyAssigned && allAssignedOrCancelled)
+                            {
+                                request.Status = (short)RequestStatus.Published;
+                                request.UpdatedAt = now;
+                                UnitOfWork.RequestRepository.Update(request);
+                                await UnitOfWork.SaveChangesAsync();
+                            }
+                        }
                     }
                 }
             }
 
+            // Nếu không rơi vào case cập nhật session/request ở trên thì vẫn cần lưu các thay đổi assignment
             await UnitOfWork.SaveChangesAsync();
             return _mapper.Map<IReadOnlyList<AssignmentBM>>(updated);
         }
