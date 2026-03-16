@@ -1,4 +1,5 @@
 using AutoMapper;
+using CloudinaryDotNet.Core;
 using STOMS.API.Models.RequestModel;
 using STOMS.API.Models.ResponseModel;
 using STOMS.Repository.Models;
@@ -32,7 +33,17 @@ namespace STOMS.API.Mapping
 
             // AuditLog
             CreateMap<AuditLogFilterRequest, AuditLogBM>().ReverseMap();
-            CreateMap<AuditLogBM, AuditLogResponse>().ReverseMap();
+            CreateMap<AuditLogFilterRequest, AuditLogFilterBM>();
+            CreateMap<AuditLogBM, AuditLogResponse>()
+            .ForMember(dest => dest.User, opt => opt.MapFrom(src => new MemberBorrowingResponse
+            {
+                MemberId = src.User.Member.MemberId,
+                UserId = src.User.UserId,
+                Email = src.User.Email,
+                AvatarUrl = src.User.Member.AvatarUrl,
+                FullName = src.User.Member.FullName,
+                Phone = src.User.Member.Phone,
+            }));
 
             // AuthSession
             CreateMap<AuthSessionFilterRequest, AuthSessionBM>().ReverseMap();
