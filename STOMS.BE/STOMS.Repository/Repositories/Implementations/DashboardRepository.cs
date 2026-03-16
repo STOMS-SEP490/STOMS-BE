@@ -157,6 +157,7 @@ public class DashboardRepository : IDashboardRepository
       DateTime StartAt,
       DateTime EndAt,
       short SessionStatus,
+      short AssignmentStatus,
       bool HasCompletedAttendance,
       decimal ContractAmount
   )>> GetUserWorkloadSessionsAsync(
@@ -168,7 +169,6 @@ public class DashboardRepository : IDashboardRepository
             .AsNoTracking()
             .Where(a =>
                 a.StaffMemberId == memberId &&
-                a.Status == 2 &&
                 a.Session.StartAt >= startAtInclusive &&
                 a.Session.StartAt < endAtExclusive)
             .GroupBy(a => a.SessionId)
@@ -179,6 +179,7 @@ public class DashboardRepository : IDashboardRepository
                 StartAt = g.First().Session.StartAt,
                 EndAt = g.First().Session.EndAt,
                 SessionStatus = g.First().Session.Status,
+                AssignmentStatus = g.First().Status,
 
                 HasCompletedAttendance = g.First().Session.Attendances
                     .Any(att =>
@@ -197,6 +198,7 @@ public class DashboardRepository : IDashboardRepository
             x.StartAt,
             x.EndAt,
             x.SessionStatus,
+            x.AssignmentStatus,
             x.HasCompletedAttendance,
             x.ContractAmount
         )).ToList();
