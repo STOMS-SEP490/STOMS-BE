@@ -92,5 +92,111 @@ namespace STOMS.Repository.Repositories.Implementations
             return (items, total);
         }
 
+        public async Task<(IReadOnlyList<AuditLog> Items, int Total)> GetPagedAsync(
+    AuditLog? filter,
+    DateTime? fromDate,
+    DateTime? toDate,
+    int pageNumber,
+    int pageSize)
+        {
+            var query = _dbContext.AuditLogs
+                .AsNoTracking()
+                .AsQueryable();
+
+            if (filter != null)
+            {
+                // Filter LogId
+                if (filter.LogId > 0)
+                {
+                    query = query.Where(x => x.LogId == filter.LogId);
+                }
+
+                // Filter UserId
+                if (filter.UserId > 0)
+                {
+                    query = query.Where(x => x.UserId == filter.UserId);
+                }
+
+                // Filter EntityType
+                if (filter.EntityType > 0)
+                {
+                    query = query.Where(x => x.EntityType == filter.EntityType);
+                }
+
+                // Filter EntityId
+                if (filter.EntityId.HasValue)
+                {
+                    query = query.Where(x => x.EntityId == filter.EntityId);
+                }
+
+                // Filter theo Action
+                if (!string.IsNullOrWhiteSpace(filter.Action))
+                {
+                    query = query.Where(x =>
+                        EF.Functions.ILike(x.Action, $"%{filter.Action}%"));
+                }
+
+                // Filter theo Description
+                if (!string.IsNullOrWhiteSpace(filter.Description))
+                {
+                    query = query.Where(x =>
+                        EF.Functions.ILike(x.Description, $"%{filter.Description}%"));
+                }
+
+                // Filter exact CreatedAt (nếu cần)
+                //if (filter.CreatedAt.HasValue)
+                //{
+                //    query = query.Where(x =>
+                //        x.CreatedAt.HasValue &&
+                //        x.CreatedAt.Value.Date == filter.CreatedAt.Value.Date);
+                //}
+            }
+
+            // Filter FromDate
+            if (fromDate.HasValue)
+            {
+                query = query.Where(x => x.CreatedAt >= fromDate);
+            }
+
+            // Filter ToDate
+            if (toDate.HasValue)
+            {
+                query = query.Where(x => x.CreatedAt <= toDate);
+            }
+
+            var total = await query.CountAsync();
+
+            var items = await query
+            .OrderByDescending(x => x.CreatedAt)
+            .Skip((pageNumber - 1) * pageSize)
+            .Take(pageSize)
+            .Select(x => new AuditLog
+            {
+                LogId = x.LogId,
+                UserId = x.UserId,
+                Action = x.Action,
+                EntityType = x.EntityType,
+                EntityId = x.EntityId,
+                Description = x.Description,
+                CreatedAt = x.CreatedAt,
+
+                User = new User
+                {
+                    UserId = x.User.UserId,
+                    Email = x.User.Email,
+
+                    Member = x.User.Member == null ? null : new Member
+                    {
+                        MemberId = x.User.Member.MemberId,
+                        FullName = x.User.Member.FullName,
+                        AvatarUrl = x.User.Member.AvatarUrl,
+                        Phone = x.User.Member.Phone,
+                    }
+                }
+            })
+        .ToListAsync();
+
+            return (items, total);
+        }
     }
 }

@@ -9,5 +9,11 @@ namespace STOMS.Repository.Repositories.Interfaces
 {
     public interface IAuditLogRepository : IEntityRepository<AuditLog>
     {
+        Task<(IReadOnlyList<AuditLog> Items, int Total)>GetPagedAsync(
+            AuditLog? filter,
+            DateTime? fromDate,
+            DateTime? toDate,
+            int pageNumber,
+            int pageSize);
     }
 }
