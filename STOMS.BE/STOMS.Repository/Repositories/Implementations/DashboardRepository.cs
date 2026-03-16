@@ -887,5 +887,103 @@ public class DashboardRepository : IDashboardRepository
 
         return await query.ToListAsync();
     }
+
+    public async Task<(int TotalRequests,
+                    int PendingRequests,
+                    int RejectedRequests,
+                    int ApprovedRequests,
+                    int AssigningRequests,
+                    int PublishedRequests,
+                    int CompletedRequests,
+                    int CancelledRequests)>
+ GetRequestSummaryAsync(DateTime from, DateTime to)
+    {
+        var query = _dbContext.Requests
+            .Where(x => x.CreatedAt >= from && x.CreatedAt < to);
+
+        var data = await query
+            .GroupBy(x => 1)
+            .Select(g => new
+            {
+                TotalRequests = g.Count(),
+
+                PendingRequests = g.Count(x => x.Status == 1),
+
+                RejectedRequests = g.Count(x => x.Status == 2),
+
+                ApprovedRequests = g.Count(x => x.Status == 3),
+
+                AssigningRequests = g.Count(x => x.Status == 4),
+
+                PublishedRequests = g.Count(x => x.Status == 5),
+
+                CompletedRequests = g.Count(x => x.Status == 6),
+
+                CancelledRequests = g.Count(x => x.Status == 7)
+            })
+            .FirstOrDefaultAsync();
+
+        return (
+            data?.TotalRequests ?? 0,
+            data?.PendingRequests ?? 0,
+            data?.RejectedRequests ?? 0,
+            data?.ApprovedRequests ?? 0,
+            data?.AssigningRequests ?? 0,
+            data?.PublishedRequests ?? 0,
+            data?.CompletedRequests ?? 0,
+            data?.CancelledRequests ?? 0
+        );
+    }
+
+    public async Task<(int TotalSessions,
+                   int PendingSessions,
+                   int ApprovedSessions,
+                   int RejectedSessions,
+                   int AssigningSessions,
+                   int AssignmentRejectedSessions,
+                   int AssignedSessions,
+                   int CancelledSessions,
+                   int OngoingSessions,
+                   int CompletedSessions)>GetSessionSummaryAsync(DateTime? fromDate, DateTime? toDate)
+    {
+        var query = _dbContext.Sessions.AsQueryable();
+
+        if (fromDate.HasValue)
+            query = query.Where(x => x.StartAt >= fromDate.Value);
+
+        if (toDate.HasValue)
+            query = query.Where(x => x.StartAt <= toDate.Value);
+
+        var data = await query
+            .GroupBy(x => 1)
+            .Select(g => new
+            {
+                TotalSessions = g.Count(),
+
+                PendingSessions = g.Count(x => x.Status == 1),
+                ApprovedSessions = g.Count(x => x.Status == 2),
+                RejectedSessions = g.Count(x => x.Status == 3),
+                AssigningSessions = g.Count(x => x.Status == 4),
+                AssignmentRejectedSessions = g.Count(x => x.Status == 5),
+                AssignedSessions = g.Count(x => x.Status == 6),
+                CancelledSessions = g.Count(x => x.Status == 7),
+                OngoingSessions = g.Count(x => x.Status == 8),
+                CompletedSessions = g.Count(x => x.Status == 9)
+            })
+            .FirstOrDefaultAsync();
+
+        return (
+            data?.TotalSessions ?? 0,
+            data?.PendingSessions ?? 0,
+            data?.ApprovedSessions ?? 0,
+            data?.RejectedSessions ?? 0,
+            data?.AssigningSessions ?? 0,
+            data?.AssignmentRejectedSessions ?? 0,
+            data?.AssignedSessions ?? 0,
+            data?.CancelledSessions ?? 0,
+            data?.OngoingSessions ?? 0,
+            data?.CompletedSessions ?? 0
+        );
+    }
 }
 
