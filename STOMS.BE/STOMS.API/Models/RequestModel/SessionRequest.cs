@@ -101,3 +101,8 @@ public class SessionUpdateRequest
     public long? ReservationId { get; set; }
 
 }
+
+public class CancelSessionsRequest
+{
+    public List<long> SessionIds { get; set; } = new();
+}

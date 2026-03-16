@@ -216,19 +216,39 @@ GetPagedWithDetailsAsync(
             return (items, total);
         }
 
+        /// <summary>
+        /// Lấy request theo teamId có phân trang.
+        /// Request: chỉ lấy Status = Approved hoặc Assigning (theo bảng Request: 3=APPROVED, 4=ASSIGNING).
+        /// Session: chỉ coi request "thuộc team" khi có ít nhất một Session được gán team (TeamSessions)
+        /// và Session đó có Status = Approved, Assigning hoặc AssignmentRejected (bảng Session: 2=APPROVED, 4=ASSIGNING, 5=ASSIGNMENT_REJECTED).
+        /// Trong response chỉ trả về các Session có status 2, 4, 5 (dùng filtered Include).
+        /// </summary>
         public async Task<(IReadOnlyList<Request> Items, int Total)> GetPagedByTeamAsync(
             long teamId,
             int pageNumber,
             int pageSize)
         {
+            // Request status (bảng: 1 PENDING, 2 REJECTED, 3 APPROVED, 4 ASSIGNING, 5 PUBLISHED, 6 COMPLETED, 7 CANCELLED)
+            const short requestApproved = 3;
+            const short requestAssigning = 4;
+            // Session status (bảng: 1 PENDING, 2 APPROVED, 3 REJECTED, 4 ASSIGNING, 5 ASSIGNMENT_REJECTED, 6 ASSIGNED, 7 CANCELLED, 8 ONGOING, 9 COMPLETED)
+            const short sessionApproved = 2;
+            const short sessionAssigning = 4;
+            const short sessionAssignmentRejected = 5;
+
+            var allowedRequestStatuses = new[] { requestApproved, requestAssigning };
+            var allowedSessionStatuses = new[] { sessionApproved, sessionAssigning, sessionAssignmentRejected };
+
             var query = _dbContext.Requests
                 .AsNoTracking()
                 .Include(x => x.Attachments)
-                .Include(x => x.Sessions)
+                .Include(x => x.Sessions.Where(s => allowedSessionStatuses.Contains(s.Status)))
                     .ThenInclude(s => s.TeamSessions)
                 .Include(x => x.TaskReports)
-                .Where(r => r.Sessions.Any(
-                    s => s.TeamSessions.Any(ts => ts.TeamId == teamId)));
+                .Where(r => allowedRequestStatuses.Contains(r.Status)
+                    && r.Sessions.Any(s =>
+                        allowedSessionStatuses.Contains(s.Status)
+                        && s.TeamSessions.Any(ts => ts.TeamId == teamId)));
 
             var total = await query.CountAsync();
 

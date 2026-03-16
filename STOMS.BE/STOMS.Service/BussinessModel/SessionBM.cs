@@ -59,3 +59,8 @@ public  class SessionBM
 
     public IReadOnlyList<TeamSessionBM> TeamSessions { get; set; } 
 }
+
+public class CancelSessionsBM
+{
+    public List<long> SessionIds { get; set; } = new();
+}   

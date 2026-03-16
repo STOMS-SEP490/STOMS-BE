@@ -6,6 +6,7 @@ using STOMS.Repository.UnitOfWork;
 using STOMS.Service.BussinessModel;
 using STOMS.Service.Common;
 using STOMS.Service.Services.Common;
+using STOMS.Service.Services.Helpers;
 using STOMS.Service.Services.Interfaces;
 using System;
 using System.Collections.Generic;
@@ -450,6 +451,124 @@ namespace STOMS.Service.Services.Implementations
 
             var entity = await UnitOfWork.SessionRepository.GetByIdWithDetailsForAssignmentStaffAsync(id);
             return _mapper.Map<SessionBM>(entity);
+        }
+
+        public async Task CancelSessionsAsync(CancelSessionsBM request)
+        {
+            if (request.SessionIds == null || !request.SessionIds.Any())
+                throw new ArgumentException("SessionIds không được rỗng");
+
+            var sessions = await UnitOfWork.SessionRepository
+                .GetSessionsForCancelAsync(request.SessionIds);
+
+            if (!sessions.Any())
+                throw new ArgumentException("Không tìm thấy session");
+
+            await using var transaction = await UnitOfWork.BeginTransactionAsync();
+
+            try
+            {
+                foreach (var session in sessions)
+                {
+                    // check status hợp lệ
+                    if (session.Status != 4 && session.Status != 6)
+                        throw new ArgumentException($"Session {session.SessionId} không hợp lệ để cancel");
+
+                    // check valid date
+                    if (session.StartAt <= VietnamTimeHelper.Now())
+                        throw new ArgumentException($"Session {session.SessionId} đã diễn ra nên không thể cancel");
+
+                    // cancel session
+                    session.Status = (short)SessionStatus.Cancelled;
+
+                    // cancel assignments
+                    foreach (var assignment in session.Assignments)
+                        assignment.Status = (short)AssignmentStatus.Cancelled;
+
+                    // cancel reservation
+                    if (session.Reservation?.EquipmentReservations != null)
+                    {
+                        foreach (var equipment in session.Reservation.EquipmentReservations)
+                            equipment.IsTemporarilyCancelled = true;
+                    }
+
+                    // check request
+                    var requestEntity = session.Request;
+
+                    if (requestEntity != null &&
+                        requestEntity.Sessions.All(x =>
+                            x.Status == (short)SessionStatus.Cancelled ||
+                            request.SessionIds.Contains(x.SessionId)))
+                    {
+                        requestEntity.Status = (short)RequestStatus.Cancelled;
+                    }
+                }
+
+                await UnitOfWork.SaveChangesAsync();
+                await transaction.CommitAsync();
+            }
+            catch
+            {
+                await transaction.RollbackAsync();
+                throw;
+            }
+        }
+        public async Task<PagedResult<SessionBM>> GetPublishedSessionsForManagerAsync(
+            int pageNumber,
+            int pageSize)
+        {
+            if (pageNumber <= 0)
+                pageNumber = 1;
+            if (pageSize <= 0)
+                pageSize = 10;
+
+            var (entities, total) = await UnitOfWork.SessionRepository
+                .GetPublishedAsync(pageNumber, pageSize);
+
+            var items = _mapper.Map<IReadOnlyList<SessionBM>>(entities);
+            var totalPages = (int)Math.Ceiling(total / (double)pageSize);
+
+            return new PagedResult<SessionBM>
+            {
+                PageNumber = pageNumber,
+                PageSize = pageSize,
+                TotalItems = total,
+                TotalPages = totalPages,
+                Items = items
+            };
+        }
+
+        public async Task<PagedResult<SessionBM>> GetPublishedSessionsForTeamLeaderAsync(
+            long leaderMemberId,
+            int pageNumber,
+            int pageSize)
+        {
+            if (leaderMemberId <= 0)
+                throw new ArgumentException("MemberId người dùng là bắt buộc.");
+
+            var team = await UnitOfWork.TeamRepository.GetByLeaderMemberIdAsync(leaderMemberId);
+            if (team == null)
+                throw new ArgumentException("Bạn chưa được gán làm Team Leader của đội nào.");
+
+            if (pageNumber <= 0)
+                pageNumber = 1;
+            if (pageSize <= 0)
+                pageSize = 10;
+
+            var (entities, total) = await UnitOfWork.SessionRepository
+                .GetPublishedByTeamAsync(team.TeamId, pageNumber, pageSize);
+
+            var items = _mapper.Map<IReadOnlyList<SessionBM>>(entities);
+            var totalPages = (int)Math.Ceiling(total / (double)pageSize);
+
+            return new PagedResult<SessionBM>
+            {
+                PageNumber = pageNumber,
+                PageSize = pageSize,
+                TotalItems = total,
+                TotalPages = totalPages,
+                Items = items
+            };
         }
     }
 }

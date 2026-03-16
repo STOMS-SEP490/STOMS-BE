@@ -6,7 +6,7 @@ namespace STOMS.Service.Common
     /// 2 - REJECTED
     /// 3 - APPROVED
     /// 4 - ASSIGNING
-    /// 5 - PUBLIC
+    /// 5 - PUBLISHED
     /// 6 - COMPLETED
     /// 7 - CANCELLED
     /// </summary>

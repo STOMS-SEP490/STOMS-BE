@@ -2,6 +2,7 @@ using AutoMapper;
 using Microsoft.AspNetCore.Mvc;
 using STOMS.API.Models.RequestModel;
 using STOMS.API.Models.ResponseModel;
+using STOMS.Repository.Models;
 using STOMS.Service.BussinessModel;
 using STOMS.Service.Services.Common;
 using STOMS.Service.Services.Interfaces;
@@ -283,6 +284,30 @@ public class DashboardController : ControllerBase
         var result = await _dashboardService.GetWalletTopContributorsAsync(bm);
 
         var response = _mapper.Map<List<DashboardWalletTopContributorsResponse>>(result);
+
+        return Ok(response);
+    }
+
+    [HttpGet("request/summary")]
+    public async Task<IActionResult> GetRequestSummary([FromQuery] DashboardSessionRequestRequest request)
+    {
+        var bm = _mapper.Map<DashboardSessionRequestBM>(request);
+
+        var result = await _dashboardService.GetRequestSummaryAsync(bm);
+
+        var response = _mapper.Map<DashboardRequestSummaryResponse>(result);
+
+        return Ok(response);
+    }
+
+    [HttpGet("sessions/summary")]
+    public async Task<IActionResult> GetSessionSummary([FromQuery] DashboardSessionRequestRequest request)
+    {
+        var bm = _mapper.Map<DashboardSessionRequestBM>(request);
+
+        var result = await _dashboardService.GetSessionSummaryAsync(bm);
+
+        var response = _mapper.Map<DashboardSessionSummaryResponse>(result);
 
         return Ok(response);
     }
