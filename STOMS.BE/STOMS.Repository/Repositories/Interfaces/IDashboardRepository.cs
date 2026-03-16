@@ -27,6 +27,7 @@ public interface IDashboardRepository
       DateTime StartAt,
       DateTime EndAt,
       short SessionStatus,
+      short AssignmentStatus,
       bool HasCompletedAttendance,
       decimal ContractAmount
   )>> GetUserWorkloadSessionsAsync(
@@ -92,5 +93,25 @@ public interface IDashboardRepository
     long? walletId,
     DateTime from,
     DateTime to);
+
+    Task<(int TotalRequests,
+                    int PendingRequests,
+                    int RejectedRequests,
+                    int ApprovedRequests,
+                    int AssigningRequests,
+                    int PublishedRequests,
+                    int CompletedRequests,
+                    int CancelledRequests)> GetRequestSummaryAsync(DateTime from, DateTime to);
+
+    Task<(int TotalSessions,
+                   int PendingSessions,
+                   int ApprovedSessions,
+                   int RejectedSessions,
+                   int AssigningSessions,
+                   int AssignmentRejectedSessions,
+                   int AssignedSessions,
+                   int CancelledSessions,
+                   int OngoingSessions,
+                   int CompletedSessions)> GetSessionSummaryAsync(DateTime? fromDate, DateTime? toDate);
 }
 

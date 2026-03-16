@@ -11,7 +11,6 @@ namespace STOMS.Service.Services.Interfaces
     public interface IAssignmentService : ICrudService<AssignmentBM>
     {
         Task<IReadOnlyList<AssignmentBM>> AssignMembersAsync(
-            long sessionId,
             IReadOnlyList<AssignMemberItemBM> items,
             long currentMemberId);
 

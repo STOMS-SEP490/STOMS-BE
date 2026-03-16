@@ -206,6 +206,18 @@ namespace STOMS.API.Controllers
             return NoContent();
         }
 
+        [HttpPut("cancelled")]
+        public async Task<IActionResult> CancelSessions([FromBody] CancelSessionsRequest request)
+        {
+            if (request == null || request.SessionIds == null || !request.SessionIds.Any())
+                return BadRequest("SessionIds không được rỗng");
+
+            var bm = _mapper.Map<CancelSessionsBM>(request);
+
+            await _sessionService.CancelSessionsAsync(bm);
+
+            return NoContent();
+        }
         private long? GetMemberIdFromClaims()
         {
             var memberClaim = User.FindFirst("memberId");

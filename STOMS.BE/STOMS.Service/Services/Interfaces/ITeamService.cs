@@ -15,5 +15,6 @@ namespace STOMS.Service.Services.Interfaces
         Task AddMembersAsync(long teamId, IReadOnlyList<long> memberIds);
 
         Task RemoveMembersAsync(IReadOnlyList<long> memberIds);
+        Task<TeamDetailBM> GetTeamByMemberIdAsync(long memberId);
     }
 }

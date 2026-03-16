@@ -1,4 +1,5 @@
 using AutoMapper;
+using CloudinaryDotNet.Core;
 using STOMS.API.Models.RequestModel;
 using STOMS.API.Models.ResponseModel;
 using STOMS.Repository.Models;
@@ -32,7 +33,17 @@ namespace STOMS.API.Mapping
 
             // AuditLog
             CreateMap<AuditLogFilterRequest, AuditLogBM>().ReverseMap();
-            CreateMap<AuditLogBM, AuditLogResponse>().ReverseMap();
+            CreateMap<AuditLogFilterRequest, AuditLogFilterBM>();
+            CreateMap<AuditLogBM, AuditLogResponse>()
+            .ForMember(dest => dest.User, opt => opt.MapFrom(src => new MemberBorrowingResponse
+            {
+                MemberId = src.User.Member.MemberId,
+                UserId = src.User.UserId,
+                Email = src.User.Email,
+                AvatarUrl = src.User.Member.AvatarUrl,
+                FullName = src.User.Member.FullName,
+                Phone = src.User.Member.Phone,
+            }));
 
             // AuthSession
             CreateMap<AuthSessionFilterRequest, AuthSessionBM>().ReverseMap();
@@ -189,6 +200,10 @@ namespace STOMS.API.Mapping
                 .ForSourceMember(src => src.LeaderMemberName, opt => opt.DoNotValidate());
             CreateMap<TeamBM, TeamBorrowingResponse>().ReverseMap();
             CreateMap<TeamAttendanceBM, TeamBorrowingResponse>();
+            CreateMap<TeamDetailBM, TeamDetailResponse>();
+            CreateMap<TeamMemberBM, TeamMemberItem>();
+            CreateMap<TeamTopicItemBM, TeamTopicItem>();
+
 
             // Team Session
             CreateMap<TeamSessionCreateRequest, TeamSessionBM>().ReverseMap();
@@ -260,7 +275,7 @@ namespace STOMS.API.Mapping
                 dest => dest.Status,
                 opt => opt.MapFrom(src => src.Status.ToString())
             );
-
+            CreateMap<CancelSessionsRequest, CancelSessionsBM>();
             // TaskReport
             CreateMap<TaskReportCreateRequest, TaskReportBM>().ReverseMap();
             CreateMap<TaskReportUpdateRequest, TaskReportBM>().ReverseMap();
@@ -429,6 +444,10 @@ namespace STOMS.API.Mapping
             CreateMap<DashboardWalletTopContributorsRequest, DashboardWalletTopContributorsBM>();
             CreateMap<DashboardWalletTopContributorsResultBM, DashboardWalletTopContributorsResponse>();
             CreateMap<DashboardWalletContributorBM, DashboardWalletContributorResponse>();
+            CreateMap<DashboardRequestSummaryBM, DashboardRequestSummaryResponse>();
+            CreateMap<DashboardSessionSummaryBM, DashboardSessionSummaryResponse>();
+            CreateMap<DashboardSessionRequestRequest, DashboardSessionRequestBM>();
+
             CreateMap(typeof(PagedResult<>), typeof(PagedResponse<>));
 
         }

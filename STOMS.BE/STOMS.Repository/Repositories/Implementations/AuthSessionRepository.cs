@@ -27,7 +27,7 @@ namespace STOMS.Repository.Repositories.Implementations
             var query = _dbContext.AuthSessions
                 .AsNoTracking()
                 .Include(x => x.User)
-                .Include(x => x.UserDeviceU)
+                .Include(x => x.UserDevice)
 
                 .AsQueryable();
 
@@ -43,10 +43,10 @@ namespace STOMS.Repository.Repositories.Implementations
                     query = query.Where(x =>
                         x.UserId == filter.UserId);
 
-                // Filter theo UserDeviceUid
-                if (filter.UserDeviceUid != Guid.Empty)
+                // Filter theo UserDeviceId
+                if (filter.UserDeviceId > 0)
                     query = query.Where(x =>
-                        x.UserDeviceUid == filter.UserDeviceUid);
+                        x.UserDeviceId == filter.UserDeviceId);
 
                 // Filter theo RefreshTokenHash
                 if (!string.IsNullOrWhiteSpace(filter.RefreshTokenHash))
@@ -119,7 +119,7 @@ namespace STOMS.Repository.Repositories.Implementations
             return _dbContext.AuthSessions
                 .Include(x => x.User)
                 .Where(x =>
-                    x.UserDeviceUid == deviceUid &&
+                    x.UserDevice.DeviceUid == deviceUid &&
                     x.RevokedAt == null &&
                     x.ExpiresAt.HasValue &&
                     x.ExpiresAt.Value > now)
@@ -132,7 +132,7 @@ namespace STOMS.Repository.Repositories.Implementations
             return _dbContext.AuthSessions
                 .Where(x =>
                     x.UserId == userId &&
-                    x.UserDeviceUid == deviceUid &&
+                    x.UserDevice.DeviceUid == deviceUid &&
                     x.RevokedAt == null &&
                     x.ExpiresAt.HasValue &&
                     x.ExpiresAt.Value > now)

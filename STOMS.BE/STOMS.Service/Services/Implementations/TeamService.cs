@@ -1,6 +1,7 @@
 using AutoMapper;
 using Microsoft.EntityFrameworkCore;
 using STOMS.Repository.Models;
+using STOMS.Repository.Repositories.Implementations;
 using STOMS.Repository.Repositories.Interfaces;
 using STOMS.Repository.UnitOfWork;
 using STOMS.Service.BussinessModel;
@@ -93,6 +94,58 @@ namespace STOMS.Service.Services.Implementations
             }
 
             await UnitOfWork.SaveChangesAsync();
+        }
+
+        public async Task<TeamDetailBM> GetTeamByMemberIdAsync(long memberId)
+        {
+            if (memberId <= 0)
+                throw new ArgumentException("MemberId không hợp lệ");
+
+            var member = await UnitOfWork.MemberRepository.GetByIdAsync(memberId);
+
+            if (member == null)
+                throw new ArgumentException("Member không tìm thấy");
+
+            if (member.TeamId == null)
+                throw new ArgumentException("Member không thuộc về team nào hết");
+
+            var team = await UnitOfWork.TeamRepository.GetTeamDetailAsync(member.TeamId.Value);
+
+            if (team == null)
+                throw new ArgumentException("Team không tìm thấy");
+
+            var result = new TeamDetailBM
+            {
+                TeamId = team.TeamId,
+                TeamName = team.TeamName,
+
+                Members = team.Members.Select(m => new TeamMemberBM
+                {
+                    MemberId = m.MemberId,
+                    UserId = m.UserId,
+                    TeamId = m.TeamId,
+                    RoleId = m.User.RoleId,
+                    AvatarUrl = m.AvatarUrl,
+                    FullName = m.FullName,
+                    Phone = m.Phone,
+                    Address = m.Address,
+                    Cin = m.Cin,
+                    BankCode = m.BankCode,
+                    BankName = m.BankName,
+                    TaxNumber = m.TaxNumber,
+                    Email = m.User.Email
+                }).ToList(),
+
+                Topics = team.TeamTopics
+                .Where(x => x.IsActive)
+                .Select(t => new TeamTopicItemBM
+                {
+                    TopicId = t.TopicId,
+                    TopicName = t.Topic.TopicName
+                }).ToList()
+            };
+
+            return result;
         }
     }
 }

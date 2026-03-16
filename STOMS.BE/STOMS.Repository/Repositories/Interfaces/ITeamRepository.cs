@@ -11,6 +11,7 @@ namespace STOMS.Repository.Repositories.Interfaces
         /// </summary>
         Task<IReadOnlyList<Team>> GetTeamsWithMembersAndSkillsAsync(IReadOnlyList<long>? topicIds);
 
+        Task<Team?> GetTeamDetailAsync(long teamId);
         Task<Team?> GetByLeaderMemberIdAsync(long leaderMemberId);
     }
 }

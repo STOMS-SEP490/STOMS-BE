@@ -95,11 +95,10 @@ namespace STOMS.API.Controllers
             return NoContent();
         }
 
-        // PUT: api/assignments/session/5/assign-members
-        [HttpPut("session/{sessionId:long}/assign-members")]
+        // PUT: api/assignments/assign-members
+        [HttpPut("assign-members")]
         [Authorize]
         public async Task<ActionResult<List<AssignmentResponse>>> AssignMembers(
-            long sessionId,
             [FromBody] AssignMembersRequest request)
         {
             var memberId = GetMemberIdFromClaims();
@@ -112,7 +111,7 @@ namespace STOMS.API.Controllers
             try
             {
                 var items = _mapper.Map<IReadOnlyList<AssignMemberItemBM>>(request.Items);
-                var result = await _service.AssignMembersAsync(sessionId, items, memberId.Value);
+                var result = await _service.AssignMembersAsync(items, memberId.Value);
                 return Ok(_mapper.Map<List<AssignmentResponse>>(result));
             }
             catch (ArgumentException ex)

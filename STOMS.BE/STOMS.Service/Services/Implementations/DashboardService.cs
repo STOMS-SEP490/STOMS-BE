@@ -1,6 +1,7 @@
 using AutoMapper;
 using CloudinaryDotNet.Core;
 using STOMS.Repository.Models;
+using STOMS.Repository.Repositories.Implementations;
 using STOMS.Repository.UnitOfWork;
 using STOMS.Service.BussinessModel;
 using STOMS.Service.Common;
@@ -317,10 +318,10 @@ public class DashboardService : IDashboardService
         var sessions = await _unitOfWork.DashboardRepository.GetUserWorkloadSessionsAsync(memberId, startAtInclusive, endAtExclusive);
 
         var completed = sessions
-            .Where(x => x.SessionStatus == (short)SessionStatus.Completed && x.HasCompletedAttendance)
+            .Where(x => x.SessionStatus == (short)SessionStatus.Completed && x.HasCompletedAttendance && x.AssignmentStatus == (short)AssignmentStatus.Approved)
             .ToList();
 
-        var canceledCount = sessions.Count(x => x.SessionStatus == (short)SessionStatus.Cancelled);
+        var canceledCount = sessions.Count(x => x.SessionStatus == (short)SessionStatus.Cancelled && x.AssignmentStatus == (short)AssignmentStatus.Cancelled);
 
         var teachingHours = completed.Sum(x =>
         {
@@ -966,7 +967,7 @@ public class DashboardService : IDashboardService
 
     public async Task<List<DashboardWalletSummaryBM>> GetWalletSummaryAsync(DashboardWalletBMRequest request)
     {
-        var (from, to) = ResolveDateRange(request);
+        var (from, to) = ResolveDateRange(request.Range,request.From,request.To);
 
         if (request.WalletId.HasValue)
         {
@@ -1025,14 +1026,14 @@ public class DashboardService : IDashboardService
         return result;
     }
 
-    private (DateTime from, DateTime to) ResolveDateRange(DashboardWalletBMRequest request)
+    private (DateTime from, DateTime to) ResolveDateRange(string? range, DateTime? from, DateTime? to)
     {
         var now = VietnamTimeHelper.Now();
 
         // Priority 1: Range
-        if (!string.IsNullOrWhiteSpace(request.Range))
+        if (!string.IsNullOrWhiteSpace(range))
         {
-            switch (request.Range.Trim().ToLower())
+            switch (range.Trim().ToLower())
             {
                 case "today":
                     {
@@ -1085,15 +1086,15 @@ public class DashboardService : IDashboardService
         }
 
         // Priority 2: Custom range
-        if (request.From.HasValue && request.To.HasValue)
+        if (from.HasValue && to.HasValue)
         {
-            var from = request.From.Value;
-            var toEx = request.To.Value.AddTicks(1); // inclusive To
+            var fromStart = from.Value;
+            var toEx = to.Value.AddTicks(1); // inclusive To
 
             if (toEx <= from)
                 throw new ArgumentException("Khoảng thời gian không hợp lệ (To phải >= From)");
 
-            return (from, toEx);
+            return (fromStart, toEx);
         }
 
         // Default: This Month
@@ -1163,15 +1164,8 @@ public class DashboardService : IDashboardService
     public async Task<List<DashboardWalletTopContributorsResultBM>> GetWalletTopContributorsAsync(
     DashboardWalletTopContributorsBM request)
     {
-        var dashboardWalletBMRequest = new DashboardWalletBMRequest
-        {
-            WalletId = request.WalletId,
-            From = request.From,
-            To = request.To,
-            Range = request.Range
-        };
-
-        var (from, to) = ResolveDateRange(dashboardWalletBMRequest);
+       
+        var (from, to) = ResolveDateRange(request.Range,request.From,request.To);
 
         if (request.WalletId.HasValue)
         {
@@ -1231,6 +1225,46 @@ public class DashboardService : IDashboardService
             .ToList();
 
         return result;
+    }
+
+    public async Task<DashboardRequestSummaryBM> GetRequestSummaryAsync(DashboardSessionRequestBM request)
+    {
+        var (from, to) = ResolveDateRange(request.Range, request.From, request.To);
+
+        var result = await _unitOfWork.DashboardRepository.GetRequestSummaryAsync(from, to);
+
+        return new DashboardRequestSummaryBM
+        {
+            TotalRequests = result.TotalRequests,
+            PendingRequests = result.PendingRequests,
+            RejectedRequests = result.RejectedRequests,
+            ApprovedRequests = result.ApprovedRequests,
+            AssigningRequests = result.AssigningRequests,
+            PublishedRequests = result.PublishedRequests,
+            CompletedRequests = result.CompletedRequests,
+            CancelledRequests = result.CancelledRequests
+        };
+    }
+
+    public async Task<DashboardSessionSummaryBM> GetSessionSummaryAsync(DashboardSessionRequestBM request)
+    {
+        var (from, to) = ResolveDateRange(request.Range, request.From, request.To);
+
+        var result = await _unitOfWork.DashboardRepository.GetSessionSummaryAsync(from, to);
+
+        return new DashboardSessionSummaryBM
+        {
+            TotalSessions = result.TotalSessions,
+            PendingSessions = result.PendingSessions,
+            ApprovedSessions = result.ApprovedSessions,
+            RejectedSessions = result.RejectedSessions,
+            AssigningSessions = result.AssigningSessions,
+            AssignmentRejectedSessions = result.AssignmentRejectedSessions,
+            AssignedSessions = result.AssignedSessions,
+            CancelledSessions = result.CancelledSessions,
+            OngoingSessions = result.OngoingSessions,
+            CompletedSessions = result.CompletedSessions
+        };
     }
 }
 
