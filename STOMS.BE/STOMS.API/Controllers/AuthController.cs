@@ -282,7 +282,7 @@ namespace STOMS.API.Controllers
         }
 
         // GET: api/auth/audit-logs
-        [HttpGet("audit-logs")]
+        [HttpGet("audit-logs/filter")]
         [Authorize(Roles = "1")]
         public async Task<ActionResult<PagedResponse<AuditLogResponse>>> GetAuditLogs([FromQuery] AuditLogFilterRequest request)
         {
