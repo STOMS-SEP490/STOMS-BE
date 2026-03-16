@@ -8,7 +8,7 @@ using STOMS.Service.Services.Interfaces;
 namespace STOMS.API.Controllers
 {
     [ApiController]
-    [Route("api/auditlogs")]
+    [Route("api/audit-logs")]
     public class AuditLogController : ControllerBase
     {
         private readonly IAuditLogService _service;
