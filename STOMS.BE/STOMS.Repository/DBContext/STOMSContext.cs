@@ -265,14 +265,13 @@ public partial class STOMSContext : DbContext
             entity.Property(e => e.RevokedAt)
                 .HasColumnType("timestamp without time zone")
                 .HasColumnName("revoked_at");
-            entity.Property(e => e.UserDeviceUid).HasColumnName("user_device_uid");
+            entity.Property(e => e.UserDeviceId).HasColumnName("user_device_id");
             entity.Property(e => e.UserId).HasColumnName("user_id");
 
-            entity.HasOne(d => d.UserDeviceU).WithMany(p => p.AuthSessions)
-                .HasPrincipalKey(p => p.DeviceUid)
-                .HasForeignKey(d => d.UserDeviceUid)
+            entity.HasOne(d => d.UserDevice).WithMany(p => p.AuthSessions)
+                .HasForeignKey(d => d.UserDeviceId)
                 .OnDelete(DeleteBehavior.Restrict)
-                .HasConstraintName("auth_sessions_user_device_uid_fkey");
+                .HasConstraintName("auth_sessions_user_device_id_fkey");
 
             entity.HasOne(d => d.User).WithMany(p => p.AuthSessions)
                 .HasForeignKey(d => d.UserId)
@@ -1400,7 +1399,7 @@ public partial class STOMSContext : DbContext
 
             entity.ToTable("user_devices");
 
-            entity.HasIndex(e => e.DeviceUid, "user_devices_device_uid_key").IsUnique();
+            entity.HasIndex(e => new { e.UserId, e.DeviceUid }, "user_devices_user_id_device_uid_key").IsUnique();
 
             entity.Property(e => e.UserDeviceId).HasColumnName("user_device_id");
             entity.Property(e => e.CreatedAt)

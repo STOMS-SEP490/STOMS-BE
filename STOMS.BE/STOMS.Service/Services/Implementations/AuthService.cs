@@ -103,7 +103,7 @@ public class AuthService : IAuthService
         var authSession = new AuthSession
         {
             UserId = user.UserId,
-            UserDeviceUid = actualDeviceUid,
+            UserDevice = userDevice,
             RefreshTokenHash = refreshTokenHash,
             ExpiresAt = refreshExpiresAt,
             CreatedAt = now,
@@ -192,6 +192,14 @@ public class AuthService : IAuthService
 
         session.RevokedAt = now;
         session.RevokeReason = "User logout";
+
+        var userDevice = await _unitOfWork.UserDeviceRepository
+            .GetByUserAndDeviceUidAsync(userId, deviceUid);
+        if (userDevice != null)
+        {
+            userDevice.IsActive = false;
+            userDevice.LastSeenAt = now;
+        }
 
         await _unitOfWork.SaveChangesAsync();
     }

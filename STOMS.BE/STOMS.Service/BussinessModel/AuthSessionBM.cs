@@ -1,4 +1,4 @@
-﻿
+
 namespace STOMS.Service.BussinessModel;
 
 public  class AuthSessionBM
@@ -7,7 +7,7 @@ public  class AuthSessionBM
 
     public long UserId { get; set; }
 
-    public Guid UserDeviceUid { get; set; }
+    public long UserDeviceId { get; set; }
 
     public string RefreshTokenHash { get; set; }
 
@@ -23,5 +23,5 @@ public  class AuthSessionBM
 
     public  UserBM User { get; set; }
 
-    public  UserDeviceBM UserDeviceU { get; set; }
+    public  UserDeviceBM UserDevice { get; set; }
 }
