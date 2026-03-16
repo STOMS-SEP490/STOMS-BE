@@ -376,5 +376,18 @@ GetPagedWithDetailsAsync(
 
             return statuses.All(status => status == assigningStatus);
         }
+
+        public async Task<List<Session>> GetSessionsForCancelAsync(List<long> sessionIds)
+        {
+            return await _dbContext.Sessions
+                .Where(s => sessionIds.Contains(s.SessionId))
+                .Include(s => s.Assignments)
+                .Include(s => s.Reservation)
+                    .ThenInclude(r => r.EquipmentReservations)
+                .Include(s => s.Request)
+                    .ThenInclude(r => r.Sessions)
+                .ToListAsync();
+        }
+
     }
 }

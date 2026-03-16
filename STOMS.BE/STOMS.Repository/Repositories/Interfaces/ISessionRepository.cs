@@ -35,5 +35,7 @@ namespace STOMS.Repository.Repositories.Interfaces
         Task<IReadOnlyList<Session>> GetByRequestAndMemberAsync(long requestId, long memberId);
 
         Task<bool> AreAllSessionsAssigningForRequestAsync(long requestId, short assigningStatus);
+        Task<List<Session>> GetSessionsForCancelAsync(List<long> sessionIds);
+
     }
 }

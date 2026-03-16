@@ -76,5 +76,8 @@ public interface IDashboardService
     Task<List<DashboardWalletMetricsBM>> GetWalletMetricsAsync(DashboardWalletBMRequest request);
 
     Task<List<DashboardWalletTopContributorsResultBM>>GetWalletTopContributorsAsync(DashboardWalletTopContributorsBM request);
-}
+    Task<DashboardRequestSummaryBM> GetRequestSummaryAsync(DashboardSessionRequestBM request);
+    Task<DashboardSessionSummaryBM> GetSessionSummaryAsync(DashboardSessionRequestBM request);
+        
+ }
 
