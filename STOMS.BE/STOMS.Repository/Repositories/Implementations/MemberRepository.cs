@@ -151,7 +151,10 @@ GetPagedWithDetailsAsync(
         }
         public async Task<Member?> GetByIdAsync(long memberId)
         {
-            return await _dbContext.Members.FirstOrDefaultAsync(x => x.MemberId == memberId);
+            return await _dbContext.Members
+                .Include(m => m.User)
+                    .ThenInclude(u => u.Role)
+                .FirstOrDefaultAsync(x => x.MemberId == memberId);
         }
 
         public async Task<IReadOnlyList<Member>> GetTeamMembersWithSkillsAsync(long teamId, long roleId)
