@@ -189,6 +189,10 @@ namespace STOMS.API.Mapping
                 .ForSourceMember(src => src.LeaderMemberName, opt => opt.DoNotValidate());
             CreateMap<TeamBM, TeamBorrowingResponse>().ReverseMap();
             CreateMap<TeamAttendanceBM, TeamBorrowingResponse>();
+            CreateMap<TeamDetailBM, TeamDetailResponse>();
+            CreateMap<TeamMemberBM, TeamMemberItem>();
+            CreateMap<TeamTopicItemBM, TeamTopicItem>();
+
 
             // Team Session
             CreateMap<TeamSessionCreateRequest, TeamSessionBM>().ReverseMap();
@@ -260,7 +264,7 @@ namespace STOMS.API.Mapping
                 dest => dest.Status,
                 opt => opt.MapFrom(src => src.Status.ToString())
             );
-
+            CreateMap<CancelSessionsRequest, CancelSessionsBM>();
             // TaskReport
             CreateMap<TaskReportCreateRequest, TaskReportBM>().ReverseMap();
             CreateMap<TaskReportUpdateRequest, TaskReportBM>().ReverseMap();
@@ -429,6 +433,10 @@ namespace STOMS.API.Mapping
             CreateMap<DashboardWalletTopContributorsRequest, DashboardWalletTopContributorsBM>();
             CreateMap<DashboardWalletTopContributorsResultBM, DashboardWalletTopContributorsResponse>();
             CreateMap<DashboardWalletContributorBM, DashboardWalletContributorResponse>();
+            CreateMap<DashboardRequestSummaryBM, DashboardRequestSummaryResponse>();
+            CreateMap<DashboardSessionSummaryBM, DashboardSessionSummaryResponse>();
+            CreateMap<DashboardSessionRequestRequest, DashboardSessionRequestBM>();
+
             CreateMap(typeof(PagedResult<>), typeof(PagedResponse<>));
 
         }

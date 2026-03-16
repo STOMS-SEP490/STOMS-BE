@@ -3,7 +3,9 @@ using Microsoft.AspNetCore.Mvc;
 using STOMS.API.Models.RequestModel;
 using STOMS.API.Models.ResponseModel;
 using STOMS.Service.BussinessModel;
+using STOMS.Service.Services.Implementations;
 using STOMS.Service.Services.Interfaces;
+using static Microsoft.EntityFrameworkCore.DbLoggerCategory;
 
 namespace STOMS.API.Controllers
 {
@@ -145,6 +147,15 @@ namespace STOMS.API.Controllers
                 return NotFound();
 
             return NoContent();
+        }
+
+        [HttpGet("member/{memberId:long}")]
+        public async Task<IActionResult> GetTeamByMemberId([FromRoute]long memberId)
+        {
+
+            var result = await _service.GetTeamByMemberIdAsync(memberId);
+
+            return Ok(_mapper.Map<TeamDetailResponse>(result));
         }
     }
 }
