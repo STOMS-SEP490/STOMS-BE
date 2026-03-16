@@ -318,10 +318,10 @@ public class DashboardService : IDashboardService
         var sessions = await _unitOfWork.DashboardRepository.GetUserWorkloadSessionsAsync(memberId, startAtInclusive, endAtExclusive);
 
         var completed = sessions
-            .Where(x => x.SessionStatus == (short)SessionStatus.Completed && x.HasCompletedAttendance)
+            .Where(x => x.SessionStatus == (short)SessionStatus.Completed && x.HasCompletedAttendance && x.AssignmentStatus == (short)AssignmentStatus.Approved)
             .ToList();
 
-        var canceledCount = sessions.Count(x => x.SessionStatus == (short)SessionStatus.Cancelled);
+        var canceledCount = sessions.Count(x => x.SessionStatus == (short)SessionStatus.Cancelled && x.AssignmentStatus == (short)AssignmentStatus.Cancelled);
 
         var teachingHours = completed.Sum(x =>
         {
