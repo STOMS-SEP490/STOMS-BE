@@ -1,4 +1,4 @@
-﻿
+
 namespace STOMS.API.Models.RequestModel;
 
 public class AuthSessionFilterRequest
@@ -7,7 +7,7 @@ public class AuthSessionFilterRequest
 
     public long? UserId { get; set; }
 
-    public Guid? UserDeviceUid { get; set; }
+    public long? UserDeviceId { get; set; }
 
     public string? RefreshTokenHash { get; set; }
 

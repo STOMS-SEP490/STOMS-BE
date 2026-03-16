@@ -10,6 +10,6 @@ namespace STOMS.Service.Services.Interfaces
 {
     public interface IAuditLogService : ICrudService<AuditLogBM>
     {
-
+        Task<PagedResult<AuditLogBM>> GetAuditLogsAsync(AuditLogFilterBM request);
     }
 }
