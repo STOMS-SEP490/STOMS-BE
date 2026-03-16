@@ -23,5 +23,14 @@ namespace STOMS.Service.Services.Interfaces
 
         Task<SessionBM?> GetDetailsByIdAsync(long id);
         Task CancelSessionsAsync(CancelSessionsBM request);
+
+        Task<PagedResult<SessionBM>> GetPublishedSessionsForManagerAsync(
+            int pageNumber,
+            int pageSize);
+
+        Task<PagedResult<SessionBM>> GetPublishedSessionsForTeamLeaderAsync(
+            long leaderMemberId,
+            int pageNumber,
+            int pageSize);
     }
 }

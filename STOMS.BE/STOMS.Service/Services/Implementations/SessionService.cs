@@ -513,5 +513,62 @@ namespace STOMS.Service.Services.Implementations
                 throw;
             }
         }
+        public async Task<PagedResult<SessionBM>> GetPublishedSessionsForManagerAsync(
+            int pageNumber,
+            int pageSize)
+        {
+            if (pageNumber <= 0)
+                pageNumber = 1;
+            if (pageSize <= 0)
+                pageSize = 10;
+
+            var (entities, total) = await UnitOfWork.SessionRepository
+                .GetPublishedAsync(pageNumber, pageSize);
+
+            var items = _mapper.Map<IReadOnlyList<SessionBM>>(entities);
+            var totalPages = (int)Math.Ceiling(total / (double)pageSize);
+
+            return new PagedResult<SessionBM>
+            {
+                PageNumber = pageNumber,
+                PageSize = pageSize,
+                TotalItems = total,
+                TotalPages = totalPages,
+                Items = items
+            };
+        }
+
+        public async Task<PagedResult<SessionBM>> GetPublishedSessionsForTeamLeaderAsync(
+            long leaderMemberId,
+            int pageNumber,
+            int pageSize)
+        {
+            if (leaderMemberId <= 0)
+                throw new ArgumentException("MemberId người dùng là bắt buộc.");
+
+            var team = await UnitOfWork.TeamRepository.GetByLeaderMemberIdAsync(leaderMemberId);
+            if (team == null)
+                throw new ArgumentException("Bạn chưa được gán làm Team Leader của đội nào.");
+
+            if (pageNumber <= 0)
+                pageNumber = 1;
+            if (pageSize <= 0)
+                pageSize = 10;
+
+            var (entities, total) = await UnitOfWork.SessionRepository
+                .GetPublishedByTeamAsync(team.TeamId, pageNumber, pageSize);
+
+            var items = _mapper.Map<IReadOnlyList<SessionBM>>(entities);
+            var totalPages = (int)Math.Ceiling(total / (double)pageSize);
+
+            return new PagedResult<SessionBM>
+            {
+                PageNumber = pageNumber,
+                PageSize = pageSize,
+                TotalItems = total,
+                TotalPages = totalPages,
+                Items = items
+            };
+        }
     }
 }

@@ -39,9 +39,43 @@ namespace STOMS.API.Controllers
             return Ok(_mapper.Map<PagedResponse<SessionResponse>>(paged));
         }
 
+        // GET: api/sessions/published (Manager - all teams)
+        [HttpGet("published")]
+        public async Task<ActionResult<PagedResponse<SessionResponse>>> GetPublishedForManager(
+            [FromQuery] int pageNumber = 1,
+            [FromQuery] int pageSize = 10)
+        {
+            var paged = await _sessionService.GetPublishedSessionsForManagerAsync(pageNumber, pageSize);
+            return Ok(_mapper.Map<PagedResponse<SessionResponse>>(paged));
+        }
+
+        // GET: api/sessions/published/my-team (team của user hiện tại)
+        [HttpGet("published/my-team")]
+        [Authorize]
+        public async Task<ActionResult<PagedResponse<SessionResponse>>> GetPublishedForCurrentTeam(
+            [FromQuery] int pageNumber = 1,
+            [FromQuery] int pageSize = 10)
+        {
+            var memberId = GetMemberIdFromClaims();
+            if (memberId == null)
+                return Unauthorized();
+
+            try
+            {
+                var paged = await _sessionService.GetPublishedSessionsForTeamLeaderAsync(
+                    memberId.Value,
+                    pageNumber,
+                    pageSize);
+                return Ok(_mapper.Map<PagedResponse<SessionResponse>>(paged));
+            }
+            catch (ArgumentException ex)
+            {
+                return BadRequest(ex.Message);
+            }
+        }
+
         // GET: api/sessions/1/team-suggestions (Manager only: roleId == 1)
         [HttpGet("{sessionId:long}/team-suggestions")]
-        [Authorize(Roles = "1")]
         public async Task<ActionResult<IReadOnlyList<SuitableTeamSuggestionResponse>>> GetTeamSuggestions(long sessionId)
         {
             var suggestions = await _sessionService.SuggestSuitableTeamsAsync(sessionId);
@@ -183,6 +217,14 @@ namespace STOMS.API.Controllers
             await _sessionService.CancelSessionsAsync(bm);
 
             return NoContent();
+        }
+        private long? GetMemberIdFromClaims()
+        {
+            var memberClaim = User.FindFirst("memberId");
+            if (memberClaim == null)
+                return null;
+
+            return long.TryParse(memberClaim.Value, out var id) ? id : null;
         }
     }
 }

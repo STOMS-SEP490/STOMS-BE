@@ -141,5 +141,11 @@ GetPagedWithDetailsAsync(
                     .ThenInclude(t => t.Topic)
                 .FirstOrDefaultAsync(x => x.TeamId == teamId);
         }
+        public async Task<Team?> GetByLeaderMemberIdAsync(long leaderMemberId)
+        {
+            return await _dbContext.Teams
+                .AsNoTracking()
+                .FirstOrDefaultAsync(t => t.LeaderMemberId == leaderMemberId);
+        }
     }
 }

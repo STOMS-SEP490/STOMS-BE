@@ -340,6 +340,56 @@ GetPagedWithDetailsAsync(
                 .ToListAsync();
         }
 
+        public async Task<(IReadOnlyList<Session> Items, int Total)> GetPublishedAsync(
+            int pageNumber,
+            int pageSize)
+        {
+            const short requestPublished = 5; // RequestStatus.Published
+
+            var query = _dbContext.Sessions
+                .AsNoTracking()
+                .Include(s => s.TeamSessions)
+                .Include(s => s.Request)
+                .Where(s => s.Request != null && s.Request.Status == requestPublished);
+
+            var total = await query.CountAsync();
+
+            var items = await query
+                .OrderByDescending(s => s.StartAt)
+                .Skip((pageNumber - 1) * pageSize)
+                .Take(pageSize)
+                .ToListAsync();
+
+            return (items, total);
+        }
+
+        public async Task<(IReadOnlyList<Session> Items, int Total)> GetPublishedByTeamAsync(
+            long teamId,
+            int pageNumber,
+            int pageSize)
+        {
+            const short requestPublished = 5; // RequestStatus.Published
+
+            var query = _dbContext.Sessions
+                .AsNoTracking()
+                .Include(s => s.TeamSessions)
+                .Include(s => s.Request)
+                .Where(s =>
+                    s.Request != null &&
+                    s.Request.Status == requestPublished &&
+                    s.TeamSessions.Any(ts => ts.TeamId == teamId));
+
+            var total = await query.CountAsync();
+
+            var items = await query
+                .OrderByDescending(s => s.StartAt)
+                .Skip((pageNumber - 1) * pageSize)
+                .Take(pageSize)
+                .ToListAsync();
+
+            return (items, total);
+        }
+
         public async Task<IReadOnlyList<Session>> GetByRequestAndTeamAsync(long requestId, long teamId)
         {
             return await _dbContext.Sessions
