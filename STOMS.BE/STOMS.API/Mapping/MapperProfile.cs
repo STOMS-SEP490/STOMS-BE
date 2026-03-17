@@ -400,6 +400,13 @@ namespace STOMS.API.Mapping
             // Khi Map(userBM, existing) trong UpdateAsync: không ghi đè khóa chính và mật khẩu (PUT user chỉ Email, Role, IsActive)
             CreateMap<UserBM, User>()
                 .ForMember(dest => dest.UserId, opt => opt.Ignore())
+                // Không cho phép map/mutation các navigation để tránh EF hiểu là xóa Member khi PUT user
+                .ForMember(dest => dest.Member, opt => opt.Ignore())
+                .ForMember(dest => dest.Role, opt => opt.Ignore())
+                .ForMember(dest => dest.UserDevices, opt => opt.Ignore())
+                .ForMember(dest => dest.AuditLogs, opt => opt.Ignore())
+                .ForMember(dest => dest.AuthSessions, opt => opt.Ignore())
+                .ForMember(dest => dest.UserDevices, opt => opt.Ignore())
                 .ForMember(dest => dest.PasswordHash, opt => opt.Condition(src => !string.IsNullOrEmpty(src.PasswordHash)));
             CreateMap<UserBM, UserContractItemResponse>().ForMember(dest => dest.Member, opt => opt.MapFrom(src => src.Member));
 
