@@ -27,6 +27,7 @@ public interface IDashboardRepository
       DateTime StartAt,
       DateTime EndAt,
       short SessionStatus,
+      short AssignmentStatus,
       bool HasCompletedAttendance,
       decimal ContractAmount
   )>> GetUserWorkloadSessionsAsync(

@@ -1,4 +1,5 @@
 using AutoMapper;
+using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using STOMS.API.Models.RequestModel;
 using STOMS.API.Models.ResponseModel;
@@ -100,12 +101,24 @@ namespace STOMS.API.Controllers
             return Ok(_mapper.Map<UserResponse>(updated));
         }
 
-        // PUT: api/users/5/change-password — đặt lại mật khẩu (admin đổi mật khẩu cho user)
+        [Authorize]
         [HttpPut("{id:long}/change-password")]
         public async Task<ActionResult<UserResponse>> ChangePassword(
             long id,
             UserChangePasswordRequest request)
         {
+            var tokenUserId = GetUserIdFromClaims();
+            var tokenRoleId = GetRoleIdFromClaims();
+
+            if (tokenUserId == null)
+                return Unauthorized("Token không hợp lệ");
+
+            bool isSelf = tokenUserId.Value == id;
+            bool isManager = tokenRoleId == 1;
+
+            if (!isSelf && !isManager)
+                return StatusCode(403, "Bạn không có quyền đổi mật khẩu cho người dùng này");
+
             if (request == null || string.IsNullOrWhiteSpace(request.NewPassword))
                 return BadRequest("Mật khẩu mới không được rỗng");
 
@@ -171,6 +184,20 @@ namespace STOMS.API.Controllers
                 return NotFound();
 
             return NoContent();
+        }
+
+        private long? GetUserIdFromClaims()
+        {
+            var claim = User.FindFirst("userId");
+            if (claim == null) return null;
+            return long.TryParse(claim.Value, out var id) ? id : null;
+        }
+
+        private long? GetRoleIdFromClaims()
+        {
+            var claim = User.FindFirst("roleId");
+            if (claim == null) return null;
+            return long.TryParse(claim.Value, out var id) ? id : null;
         }
     }
 }

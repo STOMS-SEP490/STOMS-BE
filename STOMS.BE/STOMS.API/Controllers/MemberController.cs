@@ -1,4 +1,6 @@
+using System.Security.Claims;
 using AutoMapper;
+using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using STOMS.API.Models.RequestModel;
 using STOMS.API.Models.ResponseModel;
@@ -66,17 +68,48 @@ namespace STOMS.API.Controllers
         }
 
         // PUT: api/members/5
+        [Authorize]
         [HttpPut("{id:long}")]
+        [RequestSizeLimit(MaxAvatarSizeBytes)]
         public async Task<ActionResult<MemberResponse>> Update(
             long id,
-            MemberUpdateRequest request)
+            [FromForm] MemberUpdateRequest request,
+            IFormFile? avatarFile)
         {
+            var tokenMemberId = GetMemberIdFromClaims();
+            if (tokenMemberId == null)
+                return Unauthorized("Token không chứa thông tin member");
+
+            if (tokenMemberId.Value != id)
+                return StatusCode(403, "Bạn chỉ được cập nhật thông tin của chính mình");
+
+            if (!ModelState.IsValid)
+                return BadRequest(ModelState);
+
             var updated = await _service.UpdateAsync(
                 id,
                 _mapper.Map<MemberBM>(request));
 
             if (updated == null)
                 return NotFound();
+
+            if (avatarFile != null)
+            {
+                try
+                {
+                    await using var stream = avatarFile.OpenReadStream();
+                    updated = await _service.UploadAvatarAsync(
+                        id, stream, avatarFile.FileName,
+                        avatarFile.ContentType ?? "", avatarFile.Length);
+
+                    if (updated == null)
+                        return NotFound();
+                }
+                catch (ArgumentException ex)
+                {
+                    return BadRequest(ex.Message);
+                }
+            }
 
             return Ok(_mapper.Map<MemberResponse>(updated));
         }
@@ -128,6 +161,13 @@ namespace STOMS.API.Controllers
             var response = _mapper.Map<PagedResponse<MemberTeachingScheduleResponse>>(result);
 
             return Ok(response);
+        }
+        private long? GetMemberIdFromClaims()
+        {
+            var memberClaim = User.FindFirst("memberId");
+            if (memberClaim == null)
+                return null;
+            return long.TryParse(memberClaim.Value, out var id) ? id : null;
         }
     }
 }

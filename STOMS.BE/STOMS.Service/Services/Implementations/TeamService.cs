@@ -37,10 +37,15 @@ namespace STOMS.Service.Services.Implementations
             var member = await UnitOfWork.MemberRepository.GetByIdAsync(leaderMemberId);
             if (member == null)
                 throw new ArgumentException($"Thành viên {leaderMemberId} không tồn tại.");
-
-            if (member.TeamId != teamId)
+            
+            if (member.User.RoleId != 2)
+                throw new ArgumentException($"Người dùng phải là leader để được gán.");
+            
+            if (member.TeamId != null && member.TeamId != teamId)
                 throw new ArgumentException($"Thành viên {leaderMemberId} phải thuộc team {teamId} trước khi được gán làm leader.");
 
+            
+            member.TeamId = teamId;
             team.LeaderMemberId = leaderMemberId;
             team.UpdatedAt = VietnamTimeHelper.Now();
             UnitOfWork.TeamRepository.Update(team);
