@@ -31,5 +31,13 @@ public interface IImageStorageService
         string fileName,
         string contentType,
         long contentLength);
+
+    Task<string> UploadRequestAttachmentAsync(
+        long requestId,
+        long uploadedByMemberId,
+        Stream fileStream,
+        string fileName,
+        string contentType,
+        long contentLength);
 }
 

@@ -1,8 +1,10 @@
 using AutoMapper;
+using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Mvc;
 using STOMS.API.Models.RequestModel;
 using STOMS.API.Models.ResponseModel;
 using STOMS.Service.BussinessModel;
+using STOMS.Service.Services.Interfaces;
 using STOMS.Service.Services.Interfaces;
 
 namespace STOMS.API.Controllers
@@ -12,13 +14,16 @@ namespace STOMS.API.Controllers
     public class RequestController : ControllerBase
     {
         private readonly IRequestService _service;
+        private readonly IAttachmentService _attachmentService;
         private readonly IMapper _mapper;
 
         public RequestController(
             IRequestService service,
+            IAttachmentService attachmentService,
             IMapper mapper)
         {
             _service = service;
+            _attachmentService = attachmentService;
             _mapper = mapper;
         }
 
@@ -79,6 +84,54 @@ namespace STOMS.API.Controllers
                 nameof(GetById),
                 new { id = response.RequestId },
                 response);
+        }
+
+        // POST: api/requests/{id}/attachments
+        // Nhận file upload, backend upload Cloudinary rồi lưu url xuống DB.
+        [HttpPost("{id:long}/attachments")]
+        [Consumes("multipart/form-data")]
+        public async Task<ActionResult<IReadOnlyList<AttachmentResponse>>> UploadAttachments(
+            long id,
+            [FromForm] RequestAttachmentUploadRequest request,
+            [FromForm] List<IFormFile> files)
+        {
+            if (files == null || files.Count == 0)
+                return BadRequest("Danh sách file đính kèm không được để trống.");
+
+            if (request == null || request.UploadedByMemberId <= 0)
+                return BadRequest("UploadedByMemberId không hợp lệ.");
+
+            try
+            {
+                var payload = new List<(System.IO.Stream Stream, string FileName, string ContentType, long Length)>();
+                foreach (var f in files)
+                {
+                    if (f == null)
+                        continue;
+                    payload.Add((f.OpenReadStream(), f.FileName, f.ContentType ?? string.Empty, f.Length));
+                }
+
+                // Dispose streams after upload
+                var results = new List<AttachmentBM>();
+                try
+                {
+                    results = (await _attachmentService.UploadForRequestAsync(id, request.UploadedByMemberId, payload))
+                        .ToList();
+                }
+                finally
+                {
+                    foreach (var p in payload)
+                    {
+                        try { p.Stream.Dispose(); } catch { /* ignore */ }
+                    }
+                }
+
+                return Ok(_mapper.Map<IReadOnlyList<AttachmentResponse>>(results));
+            }
+            catch (ArgumentException ex)
+            {
+                return BadRequest(ex.Message);
+            }
         }
 
         // PUT: api/requests/{id}/cancel
