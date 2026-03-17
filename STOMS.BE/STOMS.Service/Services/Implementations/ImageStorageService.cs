@@ -12,7 +12,19 @@ public class ImageStorageService : IImageStorageService
 {
     private readonly Cloudinary _cloudinary;
 
-    private static readonly string[] AllowedImageTypes = { "image/jpeg", "image/png", "image/gif", "image/webp" };
+    private static readonly HashSet<string> AllowedImageTypes = new(StringComparer.OrdinalIgnoreCase)
+    {
+        "image/jpeg", "image/jpg", "image/png", "image/gif", "image/webp"
+    };
+
+    private static readonly Dictionary<string, string> ExtensionToMimeType = new(StringComparer.OrdinalIgnoreCase)
+    {
+        { ".jpg", "image/jpeg" },
+        { ".jpeg", "image/jpeg" },
+        { ".png", "image/png" },
+        { ".gif", "image/gif" },
+        { ".webp", "image/webp" }
+    };
     private const long MaxAvatarSizeBytes = 5 * 1024 * 1024; // 5 MB
     private const long MaxPaymentImgSizeBytes = 10 * 1024 * 1024; // 10 MB
     private const long MaxRequestAttachmentSizeBytes = 20 * 1024 * 1024; // 20 MB
@@ -130,8 +142,9 @@ public class ImageStorageService : IImageStorageService
         if (contentLength > maxSizeBytes)
             throw new ArgumentException(maxSizeErrorMessage);
 
-        if (string.IsNullOrWhiteSpace(contentType) || !AllowedImageTypes.Contains(contentType))
-            throw new ArgumentException("Chỉ chấp nhận ảnh: JPEG, PNG, GIF, WebP.");
+        var resolvedContentType = ResolveImageContentType(contentType, fileName);
+        if (resolvedContentType == null)
+            throw new ArgumentException("Chỉ chấp nhận ảnh: JPG, JPEG, PNG, GIF, WebP.");
 
         var uploadParams = new ImageUploadParams
         {
@@ -149,6 +162,21 @@ public class ImageStorageService : IImageStorageService
             throw new ArgumentException("Upload thất bại: không nhận được URL.");
 
         return url;
+    }
+
+    private static string? ResolveImageContentType(string? contentType, string? fileName)
+    {
+        if (!string.IsNullOrWhiteSpace(contentType) && AllowedImageTypes.Contains(contentType))
+            return contentType;
+
+        if (!string.IsNullOrWhiteSpace(fileName))
+        {
+            var ext = Path.GetExtension(fileName);
+            if (ext != null && ExtensionToMimeType.TryGetValue(ext, out var mime))
+                return mime;
+        }
+
+        return null;
     }
 }
 

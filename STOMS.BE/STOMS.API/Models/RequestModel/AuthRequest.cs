@@ -33,13 +33,6 @@ public class LogoutRequest
     public Guid DeviceUid { get; set; }
 }
 
-public class ChangePasswordRequest
-{
-    public string CurrentPassword { get; set; }
-
-    public string NewPassword { get; set; }
-}
-
 public class ForgotPasswordRequest
 {
     public string Email { get; set; }

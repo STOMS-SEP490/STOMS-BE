@@ -5,6 +5,7 @@ using STOMS.API.Models.ResponseModel;
 using STOMS.Repository.Models;
 using STOMS.Service.BussinessModel;
 using STOMS.Service.Services.Common;
+using STOMS.Service.Services.Helpers;
 
 namespace STOMS.API.Mapping
 {
@@ -356,7 +357,9 @@ namespace STOMS.API.Mapping
 
             // Member
             CreateMap<MemberCreateRequest, MemberBM>().ReverseMap();
-            CreateMap<MemberUpdateRequest, MemberBM>().ReverseMap();
+            CreateMap<MemberUpdateRequest, MemberBM>()
+                .ForMember(dest => dest.TeamId, opt => opt.Ignore())
+                .ForMember(dest => dest.AvatarUrl, opt => opt.Ignore());
             CreateMap<MemberFilterRequest, MemberBM>().ReverseMap();
             CreateMap<MemberBM, MemberResponse>().ReverseMap();
             CreateMap<MemberSuggestionSkillBM, MemberSuggestionSkillResponse>().ReverseMap();
@@ -364,10 +367,21 @@ namespace STOMS.API.Mapping
             CreateMap<MemberSuggestionItemBM, MemberSuggestionItemResponse>().ReverseMap();
             CreateMap<SuggestedStaffBM, SuggestedStaffResponse>().ReverseMap();
             CreateMap<SuitableTeamSuggestionBM, SuitableTeamSuggestionResponse>().ReverseMap();
-            // Khi Map(memberBM, existing) trong UpdateAsync: không ghi đè MemberId và UserId (FK)
             CreateMap<MemberBM, Member>()
                 .ForMember(dest => dest.MemberId, opt => opt.Ignore())
-                .ForMember(dest => dest.UserId, opt => opt.Ignore());
+                .ForMember(dest => dest.UserId, opt => opt.Ignore())
+                .ForMember(dest => dest.CreatedAt, opt => opt.Ignore())
+                .ForMember(dest => dest.UpdatedAt, opt => opt.MapFrom(_ => VietnamTimeHelper.Now()))
+                .ForMember(dest => dest.TeamId, opt =>
+                {
+                    opt.PreCondition(src => src.TeamId > 0);
+                    opt.MapFrom(src => src.TeamId);
+                })
+                .ForMember(dest => dest.AvatarUrl, opt =>
+                {
+                    opt.PreCondition(src => !string.IsNullOrEmpty(src.AvatarUrl));
+                    opt.MapFrom(src => src.AvatarUrl);
+                });
 
             CreateMap<MemberAttendanceBM, MemberBorrowingResponse>();
             CreateMap<MemberTeachingScheduleRequest, MemberTeachingScheduleBM>();

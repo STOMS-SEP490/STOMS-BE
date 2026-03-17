@@ -204,28 +204,6 @@ public class AuthService : IAuthService
         await _unitOfWork.SaveChangesAsync();
     }
 
-    public async Task ChangePasswordAsync(long userId, string currentPassword, string newPassword)
-    {
-        if (string.IsNullOrWhiteSpace(currentPassword) ||
-            string.IsNullOrWhiteSpace(newPassword))
-            throw new ArgumentException("Mật khẩu hiện tại và mật khẩu mới không được rỗng");
-
-        var user = await _unitOfWork.UserRepository.GetByIdAsync(
-            userId,
-            trackChanges: true);
-
-        if (user == null)
-            throw new ArgumentException("User không tồn tại");
-
-        if (!BCrypt.Net.BCrypt.Verify(currentPassword, user.PasswordHash))
-            throw new ArgumentException("Mật khẩu hiện tại không đúng");
-
-        user.PasswordHash = BCrypt.Net.BCrypt.HashPassword(newPassword);
-        user.UpdatedAt = VietnamTimeHelper.Now();
-
-        await _unitOfWork.SaveChangesAsync();
-    }
-
     public async Task ResetPasswordAsync(string email, string newPassword)
     {
         if (string.IsNullOrWhiteSpace(email) ||

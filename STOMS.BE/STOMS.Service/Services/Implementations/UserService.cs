@@ -5,6 +5,7 @@ using STOMS.Repository.Repositories.Interfaces;
 using STOMS.Repository.UnitOfWork;
 using STOMS.Service.BussinessModel;
 using STOMS.Service.Services.Common;
+using STOMS.Service.Services.Helpers;
 using STOMS.Service.Services.Interfaces;
 using System;
 using System.Collections.Generic;
@@ -259,7 +260,11 @@ namespace STOMS.Service.Services.Implementations
             if (entity == null)
                 return null;
 
+            if (!entity.IsActive)
+                throw new ArgumentException("Tài khoản đã bị vô hiệu hóa, không thể đổi mật khẩu");
+
             entity.PasswordHash = BCrypt.Net.BCrypt.HashPassword(newPassword);
+            entity.UpdatedAt = VietnamTimeHelper.Now();
             UnitOfWork.UserRepository.Update(entity);
             await UnitOfWork.SaveChangesAsync();
             return _mapper.Map<UserBM>(entity);
