@@ -66,21 +66,13 @@ GetPagedWithDetailsAsync(
                         .Contains(filter.Message.ToLower()));
                 }
 
-                // ===== Date =====
-                if (filter.CreatedAt.HasValue)
-                {
-                    query = query.Where(x =>
-                        x.CreatedAt.HasValue &&
-                        x.CreatedAt.Value.Date ==
-                        filter.CreatedAt.Value.Date);
-                }
-
+                // ===== IsRead (sentinel on ReadAt) =====
                 if (filter.ReadAt.HasValue)
                 {
-                    query = query.Where(x =>
-                        x.ReadAt.HasValue &&
-                        x.ReadAt.Value.Date ==
-                        filter.ReadAt.Value.Date);
+                    if (filter.ReadAt.Value == DateTime.MaxValue)
+                        query = query.Where(x => x.ReadAt.HasValue);
+                    else if (filter.ReadAt.Value == DateTime.MinValue)
+                        query = query.Where(x => !x.ReadAt.HasValue);
                 }
             }
 
