@@ -1,4 +1,4 @@
-﻿using STOMS.Service.BussinessModel;
+using STOMS.Service.BussinessModel;
 using STOMS.Service.Services.Common;
 using System;
 using System.Collections.Generic;
@@ -10,6 +10,9 @@ namespace STOMS.Service.Services.Interfaces
 {
     public interface IAttachmentService : ICrudService<AttachmentBM>
     {
-
+        Task<IReadOnlyList<AttachmentBM>> UploadForRequestAsync(
+            long requestId,
+            long uploadedByMemberId,
+            IReadOnlyList<(Stream Stream, string FileName, string ContentType, long Length)> files);
     }
 }
