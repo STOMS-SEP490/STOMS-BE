@@ -222,7 +222,7 @@ public class AuthService : IAuthService
         await _unitOfWork.SaveChangesAsync();
     }
 
-    public async Task ResetPasswordAsync(string email, string newPassword)
+    public async Task ResetPasswordAsync(string email, string newPassword, long userId)
     {
         if (string.IsNullOrWhiteSpace(email) ||
             string.IsNullOrWhiteSpace(newPassword))
@@ -237,6 +237,20 @@ public class AuthService : IAuthService
 
         user.PasswordHash = BCrypt.Net.BCrypt.HashPassword(newPassword);
         user.UpdatedAt = VietnamTimeHelper.Now();
+        _unitOfWork.UserRepository.Update(user);
+        var actionUser = await _unitOfWork.UserRepository.GetByIdAsync(userId);
+        if (actionUser == null)
+            throw new ArgumentException("Thông tin người đang reset không tồn tại");
+
+        // ===== Audit log =====
+        var description = $"{actionUser.Email} đã reset mật khẩu cho tài khoản {user.Email}.";
+        await _unitOfWork.AuditLogRepository.AddAuditLogAsync(
+            actionUser.UserId,
+             (short)AuditEntityType.User,
+            "RESET_PASSWORD",
+             description,
+            user.UserId
+        );
 
         await _unitOfWork.SaveChangesAsync();
     }
@@ -260,6 +274,16 @@ public class AuthService : IAuthService
         if (user == null)
             throw new ArgumentException("Email không tồn tại");
 
+        var description = $"Yêu cầu OTP reset mật khẩu cho email '{email}'.";
+
+        await _unitOfWork.AuditLogRepository.AddAuditLogAsync(
+            user.UserId,
+            (short)AuditEntityType.User,
+            "FORGOT_PASSWORD",
+            description,
+            user.UserId
+        );
+        await _unitOfWork.SaveChangesAsync();
         // Sinh OTP 6 chữ số
         var otpNumber = RandomNumberGenerator.GetInt32(0, 1_000_000);
         var otp = otpNumber.ToString("D6");
@@ -313,9 +337,20 @@ public class AuthService : IAuthService
 
         user.PasswordHash = BCrypt.Net.BCrypt.HashPassword(newPassword);
         user.UpdatedAt = now;
+        _unitOfWork.UserRepository.Update(user);
+        // ===== Audit log =====
+        var description = $"User '{email}' đã reset mật khẩu thành công.";
+        await _unitOfWork.AuditLogRepository.AddAuditLogAsync(
+            userId: user.UserId,
+            entityType: (short)AuditEntityType.User,
+            action: "RESET_PASSWORD",
+            description: description,
+            entityId: user.UserId
+        );
 
         await _unitOfWork.SaveChangesAsync();
-
+        // Remove OTP khỏi cache sau khi dùng
+        _cache.Remove(cacheKey);
     }
 
     private async Task<long?> GetMemberIdForUserAsync(long userId)
