@@ -4,6 +4,7 @@ using STOMS.Repository.Models;
 using STOMS.Repository.UnitOfWork;
 using STOMS.Service.BussinessModel;
 using STOMS.Service.Services.Common;
+using STOMS.Service.Services.Helpers;
 using STOMS.Service.Services.Interfaces;
 using System;
 using System.Collections.Generic;
@@ -73,7 +74,7 @@ public class MemberSkillService : IMemberSkillService
             MemberId = model.MemberId,
             SkillId = model.SkillId,
             IsActive = true,
-            CreatedAt = DateTime.SpecifyKind(DateTime.UtcNow, DateTimeKind.Unspecified)
+            CreatedAt = VietnamTimeHelper.Now()
         };
         await _unitOfWork.MemberSkillRepository.AddAsync(entity);
         await _unitOfWork.SaveChangesAsync();
@@ -110,7 +111,7 @@ public class MemberSkillService : IMemberSkillService
                     MemberId = memberId,
                     SkillId = skillId,
                     IsActive = true,
-                    CreatedAt = DateTime.SpecifyKind(DateTime.UtcNow, DateTimeKind.Unspecified)
+                    CreatedAt = VietnamTimeHelper.Now()
                 };
                 await _unitOfWork.MemberSkillRepository.AddAsync(entity);
                 created.Add(_mapper.Map<MemberSkillBM>(entity));

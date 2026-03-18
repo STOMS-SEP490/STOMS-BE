@@ -1,4 +1,5 @@
 using AutoMapper;
+using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using STOMS.API.Models.RequestModel;
 using STOMS.API.Models.ResponseModel;
@@ -50,10 +51,15 @@ namespace STOMS.API.Controllers
 
         // POST: api/categories
         [HttpPost]
+        [Authorize(Roles = "6")]
+
         public async Task<ActionResult<CategoryResponse>> Create(CategoryCreateRequest request)
         {
+            var userId = GetUserIdIdFromClaims();
+            if (userId == null)
+                return Unauthorized();
             var created = await _service.CreateAsync(
-                _mapper.Map<CategoryBM>(request));
+                _mapper.Map<CategoryBM>(request), userId.Value);
 
             var response = _mapper.Map<CategoryResponse>(created);
 
@@ -65,13 +71,18 @@ namespace STOMS.API.Controllers
 
         // PUT: api/categories/5
         [HttpPut("{id:long}")]
+        [Authorize(Roles = "6")]
+
         public async Task<ActionResult<CategoryResponse>> Update(
             long id,
             CategoryUpdateRequest request)
         {
+            var userId = GetUserIdIdFromClaims();
+            if (userId == null)
+                return Unauthorized();
             var updated = await _service.UpdateAsync(
                 id,
-                _mapper.Map<CategoryBM>(request));
+                _mapper.Map<CategoryBM>(request), userId.Value);
 
             if (updated == null)
                 return NotFound();
@@ -80,15 +91,29 @@ namespace STOMS.API.Controllers
         }
 
         // DELETE: api/categories/5
-        //[HttpDelete("{id:long}")]
-        //public async Task<IActionResult> Delete(long id)
-        //{
-        //    var ok = await _service.DeleteAsync(id);
+        [HttpDelete("{id:long}")]
+        [Authorize(Roles = "6")]
+        public async Task<IActionResult> Delete(long id)
+        {
+            var userId = GetUserIdIdFromClaims();
+            if (userId == null)
+                return Unauthorized();
+            var ok = await _service.DeleteAsync(id,userId.Value);
 
-        //    if (!ok)
-        //        return NotFound();
+            if (!ok)
+                return NotFound();
 
-        //    return NoContent();
-        //}
+            return NoContent();
+        }
+
+        private long? GetUserIdIdFromClaims()
+        {
+            var userClaim = User.FindFirst("userId");
+            if (userClaim == null)
+                return null;
+
+            return long.TryParse(userClaim.Value, out var id) ? id : null;
+        }
+
     }
 }

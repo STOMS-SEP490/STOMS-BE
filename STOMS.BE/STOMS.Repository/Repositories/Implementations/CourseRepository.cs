@@ -93,5 +93,15 @@ namespace STOMS.Repository.Repositories.Implementations
             return (items, total);
         }
 
+        public async Task<bool> IsCourseCodeDuplicateAsync(string courseCode, long? excludeId = null)
+        {
+            var query = _dbContext.Courses.AsQueryable();
+
+            // Exclude chính nó khi update
+            if (excludeId.HasValue)
+                query = query.Where(x => x.CourseId != excludeId.Value);
+
+            return await query.AnyAsync(x => x.CourseCode == courseCode);
+        }
     }
 }

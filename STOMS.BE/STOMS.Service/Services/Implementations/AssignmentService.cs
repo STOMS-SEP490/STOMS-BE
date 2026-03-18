@@ -1,4 +1,5 @@
 using AutoMapper;
+using Microsoft.Net.Http.Headers;
 using STOMS.Repository.Models;
 using STOMS.Repository.Repositories.Interfaces;
 using STOMS.Repository.UnitOfWork;
@@ -113,6 +114,15 @@ namespace STOMS.Service.Services.Implementations
                 assignment.AssignedAt = now;
                 assignmentRepo.Update(assignment);
                 updatedList.Add(assignment);
+
+                var leader = await UnitOfWork.MemberRepository.GetByIdAsync(currentMemberId);
+                await UnitOfWork.AuditLogRepository.AddAuditLogAsync(
+                    leader.UserId,
+                    (short)AuditEntityType.Assignment,
+                    "ASSIGN_MEMBER",
+                    $"Team Leader {leader.FullName} đã phân công {member.FullName}(MemberId: {member.MemberId}) dạy buổi {assignment.Session.SessionNo} - {assignment.Session.Request.RequestCode}",
+                    assignment.AssignmentId
+                );
             }
 
             await UnitOfWork.SaveChangesAsync();
@@ -246,7 +256,7 @@ namespace STOMS.Service.Services.Implementations
 
             foreach (var id in distinctIds)
             {
-                var assignment = await repo.GetByIdAsync(id, trackChanges: true);
+                var assignment = await repo.GetByIdWithDetailsAsync(id);
                 if (assignment == null)
                     throw new ArgumentException($"Assignment với Id {id} không tồn tại.");
 
@@ -271,6 +281,15 @@ namespace STOMS.Service.Services.Implementations
                 assignment.ApprovedAt = now;
                 repo.Update(assignment);
                 updated.Add(assignment);
+
+                var manager = await UnitOfWork.MemberRepository.GetByIdAsync(approvedByMemberId);
+                await UnitOfWork.AuditLogRepository.AddAuditLogAsync(
+                    manager.UserId,
+                    (short)AuditEntityType.Assignment,
+                    "APPROVE_ASSIGNMENT",
+                    $"Manager {manager.FullName} đã phê duyệt phân công {assignment.StaffMember.FullName}(MemberId: {assignment.StaffMemberId}) dạy buổi {assignment.Session.SessionNo} - {assignment.Session.Request.RequestCode}",
+                    assignment.AssignmentId
+                );
 
                 // Tạo attendance cho staff của assignment sau khi duyệt
                 if (assignment.StaffMemberId.HasValue)
@@ -344,13 +363,13 @@ namespace STOMS.Service.Services.Implementations
 
         public async Task<AssignmentBM> RejectAssignmentAsync(
             long assignmentId,
-            string reason)
+            string reason, long approvedByMemberId)
         {
             if (string.IsNullOrWhiteSpace(reason))
                 throw new ArgumentException("Lý do reject không được để trống.");
 
             var repo = UnitOfWork.AssignmentRepository;
-            var assignment = await repo.GetByIdAsync(assignmentId, trackChanges: true);
+            var assignment = await repo.GetByIdWithDetailsAsync(assignmentId);
             if (assignment == null)
                 throw new ArgumentException($"Assignment với Id {assignmentId} không tồn tại.");
 
@@ -385,6 +404,7 @@ namespace STOMS.Service.Services.Implementations
             }
             repo.Update(assignment);
 
+
             // Nếu session của assignment đang ở trạng thái ASSIGNING (4)
             // thì chuyển sang ASSIGNMENT_REJECTED (5)
             var session = await UnitOfWork.SessionRepository.GetByIdAsync(assignment.SessionId, trackChanges: true);
@@ -394,6 +414,15 @@ namespace STOMS.Service.Services.Implementations
                 UnitOfWork.SessionRepository.Update(session);
             }
 
+            var manager = await UnitOfWork.MemberRepository.GetByIdAsync(approvedByMemberId);
+            await UnitOfWork.AuditLogRepository.AddAuditLogAsync(
+                manager.UserId,
+                (short)AuditEntityType.Assignment,
+                "REJECT_ASSIGNMENT",
+                $"Manager {manager.FullName} đã từ chối phân công lần {nextIndex} cho {assignment.StaffMember.FullName} (MemberId: {assignment.StaffMemberId}) " +
+                $"dạy buổi {assignment.Session.SessionNo} - {assignment.Session.Request.RequestCode}. Lý do: {trimmedReason}",
+                assignment.AssignmentId
+            );
             await UnitOfWork.SaveChangesAsync();
 
             return _mapper.Map<AssignmentBM>(assignment);

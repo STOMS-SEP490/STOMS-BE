@@ -263,6 +263,19 @@ public class DashboardService : IDashboardService
                         var prevStart = start.AddMonths(-6);
                         return (start, endEx, prevStart, start);
                     }
+
+                case "1year":
+                    {
+                        var startThisMonth = new DateTime(now.Year, now.Month, 1);
+
+                        var start = startThisMonth.AddMonths(-11);  // 12 tháng: current + 11 tháng trước
+                        var endEx = startThisMonth.AddMonths(1);
+
+                        var prevStart = start.AddMonths(-12);       // 12 tháng trước đó
+                        var prevEndEx = start;
+
+                        return (start, endEx, prevStart, prevEndEx);
+                    }
                 default:
                     throw new ArgumentException("Range không hợp lệ. Giá trị có thể là today, thisweek, thismonth, last3months, last6months");
             }

@@ -183,5 +183,11 @@ namespace STOMS.Repository.Repositories.Implementations
                     e.Status != 2)
                 .ToListAsync();
         }
+
+        public async Task<bool> IsCategoryInUseAsync(long categoryId)
+        {
+            return await _dbContext.Equipment
+                .AnyAsync(x => x.CategoryId == categoryId);
+        }
     }
 }

@@ -1,12 +1,13 @@
 using AutoMapper;
-using System.Linq;
 using STOMS.Repository.Models;
 using STOMS.Repository.Repositories.Interfaces;
 using STOMS.Repository.UnitOfWork;
 using STOMS.Service.BussinessModel;
+using STOMS.Service.Common;
 using STOMS.Service.Services.Common;
 using STOMS.Service.Services.Helpers;
 using STOMS.Service.Services.Interfaces;
+using System.Linq;
 
 namespace STOMS.Service.Services.Implementations
 {
@@ -64,7 +65,16 @@ namespace STOMS.Service.Services.Implementations
                 att.AttendanceByMemberId = delegateToMemberId;
                 UnitOfWork.AttendanceRepository.Update(att);
             }
+            var actingMember = await UnitOfWork.MemberRepository.GetByIdAsync(actingMemberId);
+            var delegateMember = await UnitOfWork.MemberRepository.GetByIdAsync(delegateToMemberId);
 
+            await UnitOfWork.AuditLogRepository.AddAuditLogAsync(
+                actingMember.UserId,
+                (short)AuditEntityType.Attendance,
+                "DELEGATE_ATTENDANCE",
+                $"Member {actingMember.FullName} đã uỷ quyền điểm danh cho {delegateMember.FullName} (MemberId: {delegateToMemberId}) tại buổi {session.SessionNo} - {session.Request?.RequestCode}",
+                sessionId
+            );
             await UnitOfWork.SaveChangesAsync();
         }
 
@@ -146,8 +156,22 @@ namespace STOMS.Service.Services.Implementations
                 UnitOfWork.AttendanceRepository.Update(attendance);
                 checkedIn.Add(_mapper.Map<AttendanceBM>(attendance));
             }
+            if (checkedIn.Count > 0)
+            {
+                var actingMember = await UnitOfWork.MemberRepository.GetByIdAsync(actingMemberId);
 
+                var memberIds = checkedIn.Select(x => x.MemberId);
+
+                await UnitOfWork.AuditLogRepository.AddAuditLogAsync(
+                    actingMember.UserId,
+                    (short)AuditEntityType.Attendance,
+                    "CHECK_IN",
+                    $"{actingMember?.FullName ?? "Unknown"} đã check-in {checkedIn.Count} thành viên (MemberId: {string.Join(", ", memberIds)}) tại buổi {session.SessionNo} - {session.Request?.RequestCode}",
+                    sessionId
+                );
+            }
             await UnitOfWork.SaveChangesAsync();
+
             return (checkedIn, skippedMemberIds);
         }
 
@@ -212,7 +236,20 @@ namespace STOMS.Service.Services.Implementations
                 UnitOfWork.AttendanceRepository.Update(attendance);
                 checkedOut.Add(_mapper.Map<AttendanceBM>(attendance));
             }
+            if (checkedOut.Count > 0)
+            {
+                var actingMember = await UnitOfWork.MemberRepository.GetByIdAsync(actingMemberId);
 
+                var memberIds = checkedOut.Select(x => x.MemberId);
+
+                await UnitOfWork.AuditLogRepository.AddAuditLogAsync(
+                    actingMember.UserId,
+                    (short)AuditEntityType.Attendance,
+                    "CHECK_OUT",
+                    $"{actingMember?.FullName ?? "Unknown"} đã check-out {checkedOut.Count} thành viên (MemberId: {string.Join(", ", memberIds)}) tại buổi {session.SessionNo} - {session.Request?.RequestCode}",
+                    sessionId
+                );
+            }
             await UnitOfWork.SaveChangesAsync();
             return (checkedOut, notCheckedInMemberIds);
         }

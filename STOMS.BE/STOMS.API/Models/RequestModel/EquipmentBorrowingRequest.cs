@@ -34,7 +34,6 @@ public class EquipmentBorrowingCreateRequest
 }
 public class EquipmentBorrowingUpdateRequest
 {
-    public long ReceivedByMemberId { get; set; }
     public List<EquipmentBorrowingUpdateItem> Items { get; set; }
 }
 public class EquipmentBorrowingUpdateItem

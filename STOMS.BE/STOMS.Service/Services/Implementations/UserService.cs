@@ -146,7 +146,7 @@ namespace STOMS.Service.Services.Implementations
                         PasswordHash = DefaultPasswordHash,
                         IsActive = true,
                         RoleId = roleId,
-                        CreatedAt = DateTime.SpecifyKind(DateTime.UtcNow, DateTimeKind.Unspecified)
+                        CreatedAt = VietnamTimeHelper.Now()
                     };
                     await UnitOfWork.UserRepository.AddAsync(userEntity);
                     userEntities.Add((userEntity, item));
@@ -170,7 +170,7 @@ namespace STOMS.Service.Services.Implementations
                         BankCode = item.BankCode ?? "",
                         BankName = item.BankName ?? "",
                         TaxNumber = item.TaxNumber ?? "",
-                        CreatedAt = DateTime.SpecifyKind(DateTime.UtcNow, DateTimeKind.Unspecified)
+                        CreatedAt = VietnamTimeHelper.Now()
                     };
                     await UnitOfWork.MemberRepository.AddAsync(member);
                 }

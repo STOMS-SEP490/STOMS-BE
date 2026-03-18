@@ -29,7 +29,7 @@ namespace STOMS.Service.Services.Implementations
             => UnitOfWork.EquipmentBorrowingRepository;
 
 
-        public override async Task<EquipmentBorrowingBM> CreateAsync(EquipmentBorrowingBM request)
+        public async Task<EquipmentBorrowingBM> CreateAsync(EquipmentBorrowingBM request,long userId)
         {
             var now = VietnamTimeHelper.Now();
 
@@ -40,11 +40,22 @@ namespace STOMS.Service.Services.Implementations
             if (borrowing == null)
                 throw new ArgumentException("Phiếu mượn không tồn tại");
 
-            if (borrowing.Status == (short)BorrowingStatus.Returned)
+            if (borrowing.Status != (short)BorrowingStatus.Borrowed)
                 throw new ArgumentException("Phiếu mượn không còn hiệu lực");
 
             if (borrowing.ReturnedDueDate <= now)
                 throw new ArgumentException("Phiếu mượn đã hết hạn");
+
+            // Check đúng owner mới được thêm thiết bị vào phiếu mượn 
+            var member = await UnitOfWork.MemberRepository.GetByUserIdAsync(userId);
+
+            if (member == null)
+                throw new ArgumentException("Không xác định được người dùng");
+
+            if (borrowing.LentByMemberId != member.MemberId)
+            {
+                throw new ArgumentException("Bạn không phải người cho mượn của phiếu mượn này");
+            }
 
             // 2. Không được thêm trùng thiết bị
             if (borrowing.EquipmentBorrowings
@@ -216,7 +227,22 @@ namespace STOMS.Service.Services.Implementations
 
                     equipment.Status = (short)EquipmentStatus.Borrowed;
 
-                    await UnitOfWork.SaveChangesAsync();
+
+                //  Audit log
+                var actorName = member?.FullName ?? "Unknown";
+
+                var description =
+                    $"{actorName} đã thêm thiết bị vào phiếu mượn (BorrowingId: {borrowing.BorrowingId}). " +
+                    $"Thiết bị: {equipment.EquipmentCode} (Id: {equipment.EquipmentId}).";
+
+                await UnitOfWork.AuditLogRepository.AddAuditLogAsync(
+                    userId,
+                    (short)AuditEntityType.Borrowing,
+                    "ADD_EQUIPMENT_TO_BORROWING",
+                    description,
+                    borrowing.BorrowingId
+                );
+                await UnitOfWork.SaveChangesAsync();
 
                     await transaction.CommitAsync();
 
@@ -229,7 +255,7 @@ namespace STOMS.Service.Services.Implementations
                 }
             }
 
-        public async Task<BorrowingBM> UpdateEquipmentBorrowingsAsync(long borrowingId, EquipmentBorrowingUpdateBM request)
+        public async Task<BorrowingBM> UpdateEquipmentBorrowingsAsync(long borrowingId, EquipmentBorrowingUpdateBM request, long userId)
         {
             var now = VietnamTimeHelper.Now();
 
@@ -238,11 +264,10 @@ namespace STOMS.Service.Services.Implementations
 
             try
             {
-                // Validate Member tồn tại
-                var memberExists = await UnitOfWork.MemberRepository.ExistsByIdAsync(request.ReceivedByMemberId);
+                var member = await UnitOfWork.MemberRepository.GetByUserIdAsync(userId);
 
-                if (!memberExists)
-                    throw new ArgumentException("Người nhận bàn giao không tồn tại");
+                if (member == null)
+                    throw new ArgumentException("Không xác định được người thực hiện");
 
                 // Load Borrowing + EquipmentBorrowings
                 var borrowing = await UnitOfWork.BorrowingRepository.GetDetailAsync(borrowingId);
@@ -305,7 +330,7 @@ namespace STOMS.Service.Services.Implementations
 
                     entity.Status = (short)newStatus;
                     entity.CheckinAt = now;
-                    entity.ReceivedByMemberId = request.ReceivedByMemberId;
+                    entity.ReceivedByMemberId = member.MemberId;
 
                     // Validate Equipment đang BORROWED
                     if (entity.Equipment.Status != (short)EquipmentStatus.Borrowed)
@@ -369,6 +394,26 @@ namespace STOMS.Service.Services.Implementations
                 {
                     borrowing.Status = (short)BorrowingStatus.Returned;
                 }
+
+
+                // Actor
+                var actorName = member?.FullName ?? "Unknown";
+
+                var changeLogs = request.Items
+                    .Select(x => $"EBId: {x.EquipmentBorrowingId} → {((EquipmentBorrowingStatus)x.Status)}")
+                    .ToList();
+
+                var description =
+                    $"{actorName} đã cập nhật trạng thái thiết bị trong phiếu mượn (BorrowingId: {borrowing.BorrowingId}). " +
+                    $"Chi tiết: {string.Join("; ", changeLogs)}.";
+
+                await UnitOfWork.AuditLogRepository.AddAuditLogAsync(
+                    userId,
+                    (short)AuditEntityType.Borrowing,
+                    "UPDATE_EQUIPMENT_BORROWING",
+                    description,
+                    borrowing.BorrowingId
+                );
 
                 await UnitOfWork.SaveChangesAsync();
                 await transaction.CommitAsync();

@@ -6,7 +6,8 @@ namespace STOMS.Service.Common
         TeamLeader = 2,
         ProgramCoordinator = 3,
         Teacher = 4,
-        Ta = 5
+        Ta = 5,
+        EquipmentManager = 6
     }
 }
 

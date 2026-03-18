@@ -199,7 +199,7 @@ namespace STOMS.API.Controllers
             {
                 var result = await _service.RejectAssignmentAsync(
                     request.AssignmentId,
-                    request.Reason);
+                    request.Reason, memberId.Value);
 
                 var response = _mapper.Map<AssignmentResponse>(result);
                 return Ok(response);
