@@ -29,6 +29,56 @@ namespace STOMS.Service.Services.Implementations
         protected override IEntityRepository<Request> GetRepository()
             => UnitOfWork.RequestRepository;
 
+        public async Task<PagedResult<RequestBM>> GetPagedFilteredAsync(
+            RequestFilterBM filter,
+            int pageNumber,
+            int pageSize)
+        {
+            if (pageNumber <= 0) pageNumber = 1;
+            if (pageSize <= 0) pageSize = 10;
+
+            var repoFilter = new Request
+            {
+                RequestId = filter.RequestId ?? 0,
+                ProgramCoordinatorId = filter.ProgramCoordinatorId,
+                SubjectId = filter.SubjectId,
+                CourseId = filter.CourseId,
+                EventId = filter.EventId,
+                RequestCode = filter.RequestCode ?? string.Empty,
+                RequestName = filter.RequestName ?? string.Empty,
+                CustomerName = filter.CustomerName ?? string.Empty,
+                Reason = filter.Reason ?? string.Empty,
+                ApprovedAt = filter.ApprovedAt,
+                ApprovedByMemberId = filter.ApprovedByMemberId,
+                CreatedAt = filter.CreatedAt,
+                UpdatedAt = filter.UpdatedAt
+            };
+
+            if (!string.IsNullOrWhiteSpace(filter.Status) &&
+                Enum.TryParse<RequestStatus>(filter.Status, ignoreCase: true, out var statusEnum))
+            {
+                repoFilter.Status = (short)statusEnum;
+            }
+
+            var (entities, total) = await UnitOfWork.RequestRepository.GetPagedWithDetailsAsync(
+                repoFilter,
+                filter.IsCourseOrSubjectRequest,
+                pageNumber,
+                pageSize);
+
+            var items = _mapper.Map<IReadOnlyList<RequestBM>>(entities);
+            var totalPages = (int)Math.Ceiling((double)total / pageSize);
+
+            return new PagedResult<RequestBM>
+            {
+                PageNumber = pageNumber,
+                PageSize = pageSize,
+                TotalItems = total,
+                TotalPages = totalPages,
+                Items = items
+            };
+        }
+
         /// <summary>
         /// Sinh RequestCode dạng YC-{S|C|E}-{refCode}-{6 số ngẫu nhiên}.
         /// Dùng random + kiểm tra trùng (AnyAsync), tránh COUNT(*) để tăng tốc.

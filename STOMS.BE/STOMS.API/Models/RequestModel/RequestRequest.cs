@@ -13,25 +13,17 @@ public class RequestFilterRequest
 
     public long? EventId { get; set; }
 
-    public DateOnly? StartDate { get; set; }
-
-    public int? SessionsRequired { get; set; }
-
     public string? RequestCode { get; set; }
 
     public string? RequestName { get; set; }
 
     public string? CustomerName { get; set; }
 
-    public string? Note { get; set; }
-
     public string? Reason { get; set; }
 
-    /// <summary>Filter 1 status (giữ backward compatible).</summary>
     public string? Status { get; set; }
-
-    /// <summary>Filter nhiều status - FE gửi ?Statuses=Pending&amp;Statuses=Approved. Ưu tiên hơn Status nếu có.</summary>
-    public List<string>? Statuses { get; set; }
+    
+    public bool? IsCourseOrSubjectRequest { get; set; }
 
     public DateTime? ApprovedAt { get; set; }
 
@@ -88,8 +80,6 @@ public class RequestSessionCreateItem
 
 public class RequestCreateRequest
 {
-    public long ProgramCoordinatorId { get; set; }
-
     public long? SubjectId { get; set; }
 
     public long? CourseId { get; set; }
@@ -109,11 +99,6 @@ public class RequestCreateRequest
     /// Bắt buộc có ít nhất 1 phiên.
     /// </summary>
     public List<RequestSessionCreateItem> Sessions { get; set; } = new();
-
-    /// <summary>
-    /// Attachments tùy chọn - người tạo có thể thêm file đính kèm khi tạo request.
-    /// </summary>
-    public List<RequestAttachmentCreateItem>? Attachments { get; set; }
 }
 
 
@@ -123,8 +108,6 @@ public class RequestCreateRequest
 /// </summary>
 public class RequestUpdateRequest
 {
-    public long ProgramCoordinatorId { get; set; }
-
     public long? SubjectId { get; set; }
 
     public long? CourseId { get; set; }
@@ -140,8 +123,6 @@ public class RequestUpdateRequest
     public string? Note { get; set; }
 
     public List<RequestSessionCreateItem> Sessions { get; set; } = new();
-
-    public List<RequestAttachmentCreateItem>? Attachments { get; set; }
 }
 
 public class RequestCancelRequest
