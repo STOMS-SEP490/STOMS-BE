@@ -320,5 +320,25 @@ GetPagedWithDetailsAsync(
                 .AsNoTracking()
                 .CountAsync(r => r.RequestCode != null && r.RequestCode.StartsWith(prefix));
         }
+
+        public async Task<bool> IsCourseInUseAsync(long courseId)
+        {
+            return await _dbContext.Requests
+                .AnyAsync(r => r.CourseId == courseId &&
+                    (r.Status == 1 || // PENDING
+                     r.Status == 3 || // APPROVED
+                     r.Status == 4 || // ASSIGNING
+                     r.Status == 5)); // PUBLISHED
+        }
+
+        public async Task<bool> IsEventInUseAsync(long eventId)
+        {
+            return await _dbContext.Requests
+                .AnyAsync(r => r.EventId == eventId &&
+                    (r.Status == 1 || // PENDING
+                     r.Status == 3 || // APPROVED
+                     r.Status == 4 || // ASSIGNING
+                     r.Status == 5)); // PUBLISHED
+        }
     }
 }

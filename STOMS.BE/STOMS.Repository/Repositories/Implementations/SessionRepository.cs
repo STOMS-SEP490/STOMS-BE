@@ -231,6 +231,7 @@ GetPagedWithDetailsAsync(
         public async Task<Session?> GetByIdAsync(long sessionId)
         {
             return await _dbContext.Sessions
+                .Include(s => s.Request)
                 .FirstOrDefaultAsync(x => x.SessionId == sessionId);
         }
 
@@ -250,6 +251,7 @@ GetPagedWithDetailsAsync(
         public async Task<List<Session>> GetByIdsAsync(List<long> ids)
         {
             return await _dbContext.Sessions
+                .Include(x => x.Request)
                 .Where(x => ids.Contains(x.SessionId))
                 .ToListAsync();
         }

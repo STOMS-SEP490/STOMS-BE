@@ -198,5 +198,19 @@ namespace STOMS.Repository.Repositories.Implementations
 
             return (items, total);
         }
+
+        public async Task AddAuditLogAsync(long userId, short entityType, string action, string description, long? entityId = null)
+        {
+            var log = new AuditLog
+            {
+                UserId = userId,
+                EntityType = entityType,
+                EntityId = entityId,
+                Action = action,
+                Description = description,
+            };
+
+            await _dbContext.AuditLogs.AddAsync(log);
+        }
     }
 }

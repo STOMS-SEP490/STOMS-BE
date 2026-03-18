@@ -29,7 +29,7 @@ namespace STOMS.Service.Services.Implementations
         protected override IEntityRepository<Equipment> GetRepository()
             => UnitOfWork.EquipmentRepository;
 
-        public override async Task<EquipmentBM> CreateAsync(EquipmentBM model)
+        public async Task<EquipmentBM> CreateAsync(EquipmentBM model,long userId)
         {
             // Validate Required + Trim 
 
@@ -93,6 +93,21 @@ namespace STOMS.Service.Services.Implementations
                 if (created == null)
                     return null;
 
+                // Actor
+                var member = await UnitOfWork.MemberRepository.GetByUserIdAsync(userId);
+                var actorName = member?.FullName ?? "Unknown";
+                
+                // Audit
+                await UnitOfWork.AuditLogRepository.AddAuditLogAsync(
+                    userId,
+                    (short)AuditEntityType.Equipment,
+                    "CREATE_EQUIPMENT",
+                    $"{actorName} đã tạo thiết bị \"{created.EquipmentName}\" " +
+                    $"(Code: {created.EquipmentCode}, ID: {created.EquipmentId}, " +
+                    $"CategoryId: {created.CategoryId}).",
+                    created.EquipmentId
+                );
+
                 await UnitOfWork.SaveChangesAsync();
                 await transaction.CommitAsync();
 
@@ -105,7 +120,7 @@ namespace STOMS.Service.Services.Implementations
             }
         }
 
-        public override async Task<EquipmentBM> UpdateAsync(long id, EquipmentBM model)
+        public async Task<EquipmentBM> UpdateAsync(long id, EquipmentBM model, long userId)
         {
             // Lấy equipment hiện tại
             var existing = await UnitOfWork.EquipmentRepository.GetByIdAsync(id);
@@ -158,11 +173,41 @@ namespace STOMS.Service.Services.Implementations
             if (!categoryExists)
                 throw new ArgumentException("CategoryId không tồn tại");
 
-            // Transaction
+            var changes = new List<string>();
 
+            if (existing.CategoryId != model.CategoryId)
+                changes.Add($"Thể loại(Id): {existing.CategoryId} → {model.CategoryId}");
+
+            if (existing.EquipmentName != model.EquipmentName)
+                changes.Add($"Tên sản phẩm: \"{existing.EquipmentName}\" → \"{model.EquipmentName}\"");
+
+            if (existing.EquipmentCode != model.EquipmentCode)
+                changes.Add($"Code: \"{existing.EquipmentCode}\" → \"{model.EquipmentCode}\"");
+
+            if (existing.SponsoredBy != model.SponsoredBy)
+                changes.Add($"Người tài trợ: \"{existing.SponsoredBy}\" → \"{model.SponsoredBy}\"");
+
+            if (existing.HandoverMinute != model.HandoverMinute)
+                changes.Add("Đã thay đổi hình ảnh biên bản bàn giao");
+
+            if (existing.Description != model.Description)
+                changes.Add($"Mô tả: \"{existing.Description}\" → \"{model.Description}\"");
+
+            if (existing.ImgLink != model.ImgLink)
+                changes.Add("Đã thay đổi hình ảnh sản phẩm");
+
+            var changeText = changes.Any()
+                ? string.Join("; ", changes)
+                : "Không có thay đổi";
+
+            // Transaction
             await using var transaction =
                 await UnitOfWork.BeginTransactionAsync();
 
+     
+
+            if (!changes.Any())
+                throw new ArgumentException("Không có thay đổi nào để cập nhật");
             try
             {
                 // Map dữ liệu update
@@ -176,6 +221,18 @@ namespace STOMS.Service.Services.Implementations
 
                 UnitOfWork.EquipmentRepository.Update(existing);
 
+                var member = await UnitOfWork.MemberRepository.GetByUserIdAsync(userId);
+                var actorName = member?.FullName ?? "Unknown";
+
+                await UnitOfWork.AuditLogRepository.AddAuditLogAsync(
+                    userId,
+                    (short)AuditEntityType.Equipment,
+                    "UPDATE_EQUIPMENT",
+                    $"{actorName} đã cập nhật thông tin thiết bị \"{existing.EquipmentName}\" " +
+                    $"(ID: {existing.EquipmentId}). Thay đổi: {changeText}.",
+                    existing.EquipmentId
+                );
+
                 await UnitOfWork.SaveChangesAsync();
                 await transaction.CommitAsync();
 
@@ -188,7 +245,7 @@ namespace STOMS.Service.Services.Implementations
             }
         }
 
-        public async Task<EquipmentBM> UpdateStatusAsync(long id, string status)
+        public async Task<EquipmentBM> UpdateStatusAsync(long id, string status, long userId)
         {
             // Lấy equipment hiện tại
             var existing = await UnitOfWork.EquipmentRepository.GetByIdAsync(id);
@@ -233,7 +290,10 @@ namespace STOMS.Service.Services.Implementations
             {
                 throw new ArgumentException("Không được phép chuyển sang trạng thái này");
             }
+            var oldStatus = (EquipmentStatus)existing.Status;
 
+            if (oldStatus == newStatus)
+                throw new ArgumentException("Trạng thái không có thay đổi");
             var now = VietnamTimeHelper.Now();
 
             var futureReservations = await UnitOfWork.EquipmentReservationRepository.GetFutureReservationsAsync(id, now);
@@ -251,12 +311,37 @@ namespace STOMS.Service.Services.Implementations
 
             await using var transaction =
                 await UnitOfWork.BeginTransactionAsync();
-
+           
+          
             try
             {
                 existing.Status = (short)newStatus;
 
                 UnitOfWork.EquipmentRepository.Update(existing);
+
+                var member = await UnitOfWork.MemberRepository.GetByUserIdAsync(userId);
+                var actorName = member?.FullName ?? "Unknown";
+
+
+                var description =
+                $"{actorName} đã cập nhật trạng thái thiết bị \"{existing.EquipmentName}\" " +
+                $"(ID: {existing.EquipmentId}) từ \"{oldStatus}\" → \"{newStatus}\".";
+
+                // Nếu có auto cancel reservation thì log thêm
+                if (newStatus is EquipmentStatus.Damaged or EquipmentStatus.Lost or EquipmentStatus.Unavailable)
+                {
+                    if (futureReservations.Any())
+                    {
+                        description += $" Hệ thống đã tạm huỷ {futureReservations.Count} lịch đặt trong tương lai.";
+                    }
+                }
+                await UnitOfWork.AuditLogRepository.AddAuditLogAsync(
+                    userId,
+                    (short)AuditEntityType.Equipment,
+                    "UPDATE_EQUIPMENT_STATUS",
+                    description,
+                    existing.EquipmentId
+                );
 
                 await UnitOfWork.SaveChangesAsync();
                 await transaction.CommitAsync();

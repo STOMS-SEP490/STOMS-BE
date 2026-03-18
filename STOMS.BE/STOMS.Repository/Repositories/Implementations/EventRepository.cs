@@ -72,7 +72,7 @@ GetPagedWithDetailsAsync(
                 // Filter theo IsActive
                 if (filter.IsActive)
                 {
-                    query = query.Where(x =>x.IsActive);
+                    query = query.Where(x => x.IsActive);
                 }
 
                 // Filter theo Description
@@ -127,6 +127,16 @@ GetPagedWithDetailsAsync(
                 .ToListAsync();
 
             return (items, total);
+        }
+        public async Task<bool> IsEventCodeExistAsync(string eventCode, long? excludeId = null)
+        {
+            if (string.IsNullOrWhiteSpace(eventCode))
+                return false;
+
+            return await _dbContext.Events
+                .AnyAsync(e =>
+                    e.EventCode == eventCode &&
+                    (!excludeId.HasValue || e.EventId != excludeId.Value));
         }
 
     }

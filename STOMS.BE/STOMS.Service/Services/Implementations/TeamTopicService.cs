@@ -4,6 +4,7 @@ using STOMS.Repository.Models;
 using STOMS.Repository.Repositories.Interfaces;
 using STOMS.Repository.UnitOfWork;
 using STOMS.Service.BussinessModel;
+using STOMS.Service.Services.Helpers;
 using STOMS.Service.Services.Interfaces;
 using System;
 using System.Collections.Generic;
@@ -107,7 +108,7 @@ namespace STOMS.Service.Services.Implementations
                         TeamId = teamId,
                         TopicId = topicId,
                         IsActive = true,
-                        CreatedAt = DateTime.SpecifyKind(DateTime.UtcNow, DateTimeKind.Unspecified)
+                        CreatedAt = VietnamTimeHelper.Now()
                     };
                     await TeamTopicRepo.AddAsync(entity);
                 }

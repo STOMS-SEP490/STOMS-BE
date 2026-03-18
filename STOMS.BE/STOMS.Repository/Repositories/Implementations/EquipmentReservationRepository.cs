@@ -143,5 +143,12 @@ namespace STOMS.Repository.Repositories.Implementations
         {
             _dbContext.EquipmentReservations.RemoveRange(entities);
         }
+
+        public async Task<List<EquipmentReservation>> GetByReservationIdAsync(long reservationId)
+        {
+            return await _dbContext.EquipmentReservations
+                .Where(x => x.ReservationId == reservationId)
+                .ToListAsync();
+        }
     }
 }

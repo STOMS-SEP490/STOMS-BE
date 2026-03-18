@@ -1,4 +1,5 @@
 using AutoMapper;
+using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using STOMS.API.Models.RequestModel;
 using STOMS.API.Models.ResponseModel;
@@ -50,10 +51,15 @@ namespace STOMS.API.Controllers
 
         // POST: api/borrowings
         [HttpPost]
+        [Authorize(Roles = "6")]
         public async Task<ActionResult<BorrowingResponse>> Create(BorrowingCreateRequest request)
         {
+
+            var userId = GetUserIdIdFromClaims();
+            if (userId == null)
+                return Unauthorized();
             var created = await _service.CreateAsync(
-                _mapper.Map<BorrowingBM>(request));
+                _mapper.Map<BorrowingBM>(request), userId.Value);
 
             var response = _mapper.Map<BorrowingResponse>(created);
 
@@ -64,20 +70,20 @@ namespace STOMS.API.Controllers
         }
 
         // PUT: api/borrowings/5/info
-        [HttpPut("{id:long}/info")]
-        public async Task<ActionResult<BorrowingResponse>> Update(
-            long id,
-            BorrowingInfoUpdateRequest request)
-        {
-            var updated = await _service.UpdateAsync(
-                id,
-                _mapper.Map<BorrowingBM>(request));
+        //[HttpPut("{id:long}/info")]
+        //public async Task<ActionResult<BorrowingResponse>> Update(
+        //    long id,
+        //    BorrowingInfoUpdateRequest request)
+        //{
+        //    var updated = await _service.UpdateAsync(
+        //        id,
+        //        _mapper.Map<BorrowingBM>(request));
 
-            if (updated == null)
-                return NotFound();
+        //    if (updated == null)
+        //        return NotFound();
 
-            return Ok(_mapper.Map<BorrowingResponse>(updated));
-        }
+        //    return Ok(_mapper.Map<BorrowingResponse>(updated));
+        //}
 
         // PUT: api/equipments/5/status
         //[HttpPut("{id:long}/status")]
@@ -104,5 +110,14 @@ namespace STOMS.API.Controllers
 
         //    return NoContent();
         //}
+
+        private long? GetUserIdIdFromClaims()
+        {
+            var userClaim = User.FindFirst("userId");
+            if (userClaim == null)
+                return null;
+
+            return long.TryParse(userClaim.Value, out var id) ? id : null;
+        }
     }
 }

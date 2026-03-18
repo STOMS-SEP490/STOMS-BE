@@ -28,7 +28,7 @@ namespace STOMS.Service.Services.Implementations
         protected override IEntityRepository<Borrowing> GetRepository()
             => UnitOfWork.BorrowingRepository;
 
-        public override async Task<BorrowingBM> CreateAsync(BorrowingBM model)
+        public async Task<BorrowingBM> CreateAsync(BorrowingBM model, long userId)
         {
             var now = VietnamTimeHelper.Now();
             // 1. Validate Required + Trim
@@ -66,7 +66,7 @@ namespace STOMS.Service.Services.Implementations
                 throw new ArgumentException("BorrowedByMember không tồn tại");
 
             // Check người cho mượn có tồn tại không 
-            var lentMemberExists = await UnitOfWork.MemberRepository.ExistsByIdAsync(model.LentByMemberId);
+            var lentMemberExists = await UnitOfWork.MemberRepository.ExistsByIdAsync(userId);
 
             if (!lentMemberExists)
                 throw new ArgumentException("LentByMember không tồn tại");
@@ -296,6 +296,31 @@ namespace STOMS.Service.Services.Implementations
                 await UnitOfWork.SaveChangesAsync();
 
                 await transaction.CommitAsync();
+
+                // ===== AUDIT LOG =====
+                var borrowedMember = await UnitOfWork.MemberRepository.GetByIdAsync(model.BorrowedByMemberId);
+                var lentMember = await UnitOfWork.MemberRepository.GetByIdAsync(userId);
+
+                var equipmentCodes = string.Join(", ",
+                    equipmentsToUpdate.Select(x => x.EquipmentCode));
+
+                var sessionInfo = sessions.Any()
+                    ? string.Join(", ",
+                        sessions.Select(s =>
+                            $"Buổi {s.SessionNo} - ({s.Request?.RequestCode})"))
+                    : "Không có";
+
+                await UnitOfWork.AuditLogRepository.AddAuditLogAsync(
+                    lentMember.UserId,
+                    (short)AuditEntityType.Borrowing,
+                    "CREATE_BORROWING",
+                    $"{lentMember.FullName} đã tạo đơn mượn cho {borrowedMember.FullName}" +
+                    $"(MemberId: {model.BorrowedByMemberId}) với {equipmentIds.Count} thiết bị. " +
+                    $"Thiết bị: {equipmentCodes}. Session: {sessionInfo}.",
+                    entity.BorrowingId
+                );
+
+                await UnitOfWork.SaveChangesAsync(); // nhớ save log
 
                 return await GetByIdAsync(entity.BorrowingId);
             }
