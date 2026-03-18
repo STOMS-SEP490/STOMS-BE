@@ -29,5 +29,7 @@ namespace STOMS.Repository.Repositories.Interfaces
             long teamId,
             int pageNumber,
             int pageSize);
+        Task<bool> IsCourseInUseAsync(long courseId);
+        Task<bool> IsEventInUseAsync(long eventId);
     }
 }

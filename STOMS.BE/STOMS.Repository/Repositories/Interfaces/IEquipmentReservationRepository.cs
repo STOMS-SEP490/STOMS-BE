@@ -26,6 +26,7 @@ namespace STOMS.Repository.Repositories.Interfaces
     DateTime startAt,
     DateTime endAt);
         void RemoveRange(IEnumerable<EquipmentReservation> entities);
-        
+
+        Task<List<EquipmentReservation>> GetByReservationIdAsync(long reservationId);
     }
 }

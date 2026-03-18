@@ -5,6 +5,7 @@ using STOMS.Repository.Repositories.Interfaces;
 using STOMS.Repository.UnitOfWork;
 using STOMS.Service.BussinessModel;
 using STOMS.Service.Services.Common;
+using STOMS.Service.Services.Helpers;
 using STOMS.Service.Services.Interfaces;
 using System;
 using System.Collections.Generic;
@@ -91,7 +92,7 @@ namespace STOMS.Service.Services.Implementations
                         PasswordHash = DefaultPasswordHash,
                         IsActive = true,
                         RoleId = roleId,
-                        CreatedAt = DateTime.SpecifyKind(DateTime.UtcNow, DateTimeKind.Unspecified)
+                        CreatedAt = VietnamTimeHelper.Now()
                     };
                     await UnitOfWork.UserRepository.AddAsync(userEntity);
                     userEntities.Add((userEntity, item));
@@ -115,7 +116,7 @@ namespace STOMS.Service.Services.Implementations
                         BankCode = item.BankCode ?? "",
                         BankName = item.BankName ?? "",
                         TaxNumber = item.TaxNumber ?? "",
-                        CreatedAt = DateTime.SpecifyKind(DateTime.UtcNow, DateTimeKind.Unspecified)
+                        CreatedAt = VietnamTimeHelper.Now()
                     };
                     await UnitOfWork.MemberRepository.AddAsync(member);
                 }

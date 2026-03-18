@@ -1,13 +1,14 @@
-using System.IdentityModel.Tokens.Jwt;
-using System.Linq;
-using System.Security.Claims;
-using System.Security.Cryptography;
 using Microsoft.Extensions.Caching.Memory;
 using STOMS.Repository.Models;
 using STOMS.Repository.UnitOfWork;
 using STOMS.Service.BussinessModel;
+using STOMS.Service.Common;
 using STOMS.Service.Services.Helpers;
 using STOMS.Service.Services.Interfaces;
+using System.IdentityModel.Tokens.Jwt;
+using System.Linq;
+using System.Security.Claims;
+using System.Security.Cryptography;
 
 namespace STOMS.Service.Services.Implementations;
 
@@ -112,6 +113,14 @@ public class AuthService : IAuthService
 
         await _unitOfWork.AuthSessionRepository.AddAsync(authSession);
         await _unitOfWork.SaveChangesAsync();
+        await _unitOfWork.AuditLogRepository.AddAuditLogAsync(
+            user.UserId,
+            (short)AuditEntityType.AuthSession,
+            "LOGIN",
+            $"Người dùng {user.Email} đã đăng nhập từ thiết bị {userDevice.DeviceName} ({userDevice.Platform})",
+            authSession.AuthSessionId
+        );
+        await _unitOfWork.SaveChangesAsync();
 
         return new AuthLoginResultBM
         {
@@ -200,6 +209,15 @@ public class AuthService : IAuthService
             userDevice.IsActive = false;
             userDevice.LastSeenAt = now;
         }
+
+        var user = await _unitOfWork.UserRepository.GetByIdAsync(userId);
+        await _unitOfWork.AuditLogRepository.AddAuditLogAsync(
+            userId,
+            (short)AuditEntityType.AuthSession,
+            "LOGOUT",
+            $"Người dùng {user?.Email ?? "Unknown"} đã đăng xuất khỏi thiết bị {userDevice?.DeviceName ?? "Unknown"} ({userDevice?.Platform ?? "Unknown"})",
+            session.AuthSessionId
+        );
 
         await _unitOfWork.SaveChangesAsync();
     }

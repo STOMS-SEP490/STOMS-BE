@@ -4,6 +4,7 @@ using STOMS.Repository.Models;
 using STOMS.Repository.Repositories.Interfaces;
 using STOMS.Repository.UnitOfWork;
 using STOMS.Service.BussinessModel;
+using STOMS.Service.Services.Helpers;
 using STOMS.Service.Services.Interfaces;
 using System;
 using System.Collections.Generic;
@@ -108,7 +109,7 @@ namespace STOMS.Service.Services.Implementations
             }
             // Duration, NumberOfSession do DB tự tính — không cập nhật khi update
 
-            existing.UpdatedAt = DateTime.SpecifyKind(DateTime.UtcNow, DateTimeKind.Unspecified);
+            existing.UpdatedAt = VietnamTimeHelper.Now();
             GetRepository().Update(existing);
             await UnitOfWork.SaveChangesAsync();
             return await GetByIdAsync(id);
@@ -125,7 +126,7 @@ namespace STOMS.Service.Services.Implementations
 
             // Deactivate Subject
             existing.IsActive = false;
-            existing.UpdatedAt = DateTime.SpecifyKind(DateTime.UtcNow, DateTimeKind.Unspecified);
+            existing.UpdatedAt = VietnamTimeHelper.Now();
             GetRepository().Update(existing);
 
             // Deactivate all CourseSubject (Course–Subject many-to-many) for this subject
@@ -142,7 +143,7 @@ namespace STOMS.Service.Services.Implementations
                 return default;
 
             existing.IsActive = true;
-            existing.UpdatedAt = DateTime.SpecifyKind(DateTime.UtcNow, DateTimeKind.Unspecified);
+            existing.UpdatedAt = VietnamTimeHelper.Now();
             GetRepository().Update(existing);
 
             // Activate tất cả CourseSubject liên quan đến subject này (đồng bộ với DeactivateAsync)

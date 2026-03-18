@@ -29,7 +29,6 @@ public  class EquipmentBorrowingBM
 
 public class EquipmentBorrowingUpdateBM
 {
-    public long ReceivedByMemberId { get; set; }
     public List<EquipmentBorrowingUpdateItemBM> Items { get; set; }
 }
 public class EquipmentBorrowingUpdateItemBM

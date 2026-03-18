@@ -46,8 +46,6 @@ public class CheckAvailabilityRequest
 
 public class ReservationCreateRequest
 {
-    public long CreatedByMemberId { get; set; }
-
     public List<long> SessionIds { get; set; }
 
     public DateTime StartAt { get; set; }

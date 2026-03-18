@@ -88,8 +88,8 @@ namespace STOMS.Repository.Repositories.Implementations
         public override async Task<Assignment> GetByIdWithDetailsAsync(long id)
         {
             return await _dbContext.Assignments
-                .AsNoTracking()
                 .Include(a => a.Session)
+                .ThenInclude(a => a.Request)
                 .Include(a => a.StaffMember)
                     .ThenInclude(m => m.User)
                 .FirstOrDefaultAsync(a => a.AssignmentId == id);
@@ -105,6 +105,8 @@ namespace STOMS.Repository.Repositories.Implementations
         public async Task<IReadOnlyList<Assignment>> GetBySessionIdAsync(long sessionId)
         {
             return await _dbContext.Assignments
+                .Include(a => a.Session)
+                .ThenInclude(a => a.Request)
                 .Where(x => x.SessionId == sessionId)
                 .ToListAsync();
         }

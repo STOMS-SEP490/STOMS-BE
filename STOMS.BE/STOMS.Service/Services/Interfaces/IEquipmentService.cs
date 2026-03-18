@@ -10,6 +10,8 @@ namespace STOMS.Service.Services.Interfaces
 {
     public interface IEquipmentService : ICrudService<EquipmentBM>
     {
-        Task<EquipmentBM> UpdateStatusAsync(long id, string status);
+        Task<EquipmentBM> CreateAsync(EquipmentBM model, long userId);
+        Task<EquipmentBM> UpdateStatusAsync(long id, string status, long userId);
+        Task<EquipmentBM> UpdateAsync(long id, EquipmentBM model, long userId);
     }
 }

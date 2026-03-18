@@ -20,5 +20,7 @@ namespace STOMS.Repository.Repositories.Interfaces
         IQueryable<Equipment> GetQuery();
 
         Task<List<Equipment>> GetInvalidEquipmentsAsync(List<long> equipmentIds);
+
+        Task<bool> IsCategoryInUseAsync(long categoryId);
     }
 }

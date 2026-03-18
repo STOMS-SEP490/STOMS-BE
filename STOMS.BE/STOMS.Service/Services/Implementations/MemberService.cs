@@ -5,6 +5,7 @@ using STOMS.Repository.UnitOfWork;
 using STOMS.Service.BussinessModel;
 using STOMS.Service.Common;
 using STOMS.Service.Services.Common;
+using STOMS.Service.Services.Helpers;
 using STOMS.Service.Services.Interfaces;
 using System;
 using System.Collections.Generic;
@@ -84,7 +85,7 @@ namespace STOMS.Service.Services.Implementations
             if (existing == null)
                 return null;
             existing.AvatarUrl = avatarUrl;
-            existing.UpdatedAt = DateTime.SpecifyKind(DateTime.UtcNow, DateTimeKind.Unspecified);
+            existing.UpdatedAt = VietnamTimeHelper.Now();
             GetRepository().Update(existing);
             await UnitOfWork.SaveChangesAsync();
             return await GetByIdAsync(memberId, includeDetails: true);

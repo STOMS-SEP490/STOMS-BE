@@ -38,9 +38,6 @@ public class BorrowingCreateRequest
     [Range(1, long.MaxValue, ErrorMessage = "BorrowedByMemberId không hợp lệ")]
     public long BorrowedByMemberId { get; set; }
 
-    [Required(ErrorMessage = "LentByMemberId là bắt buộc")]
-    [Range(1, long.MaxValue, ErrorMessage = "LentByMemberId không hợp lệ")]
-    public long LentByMemberId { get; set; }
 
     [Required(ErrorMessage = "ReturnedDueDate là bắt buộc")]
     public DateTime ReturnedDueDate { get; set; }

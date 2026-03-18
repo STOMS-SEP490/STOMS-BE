@@ -1,4 +1,5 @@
 using AutoMapper;
+using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using STOMS.API.Models.RequestModel;
 using STOMS.API.Models.ResponseModel;
@@ -54,11 +55,14 @@ namespace STOMS.API.Controllers
 
         // POST: api/courses
         [HttpPost]
+        [Authorize(Roles = "1")]
         public async Task<ActionResult<CourseResponse>> Create(CourseCreateRequest request)
         {
+            var userId = GetUserIdIdFromClaims();
+            if (userId == null)
+                return Unauthorized();
             var created = await _service.CreateAsync(
-                _mapper.Map<CourseBM>(request));
-
+                _mapper.Map<CourseBM>(request), userId.Value);
             var response = _mapper.Map<CourseResponse>(created);
 
             return CreatedAtAction(
@@ -69,28 +73,31 @@ namespace STOMS.API.Controllers
 
         // PUT: api/courses/5/deactivate
         [HttpPut("{id:long}/deactivate")]
+        [Authorize(Roles = "1")]
         public async Task<ActionResult<CourseResponse>> Deactivate(long id)
         {
-            try
-            {
-                var updated = await _service.DeactivateAsync(id);
+            
+                var userId = GetUserIdIdFromClaims();
+                if (userId == null)
+                    return Unauthorized();
+                var updated = await _service.DeactivateAsync(id,userId.Value);
 
                 if (updated == null)
                     return NotFound();
 
                 return Ok(_mapper.Map<CourseResponse>(updated));
-            }
-            catch (ArgumentException ex)
-            {
-                return BadRequest(ex.Message);
-            }
+            
         }
 
         // PUT: api/courses/5/activate
         [HttpPut("{id:long}/activate")]
+        [Authorize(Roles = "1")]
         public async Task<ActionResult<CourseResponse>> Activate(long id)
         {
-            var updated = await _service.ActivateAsync(id);
+            var userId = GetUserIdIdFromClaims();
+            if (userId == null)
+                return Unauthorized();
+            var updated = await _service.ActivateAsync(id, userId.Value);
 
             if (updated == null)
                 return NotFound();
@@ -100,37 +107,52 @@ namespace STOMS.API.Controllers
 
         // PUT: api/courses/5
         [HttpPut("{id:long}")]
+        [Authorize(Roles = "1")]
         public async Task<ActionResult<CourseResponse>> Update(
             long id,
             CourseUpdateRequest request)
         {
-            try
-            {
+            
+                var userId = GetUserIdIdFromClaims();
+                if (userId == null)
+                    return Unauthorized();
+
                 var updated = await _service.UpdateAsync(
                     id,
-                    _mapper.Map<CourseBM>(request));
+                    _mapper.Map<CourseBM>(request),userId.Value);
 
                 if (updated == null)
                     return NotFound();
 
                 return Ok(_mapper.Map<CourseResponse>(updated));
-            }
-            catch (ArgumentException ex)
-            {
-                return BadRequest(ex.Message);
-            }
+           
+           
         }
 
         // DELETE: api/courses/5
         [HttpDelete("{id:long}")]
+        [Authorize(Roles = "1")]
         public async Task<IActionResult> Delete(long id)
         {
-            var ok = await _service.DeleteAsync(id);
+            var userId = GetUserIdIdFromClaims();
+            if (userId == null)
+                return Unauthorized();
+            var ok = await _service.DeleteAsync(id,userId.Value);
 
             if (!ok)
                 return NotFound();
 
             return NoContent();
         }
+
+        private long? GetUserIdIdFromClaims()
+        {
+            var userClaim = User.FindFirst("userId");
+            if (userClaim == null)
+                return null;
+
+            return long.TryParse(userClaim.Value, out var id) ? id : null;
+        }
+
     }
 }
