@@ -1,4 +1,5 @@
 using AutoMapper;
+using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using STOMS.API.Models.RequestModel;
 using STOMS.API.Models.ResponseModel;
@@ -50,10 +51,14 @@ namespace STOMS.API.Controllers
 
         // POST: api/equipment
         [HttpPost]
+        [Authorize(Roles = "6")]
         public async Task<ActionResult<EquipmentResponse>> Create(EquipmentCreateRequest request)
         {
+            var userId = GetUserIdIdFromClaims();
+            if (userId == null)
+                return Unauthorized();
             var created = await _service.CreateAsync(
-                _mapper.Map<EquipmentBM>(request));
+                _mapper.Map<EquipmentBM>(request), userId.Value);
 
             var response = _mapper.Map<EquipmentResponse>(created);
 
@@ -65,13 +70,17 @@ namespace STOMS.API.Controllers
 
         // PUT: api/equipments/5
         [HttpPut("{id:long}/info")]
+        [Authorize(Roles = "6")]
         public async Task<ActionResult<EquipmentResponse>> UpdateInfo(
             long id,
             EquipmentInfoUpdateRequest request)
         {
+            var userId = GetUserIdIdFromClaims();
+            if (userId == null)
+                return Unauthorized();
             var updated = await _service.UpdateAsync(
                 id,
-                _mapper.Map<EquipmentBM>(request));
+                _mapper.Map<EquipmentBM>(request), userId.Value);
 
             if (updated == null)
                 return NotFound();
@@ -81,11 +90,15 @@ namespace STOMS.API.Controllers
 
         // PUT: api/equipments/5/status
         [HttpPut("{id:long}/status")]
+        [Authorize(Roles = "6")]
         public async Task<ActionResult<EquipmentResponse>> UpdateStatus(
             long id,
             EquipmentStatusUpdateRequest request)
         {
-            var updated = await _service.UpdateStatusAsync(id, request.Status);
+            var userId = GetUserIdIdFromClaims();
+            if (userId == null)
+                return Unauthorized();
+            var updated = await _service.UpdateStatusAsync(id, request.Status, userId.Value);
 
             if (updated == null)
                 return NotFound();
@@ -104,5 +117,13 @@ namespace STOMS.API.Controllers
 
         //    return NoContent();
         //}
+        private long? GetUserIdIdFromClaims()
+        {
+            var userClaim = User.FindFirst("userId");
+            if (userClaim == null)
+                return null;
+
+            return long.TryParse(userClaim.Value, out var id) ? id : null;
+        }
     }
 }

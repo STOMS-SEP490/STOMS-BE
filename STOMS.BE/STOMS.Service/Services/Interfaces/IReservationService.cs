@@ -24,5 +24,10 @@ namespace STOMS.Service.Services.Interfaces
         Task<ReservationBM> CancelEquipmentReservationsAsync(long reservationId, List<long> equipmentIds);
 
         Task<ReservationBM> UncancelEquipmentReservationsAsync(long reservationId, List<long> equipmentIds);
+
+        Task<ReservationBM> CreateAsync(ReservationBM model, long userId);
+        Task<ReservationBM> UpdateAsync(long id, ReservationBM model, long userId);
+
+        Task<bool> DeleteAsync(long reservationId, long userId);
     }
 }

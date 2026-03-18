@@ -38,10 +38,19 @@ namespace STOMS.Repository.Repositories.Implementations
             => await _dbContext.Requests.AnyAsync(r => r.SubjectId == subjectId && r.Sessions.Any());
 
         public override async Task<(IReadOnlyList<Request> Items, int Total)>
-GetPagedWithDetailsAsync(
-    Request? filter,
-    int pageNumber,
-    int pageSize)
+            GetPagedWithDetailsAsync(
+                Request? filter,
+                int pageNumber,
+                int pageSize)
+        {
+            return await GetPagedWithDetailsAsync(filter, null, pageNumber, pageSize);
+        }
+
+        public async Task<(IReadOnlyList<Request> Items, int Total)> GetPagedWithDetailsAsync(
+            Request? filter,
+            bool? isCourseOrSubjectRequest,
+            int pageNumber,
+            int pageSize)
         {
             var query = _dbContext.Requests
                 .AsNoTracking()
@@ -94,21 +103,6 @@ GetPagedWithDetailsAsync(
                         x.EventId == filter.EventId);
                 }
 
-                // ===== StartDate =====
-                if (filter.StartDate != default)
-                {
-                    query = query.Where(x =>
-                        x.StartDate == filter.StartDate);
-                }
-
-                // ===== SessionsRequired =====
-                if (filter.SessionsRequired > 0)
-                {
-                    query = query.Where(x =>
-                        x.SessionsRequired ==
-                        filter.SessionsRequired);
-                }
-
                 // ===== RequestCode =====
                 if (!string.IsNullOrWhiteSpace(
                         filter.RequestCode))
@@ -137,16 +131,6 @@ GetPagedWithDetailsAsync(
                         x.CustomerName.ToLower()
                         .Contains(
                             filter.CustomerName.ToLower()));
-                }
-
-                // ===== Note =====
-                if (!string.IsNullOrWhiteSpace(
-                        filter.Note))
-                {
-                    query = query.Where(x =>
-                        x.Note.ToLower()
-                        .Contains(
-                            filter.Note.ToLower()));
                 }
 
                 // ===== Reason =====
@@ -201,6 +185,16 @@ GetPagedWithDetailsAsync(
                         x.UpdatedAt.Value.Date ==
                         filter.UpdatedAt.Value.Date);
                 }
+            }
+
+            // ===== Loại request: Subject/Course vs Event =====
+            if (isCourseOrSubjectRequest == true)
+            {
+                query = query.Where(x => x.SubjectId.HasValue || x.CourseId.HasValue);
+            }
+            else if (isCourseOrSubjectRequest == false)
+            {
+                query = query.Where(x => x.EventId.HasValue);
             }
 
             // ===== Total =====
@@ -319,6 +313,26 @@ GetPagedWithDetailsAsync(
             return await _dbContext.Requests
                 .AsNoTracking()
                 .CountAsync(r => r.RequestCode != null && r.RequestCode.StartsWith(prefix));
+        }
+
+        public async Task<bool> IsCourseInUseAsync(long courseId)
+        {
+            return await _dbContext.Requests
+                .AnyAsync(r => r.CourseId == courseId &&
+                    (r.Status == 1 || // PENDING
+                     r.Status == 3 || // APPROVED
+                     r.Status == 4 || // ASSIGNING
+                     r.Status == 5)); // PUBLISHED
+        }
+
+        public async Task<bool> IsEventInUseAsync(long eventId)
+        {
+            return await _dbContext.Requests
+                .AnyAsync(r => r.EventId == eventId &&
+                    (r.Status == 1 || // PENDING
+                     r.Status == 3 || // APPROVED
+                     r.Status == 4 || // ASSIGNING
+                     r.Status == 5)); // PUBLISHED
         }
     }
 }

@@ -10,7 +10,10 @@ namespace STOMS.Service.Services.Interfaces
 {
     public interface IEventService : ICrudService<EventBM>
     {
-        Task<EventBM> DeactivateAsync(long id);
-        Task<EventBM> ActivateAsync(long id);
+        Task<EventBM> DeactivateAsync(long id, long userId);
+        Task<EventBM> ActivateAsync(long id, long userId);
+        Task<EventBM> CreateAsync(EventBM model, long userId);
+        Task<EventBM> UpdateAsync(long id, EventBM model, long userId);
+        Task<bool> DeleteAsync(long eventId, long userId);
     }
 }

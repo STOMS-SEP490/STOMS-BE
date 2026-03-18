@@ -1,0 +1,38 @@
+namespace STOMS.Service.BussinessModel;
+
+/// <summary>
+/// Business model dùng riêng cho filter Request (không dùng chung với RequestBM domain).
+/// </summary>
+public class RequestFilterBM
+{
+    public long? RequestId { get; set; }
+
+    public long? ProgramCoordinatorId { get; set; }
+
+    public long? SubjectId { get; set; }
+
+    public long? CourseId { get; set; }
+
+    public long? EventId { get; set; }
+
+    public string? RequestCode { get; set; }
+
+    public string? RequestName { get; set; }
+
+    public string? CustomerName { get; set; }
+
+    public string? Reason { get; set; }
+
+    public string? Status { get; set; }
+    
+    public bool? IsCourseOrSubjectRequest { get; set; }
+
+    public DateTime? ApprovedAt { get; set; }
+
+    public long? ApprovedByMemberId { get; set; }
+
+    public DateTime? CreatedAt { get; set; }
+
+    public DateTime? UpdatedAt { get; set; }
+}
+

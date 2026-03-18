@@ -15,5 +15,8 @@ namespace STOMS.Repository.Repositories.Interfaces
             DateTime? toDate,
             int pageNumber,
             int pageSize);
+
+        Task AddAuditLogAsync(long userId, short entityType, string action, string description, long? entityId = null);
+
     }
 }

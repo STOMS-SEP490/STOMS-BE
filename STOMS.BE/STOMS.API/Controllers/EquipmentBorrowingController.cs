@@ -1,4 +1,5 @@
 using AutoMapper;
+using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using STOMS.API.Models.RequestModel;
 using STOMS.API.Models.ResponseModel;
@@ -51,10 +52,15 @@ namespace STOMS.API.Controllers
 
         // POST: api/equipment-borrowings
         [HttpPost]
+        [Authorize(Roles = "6")]
+
         public async Task<ActionResult<EquipmentBorrowingResponse>> Create(EquipmentBorrowingCreateRequest request)
         {
+            var userId = GetUserIdIdFromClaims();
+            if (userId == null)
+                return Unauthorized();
             var created = await _service.CreateAsync(
-                _mapper.Map<EquipmentBorrowingBM>(request));
+                _mapper.Map<EquipmentBorrowingBM>(request),userId.Value);
 
             var response = _mapper.Map<EquipmentBorrowingResponse>(created);
 
@@ -81,14 +87,19 @@ namespace STOMS.API.Controllers
         //}
 
         [HttpPut("/api/equipment-borrowings/{borrowingId:long}/handover")]
+        [Authorize(Roles = "6")]
+
         public async Task<ActionResult<BorrowingResponse>> UpdateHandover(
     long borrowingId,
     [FromBody] EquipmentBorrowingUpdateRequest request)
         {
+            var userId = GetUserIdIdFromClaims();
+            if (userId == null)
+                return Unauthorized();
             if (request == null || request.Items == null || !request.Items.Any())
                 return BadRequest("Danh sách cập nhật không hợp lệ");
 
-            var result = await _service.UpdateEquipmentBorrowingsAsync(borrowingId, _mapper.Map<EquipmentBorrowingUpdateBM>(request));
+            var result = await _service.UpdateEquipmentBorrowingsAsync(borrowingId, _mapper.Map<EquipmentBorrowingUpdateBM>(request),userId.Value);
 
             return Ok(_mapper.Map<BorrowingResponse>(result));
         }
@@ -103,5 +114,14 @@ namespace STOMS.API.Controllers
 
         //    return NoContent();
         //}
+
+        private long? GetUserIdIdFromClaims()
+        {
+            var userClaim = User.FindFirst("userId");
+            if (userClaim == null)
+                return null;
+
+            return long.TryParse(userClaim.Value, out var id) ? id : null;
+        }
     }
 }

@@ -302,7 +302,7 @@ namespace STOMS.API.Mapping
             CreateMap<RequestUpdateRequest, RequestBM>()
                 .ForMember(dest => dest.SessionsRequired, opt => opt.MapFrom(src => src.Sessions.Count))
                 .ForMember(dest => dest.RequestCode, opt => opt.Ignore());
-            CreateMap<RequestFilterRequest, RequestBM>().ReverseMap();
+            CreateMap<RequestFilterRequest, RequestFilterBM>().ReverseMap();
             CreateMap<RequestBM, RequestResponse>().ReverseMap();
             CreateMap<RequestBM, RequestContractItemResponse>();
 

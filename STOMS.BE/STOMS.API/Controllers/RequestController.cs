@@ -1,6 +1,8 @@
 using AutoMapper;
+using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Mvc;
+using System.Security.Claims;
 using STOMS.API.Models.RequestModel;
 using STOMS.API.Models.ResponseModel;
 using STOMS.Service.BussinessModel;
@@ -31,7 +33,7 @@ namespace STOMS.API.Controllers
         [HttpGet("filter")]
         public async Task<ActionResult<PagedResponse<RequestResponse>>> GetFilter([FromQuery] RequestFilterRequest request)
         {
-            var filter = _mapper.Map<RequestBM>(request);
+            var filter = _mapper.Map<RequestFilterBM>(request);
 
             var paged = await _service.GetPagedFilteredAsync(
                 filter,
@@ -75,64 +77,48 @@ namespace STOMS.API.Controllers
         [HttpPost]
         public async Task<ActionResult<RequestResponse>> Create(RequestCreateRequest request)
         {
-            var created = await _service.CreateAsync(
-                _mapper.Map<RequestBM>(request));
+            var roleClaim = User.FindFirst("roleId")?.Value;
+            var memberClaim = User.FindFirst("memberId")?.Value;
 
-            var response = _mapper.Map<RequestResponse>(created);
+            if (string.IsNullOrEmpty(roleClaim) || string.IsNullOrEmpty(memberClaim))
+                return Unauthorized("Token không hợp lệ.");
 
-            return CreatedAtAction(
-                nameof(GetById),
-                new { id = response.RequestId },
-                response);
-        }
-
-        // POST: api/requests/{id}/attachments
-        // Nhận file upload, backend upload Cloudinary rồi lưu url xuống DB.
-        [HttpPost("{id:long}/attachments")]
-        [Consumes("multipart/form-data")]
-        public async Task<ActionResult<IReadOnlyList<AttachmentResponse>>> UploadAttachments(
-            long id,
-            [FromForm] RequestAttachmentUploadRequest request,
-            [FromForm] List<IFormFile> files)
-        {
-            if (files == null || files.Count == 0)
-                return BadRequest("Danh sách file đính kèm không được để trống.");
-
-            if (request == null || request.UploadedByMemberId <= 0)
-                return BadRequest("UploadedByMemberId không hợp lệ.");
+            if (roleClaim != "1" && roleClaim != "3")
+                return StatusCode(403, "Chỉ role 1 hoặc 3 mới được tạo Request.");
+                
+            if (!long.TryParse(memberClaim, out var memberId))
+                return Unauthorized("MemberId không hợp lệ.");
 
             try
             {
-                var payload = new List<(System.IO.Stream Stream, string FileName, string ContentType, long Length)>();
-                foreach (var f in files)
-                {
-                    if (f == null)
-                        continue;
-                    payload.Add((f.OpenReadStream(), f.FileName, f.ContentType ?? string.Empty, f.Length));
-                }
+                var bm = _mapper.Map<RequestBM>(request);
+                bm.ProgramCoordinatorId = memberId;
 
-                // Dispose streams after upload
-                var results = new List<AttachmentBM>();
-                try
-                {
-                    results = (await _attachmentService.UploadForRequestAsync(id, request.UploadedByMemberId, payload))
-                        .ToList();
-                }
-                finally
-                {
-                    foreach (var p in payload)
-                    {
-                        try { p.Stream.Dispose(); } catch { /* ignore */ }
-                    }
-                }
+                var created = await _service.CreateAsync(bm);
 
-                return Ok(_mapper.Map<IReadOnlyList<AttachmentResponse>>(results));
+                var response = _mapper.Map<RequestResponse>(created);
+
+                return CreatedAtAction(
+                    nameof(GetById),
+                    new { id = response.RequestId },
+                    response);
             }
             catch (ArgumentException ex)
             {
-                return BadRequest(ex.Message);
+                return BadRequest(new { message = ex.Message });
             }
         }
+
+        private long? GetMemberIdFromClaims()
+        {
+            var memberClaim = User.FindFirst("memberId");
+            if (memberClaim == null)
+                return null;
+
+            return long.TryParse(memberClaim.Value, out var id) ? id : null;
+        }
+
+
 
         // PUT: api/requests/{id}/cancel
         [HttpPut("{id:long}/cancel")]
@@ -187,11 +173,31 @@ namespace STOMS.API.Controllers
             long id,
             RequestUpdateRequest request)
         {
+            var roleClaim = User.FindFirst("roleId")?.Value;
+            var memberClaim = User.FindFirst("memberId")?.Value;
+
+            if (string.IsNullOrEmpty(roleClaim) || string.IsNullOrEmpty(memberClaim))
+                return Unauthorized("Token không hợp lệ.");
+
+            if (roleClaim != "1" && roleClaim != "3")
+                return StatusCode(403, "Chỉ role 1 hoặc 3 mới được sửa Request.");
+                
+            if (!long.TryParse(memberClaim, out var memberId))
+                return Unauthorized("MemberId không hợp lệ.");
+
             try
             {
-                var updated = await _service.UpdateAsync(
-                    id,
-                    _mapper.Map<RequestBM>(request));
+                var existing = await _service.GetByIdAsync(id, includeDetails: false);
+                if (existing == null)
+                    return NotFound();
+
+                if (existing.ProgramCoordinatorId != memberId)
+                    return StatusCode(403, "Bạn không có quyền sửa Request của người khác.");
+
+                var bm = _mapper.Map<RequestBM>(request);
+                bm.ProgramCoordinatorId = memberId;
+
+                var updated = await _service.UpdateAsync(id, bm);
 
                 if (updated == null)
                     return NotFound();
