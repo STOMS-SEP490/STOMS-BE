@@ -127,33 +127,6 @@ namespace STOMS.API.Controllers
             }
         }
 
-        // PUT: api/auth/change-password
-        [HttpPut("change-password")]
-        [Authorize]
-        public async Task<IActionResult> ChangePassword(ChangePasswordRequest request)
-        {
-            var userId = GetUserIdFromClaims();
-            if (userId == null)
-                return Unauthorized();
-
-            if (request == null)
-                return BadRequest("Request không hợp lệ");
-
-            try
-            {
-                await _authService.ChangePasswordAsync(
-                    userId.Value,
-                    request.CurrentPassword,
-                    request.NewPassword);
-
-                return NoContent();
-            }
-            catch (ArgumentException ex)
-            {
-                return BadRequest(ex.Message);
-            }
-        }
-
         // POST: api/auth/forgot-password/request-otp
         [HttpPost("forgot-password/request-otp")]
         [AllowAnonymous]

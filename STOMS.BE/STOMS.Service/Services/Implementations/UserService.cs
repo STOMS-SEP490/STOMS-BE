@@ -61,6 +61,60 @@ namespace STOMS.Service.Services.Implementations
             };
         }
 
+        /// <summary>
+        /// Cập nhật user. Nếu đổi RoleId:
+        /// - Nếu đổi từ Trưởng nhóm (2) sang role khác: gỡ LeaderMemberId của team hiện tại (về null).
+        /// - Bất kỳ khi nào RoleId thay đổi: set Member.TeamId = null để gỡ member khỏi team hiện tại.
+        /// </summary>
+        public override async Task<UserBM> UpdateAsync(long id, UserBM model)
+        {
+            if (model == null)
+                throw new ArgumentException("Dữ liệu user không hợp lệ");
+
+            var repo = GetRepository();
+            var existing = await repo.GetByIdAsync(id, trackChanges: true);
+            if (existing == null)
+            {
+                return default;
+            }
+
+            var oldRoleId = existing.RoleId;
+            var newRoleId = model.RoleId;
+
+            // Lấy member + team hiện tại của user
+            var member = await UnitOfWork.DbContext.Members
+                .Include(m => m.Team)
+                .FirstOrDefaultAsync(m => m.UserId == id);
+
+            var roleChanged = oldRoleId != newRoleId;
+
+            if (member != null && roleChanged)
+            {
+                // Nếu trước đó là Trưởng nhóm (2) mà đổi sang role khác
+                if (oldRoleId == 2 && newRoleId != 2 && member.Team != null)
+                {
+                    if (member.Team.LeaderMemberId == member.MemberId)
+                    {
+                        member.Team.LeaderMemberId = null;
+                        UnitOfWork.TeamRepository.Update(member.Team);
+                    }
+                }
+
+                // Dù đổi sang role nào khác cũng gỡ member khỏi team hiện tại
+                if (member.TeamId != null)
+                {
+                    member.TeamId = null;
+                    UnitOfWork.MemberRepository.Update(member);
+                }
+            }
+
+            _mapper.Map(model, existing);
+            repo.Update(existing);
+
+            await UnitOfWork.SaveChangesAsync();
+            return _mapper.Map<UserBM>(existing);
+        }
+
         public async Task<IReadOnlyList<UserBM>> CreateBulkAsync(long roleId, IReadOnlyList<UserBulkItemBM> items)
         {
             if (items == null || items.Count == 0)
@@ -206,7 +260,11 @@ namespace STOMS.Service.Services.Implementations
             if (entity == null)
                 return null;
 
+            if (!entity.IsActive)
+                throw new ArgumentException("Tài khoản đã bị vô hiệu hóa, không thể đổi mật khẩu");
+
             entity.PasswordHash = BCrypt.Net.BCrypt.HashPassword(newPassword);
+            entity.UpdatedAt = VietnamTimeHelper.Now();
             UnitOfWork.UserRepository.Update(entity);
             await UnitOfWork.SaveChangesAsync();
             return _mapper.Map<UserBM>(entity);

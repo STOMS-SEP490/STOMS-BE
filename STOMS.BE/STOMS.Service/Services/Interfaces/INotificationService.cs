@@ -13,5 +13,15 @@ namespace STOMS.Service.Services.Interfaces
         Task<NotificationBM> MarkAsReadAsync(
             long notificationId,
             long memberId);
+
+        /// <summary>
+        /// Gửi push notification qua FCM cho các memberIds (chỉ gửi nếu user và device active, có FcmToken).
+        /// Đồng thời tạo bản ghi Notification trong DB (ReadAt = null).
+        /// </summary>
+        Task SendPushToMembersAsync(
+            IReadOnlyList<long> memberIds,
+            string type,
+            string title,
+            string message);
     }
 }

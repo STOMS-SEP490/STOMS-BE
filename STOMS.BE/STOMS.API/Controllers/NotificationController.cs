@@ -25,9 +25,20 @@ namespace STOMS.API.Controllers
 
         // GET: api/notifications/filter
         [HttpGet("filter")]
+        [Authorize]
         public async Task<ActionResult<PagedResponse<NotificationResponse>>> GetFilter([FromQuery] NotificationFilterRequest request)
         {
+            var memberId = GetMemberIdFromClaims();
+            if (memberId == null)
+                return Unauthorized("Token không chứa thông tin member");
+
             var filter = _mapper.Map<NotificationBM>(request);
+            filter.MemberId = memberId.Value;
+
+            if (request.IsRead == true)
+                filter.ReadAt = DateTime.MaxValue;
+            else if (request.IsRead == false)
+                filter.ReadAt = DateTime.MinValue;
 
             var paged = await _service.GetPagedFilteredAsync(
                 filter,
@@ -51,17 +62,26 @@ namespace STOMS.API.Controllers
 
         // POST: api/notifications
         [HttpPost]
-        public async Task<ActionResult<NotificationResponse>> Create(NotificationCreateRequest request)
+        [Authorize(Roles = "1")]
+        public async Task<IActionResult> Create(NotificationPushRequest request)
         {
-            var created = await _service.CreateAsync(
-                _mapper.Map<NotificationBM>(request));
+            if (request == null)
+                return BadRequest("Request không hợp lệ");
 
-            var response = _mapper.Map<NotificationResponse>(created);
+            try
+            {
+                await _service.SendPushToMembersAsync(
+                    request.MemberIds ?? Array.Empty<long>(),
+                    request.Type,
+                    request.Title,
+                    request.Message);
 
-            return CreatedAtAction(
-                nameof(GetById),
-                new { id = response.NotificationId },
-                response);
+                return NoContent();
+            }
+            catch (ArgumentException ex)
+            {
+                return BadRequest(ex.Message);
+            }
         }
 
         // PUT: api/notifications/5

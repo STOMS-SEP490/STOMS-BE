@@ -12,9 +12,22 @@ public class ImageStorageService : IImageStorageService
 {
     private readonly Cloudinary _cloudinary;
 
-    private static readonly string[] AllowedImageTypes = { "image/jpeg", "image/png", "image/gif", "image/webp" };
+    private static readonly HashSet<string> AllowedImageTypes = new(StringComparer.OrdinalIgnoreCase)
+    {
+        "image/jpeg", "image/jpg", "image/png", "image/gif", "image/webp"
+    };
+
+    private static readonly Dictionary<string, string> ExtensionToMimeType = new(StringComparer.OrdinalIgnoreCase)
+    {
+        { ".jpg", "image/jpeg" },
+        { ".jpeg", "image/jpeg" },
+        { ".png", "image/png" },
+        { ".gif", "image/gif" },
+        { ".webp", "image/webp" }
+    };
     private const long MaxAvatarSizeBytes = 5 * 1024 * 1024; // 5 MB
     private const long MaxPaymentImgSizeBytes = 10 * 1024 * 1024; // 10 MB
+    private const long MaxRequestAttachmentSizeBytes = 20 * 1024 * 1024; // 20 MB
 
     public ImageStorageService(Cloudinary cloudinary)
     {
@@ -79,6 +92,40 @@ public class ImageStorageService : IImageStorageService
             $"expense_{requestId}_{sessionPart}{memberId}_{Guid.NewGuid():N}");
     }
 
+    public async Task<string> UploadRequestAttachmentAsync(
+        long requestId,
+        long uploadedByMemberId,
+        Stream fileStream,
+        string fileName,
+        string contentType,
+        long contentLength)
+    {
+        if (fileStream == null || contentLength <= 0)
+            throw new ArgumentException("Vui lòng chọn file đính kèm.");
+
+        if (contentLength > MaxRequestAttachmentSizeBytes)
+            throw new ArgumentException("Kích thước file đính kèm tối đa 20 MB.");
+
+        // Attachment có thể là nhiều loại file, không giới hạn như ảnh.
+        // Nếu muốn giới hạn loại file sau này, hãy bổ sung whitelist contentType tại đây.
+        var uploadParams = new RawUploadParams
+        {
+            File = new FileDescription(fileName, fileStream),
+            Folder = "requests/attachments",
+            PublicId = $"request_{requestId}_m{uploadedByMemberId}_{Guid.NewGuid():N}"
+        };
+
+        var uploadResult = await _cloudinary.UploadAsync(uploadParams);
+        if (uploadResult.Error != null)
+            throw new ArgumentException($"Upload thất bại: {uploadResult.Error.Message}");
+
+        var url = uploadResult.SecureUrl?.ToString();
+        if (string.IsNullOrWhiteSpace(url))
+            throw new ArgumentException("Upload thất bại: không nhận được URL.");
+
+        return url;
+    }
+
     private async Task<string> UploadImageInternalAsync(
         Stream fileStream,
         string fileName,
@@ -95,8 +142,9 @@ public class ImageStorageService : IImageStorageService
         if (contentLength > maxSizeBytes)
             throw new ArgumentException(maxSizeErrorMessage);
 
-        if (string.IsNullOrWhiteSpace(contentType) || !AllowedImageTypes.Contains(contentType))
-            throw new ArgumentException("Chỉ chấp nhận ảnh: JPEG, PNG, GIF, WebP.");
+        var resolvedContentType = ResolveImageContentType(contentType, fileName);
+        if (resolvedContentType == null)
+            throw new ArgumentException("Chỉ chấp nhận ảnh: JPG, JPEG, PNG, GIF, WebP.");
 
         var uploadParams = new ImageUploadParams
         {
@@ -114,6 +162,21 @@ public class ImageStorageService : IImageStorageService
             throw new ArgumentException("Upload thất bại: không nhận được URL.");
 
         return url;
+    }
+
+    private static string? ResolveImageContentType(string? contentType, string? fileName)
+    {
+        if (!string.IsNullOrWhiteSpace(contentType) && AllowedImageTypes.Contains(contentType))
+            return contentType;
+
+        if (!string.IsNullOrWhiteSpace(fileName))
+        {
+            var ext = Path.GetExtension(fileName);
+            if (ext != null && ExtensionToMimeType.TryGetValue(ext, out var mime))
+                return mime;
+        }
+
+        return null;
     }
 }
 

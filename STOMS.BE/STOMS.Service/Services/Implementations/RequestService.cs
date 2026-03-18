@@ -174,27 +174,8 @@ namespace STOMS.Service.Services.Implementations
                 }
             }
 
-            var attachmentItems = model.Attachments?.ToList() ?? new List<AttachmentBM>();
-            foreach (var att in attachmentItems)
-            {
-                if (string.IsNullOrWhiteSpace(att.FileName))
-                    throw new ArgumentException("FileName của attachment không được để trống.");
-                if (string.IsNullOrWhiteSpace(att.FileUrl))
-                    throw new ArgumentException("FileUrl của attachment không được để trống.");
-
-                // Ưu tiên UploadedByMemberId, fallback sang ProgramCoordinatorId
-                var uploaderMemberId = att.UploadedByMemberId > 0
-                    ? att.UploadedByMemberId
-                    : model.ProgramCoordinatorId;
-
-                if (!uploaderMemberId.HasValue || uploaderMemberId <= 0)
-                    throw new ArgumentException("UploadedByMemberId hoặc ProgramCoordinatorId phải có giá trị cho attachment.");
-
-                var member = await UnitOfWork.MemberRepository
-                    .GetByIdAsync(uploaderMemberId.Value);
-                if (member == null)
-                    throw new ArgumentException($"Member với Id {uploaderMemberId} không tồn tại.");
-            }
+            // Attachments hiện được upload qua API riêng (multipart) để backend đẩy lên Cloudinary
+            // rồi mới lưu FileUrl xuống DB. Vì vậy CreateRequest không còn tạo attachment tại đây.
 
             var entity = _mapper.Map<Request>(model);
             entity.Status = (short)RequestStatus.Pending;
@@ -230,24 +211,6 @@ namespace STOMS.Service.Services.Implementations
             try
             {
                 await UnitOfWork.RequestRepository.AddAsync(entity);
-                await UnitOfWork.SaveChangesAsync();
-
-                foreach (var att in attachmentItems)
-                {
-                    var uploaderMemberId = att.UploadedByMemberId > 0
-                        ? att.UploadedByMemberId
-                        : model.ProgramCoordinatorId!.Value;
-
-                    var attachment = new Attachment
-                    {
-                        RequestId = entity.RequestId,
-                        UploadedByMemberId = uploaderMemberId,
-                        FileName = att.FileName,
-                        FileUrl = att.FileUrl,
-                        UploadedAt = VietnamTimeHelper.Now()
-                    };
-                    await UnitOfWork.AttachmentRepository.AddAsync(attachment);
-                }
                 await UnitOfWork.SaveChangesAsync();
 
                 await transaction.CommitAsync();
