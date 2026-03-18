@@ -18,5 +18,10 @@ namespace STOMS.Service.Services.Interfaces
             long teamId,
             int pageNumber,
             int pageSize);
+
+        Task<PagedResult<RequestBM>> GetPagedFilteredAsync(
+            RequestFilterBM filter,
+            int pageNumber,
+            int pageSize);
     }
 }
