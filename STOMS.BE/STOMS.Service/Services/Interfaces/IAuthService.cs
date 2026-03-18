@@ -16,7 +16,7 @@ public interface IAuthService
 
     Task LogoutAsync(long userId, string refreshToken, Guid deviceUid);
 
-    Task ResetPasswordAsync(string email, string newPassword);
+    Task ResetPasswordAsync(string email, string newPassword, long userId);
 
     /// <summary>Gửi OTP reset mật khẩu tới email (nếu email tồn tại).</summary>
     Task RequestResetPasswordOtpAsync(string email);

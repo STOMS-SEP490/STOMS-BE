@@ -56,7 +56,7 @@ namespace STOMS.API.Controllers
 
         public async Task<ActionResult<EquipmentBorrowingResponse>> Create(EquipmentBorrowingCreateRequest request)
         {
-            var userId = GetUserIdIdFromClaims();
+            var userId = GetUserIdFromClaims();
             if (userId == null)
                 return Unauthorized();
             var created = await _service.CreateAsync(
@@ -93,7 +93,7 @@ namespace STOMS.API.Controllers
     long borrowingId,
     [FromBody] EquipmentBorrowingUpdateRequest request)
         {
-            var userId = GetUserIdIdFromClaims();
+            var userId = GetUserIdFromClaims();
             if (userId == null)
                 return Unauthorized();
             if (request == null || request.Items == null || !request.Items.Any())
@@ -115,7 +115,7 @@ namespace STOMS.API.Controllers
         //    return NoContent();
         //}
 
-        private long? GetUserIdIdFromClaims()
+        private long? GetUserIdFromClaims()
         {
             var userClaim = User.FindFirst("userId");
             if (userClaim == null)
