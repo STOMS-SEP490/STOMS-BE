@@ -1,4 +1,5 @@
 using AutoMapper;
+using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Mvc;
 using STOMS.API.Models.RequestModel;
@@ -88,18 +89,20 @@ namespace STOMS.API.Controllers
 
         // POST: api/requests/{id}/attachments
         // Nhận file upload, backend upload Cloudinary rồi lưu url xuống DB.
+        // uploadedByMemberId lấy từ JWT token, FE không cần truyền xuống.
         [HttpPost("{id:long}/attachments")]
         [Consumes("multipart/form-data")]
+        [Authorize]
         public async Task<ActionResult<IReadOnlyList<AttachmentResponse>>> UploadAttachments(
             long id,
-            [FromForm] RequestAttachmentUploadRequest request,
             [FromForm] List<IFormFile> files)
         {
+            var memberId = GetMemberIdFromClaims();
+            if (memberId == null)
+                return Unauthorized();
+
             if (files == null || files.Count == 0)
                 return BadRequest("Danh sách file đính kèm không được để trống.");
-
-            if (request == null || request.UploadedByMemberId <= 0)
-                return BadRequest("UploadedByMemberId không hợp lệ.");
 
             try
             {
@@ -111,11 +114,10 @@ namespace STOMS.API.Controllers
                     payload.Add((f.OpenReadStream(), f.FileName, f.ContentType ?? string.Empty, f.Length));
                 }
 
-                // Dispose streams after upload
                 var results = new List<AttachmentBM>();
                 try
                 {
-                    results = (await _attachmentService.UploadForRequestAsync(id, request.UploadedByMemberId, payload))
+                    results = (await _attachmentService.UploadForRequestAsync(id, memberId.Value, payload))
                         .ToList();
                 }
                 finally
@@ -132,6 +134,15 @@ namespace STOMS.API.Controllers
             {
                 return BadRequest(ex.Message);
             }
+        }
+
+        private long? GetMemberIdFromClaims()
+        {
+            var memberClaim = User.FindFirst("memberId");
+            if (memberClaim == null)
+                return null;
+
+            return long.TryParse(memberClaim.Value, out var id) ? id : null;
         }
 
         // PUT: api/requests/{id}/cancel
