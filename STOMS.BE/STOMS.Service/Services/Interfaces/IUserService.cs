@@ -12,7 +12,7 @@ namespace STOMS.Service.Services.Interfaces
     {
         Task<IReadOnlyList<UserBM>> CreateBulkAsync(long roleId, IReadOnlyList<UserBulkItemBM> items, long userId);
         Task<UserBM?> SetActiveAsync(long userId, bool isActive, long actorUserId);
-        Task<IReadOnlyList<UserBM>> AssignRoleAsync(long roleId, IReadOnlyList<long> userIds);
+        Task<IReadOnlyList<UserBM>> AssignRoleAsync(long roleId, IReadOnlyList<long> userIds, long currentUserId);
         Task<UserBM?> ChangePasswordAsync(string oldPassword, string newPassword, long userId);
     }
 }

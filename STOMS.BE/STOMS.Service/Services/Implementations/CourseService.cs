@@ -136,7 +136,7 @@ namespace STOMS.Service.Services.Implementations
                     (short)AuditEntityType.Course,
                     "DEACTIVATE_COURSE",
                     $"{actorName} đã đổi trạng thái hoạt động khóa học \"{existing.CourseName}\" " +
-                    $"(Code: {existing.CourseCode}). Trạng thái: Hoạt động → Không hoạt động.",
+                    $"(Code: {existing.CourseCode}). Trạng thái: Hoạt động thành Không hoạt động.",
                     existing.CourseId
                 );
 
@@ -181,7 +181,7 @@ namespace STOMS.Service.Services.Implementations
                     (short)AuditEntityType.Course,
                     "ACTIVATE_COURSE",
                     $"{actorName} đã đổi trạng thái hoạt động khóa học \"{existing.CourseName}\" " +
-                    $"(Code: {existing.CourseCode}). Trạng thái: không hoạt động → hoạt động. ",
+                    $"(Code: {existing.CourseCode}). Trạng thái: không hoạt động thành hoạt động. ",
                     existing.CourseId
                 );
 
@@ -234,13 +234,13 @@ namespace STOMS.Service.Services.Implementations
             var changes = new List<string>();
 
             if (oldCode != existing.CourseCode)
-                changes.Add($"CourseCode: \"{oldCode}\" → \"{existing.CourseCode}\"");
+                changes.Add($"CourseCode: \"{oldCode}\" thành \"{existing.CourseCode}\"");
 
             if (oldName != existing.CourseName)
-                changes.Add($"CourseName: \"{oldName}\" → \"{existing.CourseName}\"");
+                changes.Add($"CourseName: \"{oldName}\" thành \"{existing.CourseName}\"");
 
             if (oldDescription != existing.Description)
-                changes.Add($"Description: \"{oldDescription}\" → \"{existing.Description}\"");
+                changes.Add($"Description: \"{oldDescription}\" thành \"{existing.Description}\"");
 
             if (!changes.Any())
                 throw new ArgumentException("Không có thay đổi nào để cập nhật");

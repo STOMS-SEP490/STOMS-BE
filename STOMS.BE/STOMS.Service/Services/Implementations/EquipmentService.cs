@@ -176,22 +176,22 @@ namespace STOMS.Service.Services.Implementations
             var changes = new List<string>();
 
             if (existing.CategoryId != model.CategoryId)
-                changes.Add($"Thể loại(Id): {existing.CategoryId} → {model.CategoryId}");
+                changes.Add($"Thể loại(Id): {existing.CategoryId} thành {model.CategoryId}");
 
             if (existing.EquipmentName != model.EquipmentName)
-                changes.Add($"Tên sản phẩm: \"{existing.EquipmentName}\" → \"{model.EquipmentName}\"");
+                changes.Add($"Tên sản phẩm: \"{existing.EquipmentName}\" thành \"{model.EquipmentName}\"");
 
             if (existing.EquipmentCode != model.EquipmentCode)
-                changes.Add($"Code: \"{existing.EquipmentCode}\" → \"{model.EquipmentCode}\"");
+                changes.Add($"Code: \"{existing.EquipmentCode}\" thành \"{model.EquipmentCode}\"");
 
             if (existing.SponsoredBy != model.SponsoredBy)
-                changes.Add($"Người tài trợ: \"{existing.SponsoredBy}\" → \"{model.SponsoredBy}\"");
+                changes.Add($"Người tài trợ: \"{existing.SponsoredBy}\" thành \"{model.SponsoredBy}\"");
 
             if (existing.HandoverMinute != model.HandoverMinute)
                 changes.Add("Đã thay đổi hình ảnh biên bản bàn giao");
 
             if (existing.Description != model.Description)
-                changes.Add($"Mô tả: \"{existing.Description}\" → \"{model.Description}\"");
+                changes.Add($"Mô tả: \"{existing.Description}\" thành \"{model.Description}\"");
 
             if (existing.ImgLink != model.ImgLink)
                 changes.Add("Đã thay đổi hình ảnh sản phẩm");
@@ -325,7 +325,7 @@ namespace STOMS.Service.Services.Implementations
 
                 var description =
                 $"{actorName} đã cập nhật trạng thái thiết bị \"{existing.EquipmentName}\" " +
-                $"(ID: {existing.EquipmentId}) từ \"{oldStatus}\" → \"{newStatus}\".";
+                $"(ID: {existing.EquipmentId}) từ \"{oldStatus}\" thành \"{newStatus}\".";
 
                 // Nếu có auto cancel reservation thì log thêm
                 if (newStatus is EquipmentStatus.Damaged or EquipmentStatus.Lost or EquipmentStatus.Unavailable)

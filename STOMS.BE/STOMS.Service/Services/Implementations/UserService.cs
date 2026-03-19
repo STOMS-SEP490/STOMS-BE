@@ -2,6 +2,7 @@ using AutoMapper;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Metadata.Internal;
 using STOMS.Repository.Models;
+using STOMS.Repository.Repositories.Implementations;
 using STOMS.Repository.Repositories.Interfaces;
 using STOMS.Repository.UnitOfWork;
 using STOMS.Service.BussinessModel;
@@ -129,7 +130,7 @@ namespace STOMS.Service.Services.Implementations
             if (memberCreate == null)
                 throw new ArgumentException("Người dùng không tồn tại.");
 
-            await using var transaction = await UnitOfWork.DbContext.Database.BeginTransactionAsync();
+            await using var transaction = await UnitOfWork.BeginTransactionAsync();
             try
             {
                 var userEntities = new List<(User user, UserBulkItemBM item)>();
@@ -141,8 +142,8 @@ namespace STOMS.Service.Services.Implementations
                     if (!EmailValidator.IsValid(trimmed))
                         throw new ArgumentException($"Email không đúng định dạng: {trimmed}");
 
-                    var emailExists = await UnitOfWork.DbContext.Users.AnyAsync(u => u.Email.ToLower() == trimmed.ToLower());
-                    if (emailExists)
+                    var exists = await UnitOfWork.UserRepository.IsEmailExistsAsync(trimmed);
+                    if (exists)
                         throw new ArgumentException($"Email đã tồn tại: {trimmed}");
 
                     var userEntity = new User
@@ -193,6 +194,27 @@ namespace STOMS.Service.Services.Implementations
                         TaxNumber = item.TaxNumber ?? "",
                         CreatedAt = VietnamTimeHelper.Now()
                     };
+                    if (!string.IsNullOrWhiteSpace(item.Phone))
+                    {
+                        var phone = item.Phone.Trim();
+
+                        var phoneExists = await UnitOfWork.MemberRepository
+                            .IsPhoneDuplicateAsync(0, phone); // 0 vì chưa có memberId
+
+                        if (phoneExists)
+                            throw new ArgumentException($"Số điện thoại đã tồn tại: {phone}");
+                    }
+
+                    if (!string.IsNullOrWhiteSpace(item.Cin))
+                    {
+                        var cin = item.Cin.Trim();
+
+                        var cinExists = await UnitOfWork.MemberRepository
+                            .IsCinDuplicateAsync(0, cin);
+
+                        if (cinExists)
+                            throw new ArgumentException($"CCCD/CMND đã tồn tại: {cin}");
+                    }
                     await UnitOfWork.MemberRepository.AddAsync(member);
                 }
 
@@ -264,7 +286,7 @@ namespace STOMS.Service.Services.Implementations
             return _mapper.Map<UserBM>(entity);
         }
 
-        public async Task<IReadOnlyList<UserBM>> AssignRoleAsync(long roleId, IReadOnlyList<long> userIds)
+        public async Task<IReadOnlyList<UserBM>> AssignRoleAsync(long roleId, IReadOnlyList<long> userIds, long currentUserId)
         {
             if (userIds == null || userIds.Count == 0)
                 return Array.Empty<UserBM>();
@@ -272,20 +294,49 @@ namespace STOMS.Service.Services.Implementations
             var roleExists = await UnitOfWork.RoleRepository.GetByIdAsync(roleId) != null;
             if (!roleExists)
                 throw new ArgumentException("RoleId không tồn tại");
-
+            var currentUser = await UnitOfWork.UserRepository.GetByIdAsync(currentUserId);
+            if (currentUser == null)
+                throw new ArgumentException("Current user không tồn tại");
             await using var transaction = await UnitOfWork.DbContext.Database.BeginTransactionAsync();
             try
             {
                 var updated = new List<UserBM>();
                 foreach (var userId in userIds)
                 {
+                    // Không cho đổi role chính mình
+                    if (userId == currentUserId)
+                        throw new ArgumentException("Không thể thay đổi role của chính mình");
                     var entity = await UnitOfWork.UserRepository.GetByIdAsync(userId, trackChanges: true);
                     if (entity == null)
                         throw new ArgumentException($"User không tồn tại: UserId = {userId}");
+
+                    // Manager không được đổi role của Manager khác
+                    if (entity.RoleId == (long)StaffRole.Manager)
+                    {
+                        throw new ArgumentException("Không thể thay đổi role của Manager khác");
+                    }
+                    var oldRoleId = entity.RoleId;
+                    var oldRoleName = Enum.GetName(typeof(StaffRole), oldRoleId) ?? "Unknown";
+                    var newRoleName = Enum.GetName(typeof(StaffRole), roleId) ?? "Unknown";
                     entity.RoleId = roleId;
                     UnitOfWork.UserRepository.Update(entity);
+
+                    // Audit log đẹp hơn
+                    var description = $"Quản lý '{currentUser.Email}' đã gán vai trò cho User '{entity.Email}' từ '{oldRoleName}' thành '{newRoleName}'.";
+
+                    await UnitOfWork.AuditLogRepository.AddAuditLogAsync(
+                        userId: currentUserId,
+                        entityType: (short)AuditEntityType.User,
+                        action: "ASSIGN_ROLE",
+                        description: description,
+                        entityId: entity.UserId
+                    );
+
                     updated.Add(_mapper.Map<UserBM>(entity));
+
                 }
+
+
                 await UnitOfWork.SaveChangesAsync();
                 await transaction.CommitAsync();
                 return updated;

@@ -91,20 +91,20 @@ namespace STOMS.API.Controllers
         }
 
         // PUT: api/users/5 — chỉ cập nhật Email, RoleId, IsActive
-        [HttpPut("{id:long}")]
-        public async Task<ActionResult<UserResponse>> Update(
-            long id,
-            UserUpdateRequest request)
-        {
-            var updated = await _service.UpdateAsync(
-                id,
-                _mapper.Map<UserBM>(request));
+        //[HttpPut("{id:long}")]
+        //public async Task<ActionResult<UserResponse>> Update(
+        //    long id,
+        //    UserUpdateRequest request)
+        //{
+        //    var updated = await _service.UpdateAsync(
+        //        id,
+        //        _mapper.Map<UserBM>(request));
 
-            if (updated == null)
-                return NotFound();
+        //    if (updated == null)
+        //        return NotFound();
 
-            return Ok(_mapper.Map<UserResponse>(updated));
-        }
+        //    return Ok(_mapper.Map<UserResponse>(updated));
+        //}
 
         [Authorize]
         [HttpPut("change-password")]
@@ -173,14 +173,17 @@ namespace STOMS.API.Controllers
 
         // PUT: api/users/assign-role — gán 1 role cho 1 hoặc nhiều user. Body: RoleId, UserIds.
         [HttpPut("assign-role")]
+        [Authorize(Roles = "1")]
         public async Task<ActionResult<IReadOnlyList<UserResponse>>> AssignRole(UserAssignRoleRequest request)
         {
             if (request == null || request.UserIds == null || request.UserIds.Count == 0)
                 return BadRequest("UserIds không được rỗng");
-
+            var tokenUserId = GetUserIdFromClaims();
+            if (tokenUserId == null)
+                return Unauthorized("Token không hợp lệ");
             try
             {
-                var updated = await _service.AssignRoleAsync(request.RoleId, request.UserIds);
+                var updated = await _service.AssignRoleAsync(request.RoleId, request.UserIds, tokenUserId.Value);
                 var response = updated.Select(_mapper.Map<UserResponse>).ToList();
                 return Ok(response);
             }
