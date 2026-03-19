@@ -43,23 +43,6 @@ namespace STOMS.API.Controllers
             return Ok(_mapper.Map<PagedResponse<RequestResponse>>(paged));
         }
 
-        // GET: api/teams/{teamId}/requests
-        [HttpGet("~/api/teams/{teamId:long}/requests")]
-        public async Task<ActionResult<PagedResponse<RequestResponse>>> GetByTeam(
-            long teamId,
-            [FromQuery] int pageNumber = 1,
-            [FromQuery] int pageSize = 10)
-        {
-            try
-            {
-                var paged = await _service.GetPagedByTeamAsync(teamId, pageNumber, pageSize);
-                return Ok(_mapper.Map<PagedResponse<RequestResponse>>(paged));
-            }
-            catch (ArgumentException ex)
-            {
-                return BadRequest(ex.Message);
-            }
-        }
 
         // GET: api/requests/{id}
         [HttpGet("{id:long}")]

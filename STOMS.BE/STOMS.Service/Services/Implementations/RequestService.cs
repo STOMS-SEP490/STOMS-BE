@@ -54,15 +54,27 @@ namespace STOMS.Service.Services.Implementations
                 UpdatedAt = filter.UpdatedAt
             };
 
-            if (!string.IsNullOrWhiteSpace(filter.Status) &&
-                Enum.TryParse<RequestStatus>(filter.Status, ignoreCase: true, out var statusEnum))
+            var parsedStatuses = new List<short>();
+            if (filter.Statuses != null && filter.Statuses.Any())
             {
-                repoFilter.Status = (short)statusEnum;
+                foreach (var s in filter.Statuses)
+                {
+                    if (short.TryParse(s, out var numberStatus) && Enum.IsDefined(typeof(RequestStatus), numberStatus))
+                    {
+                        parsedStatuses.Add(numberStatus);
+                    }
+                    else if (Enum.TryParse<RequestStatus>(s, true, out var enumStatus))
+                    {
+                        parsedStatuses.Add((short)enumStatus);
+                    }
+                }
             }
 
             var (entities, total) = await UnitOfWork.RequestRepository.GetPagedWithDetailsAsync(
                 repoFilter,
                 filter.IsCourseOrSubjectRequest,
+                parsedStatuses,
+                filter.TeamId,
                 pageNumber,
                 pageSize);
 
