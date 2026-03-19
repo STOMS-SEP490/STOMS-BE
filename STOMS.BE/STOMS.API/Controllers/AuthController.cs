@@ -185,14 +185,16 @@ namespace STOMS.API.Controllers
         [Authorize(Roles = "1")]
         public async Task<IActionResult> ResetPassword(ResetPasswordRequest request)
         {
+            var userId = GetUserIdFromClaims();
+            if (userId == null)
+                return Unauthorized();
             if (request == null)
                 return BadRequest("Request không hợp lệ");
-
             try
             {
                 await _authService.ResetPasswordAsync(
                     request.Email,
-                    request.NewPassword);
+                    request.NewPassword,userId.Value);
 
                 return NoContent();
             }
