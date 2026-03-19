@@ -32,5 +32,10 @@ namespace STOMS.Service.Services.Interfaces
             long leaderMemberId,
             int pageNumber,
             int pageSize);
+
+        Task<PagedResult<SessionBM>> GetPagedFilteredWithExtrasAsync(
+            SessionBM filter,
+            int pageNumber,
+            int pageSize);
     }
 }

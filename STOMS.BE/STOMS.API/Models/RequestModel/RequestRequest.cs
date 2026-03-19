@@ -21,8 +21,10 @@ public class RequestFilterRequest
 
     public string? Reason { get; set; }
 
-    public string? Status { get; set; }
-    
+    public List<string>? Statuses { get; set; }
+
+    public long? TeamId { get; set; }
+
     public bool? IsCourseOrSubjectRequest { get; set; }
 
     public DateTime? ApprovedAt { get; set; }
