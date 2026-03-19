@@ -191,7 +191,7 @@ GetPagedWithDetailsAsync(
                             ))
                         .Include(a => a.Session)
                             .ThenInclude(s => s.Request)
-                        .Include(a => a.Session)
+                        .Include(a => a.Session)    
                             .ThenInclude(s => s.SubjectSession)
                         .Include(a => a.Session)
                             .ThenInclude(s => s.EventSession)
@@ -238,6 +238,30 @@ GetPagedWithDetailsAsync(
                 .ToListAsync();
 
             return (sessions, totalItems);
+        }
+
+        public async Task<bool> IsPhoneDuplicateAsync(long memberId, string phone)
+        {
+            if (string.IsNullOrWhiteSpace(phone))
+                return false;
+
+            phone = phone.Trim();
+
+            return await _dbContext.Members
+                .AsNoTracking()
+                .AnyAsync(x => x.Phone == phone && x.MemberId != memberId);
+        }
+
+        public async Task<bool> IsCinDuplicateAsync(long memberId, string cin)
+        {
+            if (string.IsNullOrWhiteSpace(cin))
+                return false;
+
+            cin = cin.Trim();
+
+            return await _dbContext.Members
+                .AsNoTracking()
+                .AnyAsync(x => x.Cin == cin && x.MemberId != memberId);
         }
     }
 

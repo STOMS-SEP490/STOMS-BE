@@ -69,10 +69,9 @@ namespace STOMS.API.Controllers
 
         // PUT: api/members/5
         [Authorize]
-        [HttpPut("{id:long}")]
+        [HttpPut]
         [RequestSizeLimit(MaxAvatarSizeBytes)]
         public async Task<ActionResult<MemberResponse>> Update(
-            long id,
             [FromForm] MemberUpdateRequest request,
             IFormFile? avatarFile)
         {
@@ -80,14 +79,11 @@ namespace STOMS.API.Controllers
             if (tokenMemberId == null)
                 return Unauthorized("Token không chứa thông tin member");
 
-            if (tokenMemberId.Value != id)
-                return StatusCode(403, "Bạn chỉ được cập nhật thông tin của chính mình");
-
             if (!ModelState.IsValid)
                 return BadRequest(ModelState);
 
             var updated = await _service.UpdateAsync(
-                id,
+                tokenMemberId.Value,
                 _mapper.Map<MemberBM>(request));
 
             if (updated == null)
@@ -99,7 +95,7 @@ namespace STOMS.API.Controllers
                 {
                     await using var stream = avatarFile.OpenReadStream();
                     updated = await _service.UploadAvatarAsync(
-                        id, stream, avatarFile.FileName,
+                        tokenMemberId.Value, stream, avatarFile.FileName,
                         avatarFile.ContentType ?? "", avatarFile.Length);
 
                     if (updated == null)

@@ -141,10 +141,10 @@ namespace STOMS.Service.Services.Implementations
                 var changes = new List<string>();
 
                 if (oldName != model.CategoryName)
-                    changes.Add($"CategoryName: \"{oldName}\" → \"{model.CategoryName}\"");
+                    changes.Add($"CategoryName: \"{oldName}\" thành \"{model.CategoryName}\"");
 
                 if (oldDescription != model.Description)
-                    changes.Add($"Description: \"{oldDescription}\" → \"{model.Description}\"");
+                    changes.Add($"Description: \"{oldDescription}\" thành \"{model.Description}\"");
 
                 var member = await UnitOfWork.MemberRepository.GetByUserIdAsync(userId);
                 var actorName = member?.FullName ?? "Unknown";

@@ -14,5 +14,6 @@ namespace STOMS.Service.Services.Interfaces
         Task<MemberBM?> UploadAvatarAsync(long memberId, Stream fileStream, string fileName, string contentType, long contentLength);
 
         Task<PagedResult<MemberTeachingScheduleBMResponse>>GetMemberTeachingScheduleAsync(long memberId,MemberTeachingScheduleBM request);
+        Task<MemberBM> UpdateAsync(long memberId, MemberBM model);
     }
 }

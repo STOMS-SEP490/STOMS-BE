@@ -342,11 +342,11 @@ namespace STOMS.Service.Services.Implementations
             if (reservation.CreatedByMemberId != createdByMember.MemberId)
                 throw new ArgumentException($"Bạn không phải là người tạo đơn đặt này nên không thể cập nhật");
 
-            // Nếu reservation đã kết thúc → không cho chỉnh sửa gì
+            // Nếu reservation đã kết thúc thành không cho chỉnh sửa gì
             if (reservation.EndAt <= now)
                 throw new ArgumentException($"Reservation Id {id} đã kết thúc lúc {reservation.EndAt:dd/MM/yyyy HH:mm}. Không thể chỉnh sửa reservation đã kết thúc.");
 
-            // Nếu reservation đã bắt đầu → không cho chỉnh sửa thời gian
+            // Nếu reservation đã bắt đầu thành không cho chỉnh sửa thời gian
             bool isStarted = reservation.StartAt <= now;
 
             if (isStarted)
@@ -453,7 +453,7 @@ namespace STOMS.Service.Services.Implementations
                 if (!isStarted && (oldStart != model.StartAt || oldEnd != model.EndAt))
                 {
                     timeChange =
-                        $"Thời gian: {oldStart:dd/MM/yyyy HH:mm} đến {oldEnd:dd/MM/yyyy HH:mm} → " +
+                        $"Thời gian: {oldStart:dd/MM/yyyy HH:mm} đến {oldEnd:dd/MM/yyyy HH:mm} thành " +
                         $"{model.StartAt:dd/MM/yyyy HH:mm} đến {model.EndAt:dd/MM/yyyy HH:mm}";
                 }
 
