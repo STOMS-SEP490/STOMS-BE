@@ -6,6 +6,7 @@ using Microsoft.AspNetCore.Mvc;
 using STOMS.API.Models.RequestModel;
 using STOMS.API.Models.ResponseModel;
 using STOMS.Service.BussinessModel;
+using STOMS.Service.Common;
 using STOMS.Service.Services.Interfaces;
 
 namespace STOMS.API.Controllers
@@ -15,23 +16,60 @@ namespace STOMS.API.Controllers
     public class SessionController : ControllerBase
     {
         private readonly ISessionService _sessionService;
+        private readonly IMemberService _memberService;
         private readonly IMapper _mapper;
 
         public SessionController(
             ISessionService sessionService,
+            IMemberService memberService,
             IMapper mapper)
         {
             _sessionService = sessionService;
+            _memberService  = memberService;
             _mapper = mapper;
         }
 
         // GET: api/sessions/filter
+        // Hỗ trợ filter tổng hợp:
+        //   - Statuses  : nhiều status, truyền số hoặc tên  (ví dụ: ?Statuses=1&Statuses=Approved)
+        //   - TeamId    : sessions thuộc team (qua TeamSessions)
+        //   - MemberId  : sessions có assignment của member (qua Assignments)
+        // Role-based auto-assignment (nếu có token):
+        //   - roleId 4/5 (Teacher/TA)    : MemberId luôn lấy từ token
+        //   - roleId 2  (Team Leader)    : TeamId lấy từ team của member trong token
         [HttpGet("filter")]
+        [Authorize]
         public async Task<ActionResult<PagedResponse<SessionResponse>>> GetFilter([FromQuery] SessionFilterRequest request)
         {
             var filter = _mapper.Map<SessionBM>(request);
 
-            var paged = await _sessionService.GetPagedFilteredAsync(
+            // Parse Statuses: hỗ trợ số ("1") hoặc tên ("Pending")
+            filter.FilterStatuses = ParseStatuses(request.Statuses);
+            filter.FilterTeamId   = request.TeamId;
+            filter.FilterMemberId = request.MemberId;
+
+            // ===== Role-based auto-assignment =====
+            var roleId   = GetRoleIdFromClaims();
+            var memberId = GetMemberIdFromClaims();
+
+            if (roleId.HasValue && memberId.HasValue)
+            {
+                // roleId 4 = Teacher, 5 = TA: buộc MemberId theo token
+                if (roleId.Value == 4 || roleId.Value == 5)
+                {
+                    filter.FilterMemberId = memberId.Value;
+                }
+                // roleId 2 = Team Leader: buộc TeamId theo team của member
+                else if (roleId.Value == 2)
+                {
+                    var member = await _memberService.GetByIdAsync(memberId.Value);
+                    if (member == null)
+                        return Unauthorized("Không tìm thấy thông tin member từ token.");
+                    filter.FilterTeamId = member.TeamId;
+                }
+            }
+
+            var paged = await _sessionService.GetPagedFilteredWithExtrasAsync(
                 filter,
                 request.PageNumber,
                 request.PageSize);
@@ -39,42 +77,7 @@ namespace STOMS.API.Controllers
             return Ok(_mapper.Map<PagedResponse<SessionResponse>>(paged));
         }
 
-        // GET: api/sessions/published (Manager - all teams)
-        [HttpGet("published")]
-        public async Task<ActionResult<PagedResponse<SessionResponse>>> GetPublishedForManager(
-            [FromQuery] int pageNumber = 1,
-            [FromQuery] int pageSize = 10)
-        {
-            var paged = await _sessionService.GetPublishedSessionsForManagerAsync(pageNumber, pageSize);
-            return Ok(_mapper.Map<PagedResponse<SessionResponse>>(paged));
-        }
 
-        // GET: api/sessions/published/my-team (team của user hiện tại)
-        [HttpGet("published/my-team")]
-        [Authorize]
-        public async Task<ActionResult<PagedResponse<SessionResponse>>> GetPublishedForCurrentTeam(
-            [FromQuery] int pageNumber = 1,
-            [FromQuery] int pageSize = 10)
-        {
-            var memberId = GetMemberIdFromClaims();
-            if (memberId == null)
-                return Unauthorized();
-
-            try
-            {
-                var paged = await _sessionService.GetPublishedSessionsForTeamLeaderAsync(
-                    memberId.Value,
-                    pageNumber,
-                    pageSize);
-                return Ok(_mapper.Map<PagedResponse<SessionResponse>>(paged));
-            }
-            catch (ArgumentException ex)
-            {
-                return BadRequest(ex.Message);
-            }
-        }
-
-        // GET: api/sessions/1/team-suggestions (Manager only: roleId == 1)
         [HttpGet("{sessionId:long}/team-suggestions")]
         public async Task<ActionResult<IReadOnlyList<SuitableTeamSuggestionResponse>>> GetTeamSuggestions(long sessionId)
         {
@@ -86,81 +89,19 @@ namespace STOMS.API.Controllers
             return Ok(response);
         }
 
-        // GET: api/sessions/by-team/{teamId}
-        [HttpGet("by-team/{teamId:long}")]
-        public async Task<ActionResult<List<SessionResponse>>> GetByTeam(long teamId)
-        {
-            try
-            {
-                var sessions = await _sessionService.GetByTeamIdAsync(teamId);
-                var response = _mapper.Map<List<SessionResponse>>(sessions);
-                return Ok(response);
-            }
-            catch (ArgumentException ex)
-            {
-                return BadRequest(ex.Message);
-            }
-        }
 
-        // GET: api/sessions/by-request-and-team
-        [HttpGet("by-request-and-team")]
-        public async Task<ActionResult<List<SessionResponse>>> GetByRequestAndTeam(
-            [FromQuery] long requestId,
-            [FromQuery] long teamId)
-        {
-            try
-            {
-                var sessions = await _sessionService.GetByRequestAndTeamAsync(requestId, teamId);
-                var response = _mapper.Map<List<SessionResponse>>(sessions);
-                return Ok(response);
-            }
-            catch (ArgumentException ex)
-            {
-                return BadRequest(ex.Message);
-            }
-        }
-
-        // GET: api/sessions/by-request-and-member
-        [HttpGet("by-request-and-member")]
-        public async Task<ActionResult<List<SessionResponse>>> GetByRequestAndMember(
-            [FromQuery] long requestId,
-            [FromQuery] long memberId)
-        {
-            try
-            {
-                var sessions = await _sessionService.GetByRequestAndMemberAsync(requestId, memberId);
-                var response = _mapper.Map<List<SessionResponse>>(sessions);
-                return Ok(response);
-            }
-            catch (ArgumentException ex)
-            {
-                return BadRequest(ex.Message);
-            }
-        }
-
-        // GET: api/sessions/1
+        // GET: api/sessions/{id}
+        // Trả đầy đủ thông tin session kèm Assignments → StaffMember → User/Skills,
+        // Attendances, Contracts → CreatedByMember, TaskReports, TeamSessions → Team
         [HttpGet("{id:long}")]
         public async Task<ActionResult<SessionResponse>> GetById(long id)
-        {
-            var item = await _sessionService.GetByIdAsync(id, includeDetails: true);
-
-            if (item == null)
-                return NotFound();
-
-            return Ok(_mapper.Map<SessionResponse>(item));
-        }
-
-        // GET: api/sessions/1/details
-        // Trả Session kèm Assignments -> StaffMember -> User.Email (chỉ lấy Email)
-        [HttpGet("{id:long}/details")]
-        public async Task<ActionResult<SessionDetailsResponse>> GetDetailsById(long id)
         {
             var item = await _sessionService.GetDetailsByIdAsync(id);
 
             if (item == null)
                 return NotFound();
 
-            return Ok(_mapper.Map<SessionDetailsResponse>(item));
+            return Ok(_mapper.Map<SessionResponse>(item));
         }
 
         // POST: api/sessions
@@ -218,6 +159,33 @@ namespace STOMS.API.Controllers
 
             return NoContent();
         }
+        /// <summary>
+        /// Parse danh sách status từ string, hỗ trợ số ("1","2") hoặc tên enum ("Pending","Approved").
+        /// </summary>
+        private static IReadOnlyList<SessionStatus> ParseStatuses(List<string>? raw)
+        {
+            if (raw == null || raw.Count == 0)
+                return Array.Empty<SessionStatus>();
+
+            var result = new List<SessionStatus>();
+            foreach (var s in raw)
+            {
+                if (short.TryParse(s, out var num) && Enum.IsDefined(typeof(SessionStatus), num))
+                    result.Add((SessionStatus)num);
+                else if (Enum.TryParse<SessionStatus>(s, ignoreCase: true, out var named))
+                    result.Add(named);
+                // giá trị không hợp lệ thì bỏ qua
+            }
+            return result;
+        }
+
+        private long? GetRoleIdFromClaims()
+        {
+            var claim = User.FindFirst("roleId");
+            if (claim == null) return null;
+            return long.TryParse(claim.Value, out var id) ? id : null;
+        }
+
         private long? GetMemberIdFromClaims()
         {
             var memberClaim = User.FindFirst("memberId");
