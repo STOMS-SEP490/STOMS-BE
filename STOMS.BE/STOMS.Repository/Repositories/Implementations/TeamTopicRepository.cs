@@ -99,5 +99,12 @@ GetPagedWithDetailsAsync(
             }
             return toDeactivate.Count;
         }
+
+        public async Task<bool> ExistsByTopicIdAsync(long topicId)
+        {
+            return await _dbContext.TeamTopics
+                .AsNoTracking()
+                .AnyAsync(x => x.TopicId == topicId);
+        }
     }
 }

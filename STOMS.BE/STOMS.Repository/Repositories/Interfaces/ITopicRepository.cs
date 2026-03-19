@@ -1,4 +1,5 @@
-﻿using STOMS.Repository.Models;
+﻿using Microsoft.EntityFrameworkCore;
+using STOMS.Repository.Models;
 using System;
 using System.Collections.Generic;
 using System.Linq;
@@ -9,5 +10,6 @@ namespace STOMS.Repository.Repositories.Interfaces
 {
     public interface ITopicRepository : IEntityRepository<Topic>
     {
+        Task<bool> IsTopicNameExistsAsync(string topicName, long? excludeId = null);
     }
 }

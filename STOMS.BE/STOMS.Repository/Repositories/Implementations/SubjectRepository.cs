@@ -139,6 +139,26 @@ GetPagedWithDetailsAsync(
 
             return (items, total);
         }
+        public async Task<bool> ExistsByTopicIdAsync(long topicId)
+        {
+            return await _dbContext.Subjects
+                .AsNoTracking()
+                .AnyAsync(x => x.TopicId == topicId);
+        }
 
+        public async Task<int> DeactivateAllByTopicIdAsync(long topicId)
+        {
+            var toDeactivate = await _dbContext.Subjects
+                .Where(x => x.TopicId == topicId && x.IsActive)
+                .ToListAsync();
+
+            foreach (var item in toDeactivate)
+            {
+                item.IsActive = false;
+                Update(item);
+            }
+
+            return toDeactivate.Count;
+        }
     }
 }
