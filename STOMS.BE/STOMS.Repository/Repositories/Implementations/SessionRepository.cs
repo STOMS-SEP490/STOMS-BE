@@ -29,8 +29,6 @@ GetPagedWithDetailsAsync(
                 .AsNoTracking()
 
                 // ===== Include navigation =====
-
-
                 .Include(x => x.Assignments)
                 .Include(x => x.Attendances)
                 .Include(x => x.Contracts)
@@ -62,20 +60,11 @@ GetPagedWithDetailsAsync(
                         x.SessionNo == filter.SessionNo);
                 }
 
-                // ===== Status (SMALLINT enum) =====
+                // ===== Status đơn (legacy — vẫn giữ để không break CrudService base) =====
                 if (filter.Status > 0)
                 {
                     query = query.Where(x =>
                         x.Status == filter.Status);
-                }
-
-                // ===== Notes =====
-                if (!string.IsNullOrWhiteSpace(
-                        filter.Notes))
-                {
-                    query = query.Where(x =>
-                        x.Notes.ToLower() ==
-                        filter.Notes.ToLower());
                 }
 
                 // ===== SubjectSession =====
@@ -114,24 +103,6 @@ GetPagedWithDetailsAsync(
                         filter.ReservationId);
                 }
 
-                // ===== TeachersRequired =====
-                if (filter.TeachersRequired.HasValue &&
-                    filter.TeachersRequired > 0)
-                {
-                    query = query.Where(x =>
-                        x.TeachersRequired ==
-                        filter.TeachersRequired);
-                }
-
-                // ===== TasRequired =====
-                if (filter.TasRequired.HasValue &&
-                    filter.TasRequired > 0)
-                {
-                    query = query.Where(x =>
-                        x.TasRequired ==
-                        filter.TasRequired);
-                }
-
                 // ===== Location =====
                 if (!string.IsNullOrWhiteSpace(
                         filter.Location))
@@ -149,40 +120,6 @@ GetPagedWithDetailsAsync(
                         x.IsOnline ==
                         filter.IsOnline);
                 }
-
-                // ===== StartAt =====
-                if (filter.StartAt != default)
-                {
-                    query = query.Where(x =>
-                        x.StartAt.Date ==
-                        filter.StartAt.Date);
-                }
-
-                // ===== EndAt =====
-                if (filter.EndAt != default)
-                {
-                    query = query.Where(x =>
-                        x.EndAt.Date ==
-                        filter.EndAt.Date);
-                }
-
-                // ===== CreatedAt =====
-                if (filter.CreatedAt.HasValue)
-                {
-                    query = query.Where(x =>
-                        x.CreatedAt.HasValue &&
-                        x.CreatedAt.Value.Date ==
-                        filter.CreatedAt.Value.Date);
-                }
-
-                // ===== UpdatedAt =====
-                if (filter.UpdatedAt.HasValue)
-                {
-                    query = query.Where(x =>
-                        x.UpdatedAt.HasValue &&
-                        x.UpdatedAt.Value.Date ==
-                        filter.UpdatedAt.Value.Date);
-                }
             }
 
             // ===== Total =====
@@ -197,6 +134,96 @@ GetPagedWithDetailsAsync(
 
             return (items, total);
         }
+
+        /// <summary>
+        /// Paged filter với hỗ trợ Statuses (multi), TeamId, MemberId.
+        /// </summary>
+        public async Task<(IReadOnlyList<Session> Items, int Total)>
+            GetPagedFilteredWithExtrasAsync(
+                SessionExtrasFilter filter,
+                int pageNumber,
+                int pageSize)
+        {
+            var query = _dbContext.Sessions
+                .AsNoTracking()
+                // Assignments → StaffMember → User (cần cho AssignmentResponse.StaffMember)
+                .Include(x => x.Assignments)
+                    .ThenInclude(a => a.StaffMember)
+                        .ThenInclude(m => m.User)
+                // Attendances
+                .Include(x => x.Attendances)
+                // Contracts
+                .Include(x => x.Contracts)
+                // TaskReports
+                .Include(x => x.TaskReports)
+                // TeamSessions
+                .Include(x => x.TeamSessions)
+                .AsQueryable();
+
+            // ===== SessionId =====
+            if (filter.SessionId > 0)
+                query = query.Where(x => x.SessionId == filter.SessionId);
+
+            // ===== RequestId =====
+            if (filter.RequestId > 0)
+                query = query.Where(x => x.RequestId == filter.RequestId);
+
+            // ===== SessionNo =====
+            if (filter.SessionNo > 0)
+                query = query.Where(x => x.SessionNo == filter.SessionNo);
+
+            // ===== Statuses (multi-value) =====
+            if (filter.Statuses != null && filter.Statuses.Count > 0)
+            {
+                var statusValues = filter.Statuses.ToList();
+                query = query.Where(x => statusValues.Contains(x.Status));
+            }
+
+            // ===== SubjectSessionId =====
+            if (filter.SubjectSessionId.HasValue && filter.SubjectSessionId > 0)
+                query = query.Where(x => x.SubjectSessionId == filter.SubjectSessionId);
+
+            // ===== EventSessionId =====
+            if (filter.EventSessionId.HasValue && filter.EventSessionId > 0)
+                query = query.Where(x => x.EventSessionId == filter.EventSessionId);
+
+            // ===== BorrowingId =====
+            if (filter.BorrowingId.HasValue && filter.BorrowingId > 0)
+                query = query.Where(x => x.BorrowingId == filter.BorrowingId);
+
+            // ===== ReservationId =====
+            if (filter.ReservationId.HasValue && filter.ReservationId > 0)
+                query = query.Where(x => x.ReservationId == filter.ReservationId);
+
+            // ===== Location =====
+            if (!string.IsNullOrWhiteSpace(filter.Location))
+                query = query.Where(x => x.Location.ToLower().Contains(filter.Location.ToLower()));
+
+            // ===== IsOnline =====
+            if (filter.IsOnline.HasValue)
+                query = query.Where(x => x.IsOnline == filter.IsOnline);
+
+            // ===== TeamId (via TeamSessions) =====
+            if (filter.TeamId.HasValue && filter.TeamId > 0)
+                query = query.Where(x => x.TeamSessions.Any(ts => ts.TeamId == filter.TeamId.Value));
+
+            // ===== MemberId (via Assignments) =====
+            if (filter.MemberId.HasValue && filter.MemberId > 0)
+                query = query.Where(x => x.Assignments.Any(a => a.StaffMemberId == filter.MemberId.Value));
+
+            // ===== Total =====
+            var total = await query.CountAsync();
+
+            // ===== Paging =====
+            var items = await query
+                .OrderByDescending(x => x.CreatedAt)
+                .Skip((pageNumber - 1) * pageSize)
+                .Take(pageSize)
+                .ToListAsync();
+
+            return (items, total);
+        }
+
 
         public override async Task<Session> GetByIdWithDetailsAsync(long id)
         {
@@ -214,17 +241,28 @@ GetPagedWithDetailsAsync(
         {
             return await _dbContext.Sessions
                 .AsNoTracking()
+                // Assignments → StaffMember → User (email, role)
                 .Include(s => s.Assignments)
                     .ThenInclude(a => a.StaffMember)
                         .ThenInclude(m => m.User)
+                // Assignments → StaffMember → MemberSkills → Skill
                 .Include(s => s.Assignments)
                     .ThenInclude(a => a.StaffMember)
                         .ThenInclude(m => m.MemberSkills)
                             .ThenInclude(ms => ms.Skill)
+                // Attendances
                 .Include(s => s.Attendances)
+                // Contracts → CreatedByMember → User
                 .Include(s => s.Contracts)
+                    .ThenInclude(c => c.CreatedByMember)
+                        .ThenInclude(m => m.User)
+                // TaskReports
                 .Include(s => s.TaskReports)
+                // TeamSessions → Team (cho TeamSessionResponse.Team)
                 .Include(s => s.TeamSessions)
+                    .ThenInclude(ts => ts.Team)
+                // Request trực tiếp (cho ContractResponse.Request — tránh cycle Contracts→Session→Request)
+                .Include(s => s.Request)
                 .FirstOrDefaultAsync(s => s.SessionId == id);
         }
 

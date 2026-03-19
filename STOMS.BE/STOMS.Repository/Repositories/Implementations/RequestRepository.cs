@@ -43,12 +43,14 @@ namespace STOMS.Repository.Repositories.Implementations
                 int pageNumber,
                 int pageSize)
         {
-            return await GetPagedWithDetailsAsync(filter, null, pageNumber, pageSize);
+            return await GetPagedWithDetailsAsync(filter, null, null, null, pageNumber, pageSize);
         }
 
         public async Task<(IReadOnlyList<Request> Items, int Total)> GetPagedWithDetailsAsync(
             Request? filter,
             bool? isCourseOrSubjectRequest,
+            IReadOnlyList<short>? statuses,
+            long? teamId,
             int pageNumber,
             int pageSize)
         {
@@ -143,8 +145,13 @@ namespace STOMS.Repository.Repositories.Implementations
                             filter.Reason.ToLower()));
                 }
 
-                // ===== Status (SMALLINT enum) =====
-                if (filter.Status > 0)
+                // ===== Statuses (Multiple) =====
+                if (statuses != null && statuses.Any())
+                {
+                    query = query.Where(x => statuses.Contains(x.Status));
+                }
+                // Fallback cho trường hợp gọi từ nội bộ dùng Status đơn
+                else if (filter.Status > 0)
                 {
                     query = query.Where(x =>
                         x.Status == filter.Status);
@@ -185,6 +192,12 @@ namespace STOMS.Repository.Repositories.Implementations
                         x.UpdatedAt.Value.Date ==
                         filter.UpdatedAt.Value.Date);
                 }
+            }
+
+            // ===== TeamId =====
+            if (teamId.HasValue && teamId.Value > 0)
+            {
+                query = query.Where(r => r.Sessions.Any(s => s.TeamSessions.Any(ts => ts.TeamId == teamId.Value)));
             }
 
             // ===== Loại request: Subject/Course vs Event =====

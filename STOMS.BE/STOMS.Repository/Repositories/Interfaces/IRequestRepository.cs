@@ -33,6 +33,8 @@ namespace STOMS.Repository.Repositories.Interfaces
         Task<(IReadOnlyList<Request> Items, int Total)> GetPagedWithDetailsAsync(
             Request? filter,
             bool? isCourseOrSubjectRequest,
+            IReadOnlyList<short>? statuses,
+            long? teamId,
             int pageNumber,
             int pageSize);
         Task<bool> IsCourseInUseAsync(long courseId);

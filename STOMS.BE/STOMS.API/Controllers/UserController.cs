@@ -65,8 +65,13 @@ namespace STOMS.API.Controllers
 
         // POST: api/users/bulk — tạo hàng loạt user (mật khẩu mặc định stoms123). Mỗi phần tử có thể kèm thông tin member để tạo member tương ứng.
         [HttpPost("bulk")]
+        [Authorize(Roles = "1")]
+
         public async Task<ActionResult<IReadOnlyList<UserResponse>>> CreateBulk(UserBulkCreateRequest request)
         {
+            var userId = GetUserIdFromClaims();
+            if (userId == null)
+                return Unauthorized();
             if (request == null)
                 return BadRequest("Request không hợp lệ");
             if (request.Users == null || request.Users.Count == 0)
@@ -75,7 +80,7 @@ namespace STOMS.API.Controllers
             try
             {
                 var items = request.Users.Select(_mapper.Map<UserBulkItemBM>).ToList();
-                var created = await _service.CreateBulkAsync(request.RoleId, items);
+                var created = await _service.CreateBulkAsync(request.RoleId, items,userId.Value);
                 var response = created.Select(_mapper.Map<UserResponse>).ToList();
                 return Ok(response);
             }
@@ -102,31 +107,32 @@ namespace STOMS.API.Controllers
         }
 
         [Authorize]
-        [HttpPut("{id:long}/change-password")]
-        public async Task<ActionResult<UserResponse>> ChangePassword(
-            long id,
-            UserChangePasswordRequest request)
+        [HttpPut("change-password")]
+        public async Task<ActionResult<UserResponse>> ChangePassword(UserChangePasswordRequest request)
         {
             var tokenUserId = GetUserIdFromClaims();
-            var tokenRoleId = GetRoleIdFromClaims();
-
             if (tokenUserId == null)
                 return Unauthorized("Token không hợp lệ");
 
-            bool isSelf = tokenUserId.Value == id;
-            bool isManager = tokenRoleId == 1;
+            if (request == null ||
+                string.IsNullOrWhiteSpace(request.OldPassword) ||
+                string.IsNullOrWhiteSpace(request.NewPassword))
+                return BadRequest("Mật khẩu cũ và mật khẩu mới không được rỗng");
 
-            if (!isSelf && !isManager)
-                return StatusCode(403, "Bạn không có quyền đổi mật khẩu cho người dùng này");
-
-            if (request == null || string.IsNullOrWhiteSpace(request.NewPassword))
-                return BadRequest("Mật khẩu mới không được rỗng");
+            if (request.NewPassword != request.ConfirmPassword)
+                return BadRequest("Mật khẩu xác nhận không khớp");
 
             try
             {
-                var updated = await _service.ChangePasswordAsync(id, request.NewPassword);
+                var updated = await _service.ChangePasswordAsync(
+                    request.OldPassword,
+                    request.NewPassword,
+                    tokenUserId.Value
+                );
+
                 if (updated == null)
                     return NotFound();
+
                 return Ok(_mapper.Map<UserResponse>(updated));
             }
             catch (ArgumentException ex)
@@ -137,9 +143,15 @@ namespace STOMS.API.Controllers
 
         // PUT: api/users/5/activate — đặt IsActive = true
         [HttpPut("{id:long}/activate")]
+        [Authorize(Roles = "1")]
+
         public async Task<ActionResult<UserResponse>> Activate(long id)
         {
-            var updated = await _service.SetActiveAsync(id, isActive: true);
+            var tokenUserId = GetUserIdFromClaims();
+            if (tokenUserId == null)
+                return Unauthorized("Token không hợp lệ");
+
+            var updated = await _service.SetActiveAsync(id, isActive: true,tokenUserId.Value);
             if (updated == null)
                 return NotFound();
             return Ok(_mapper.Map<UserResponse>(updated));
@@ -147,9 +159,13 @@ namespace STOMS.API.Controllers
 
         // PUT: api/users/5/deactivate — đặt IsActive = false
         [HttpPut("{id:long}/deactivate")]
+        [Authorize(Roles = "1")]
         public async Task<ActionResult<UserResponse>> Deactivate(long id)
         {
-            var updated = await _service.SetActiveAsync(id, isActive: false);
+            var tokenUserId = GetUserIdFromClaims();
+            if (tokenUserId == null)
+                return Unauthorized("Token không hợp lệ");
+            var updated = await _service.SetActiveAsync(id, isActive: false,tokenUserId.Value);
             if (updated == null)
                 return NotFound();
             return Ok(_mapper.Map<UserResponse>(updated));

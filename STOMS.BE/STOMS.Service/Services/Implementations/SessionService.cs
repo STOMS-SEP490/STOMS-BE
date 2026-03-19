@@ -570,5 +570,45 @@ namespace STOMS.Service.Services.Implementations
                 Items = items
             };
         }
+
+        public async Task<PagedResult<SessionBM>> GetPagedFilteredWithExtrasAsync(
+            SessionBM filter,
+            int pageNumber,
+            int pageSize)
+        {
+            if (pageNumber <= 0) pageNumber = 1;
+            if (pageSize <= 0) pageSize = 10;
+
+            // Map SessionBM filter-only fields → SessionExtrasFilter (Repository DTO)
+            var repoFilter = new SessionExtrasFilter
+            {
+                SessionId        = filter.SessionId > 0 ? filter.SessionId : (long?)null,
+                RequestId        = filter.RequestId > 0 ? filter.RequestId : (long?)null,
+                SessionNo        = filter.SessionNo > 0 ? filter.SessionNo : (int?)null,
+                Statuses         = filter.FilterStatuses?.Select(s => (short)s).ToList(),
+                SubjectSessionId = filter.SubjectSessionId,
+                EventSessionId   = filter.EventSessionId,
+                BorrowingId      = filter.BorrowingId,
+                ReservationId    = filter.ReservationId,
+                Location         = filter.Location,
+                IsOnline         = filter.IsOnline,
+                TeamId           = filter.FilterTeamId,
+                MemberId         = filter.FilterMemberId,
+            };
+
+            var (entities, total) = await UnitOfWork.SessionRepository
+                .GetPagedFilteredWithExtrasAsync(repoFilter, pageNumber, pageSize);
+
+            var items = _mapper.Map<IReadOnlyList<SessionBM>>(entities);
+
+            return new PagedResult<SessionBM>
+            {
+                PageNumber = pageNumber,
+                PageSize = pageSize,
+                TotalItems = total,
+                TotalPages = (int)Math.Ceiling(total / (double)pageSize),
+                Items = items
+            };
+        }
     }
 }

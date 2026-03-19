@@ -39,6 +39,16 @@ public  class SessionBM
 
     public DateTime? UpdatedAt { get; set; }
 
+    // ===== Filter-only fields (không map sang entity) =====
+    /// <summary>Lọc theo nhiều status cùng lúc. Dùng trong GetPagedFilteredAsync.</summary>
+    public IReadOnlyList<SessionStatus>? FilterStatuses { get; set; }
+
+    /// <summary>Lọc sessions thuộc team này (qua TeamSessions). Dùng trong GetPagedFilteredAsync.</summary>
+    public long? FilterTeamId { get; set; }
+
+    /// <summary>Lọc sessions mà member này có assignment (qua Assignments). Dùng trong GetPagedFilteredAsync.</summary>
+    public long? FilterMemberId { get; set; }
+
     public  IReadOnlyList<AssignmentBM> Assignments { get; set; } 
 
     public  IReadOnlyList<AttendanceBM> Attendances { get; set; } 

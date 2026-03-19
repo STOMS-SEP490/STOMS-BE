@@ -1,9 +1,11 @@
 using AutoMapper;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.EntityFrameworkCore.Metadata.Internal;
 using STOMS.Repository.Models;
 using STOMS.Repository.Repositories.Interfaces;
 using STOMS.Repository.UnitOfWork;
 using STOMS.Service.BussinessModel;
+using STOMS.Service.Common;
 using STOMS.Service.Services.Common;
 using STOMS.Service.Services.Helpers;
 using STOMS.Service.Services.Interfaces;
@@ -115,7 +117,7 @@ namespace STOMS.Service.Services.Implementations
             return _mapper.Map<UserBM>(existing);
         }
 
-        public async Task<IReadOnlyList<UserBM>> CreateBulkAsync(long roleId, IReadOnlyList<UserBulkItemBM> items)
+        public async Task<IReadOnlyList<UserBM>> CreateBulkAsync(long roleId, IReadOnlyList<UserBulkItemBM> items, long userId)
         {
             if (items == null || items.Count == 0)
                 return Array.Empty<UserBM>();
@@ -123,6 +125,9 @@ namespace STOMS.Service.Services.Implementations
             var roleExists = await UnitOfWork.RoleRepository.GetByIdAsync(roleId) != null;
             if (!roleExists)
                 throw new ArgumentException("RoleId không tồn tại");
+            var memberCreate = await UnitOfWork.UserRepository.GetByIdAsync(userId);
+            if (memberCreate == null)
+                throw new ArgumentException("Người dùng không tồn tại.");
 
             await using var transaction = await UnitOfWork.DbContext.Database.BeginTransactionAsync();
             try
@@ -153,6 +158,22 @@ namespace STOMS.Service.Services.Implementations
                 }
 
                 await UnitOfWork.SaveChangesAsync();
+                // ===== AUDIT LOG CREATE USER =====
+                foreach (var (user, item) in userEntities)
+                {
+                    var hasMember = HasMemberInfo(item);
+
+                    var description = $"{memberCreate.Email} đã tạo user '{user.Email}' với roleId {roleId}. " +
+                    (hasMember ? $"Có thông tin member tên: {item.FullName}, TeamId: {item.TeamId}." : "Không có thông tin member.");
+
+                    await UnitOfWork.AuditLogRepository.AddAuditLogAsync(
+                        userId,
+                        (short)AuditEntityType.User,
+                        "CREATE_USER",
+                        description,
+                        user.UserId
+                    );
+                }
 
                 foreach (var (user, item) in userEntities)
                 {
@@ -207,13 +228,38 @@ namespace STOMS.Service.Services.Implementations
                 || !string.IsNullOrWhiteSpace(item.TaxNumber);
         }
 
-        public async Task<UserBM?> SetActiveAsync(long userId, bool isActive)
+        public async Task<UserBM?> SetActiveAsync(long userId, bool isActive, long actorUserId)
         {
+            // Không thể cập nhật chính mình
+            if (userId == actorUserId)
+                throw new ArgumentException("Bạn không thể thay đổi trạng thái của chính mình.");
+
             var entity = await UnitOfWork.UserRepository.GetByIdAsync(userId, trackChanges: true);
             if (entity == null)
                 return null;
+
+            // Nếu trạng thái đã đúng rồi thì không làm gì
+            if (entity.IsActive == isActive)
+                throw new ArgumentException($"Tài khoản đã {(isActive ? "được kích hoạt" : "bị vô hiệu hóa")} trước đó.");
+
+
             entity.IsActive = isActive;
             UnitOfWork.UserRepository.Update(entity);
+
+            // ===== Audit log =====
+            var actor = await UnitOfWork.UserRepository.GetByIdAsync(actorUserId);
+            var action = isActive ? "ACTIVATE_USER" : "DEACTIVATE_USER";
+            var statusText = isActive ? "kích hoạt" : "vô hiệu hóa";
+            var description = $"{actor.Email} đã {statusText} tài khoản {entity.Email}.";
+
+            await UnitOfWork.AuditLogRepository.AddAuditLogAsync(
+                userId: actorUserId,
+                entityType: (short)AuditEntityType.User,
+                action: action,
+                description: description,
+                entityId: entity.UserId
+            );
+
             await UnitOfWork.SaveChangesAsync();
             return _mapper.Map<UserBM>(entity);
         }
@@ -251,21 +297,42 @@ namespace STOMS.Service.Services.Implementations
             }
         }
 
-        public async Task<UserBM?> ChangePasswordAsync(long userId, string newPassword)
+        public async Task<UserBM?> ChangePasswordAsync(string oldPassword, string newPassword, long userId)
         {
             if (string.IsNullOrWhiteSpace(newPassword) || newPassword.Length < 6)
                 throw new ArgumentException("Mật khẩu mới tối thiểu 6 ký tự");
 
             var entity = await UnitOfWork.UserRepository.GetByIdAsync(userId, trackChanges: true);
             if (entity == null)
-                return null;
+                throw new ArgumentException("không tìm thấy tài khoản");
 
             if (!entity.IsActive)
                 throw new ArgumentException("Tài khoản đã bị vô hiệu hóa, không thể đổi mật khẩu");
 
+            // Check mật khẩu cũ
+            if (!BCrypt.Net.BCrypt.Verify(oldPassword, entity.PasswordHash))
+                throw new ArgumentException("Mật khẩu cũ không đúng");
+
+            // Check mật khẩu mới không trùng mật khẩu cũ
+            if (BCrypt.Net.BCrypt.Verify(newPassword, entity.PasswordHash))
+                throw new ArgumentException("Mật khẩu mới không được trùng mật khẩu cũ");
+
             entity.PasswordHash = BCrypt.Net.BCrypt.HashPassword(newPassword);
             entity.UpdatedAt = VietnamTimeHelper.Now();
             UnitOfWork.UserRepository.Update(entity);
+
+
+
+            // Audit log: user tự đổi mật khẩu
+            var description = $"User '{entity.Email}' đã thay đổi mật khẩu tài khoản họ.";
+            await UnitOfWork.AuditLogRepository.AddAuditLogAsync(
+                userId: userId,
+                entityType: (short)AuditEntityType.User,
+                action: "CHANGE_PASSWORD",
+                description: description,
+                entityId: entity.UserId
+            );
+
             await UnitOfWork.SaveChangesAsync();
             return _mapper.Map<UserBM>(entity);
         }

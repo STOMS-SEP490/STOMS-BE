@@ -10,9 +10,9 @@ namespace STOMS.Service.Services.Interfaces
 {
     public interface IUserService : ICrudService<UserBM>
     {
-        Task<IReadOnlyList<UserBM>> CreateBulkAsync(long roleId, IReadOnlyList<UserBulkItemBM> items);
-        Task<UserBM?> SetActiveAsync(long userId, bool isActive);
+        Task<IReadOnlyList<UserBM>> CreateBulkAsync(long roleId, IReadOnlyList<UserBulkItemBM> items, long userId);
+        Task<UserBM?> SetActiveAsync(long userId, bool isActive, long actorUserId);
         Task<IReadOnlyList<UserBM>> AssignRoleAsync(long roleId, IReadOnlyList<long> userIds);
-        Task<UserBM?> ChangePasswordAsync(long userId, string newPassword);
+        Task<UserBM?> ChangePasswordAsync(string oldPassword, string newPassword, long userId);
     }
 }
