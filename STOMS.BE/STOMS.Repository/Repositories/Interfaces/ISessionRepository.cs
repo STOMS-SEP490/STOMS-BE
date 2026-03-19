@@ -46,5 +46,10 @@ namespace STOMS.Repository.Repositories.Interfaces
             long teamId,
             int pageNumber,
             int pageSize);
+
+        Task<(IReadOnlyList<Session> Items, int Total)> GetPagedFilteredWithExtrasAsync(
+            SessionExtrasFilter filter,
+            int pageNumber,
+            int pageSize);
     }
 }

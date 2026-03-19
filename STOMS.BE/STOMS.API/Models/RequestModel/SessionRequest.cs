@@ -9,21 +9,13 @@ public class SessionFilterRequest
 
     public int? SessionNo { get; set; }
 
-    public DateTime? StartAt { get; set; }
-
-    public DateTime? EndAt { get; set; }
-
-    public string? Notes { get; set; }
-
-    public string? Status { get; set; }
+    // Hỗ trợ truyền nhiều status: số ("1","2") hoặc tên ("Pending","Approved")
+    // Ví dụ: ?Statuses=1&Statuses=Approved&Statuses=Cancelled
+    public List<string>? Statuses { get; set; }
 
     public long? SubjectSessionId { get; set; }
 
     public long? EventSessionId { get; set; }
-
-    public int? TeachersRequired { get; set; }
-
-    public int? TasRequired { get; set; }
 
     public string? Location { get; set; }
 
@@ -33,10 +25,12 @@ public class SessionFilterRequest
 
     public long? ReservationId { get; set; }
 
-    public DateTime? CreatedAt { get; set; }
+    // Filter theo team (thay thế /by-team/{teamId})
+    public long? TeamId { get; set; }
 
-    public DateTime? UpdatedAt { get; set; }
-    
+    // Filter theo member (thay thế /by-request-and-member)
+    public long? MemberId { get; set; }
+
     public int PageNumber { get; set; } = 1;
     public int PageSize { get; set; } = 10;
 }

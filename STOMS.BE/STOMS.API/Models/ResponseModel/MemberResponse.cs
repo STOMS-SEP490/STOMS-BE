@@ -1,4 +1,4 @@
-﻿
+
 using STOMS.Repository.Models;
 
 namespace STOMS.API.Models.ResponseModel;
@@ -36,7 +36,8 @@ public class MemberResponse
     public  TeamResponse Team { get; set; }
 
 
-    public  UserResponse User { get; set; }
+    // Email lấy từ User.Email — không trả toàn bộ User object
+    public string? Email { get; set; }
 
 
 }

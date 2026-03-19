@@ -361,7 +361,12 @@ namespace STOMS.API.Mapping
                 .ForMember(dest => dest.TeamId, opt => opt.Ignore())
                 .ForMember(dest => dest.AvatarUrl, opt => opt.Ignore());
             CreateMap<MemberFilterRequest, MemberBM>().ReverseMap();
-            CreateMap<MemberBM, MemberResponse>().ReverseMap();
+            CreateMap<MemberBM, MemberResponse>()
+                .ForMember(dest => dest.Email,
+                    opt => opt.MapFrom(src => src.User != null ? src.User.Email : null))
+                .ReverseMap()
+                .ForMember(dest => dest.User, opt => opt.Ignore());
+
             CreateMap<MemberSuggestionSkillBM, MemberSuggestionSkillResponse>().ReverseMap();
             CreateMap<MemberConflictSessionBM, MemberConflictSessionResponse>().ReverseMap();
             CreateMap<MemberSuggestionItemBM, MemberSuggestionItemResponse>().ReverseMap();
