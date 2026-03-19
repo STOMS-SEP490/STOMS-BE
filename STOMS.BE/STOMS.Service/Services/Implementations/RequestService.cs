@@ -187,15 +187,17 @@ namespace STOMS.Service.Services.Implementations
                     throw new ArgumentException(
                         $"Số lượng phiên phải bằng {course.NumberOfSession} theo khóa học đã chọn (hiện gửi {model.Sessions.Count} phiên).");
 
-                foreach (var s in model.Sessions)
-                {
-                    var expectedDuration = course.Duration;
-                    var actualDuration = s.EndAt - s.StartAt;
-                    var diffMinutes = Math.Abs((actualDuration - expectedDuration).TotalMinutes);
-                    if (diffMinutes > 1)
-                        throw new ArgumentException(
-                            $"Phiên {s.SessionNo}: Thời lượng phiên (từ {s.StartAt:HH:mm} đến {s.EndAt:HH:mm}) không đúng với khóa học. Thời lượng theo cấu hình: {expectedDuration.TotalMinutes:F0} phút.");
-                }
+                // Course.Duration là tổng thời lượng của cả khóa, không phải từng phiên.
+                // Vì Course không có bảng cấu hình duration theo SessionNo (như SubjectSession/EventSession),
+                // nên validate theo tổng duration của các phiên.
+                var expectedTotalDuration = course.Duration;
+                var actualTotalDuration = TimeSpan.FromMinutes(
+                    model.Sessions.Sum(s => (s.EndAt - s.StartAt).TotalMinutes));
+
+                var diffMinutes = Math.Abs((actualTotalDuration - expectedTotalDuration).TotalMinutes);
+                if (diffMinutes > 1)
+                    throw new ArgumentException(
+                        $"Tổng thời lượng các phiên (đã gửi {actualTotalDuration.TotalMinutes:F0} phút) không đúng với khóa học. Thời lượng theo cấu hình: {expectedTotalDuration.TotalMinutes:F0} phút.");
             }
             else if (model.EventId.HasValue)
             {
