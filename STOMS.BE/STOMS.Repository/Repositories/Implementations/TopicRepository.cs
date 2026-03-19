@@ -87,6 +87,21 @@ GetPagedWithDetailsAsync(
 
             return (items, total);
         }
+        public async Task<bool> IsTopicNameExistsAsync(string topicName, long? excludeId = null)
+        {
+            if (string.IsNullOrWhiteSpace(topicName))
+                return false;
 
+            var query = _dbContext.Topics.AsNoTracking()
+                .Where(x => x.TopicName == topicName);
+
+            // Nếu là update → loại trừ chính nó
+            if (excludeId.HasValue)
+            {
+                query = query.Where(x => x.TopicId != excludeId.Value);
+            }
+
+            return await query.AnyAsync();
+        }
     }
 }

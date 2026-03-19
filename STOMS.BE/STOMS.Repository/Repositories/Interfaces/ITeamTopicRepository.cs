@@ -9,5 +9,7 @@ namespace STOMS.Repository.Repositories.Interfaces
 
         /// <summary>Deactivate all TeamTopic rows for the given topic. Returns number of rows updated.</summary>
         Task<int> DeactivateAllByTopicIdAsync(long topicId);
+
+        Task<bool> ExistsByTopicIdAsync(long topicId);
     }
 }
