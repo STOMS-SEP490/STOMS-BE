@@ -22,5 +22,8 @@ namespace STOMS.Repository.Repositories.Interfaces
             short? status,
             int pageNumber,
             int pageSize);
+
+        Task<bool> IsPhoneDuplicateAsync(long memberId, string phone);
+        Task<bool> IsCinDuplicateAsync(long memberId, string cin);
     }
 }

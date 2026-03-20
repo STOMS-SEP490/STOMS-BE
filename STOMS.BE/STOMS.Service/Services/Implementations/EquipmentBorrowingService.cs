@@ -400,7 +400,7 @@ namespace STOMS.Service.Services.Implementations
                 var actorName = member?.FullName ?? "Unknown";
 
                 var changeLogs = request.Items
-                    .Select(x => $"EBId: {x.EquipmentBorrowingId} → {((EquipmentBorrowingStatus)x.Status)}")
+                    .Select(x => $"EBId: {x.EquipmentBorrowingId} thành {((EquipmentBorrowingStatus)x.Status)}")
                     .ToList();
 
                 var description =

@@ -118,5 +118,17 @@ namespace STOMS.Repository.Repositories.Implementations
                 .AsNoTracking()
                 .FirstOrDefaultAsync(u => u.Email.ToLower() == normalized);
         }
+
+        public async Task<bool> IsEmailExistsAsync(string email, long? excludeUserId = null)
+        {
+            if (string.IsNullOrWhiteSpace(email))
+                return false;
+            return await _dbContext.Users
+                .AsNoTracking()
+                .AnyAsync(u =>
+                    u.Email== email &&
+                    (!excludeUserId.HasValue || u.UserId != excludeUserId.Value)
+                );
+        }
     }
 }

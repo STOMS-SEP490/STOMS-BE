@@ -148,7 +148,7 @@ namespace STOMS.Service.Services.Implementations
             var description =
                 $"{actorName} đã vô hiệu hóa sự kiện \"{existing.EventName}\" " +
                 $"(EventId: {existing.EventId}, Code: {existing.EventCode}). " +
-                $"Trạng thái: Hoạt động → Không hoạt động.";
+                $"Trạng thái: Hoạt động thành Không hoạt động.";
 
             await UnitOfWork.AuditLogRepository.AddAuditLogAsync(
                 userId,
@@ -191,7 +191,7 @@ namespace STOMS.Service.Services.Implementations
             var description =
                 $"{actorName} đã kích hoạt sự kiện \"{existing.EventName}\" " +
                 $"(EventId: {existing.EventId}, Code: {existing.EventCode}). " +
-                $"Trạng thái: Không hoạt động → Hoạt động.";
+                $"Trạng thái: Không hoạt động thành Hoạt động.";
 
             await UnitOfWork.AuditLogRepository.AddAuditLogAsync(
                 userId,
@@ -240,19 +240,19 @@ namespace STOMS.Service.Services.Implementations
 
             if (!string.Equals(existing.EventCode, newCode))
             {
-                changes.Add($"EventCode: \"{existing.EventCode}\" → \"{newCode}\"");
+                changes.Add($"EventCode: \"{existing.EventCode}\" thành \"{newCode}\"");
                 existing.EventCode = newCode;
             }
 
             if (!string.Equals(existing.EventName, newName))
             {
-                changes.Add($"EventName: \"{existing.EventName}\" → \"{newName}\"");
+                changes.Add($"EventName: \"{existing.EventName}\" thành \"{newName}\"");
                 existing.EventName = newName;
             }
 
             if (!string.Equals(existing.Description, model.Description))
             {
-                changes.Add($"Description: \"{existing.Description}\" → \"{model.Description}\"");
+                changes.Add($"Description: \"{existing.Description}\" thành \"{model.Description}\"");
                 existing.Description = model.Description;
             }
 

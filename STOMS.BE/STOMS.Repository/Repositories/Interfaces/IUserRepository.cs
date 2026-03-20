@@ -15,5 +15,7 @@ namespace STOMS.Repository.Repositories.Interfaces
         /// Lấy user theo email (nên truyền vào email đã chuẩn hoá: trim + toLower).
         /// </summary>
         Task<User?> GetByEmailAsync(string email);
+
+        Task<bool> IsEmailExistsAsync(string email, long? excludeUserId = null);
     }
 }

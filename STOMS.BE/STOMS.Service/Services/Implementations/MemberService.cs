@@ -10,6 +10,7 @@ using STOMS.Service.Services.Interfaces;
 using System;
 using System.Collections.Generic;
 using System.IO;
+using System.Text.RegularExpressions;
 using System.Threading.Tasks;
 
 namespace STOMS.Service.Services.Implementations
@@ -160,6 +161,152 @@ namespace STOMS.Service.Services.Implementations
                 PageNumber = request.PageNumber,
                 PageSize = request.PageSize
             };
+        }
+
+        public async Task<MemberBM> UpdateAsync(long memberId, MemberBM model)
+        {
+            var existing = await UnitOfWork.MemberRepository.GetByIdWithDetailsAsync(memberId);
+
+            if (existing == null)
+                throw new ArgumentException("Không tìm thấy người dùng");
+
+            // ===== VALIDATE =====
+            if (string.IsNullOrWhiteSpace(model.FullName))
+                throw new ArgumentException("Họ tên không được để trống");
+
+            if (string.IsNullOrWhiteSpace(model.Phone))
+                throw new ArgumentException("Số điện thoại không được để trống");
+
+            if (string.IsNullOrWhiteSpace(model.Address))
+                throw new ArgumentException("Địa chỉ không được để trống");
+
+            if (string.IsNullOrWhiteSpace(model.Cin))
+                throw new ArgumentException("CCCD/CMND không được để trống");
+
+            if (string.IsNullOrWhiteSpace(model.BankCode))
+                throw new ArgumentException("Mã ngân hàng không được để trống");
+
+            if (string.IsNullOrWhiteSpace(model.BankName))
+                throw new ArgumentException("Tên ngân hàng không được để trống");
+
+            // ===== TRIM =====
+            model.FullName = model.FullName.Trim();
+            model.Phone = model.Phone.Trim();
+            model.Address = model.Address.Trim();
+            model.Cin = model.Cin.Trim();
+            model.BankCode = model.BankCode.Trim();
+            model.BankName = model.BankName.Trim();
+            model.TaxNumber = model.TaxNumber?.Trim();
+
+            // ===== LENGTH =====
+            if (model.FullName.Length > 120)
+                throw new ArgumentException("Họ tên tối đa 120 ký tự");
+
+            if (model.Phone.Length > 30)
+                throw new ArgumentException("SĐT tối đa 30 ký tự");
+
+            if (model.Address.Length > 255)
+                throw new ArgumentException("Địa chỉ tối đa 255 ký tự");
+
+            if (model.Cin.Length > 12)
+                throw new ArgumentException("CCCD tối đa 12 ký tự");
+
+            if (model.BankCode.Length > 30)
+                throw new ArgumentException("Mã ngân hàng tối đa 30 ký tự");
+
+            if (model.BankName.Length > 30)
+                throw new ArgumentException("Tên ngân hàng tối đa 30 ký tự");
+
+            if (!string.IsNullOrEmpty(model.TaxNumber) && model.TaxNumber.Length > 30)
+                throw new ArgumentException("Mã số thuế tối đa 30 ký tự");
+
+            // ===== REGEX =====
+            if (!Regex.IsMatch(model.Phone, @"^0\d{9,10}$"))
+                throw new ArgumentException("Số điện thoại không hợp lệ");
+
+            if (!Regex.IsMatch(model.Cin, @"^\d{9,12}$"))
+                throw new ArgumentException("CCCD/CMND không hợp lệ");
+
+            // ===== DUPLICATE (nếu có rule) =====
+            var isDuplicatePhone = await UnitOfWork.MemberRepository
+                .IsPhoneDuplicateAsync(memberId, model.Phone);
+
+            if (isDuplicatePhone)
+                throw new ArgumentException("Số điện thoại đã tồn tại");
+
+            var isDuplicateCin = await UnitOfWork.MemberRepository
+                .IsCinDuplicateAsync(memberId, model.Cin);
+
+            if (isDuplicateCin)
+                throw new ArgumentException("CCCD/CMND đã tồn tại");
+
+            // ===== NO CHANGE =====
+            if (existing.FullName == model.FullName &&
+                existing.Phone == model.Phone &&
+                existing.Address == model.Address &&
+                existing.Cin == model.Cin &&
+                existing.BankCode == model.BankCode &&
+                existing.BankName == model.BankName &&
+                existing.TaxNumber == model.TaxNumber)
+            {
+                throw new ArgumentException("Không có thay đổi nào để cập nhật");
+            }
+
+            await using var transaction = await UnitOfWork.BeginTransactionAsync();
+
+            try
+            {
+                // ===== OLD VALUES =====
+                var changes = new List<string>();
+
+                void TrackChange(string field, string oldVal, string newVal)
+                {
+                    if (oldVal != newVal)
+                        changes.Add($"{field}: \"{oldVal}\" thành \"{newVal}\"");
+                }
+
+                TrackChange("FullName", existing.FullName, model.FullName);
+                TrackChange("Phone", existing.Phone, model.Phone);
+                TrackChange("Address", existing.Address, model.Address);
+                TrackChange("Cin", existing.Cin, model.Cin);
+                TrackChange("BankCode", existing.BankCode, model.BankCode);
+                TrackChange("BankName", existing.BankName, model.BankName);
+                TrackChange("TaxNumber", existing.TaxNumber, model.TaxNumber);
+
+                // ===== UPDATE =====
+                existing.FullName = model.FullName;
+                existing.Phone = model.Phone;
+                existing.Address = model.Address;
+                existing.Cin = model.Cin;
+                existing.BankCode = model.BankCode;
+                existing.BankName = model.BankName;
+                existing.TaxNumber = model.TaxNumber;
+                existing.UpdatedAt = VietnamTimeHelper.Now();
+                UnitOfWork.MemberRepository.Update(existing);
+                await UnitOfWork.SaveChangesAsync();
+
+                // ===== AUDIT LOG =====
+
+                var changeText = string.Join("; ", changes);
+
+                await UnitOfWork.AuditLogRepository.AddAuditLogAsync(
+                    existing.UserId,
+                    (short)AuditEntityType.Member,
+                    "UPDATE_MEMBER",
+                    $"{existing.User.Email} đã cập nhật thông tin cá nhân. Thay đổi: {changeText}.",
+                    existing.MemberId
+                );
+
+                await UnitOfWork.SaveChangesAsync();
+                await transaction.CommitAsync();
+
+                return _mapper.Map<MemberBM>(existing);
+            }
+            catch
+            {
+                await transaction.RollbackAsync();
+                throw;
+            }
         }
     }
 }

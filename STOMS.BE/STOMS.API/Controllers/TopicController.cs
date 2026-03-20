@@ -1,4 +1,5 @@
 using AutoMapper;
+using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using STOMS.API.Models.RequestModel;
 using STOMS.API.Models.ResponseModel;
@@ -50,10 +51,14 @@ namespace STOMS.API.Controllers
 
         // POST: api/topics
         [HttpPost]
+        [Authorize(Roles = "1")]
         public async Task<ActionResult<TopicResponse>> Create(TopicCreateRequest request)
         {
+            var userId = GetUserIdFromClaims();
+            if (userId == null)
+                return Unauthorized();
             var created = await _service.CreateAsync(
-                _mapper.Map<TopicBM>(request));
+                _mapper.Map<TopicBM>(request), userId.Value);
 
             var response = _mapper.Map<TopicResponse>(created);
 
@@ -65,13 +70,17 @@ namespace STOMS.API.Controllers
 
         // PUT: api/topics/5
         [HttpPut("{id:long}")]
+        [Authorize(Roles = "1")]
         public async Task<ActionResult<TopicResponse>> Update(
             long id,
             TopicUpdateRequest request)
         {
+            var userId = GetUserIdFromClaims();
+            if (userId == null)
+                return Unauthorized();
             var updated = await _service.UpdateAsync(
                 id,
-                _mapper.Map<TopicBM>(request));
+                _mapper.Map<TopicBM>(request), userId.Value);
 
             if (updated == null)
                 return NotFound();
@@ -81,9 +90,13 @@ namespace STOMS.API.Controllers
 
         // PUT: api/topics/5/activate
         [HttpPut("{id:long}/activate")]
+        [Authorize(Roles = "1")]
         public async Task<ActionResult<TopicResponse>> Activate(long id)
         {
-            var updated = await _service.ActivateAsync(id);
+            var userId = GetUserIdFromClaims();
+            if (userId == null)
+                return Unauthorized();
+            var updated = await _service.ActivateAsync(id,userId.Value);
             if (updated == null)
                 return NotFound();
             return Ok(_mapper.Map<TopicResponse>(updated));
@@ -91,9 +104,14 @@ namespace STOMS.API.Controllers
 
         // PUT: api/topics/5/deactivate
         [HttpPut("{id:long}/deactivate")]
+        [Authorize(Roles = "1")]
+
         public async Task<ActionResult<TopicResponse>> Deactivate(long id)
         {
-            var updated = await _service.DeactivateAsync(id);
+            var userId = GetUserIdFromClaims();
+            if (userId == null)
+                return Unauthorized();
+            var updated = await _service.DeactivateAsync(id, userId.Value);
             if (updated == null)
                 return NotFound();
             return Ok(_mapper.Map<TopicResponse>(updated));
@@ -101,14 +119,28 @@ namespace STOMS.API.Controllers
 
         // DELETE: api/topics/5
         [HttpDelete("{id:long}")]
+        [Authorize(Roles = "1")]
         public async Task<IActionResult> Delete(long id)
         {
-            var ok = await _service.DeleteAsync(id);
+
+            var userId = GetUserIdFromClaims();
+            if (userId == null)
+                return Unauthorized();
+            var ok = await _service.DeleteAsync(id, userId.Value);
 
             if (!ok)
                 return NotFound();
 
             return NoContent();
+        }
+
+        private long? GetUserIdFromClaims()
+        {
+            var userClaim = User.FindFirst("userId");
+            if (userClaim == null)
+                return null;
+
+            return long.TryParse(userClaim.Value, out var id) ? id : null;
         }
     }
 }
