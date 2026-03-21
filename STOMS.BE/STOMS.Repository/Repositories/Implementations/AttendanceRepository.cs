@@ -19,6 +19,21 @@ namespace STOMS.Repository.Repositories.Implementations
             _dbContext = dbContext;
         }
 
+        public override async Task<Attendance> GetByIdWithDetailsAsync(long id)
+        {
+            return await _dbContext.Attendances
+                .AsNoTracking()
+                .Include(x => x.Session)
+                .Include(x => x.Member)
+                    .ThenInclude(m => m.User)
+                .FirstOrDefaultAsync(x => x.AttendanceId == id);
+        }
+
+        public override async Task<Attendance> GetByIdWithDetailsAsync(int id)
+        {
+            return await GetByIdWithDetailsAsync((long)id);
+        }
+
         public override async Task<(IReadOnlyList<Attendance> Items, int Total)>
     GetPagedWithDetailsAsync(
         Attendance? filter,
@@ -28,6 +43,8 @@ namespace STOMS.Repository.Repositories.Implementations
             var query = _dbContext.Attendances
                 .AsNoTracking()
                 .Include(x => x.Session)
+                .Include(x => x.Member)
+                    .ThenInclude(m => m.User)
                 .AsQueryable();
 
             if (filter != null)

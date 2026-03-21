@@ -1,7 +1,3 @@
-
-
-using STOMS.Repository.Models;
-
 namespace STOMS.API.Models.ResponseModel;
 
 public class AttendanceResponse
@@ -20,8 +16,61 @@ public class AttendanceResponse
 
     public string Note { get; set; }
 
+    public AttendanceMemberBasicResponse Member { get; set; }
 
-    public  SessionResponse Session { get; set; }
+    public AttendanceSessionResponse Session { get; set; }
+}
+
+public class AttendanceMemberBasicResponse
+{
+    public long MemberId { get; set; }
+
+    public string FullName { get; set; }
+
+    public string AvatarUrl { get; set; }
+
+    public string Phone { get; set; }
+
+    public string Address { get; set; }
+
+    public string Email { get; set; }
+}
+
+public class AttendanceSessionResponse
+{
+    public long SessionId { get; set; }
+
+    public long RequestId { get; set; }
+
+    public int SessionNo { get; set; }
+
+    public DateTime StartAt { get; set; }
+
+    public DateTime EndAt { get; set; }
+
+    public string Notes { get; set; }
+
+    public string Status { get; set; }
+
+    public long? SubjectSessionId { get; set; }
+
+    public long? EventSessionId { get; set; }
+
+    public int? TeachersRequired { get; set; }
+
+    public int? TasRequired { get; set; }
+
+    public string Location { get; set; }
+
+    public bool? IsOnline { get; set; }
+
+    public long? BorrowingId { get; set; }
+
+    public long? ReservationId { get; set; }
+
+    public DateTime? CreatedAt { get; set; }
+
+    public DateTime? UpdatedAt { get; set; }
 }
 
 public class AttendanceCheckInBatchResponse

@@ -37,8 +37,8 @@ namespace STOMS.Service.Services.Implementations
                 throw new ArgumentException("Session không tồn tại");
 
             var now = VietnamTimeHelper.Now();
-            if (now >= session.StartAt)
-                throw new ArgumentException("Chỉ được uỷ quyền trước khi session bắt đầu");
+            if (now >= session.EndAt)
+                throw new ArgumentException("Chỉ được uỷ quyền trước khi phiên kết thúc");
 
             var hasActingAsCurrent = await UnitOfWork.AttendanceRepository.CountAsync(a =>
                 a.SessionId == sessionId &&
