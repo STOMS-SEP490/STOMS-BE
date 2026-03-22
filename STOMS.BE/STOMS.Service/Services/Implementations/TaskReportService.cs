@@ -46,108 +46,131 @@ namespace STOMS.Service.Services.Implementations
             if (string.IsNullOrWhiteSpace(description))
                 throw new ArgumentException("Description không được để trống.");
 
+            if (startAt.HasValue && endAt.HasValue)
+            {
+                if (endAt < startAt)
+                    throw new ArgumentException("EndAt không được nhỏ hơn StartAt.");
+            }
+
             var now = VietnamTimeHelper.Now();
 
             long resolvedRequestId;
             long? resolvedSessionId = null;
-
-            if (sessionId.HasValue && sessionId.Value > 0)
+            await using var transaction = await UnitOfWork.BeginTransactionAsync();
+            try
             {
-                var session = await UnitOfWork.SessionRepository.GetByIdAsync(sessionId.Value, trackChanges: false);
-                if (session == null)
-                    throw new ArgumentException($"Session với Id {sessionId} không tồn tại.");
-
-                if (session.Status != (short)SessionStatus.Completed)
-                    throw new ArgumentException("Chỉ được khai báo task khi Session ở trạng thái Completed.");
-
-                // Check tham gia theo Attendance
-                var attended = await UnitOfWork.DbContext.Attendances
-                    .AnyAsync(a => a.MemberId == memberId && a.SessionId == session.SessionId);
-                if (!attended)
-                    throw new ArgumentException("Bạn không tham gia session này nên không thể khai báo task.");
-
-                resolvedRequestId = session.RequestId;
-                resolvedSessionId = session.SessionId;
-            }
-            else
-            {
-                if (!requestId.HasValue || requestId.Value <= 0)
-                    throw new ArgumentException("RequestId không hợp lệ.");
-
-                var req = await UnitOfWork.RequestRepository.GetByIdAsync(requestId.Value, trackChanges: false);
-                if (req == null)
-                    throw new ArgumentException($"Request với Id {requestId} không tồn tại.");
-
-                // Member phải có attendance ở ít nhất 1 session COMPLETED của request
-                var attendedAnyCompleted = await UnitOfWork.DbContext.Attendances
-                    .AnyAsync(a =>
-                        a.MemberId == memberId &&
-                        a.Session != null &&
-                        a.Session.RequestId == requestId.Value &&
-                        a.Session.Status == (short)SessionStatus.Completed);
-                if (!attendedAnyCompleted)
-                    throw new ArgumentException("Bạn chưa tham gia session Completed nào của request này nên không thể khai báo task.");
-
-                resolvedRequestId = requestId.Value;
-            }
-
-            // Validate expense items
-            if (expenses != null)
-            {
-                foreach (var e in expenses)
+                if (sessionId.HasValue && sessionId.Value > 0)
                 {
-                    if (e == null)
-                        throw new ArgumentException("Expense không hợp lệ.");
+                    var session = await UnitOfWork.SessionRepository.GetByIdAsync(sessionId.Value, trackChanges: false);
+                    if (session == null)
+                        throw new ArgumentException($"Session với Id {sessionId} không tồn tại.");
 
-                    if (e.Amount <= 0)
-                        throw new ArgumentException("Số tiền expense phải lớn hơn 0.");
+                    if (session.Status != (short)SessionStatus.Completed)
+                        throw new ArgumentException("Chỉ được khai báo task khi Session ở trạng thái Completed.");
 
-                    if (string.IsNullOrWhiteSpace(e.Description))
-                        throw new ArgumentException("Description của expense không được để trống.");
+                    // Check tham gia theo Attendance
+                    var attended = await UnitOfWork.AttendanceRepository.HasCompletedAttendanceAsync(sessionId.Value, memberId);
+                    if (!attended)
+                        throw new ArgumentException("Bạn không tham gia session này nên không thể khai báo task.");
+
+                    resolvedRequestId = session.RequestId;
+                    resolvedSessionId = session.SessionId;
                 }
-            }
-
-            var taskReport = new TaskReport
-            {
-                MemberId = memberId,
-                RequestId = resolvedRequestId,
-                SessionId = resolvedSessionId,
-                Title = title.Trim(),
-                Description = description.Trim(),
-                StartAt = startAt,
-                EndAt = endAt,
-                CreatedAt = now
-            };
-
-            await UnitOfWork.TaskReportRepository.AddAsync(taskReport);
-            await UnitOfWork.SaveChangesAsync();
-
-            if (expenses != null && expenses.Count > 0)
-            {
-                foreach (var e in expenses)
+                else
                 {
-                    var expense = new Expense
+                    if (!requestId.HasValue || requestId.Value <= 0)
+                        throw new ArgumentException("RequestId không hợp lệ.");
+
+                    var req = await UnitOfWork.RequestRepository.GetByIdAsync(requestId.Value, trackChanges: false);
+                    if (req == null)
+                        throw new ArgumentException($"Request với Id {requestId} không tồn tại.");
+
+                    // Member phải có attendance ở ít nhất 1 session COMPLETED của request
+                    var attendedAnyCompleted = await UnitOfWork.AttendanceRepository.HasAttendanceInCompletedSessionAsync(memberId, requestId.Value);
+                    if (!attendedAnyCompleted)
+                        throw new ArgumentException("Bạn chưa tham gia session Completed nào của request này nên không thể khai báo task.");
+
+                    resolvedRequestId = requestId.Value;
+                }
+
+                // Validate expense items
+                if (expenses != null)
+                {
+                    foreach (var e in expenses)
                     {
-                        TaskReportId = taskReport.TaskReportId,
-                        TransactionId = null,
-                        Amount = e.Amount,
-                        Description = e.Description.Trim(),
-                        PaymentImg = e.PaymentImgUrl,
-                        ApprovedByMemberId = null,
-                        ApprovedAt = null,
-                        RejectReason = null,
-                        Status = 1,
-                        CreatedAt = now
-                    };
+                        if (e == null)
+                            throw new ArgumentException("Expense không hợp lệ.");
 
-                    await UnitOfWork.ExpenseRepository.AddAsync(expense);
+                        if (e.Amount <= 0)
+                            throw new ArgumentException("Số tiền expense phải lớn hơn 0.");
+
+                        if (string.IsNullOrWhiteSpace(e.Description))
+                            throw new ArgumentException("Description của expense không được để trống.");
+                    }
                 }
+
+                var taskReport = new TaskReport
+                {
+                    MemberId = memberId,
+                    RequestId = resolvedRequestId,
+                    SessionId = resolvedSessionId,
+                    Title = title.Trim(),
+                    Description = description.Trim(),
+                    StartAt = startAt,
+                    EndAt = endAt,
+                    CreatedAt = now
+                };
+
+                await UnitOfWork.TaskReportRepository.AddAsync(taskReport);
+                await UnitOfWork.SaveChangesAsync();
+
+                if (expenses != null && expenses.Count > 0)
+                {
+                    foreach (var e in expenses)
+                    {
+                        var expense = new Expense
+                        {
+                            TaskReportId = taskReport.TaskReportId,
+                            TransactionId = null,
+                            Amount = e.Amount,
+                            Description = e.Description.Trim(),
+                            PaymentImg = e.PaymentImgUrl,
+                            ApprovedByMemberId = null,
+                            ApprovedAt = null,
+                            RejectReason = null,
+                            Status = (short)ExpenseStatus.Pending,
+                            CreatedAt = now
+                        };
+
+                        await UnitOfWork.ExpenseRepository.AddAsync(expense);
+                    }
+
+                    await UnitOfWork.SaveChangesAsync();
+                }
+                // ===== GET ACTOR =====
+                var member = await UnitOfWork.MemberRepository.GetByIdAsync(memberId);
+                var actorName = member?.FullName ?? "Unknown";
+
+                // ===== AUDIT LOG =====
+                await UnitOfWork.AuditLogRepository.AddAuditLogAsync(
+                    member.UserId,
+                    (short)AuditEntityType.TaskReport,
+                    "CREATE_TASK_REPORT",
+                    $"{actorName} đã tạo task report \"{taskReport.Title}\" (ID: {taskReport.TaskReportId})" +
+                    $" với {expenses?.Count ?? 0} expense",
+                    taskReport.TaskReportId
+                );
 
                 await UnitOfWork.SaveChangesAsync();
+                await transaction.CommitAsync();
+                var created = await UnitOfWork.TaskReportRepository.GetByIdWithDetailsAsync(taskReport.TaskReportId);
+                return _mapper.Map<TaskReportBM>(created);
             }
-
-            var created = await UnitOfWork.TaskReportRepository.GetByIdWithDetailsAsync(taskReport.TaskReportId);
-            return _mapper.Map<TaskReportBM>(created);
+            catch
+            {
+                await transaction.RollbackAsync();
+                throw;
+            }
         }
 
         public async Task<bool> DeleteTaskReportForOwnerAsync(
@@ -189,12 +212,121 @@ namespace STOMS.Service.Services.Implementations
                 }
             }
 
+            // ===== GET ACTOR =====
+            var member = await UnitOfWork.MemberRepository.GetByIdAsync(memberId);
+            var actorName = member?.FullName ?? "Unknown";
+
+            // ===== AUDIT LOG =====
+            await UnitOfWork.AuditLogRepository.AddAuditLogAsync(
+                member.UserId,
+                (short)AuditEntityType.TaskReport,
+                "DELETE_TASK_REPORT",
+                $"{actorName} đã xóa task report (ID: {taskReport.TaskReportId}) cùng {taskReport.Expenses?.Count ?? 0} expense",
+                taskReport.TaskReportId
+            );
+
             // Xoá task report
             UnitOfWork.TaskReportRepository.Delete(taskReport);
 
             await UnitOfWork.SaveChangesAsync();
 
             return true;
+        }
+
+        public async Task<TaskReportBM?> UpdateAsync( long taskReportId,  TaskReportBM model, long memberId)
+        {
+            if (taskReportId <= 0)
+                throw new ArgumentException("TaskReportId không hợp lệ.");
+
+            var repo = UnitOfWork.TaskReportRepository;
+
+            var entity = await repo.GetByIdWithDetailsAsync(taskReportId);
+
+            if (entity == null)
+                return null;
+
+            // ===== CHECK CHÍNH CHỦ =====
+            if (entity.MemberId != memberId)
+                throw new UnauthorizedAccessException("Bạn không có quyền sửa task report này.");
+
+            // ===== CHECK REQUEST COMPLETED =====
+            if (entity.Request != null && entity.Request.Status == (short)RequestStatus.Completed) 
+                throw new ArgumentException("Request đã hoàn thành, không thể chỉnh sửa.");
+
+            // ===== CHECK EXPENSE =====
+            if (entity.Expenses != null && entity.Expenses.Any())
+            {
+                var hasInvalidExpense = entity.Expenses
+                    .Any(e => e.Status == (short)(ExpenseStatus.Approved));
+
+                if (hasInvalidExpense)
+                    throw new ArgumentException("Chỉ được sửa khi tất cả expense đang ở trạng thái Pending hoặc Rejected.");
+            }
+
+
+            // ===== LƯU GIÁ TRỊ CŨ =====
+            var oldTitle = entity.Title;
+            var oldDescription = entity.Description;
+            var oldStartAt = entity.StartAt;
+            var oldEndAt = entity.EndAt;
+
+            // ===== CHECK CÓ THAY ĐỔI =====
+            bool isChanged =
+                oldTitle != model.Title ||
+                oldDescription != model.Description ||
+                oldStartAt != model.StartAt ||
+                oldEndAt != model.EndAt;
+
+            if (!isChanged)
+                throw new ArgumentException("Không có thay đổi nào để cập nhật.");
+
+            if (model.StartAt.HasValue && model.EndAt.HasValue)
+            {
+                if (model.EndAt < model.StartAt)
+                    throw new ArgumentException("EndAt không được nhỏ hơn StartAt.");
+            }
+
+            // ===== UPDATE =====
+            entity.Title = model.Title;
+            entity.Description = model.Description;
+            entity.StartAt = model.StartAt;
+            entity.EndAt = model.EndAt;
+            UnitOfWork.TaskReportRepository.Update(entity);
+
+
+            // ===== BUILD CHANGE LOG =====
+            var changes = new List<string>();
+
+            if (oldTitle != model.Title)
+                changes.Add($"Title: '{oldTitle}' thành '{model.Title}'");
+
+            if (oldDescription != model.Description)
+                changes.Add($"Description: '{oldDescription}' thành '{model.Description}'");
+
+            if (oldStartAt != model.StartAt)
+                changes.Add($"StartAt: '{oldStartAt}' thành '{model.StartAt}'");
+
+            if (oldEndAt != model.EndAt)
+                changes.Add($"EndAt: '{oldEndAt}' thành '{model.EndAt}'");
+
+            var changeLog = string.Join("; ", changes);
+
+            // ===== GET ACTOR =====
+            var member = await UnitOfWork.MemberRepository.GetByIdAsync(memberId);
+            var actorName = member?.FullName ?? "Unknown";
+
+            // ===== AUDIT LOG =====
+            await UnitOfWork.AuditLogRepository.AddAuditLogAsync(
+                member.UserId,
+                (short)AuditEntityType.TaskReport,
+                "UPDATE_TASK_REPORT",
+                $"{actorName} đã cập nhật task report (ID: {entity.TaskReportId}). Thay đổi: {changeLog}",
+                entity.TaskReportId
+            );
+
+            await UnitOfWork.SaveChangesAsync();
+
+            return _mapper.Map<TaskReportBM>(entity);
         }
     }
 }

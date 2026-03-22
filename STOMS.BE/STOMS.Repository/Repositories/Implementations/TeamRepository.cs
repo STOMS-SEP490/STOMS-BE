@@ -147,5 +147,20 @@ GetPagedWithDetailsAsync(
                 .AsNoTracking()
                 .FirstOrDefaultAsync(t => t.LeaderMemberId == leaderMemberId);
         }
+
+        public async Task<bool> IsTeamNameExistsAsync(string teamName, long? excludeId = null)
+        {
+            if (string.IsNullOrWhiteSpace(teamName))
+                return false;
+
+            var trimmed = teamName.Trim().ToLower();
+
+            return await _dbContext.Teams
+                .AsNoTracking()
+                .AnyAsync(t =>
+                    t.TeamName.ToLower() == trimmed &&
+                    (excludeId == null || t.TeamId != excludeId)
+                );
+        }
     }
 }

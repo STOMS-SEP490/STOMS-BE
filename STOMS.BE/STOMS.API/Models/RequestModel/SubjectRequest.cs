@@ -47,13 +47,13 @@ public class SubjectCreateRequest
     public string SubjectName { get; set; }
 
     /// <summary>Không bắt buộc. BE sẽ mặc định tạo IsActive = true.</summary>
-    public bool? IsActive { get; set; }
+    //public bool? IsActive { get; set; }
 
     public string Description { get; set; }
 
     public long? TopicId { get; set; }
 
-    public int NumberOfSession { get; set; }
+    //public int NumberOfSession { get; set; }
 
     public List<SubjectSessionItemRequest> SubjectSessions { get; set; }
 }

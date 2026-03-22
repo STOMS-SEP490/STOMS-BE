@@ -10,8 +10,12 @@ namespace STOMS.Service.Services.Interfaces
 {
     public interface ISubjectService : ICrudService<SubjectBM>
     {
-        Task<SubjectBM> DeactivateAsync(long id);
-        Task<SubjectBM> ActivateAsync(long id);
+        Task<SubjectBM> DeactivateAsync(long id, long memberId);
+        Task<SubjectBM> ActivateAsync(long id, long memberId);
         Task<SubjectBM> AssignTopicAsync(long subjectId, long? topicId);
+        Task<SubjectBM> CreateAsync(SubjectBM model, long memberId);
+
+        Task<SubjectBM> UpdateAsync(long id, SubjectBM model, long memberId);
+        Task<bool> DeleteAsync(long id, long memberId);
     }
 }

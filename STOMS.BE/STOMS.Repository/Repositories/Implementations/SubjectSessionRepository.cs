@@ -129,5 +129,44 @@ GetPagedWithDetailsAsync(
                 .ToListAsync();
         }
 
+        public async Task<int> CountSessionBySubjectIdAsync(long subjectId)
+        {
+            return await _dbContext.SubjectSessions
+                .AsNoTracking()
+                .CountAsync(s => s.SubjectId == subjectId);
+        }
+
+        public async Task DeleteAllBySubjectIdAsync(long subjectId)
+        {
+            var sessions = await _dbContext.SubjectSessions
+                .Where(s => s.SubjectId == subjectId)
+                .ToListAsync();
+
+            if (sessions.Count == 0)
+                return;
+
+            _dbContext.SubjectSessions.RemoveRange(sessions);
+        }
+
+        public async Task<int> GenerateSessionNoAsync(long subjectId, int? sessionNo)
+        {
+            var existingCount = await _dbContext.SubjectSessions
+                .CountAsync(s => s.SubjectId == subjectId);
+
+            if (existingCount > 0)
+            {
+                var maxSessionNo = await _dbContext.SubjectSessions
+                    .Where(s => s.SubjectId == subjectId)
+                    .MaxAsync(s => (int?)s.SessionNo) ?? 0;
+
+                return maxSessionNo + 1;
+            }
+            else if (!sessionNo.HasValue || sessionNo <= 0)
+            {
+                return 1;
+            }
+
+            return sessionNo.Value;
+        }
     }
 }

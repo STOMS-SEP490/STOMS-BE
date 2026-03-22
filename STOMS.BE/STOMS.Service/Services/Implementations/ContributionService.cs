@@ -91,6 +91,20 @@ public class ContributionService : CrudService<Contribution, ContributionBM>, IC
             CreatedAt = now
         };
         await UnitOfWork.ContributionRepository.AddAsync(contribution);
+        await UnitOfWork.SaveChangesAsync();
+
+        // ===== Audit log =====
+        var memberDetail = await UnitOfWork.MemberRepository.GetByIdWithDetailsAsync(memberId);
+        var actorName = memberDetail?.FullName ?? "Unknown";
+
+        await UnitOfWork.AuditLogRepository.AddAuditLogAsync(
+            memberDetail.UserId,
+            (short)AuditEntityType.Transaction,
+            "CREATE_TRANSACTION",
+            $"{actorName} đã đóng góp {amount} vào ví \"{wallet.WalletName}\" (WalletId: {walletId}) " +
+            $"(TransactionId: {transaction.TransactionId})",
+            transaction.TransactionId
+        );
 
         await UnitOfWork.SaveChangesAsync();
 

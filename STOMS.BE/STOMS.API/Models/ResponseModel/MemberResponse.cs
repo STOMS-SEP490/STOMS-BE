@@ -39,5 +39,13 @@ public class MemberResponse
     // Email lấy từ User.Email — không trả toàn bộ User object
     public string? Email { get; set; }
 
+    public bool IsActive { get; set; }
 
+    public DateTime? UserCreatedAt { get; set; }
+
+    public DateTime? UserUpdatedAt { get; set; }
+
+    public DateTime? UserLockedAt { get; set; }
+
+    public long RoleId { get; set; }
 }

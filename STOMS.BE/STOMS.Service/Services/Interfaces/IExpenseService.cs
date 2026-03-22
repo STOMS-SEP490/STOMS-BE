@@ -27,5 +27,14 @@ public interface IExpenseService : ICrudService<ExpenseBM>
         string? fileName,
         string? contentType,
         long? contentLength);
+    Task<ExpenseBM> CreateExpenseByManagerAsync(
+    long memberId,
+    long walletId,
+    decimal amount,
+    string description,
+    Stream? paymentImgStream,
+    string? fileName,
+    string? contentType,
+    long? contentLength);
 }
 

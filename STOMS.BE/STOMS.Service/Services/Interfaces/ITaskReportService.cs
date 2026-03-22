@@ -21,5 +21,6 @@ namespace STOMS.Service.Services.Interfaces
         Task<bool> DeleteTaskReportForOwnerAsync(
             long taskReportId,
             long memberId);
+        Task<TaskReportBM?> UpdateAsync( long taskReportId, TaskReportBM model, long memberId);
     }
 }

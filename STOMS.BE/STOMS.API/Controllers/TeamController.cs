@@ -1,4 +1,5 @@
 using AutoMapper;
+using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using STOMS.API.Models.RequestModel;
 using STOMS.API.Models.ResponseModel;
@@ -52,10 +53,14 @@ namespace STOMS.API.Controllers
 
         // POST: api/teams
         [HttpPost]
+        [Authorize(Roles ="1")]
         public async Task<ActionResult<TeamResponse>> Create(TeamCreateRequest request)
         {
+            var memberId = GetMemberIdFromClaims();
+            if (memberId == null)
+                return Unauthorized();
             var created = await _service.CreateAsync(
-                _mapper.Map<TeamBM>(request));
+                _mapper.Map<TeamBM>(request),memberId.Value);
 
             var response = _mapper.Map<TeamResponse>(created);
 
@@ -67,13 +72,17 @@ namespace STOMS.API.Controllers
 
         // PUT: api/teams/5
         [HttpPut("{id:long}")]
+        [Authorize(Roles = "1")]
         public async Task<ActionResult<TeamResponse>> Update(
             long id,
             TeamUpdateRequest request)
         {
+            var memberId = GetMemberIdFromClaims();
+            if (memberId == null)
+                return Unauthorized();
             var updated = await _service.UpdateAsync(
                 id,
-                _mapper.Map<TeamBM>(request));
+                _mapper.Map<TeamBM>(request),memberId.Value);
 
             if (updated == null)
                 return NotFound();
@@ -82,35 +91,39 @@ namespace STOMS.API.Controllers
         }
 
         // PUT: api/teams/5/leader
-        [HttpPut("{id:long}/leader")]
-        public async Task<ActionResult<TeamResponse>> AssignLeader(
-            long id,
-            TeamLeaderAssignRequest request)
-        {
-            try
-            {
-                var updated = await _service.AssignLeaderAsync(id, request.LeaderMemberId);
-                if (updated == null)
-                    return NotFound();
+        //[HttpPut("{id:long}/leader")]
+        //public async Task<ActionResult<TeamResponse>> AssignLeader(
+        //    long id,
+        //    TeamLeaderAssignRequest request)
+        //{
+        //    try
+        //    {
+        //        var updated = await _service.AssignLeaderAsync(id, request.LeaderMemberId);
+        //        if (updated == null)
+        //            return NotFound();
 
-                return Ok(_mapper.Map<TeamResponse>(updated));
-            }
-            catch (ArgumentException ex)
-            {
-                return BadRequest(new { message = ex.Message });
-            }
-        }
+        //        return Ok(_mapper.Map<TeamResponse>(updated));
+        //    }
+        //    catch (ArgumentException ex)
+        //    {
+        //        return BadRequest(new { message = ex.Message });
+        //    }
+        //}
 
         // POST: api/team-members
         [HttpPost("/api/team-members")]
+        [Authorize(Roles = "1")]
         public async Task<IActionResult> AddMembers([FromBody] TeamMemberAddRequest request)
         {
+            var memberId = GetMemberIdFromClaims();
+            if (memberId == null)
+                return Unauthorized();
             if (request?.MemberIds == null || request.MemberIds.Count == 0)
                 return BadRequest(new { message = "Danh sách MemberIds là bắt buộc và không được để trống." });
 
             try
             {
-                await _service.AddMembersAsync(request.TeamId, request.MemberIds);
+                await _service.AddMembersAsync(request.TeamId, request.MemberIds,memberId.Value);
                 return NoContent();
             }
             catch (ArgumentException ex)
@@ -121,14 +134,18 @@ namespace STOMS.API.Controllers
 
         // DELETE: api/team-members
         [HttpDelete("/api/team-members")]
+        [Authorize(Roles = "1")]
         public async Task<IActionResult> RemoveMembers([FromBody] TeamMemberRemoveRequest request)
         {
+            var memberId = GetMemberIdFromClaims();
+            if (memberId == null)
+                return Unauthorized();
             if (request?.MemberIds == null || request.MemberIds.Count == 0)
                 return BadRequest(new { message = "Danh sách MemberIds là bắt buộc và không được để trống." });
 
             try
             {
-                await _service.RemoveMembersAsync(request.MemberIds);
+                await _service.RemoveMembersAsync(request.MemberIds,memberId.Value);
                 return NoContent();
             }
             catch (ArgumentException ex)
@@ -139,9 +156,13 @@ namespace STOMS.API.Controllers
 
         // DELETE: api/teams/5
         [HttpDelete("{id:long}")]
+        [Authorize(Roles = "1")]
         public async Task<IActionResult> Delete(long id)
         {
-            var ok = await _service.DeleteAsync(id);
+            var memberId = GetMemberIdFromClaims();
+            if (memberId == null)
+                return Unauthorized();
+            var ok = await _service.DeleteAsync(id,memberId.Value);
 
             if (!ok)
                 return NotFound();
@@ -156,6 +177,15 @@ namespace STOMS.API.Controllers
             var result = await _service.GetTeamByMemberIdAsync(memberId);
 
             return Ok(_mapper.Map<TeamDetailResponse>(result));
+        }
+
+        private long? GetMemberIdFromClaims()
+        {
+            var memberClaim = User.FindFirst("memberId");
+            if (memberClaim == null)
+                return null;
+
+            return long.TryParse(memberClaim.Value, out var id) ? id : null;
         }
     }
 }

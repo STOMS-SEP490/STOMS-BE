@@ -364,6 +364,16 @@ namespace STOMS.API.Mapping
             CreateMap<MemberBM, MemberResponse>()
                 .ForMember(dest => dest.Email,
                     opt => opt.MapFrom(src => src.User != null ? src.User.Email : null))
+                 .ForMember(dest => dest.IsActive,
+                    opt => opt.MapFrom(src => src.User != null && src.User.IsActive == true))
+                .ForMember(dest => dest.UserCreatedAt,
+                    opt => opt.MapFrom(src => src.User != null ? src.User.CreatedAt : null))
+                .ForMember(dest => dest.UserUpdatedAt,
+                    opt => opt.MapFrom(src => src.User != null ? src.User.UpdatedAt : null))
+                .ForMember(dest => dest.UserLockedAt,
+                    opt => opt.MapFrom(src => src.User != null ? src.User.LockedAt : null))
+                .ForMember(dest => dest.RoleId,
+                    opt => opt.MapFrom(src => src.User != null ? src.User.RoleId : 0))
                 .ReverseMap()
                 .ForMember(dest => dest.User, opt => opt.Ignore());
 

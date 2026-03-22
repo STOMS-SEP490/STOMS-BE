@@ -34,9 +34,6 @@ public class SubjectSessionCreateRequest
 
     public TimeSpan Duration { get; set; }
 
-    public int SessionNo { get; set; }
-
-    public DateTime UpdatedAt { get; set; }
 }
 
 public class SubjectSessionUpdateRequest

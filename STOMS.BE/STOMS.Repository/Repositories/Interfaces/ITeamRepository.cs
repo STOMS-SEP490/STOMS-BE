@@ -13,5 +13,7 @@ namespace STOMS.Repository.Repositories.Interfaces
 
         Task<Team?> GetTeamDetailAsync(long teamId);
         Task<Team?> GetByLeaderMemberIdAsync(long leaderMemberId);
+
+        Task<bool> IsTeamNameExistsAsync(string teamName, long? excludeId = null);
     }
 }

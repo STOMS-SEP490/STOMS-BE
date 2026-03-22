@@ -49,46 +49,46 @@ namespace STOMS.API.Controllers
         }
 
         // POST: api/transactions
-        [HttpPost]
-        public async Task<ActionResult<TransactionResponse>> Create(TransactionCreateRequest request)
-        {
-            var created = await _service.CreateAsync(
-                _mapper.Map<TransactionBM>(request));
+        //[HttpPost]
+        //public async Task<ActionResult<TransactionResponse>> Create(TransactionCreateRequest request)
+        //{
+        //    var created = await _service.CreateAsync(
+        //        _mapper.Map<TransactionBM>(request));
 
-            var response = _mapper.Map<TransactionResponse>(created);
+        //    var response = _mapper.Map<TransactionResponse>(created);
 
-            return CreatedAtAction(
-                nameof(GetById),
-                new { id = response.TransactionId },
-                response);
-        }
+        //    return CreatedAtAction(
+        //        nameof(GetById),
+        //        new { id = response.TransactionId },
+        //        response);
+        //}
 
         // PUT: api/transactions/5
-        [HttpPut("{id:long}")]
-        public async Task<ActionResult<TransactionResponse>> Update(
-            long id,
-            TransactionUpdateRequest request)
-        {
-            var updated = await _service.UpdateAsync(
-                id,
-                _mapper.Map<TransactionBM>(request));
+        //[HttpPut("{id:long}")]
+        //public async Task<ActionResult<TransactionResponse>> Update(
+        //    long id,
+        //    TransactionUpdateRequest request)
+        //{
+        //    var updated = await _service.UpdateAsync(
+        //        id,
+        //        _mapper.Map<TransactionBM>(request));
 
-            if (updated == null)
-                return NotFound();
+        //    if (updated == null)
+        //        return NotFound();
 
-            return Ok(_mapper.Map<TransactionResponse>(updated));
-        }
+        //    return Ok(_mapper.Map<TransactionResponse>(updated));
+        //}
 
         // DELETE: api/transactions/5
-        [HttpDelete("{id:long}")]
-        public async Task<IActionResult> Delete(long id)
-        {
-            var ok = await _service.DeleteAsync(id);
+        //[HttpDelete("{id:long}")]
+        //public async Task<IActionResult> Delete(long id)
+        //{
+        //    var ok = await _service.DeleteAsync(id);
 
-            if (!ok)
-                return NotFound();
+        //    if (!ok)
+        //        return NotFound();
 
-            return NoContent();
-        }
+        //    return NoContent();
+        //}
     }
 }

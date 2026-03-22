@@ -5,6 +5,7 @@ using STOMS.Repository.Repositories.Implementations;
 using STOMS.Repository.Repositories.Interfaces;
 using STOMS.Repository.UnitOfWork;
 using STOMS.Service.BussinessModel;
+using STOMS.Service.Common;
 using STOMS.Service.Services.Helpers;
 using STOMS.Service.Services.Interfaces;
 using System;
@@ -54,46 +55,123 @@ namespace STOMS.Service.Services.Implementations
             return await GetByIdAsync(teamId, includeDetails: true);
         }
 
-        public async Task AddMembersAsync(long teamId, IReadOnlyList<long> memberIds)
+        public async Task AddMembersAsync(long teamId, IReadOnlyList<long> memberIds, long actorMemberId)
         {
             if (memberIds == null || memberIds.Count == 0)
                 return;
 
+            var now = VietnamTimeHelper.Now();
+
+            // ===== GET TEAM =====
             var team = await UnitOfWork.TeamRepository.GetByIdAsync(teamId);
             if (team == null)
                 throw new ArgumentException($"Team {teamId} không tồn tại.");
 
+            // ===== GET ACTOR =====
+            var actor = await UnitOfWork.MemberRepository.GetByIdAsync(actorMemberId);
+            var actorName = actor?.FullName ?? "Unknown";
+
+            var members = new List<Member>();
+            var addedMembersLog = new List<string>();
+
+            // ===== VALIDATE ALL (atomic) =====
             foreach (var memberId in memberIds.Distinct())
             {
-                var member = await UnitOfWork.MemberRepository.GetByIdAsync(memberId, trackChanges: true);
+                var member = await UnitOfWork.MemberRepository
+                    .GetByIdAsync(memberId, trackChanges: true);
+
                 if (member == null)
                     throw new ArgumentException($"Thành viên {memberId} không tồn tại.");
 
-                member.TeamId = teamId;
-                member.UpdatedAt = VietnamTimeHelper.Now();
-                UnitOfWork.MemberRepository.Update(member);
+                // thuộc team khác → chặn
+                if (member.TeamId != null && member.TeamId != teamId)
+                    throw new ArgumentException($"Thành viên {member.FullName} {member.MemberId} đã thuộc team khác.");
+
+                //  thuộc chính team này → bỏ qua
+                if (member.TeamId == teamId)
+                    continue;
+
+                members.Add(member);
             }
+
+            // ===== UPDATE =====
+            foreach (var member in members)
+            {
+                member.TeamId = teamId;
+                member.UpdatedAt = now;
+                UnitOfWork.MemberRepository.Update(member);
+
+                addedMembersLog.Add($"{member.FullName} (ID: {member.MemberId})");
+            }
+
+            // ===== AUDIT LOG =====
+            var membersText = string.Join(", ", addedMembersLog);
+
+            await UnitOfWork.AuditLogRepository.AddAuditLogAsync(
+                actor.UserId,
+                (short)AuditEntityType.Team,
+                "ADD_TEAM_MEMBERS",
+                $"{actorName} đã thêm các thành viên [{membersText}] vào team {team.TeamName}(Id: {teamId})",
+                teamId
+            );
 
             await UnitOfWork.SaveChangesAsync();
         }
 
-        public async Task RemoveMembersAsync(IReadOnlyList<long> memberIds)
+        public async Task RemoveMembersAsync(IReadOnlyList<long> memberIds, long actorMemberId)
         {
             if (memberIds == null || memberIds.Count == 0)
                 return;
 
+            var now = VietnamTimeHelper.Now();
+
+            // ===== GET ACTOR =====
+            var actor = await UnitOfWork.MemberRepository.GetByIdAsync(actorMemberId);
+            var actorName = actor?.FullName ?? "Unknown";
+
+            var removedMembers = new List<string>();
+
             foreach (var memberId in memberIds.Distinct())
             {
-                var member = await UnitOfWork.MemberRepository.GetByIdAsync(memberId, trackChanges: true);
-                if (member == null)
-                    throw new ArgumentException($"Thành viên {memberId} không tồn tại.");
+                var member = await UnitOfWork.MemberRepository
+                    .GetByIdAsync(memberId, trackChanges: true);
+                // ===== BỎ QUA NẾU KHÔNG CÓ TEAM =====
+                if (member.TeamId == null)
+                    continue;
 
+                var oldTeamId = member.TeamId;
+                var memberName = member.FullName;
+
+                // ===== CHECK LEADER =====
+                var team = await UnitOfWork.TeamRepository
+                    .GetByIdAsync(oldTeamId.Value, trackChanges: true);
+                var isLeader = team != null && team.LeaderMemberId == member.MemberId;
+                var roleText = isLeader ? " (TeamLeader)" : "(Member)";
+                if (team != null && team.LeaderMemberId == member.MemberId)
+                {
+                    team.LeaderMemberId = null;
+                    team.UpdatedAt = now;
+                    UnitOfWork.TeamRepository.Update(team);
+                }
+
+                // ===== UPDATE =====
                 member.TeamId = null;
-                member.UpdatedAt = VietnamTimeHelper.Now();
+                member.UpdatedAt = now;
                 UnitOfWork.MemberRepository.Update(member);
+
+              
+
+                // ===== AUDIT LOG =====
+                await UnitOfWork.AuditLogRepository.AddAuditLogAsync(
+                    actor.UserId,
+                    (short)AuditEntityType.Team,
+                    "REMOVE_TEAM_MEMBER",
+                    $"{actorName} đã xóa thành viên {memberName}{roleText} (ID: {member.MemberId}) khỏi team (TeamId: {oldTeamId})",
+                   oldTeamId
+                );
             }
 
-            await UnitOfWork.SaveChangesAsync();
+                await UnitOfWork.SaveChangesAsync();    
         }
 
         public async Task<TeamDetailBM> GetTeamByMemberIdAsync(long memberId)
@@ -146,6 +224,273 @@ namespace STOMS.Service.Services.Implementations
             };
 
             return result;
+        }
+
+        public async Task<bool> DeleteAsync(long teamId, long actorMemberId)
+        {
+            if (teamId <= 0)
+                throw new ArgumentException("TeamId không hợp lệ.");
+
+            var team = await UnitOfWork.TeamRepository
+                .GetByIdAsync(teamId, trackChanges: true);
+
+            if (team == null)
+                return false;
+
+            // ===== CHECK TEAM CÓ MEMBER KHÔNG =====
+            var hasMembers = await UnitOfWork.MemberRepository.HasMembersAsync(teamId);
+
+            if (hasMembers)
+                throw new ArgumentException("Không thể xóa team khi vẫn còn thành viên.");
+
+            // ===== GET ACTOR =====
+            var actor = await UnitOfWork.MemberRepository.GetByIdAsync(actorMemberId);
+            var actorName = actor?.FullName ?? "Unknown";
+
+            // ===== REMOVE =====
+            UnitOfWork.TeamRepository.Delete(team);
+
+            // ===== AUDIT LOG =====
+            await UnitOfWork.AuditLogRepository.AddAuditLogAsync(
+                actor.UserId,
+                (short)AuditEntityType.Team,
+                "DELETE_TEAM",
+                $"{actorName} đã xóa team (ID: {team.TeamId}, Name: '{team.TeamName}')",
+                team.TeamId
+            );
+
+            await UnitOfWork.SaveChangesAsync();
+
+            return true;
+        }
+
+        public async Task<TeamBM> CreateAsync(TeamBM model, long actorMemberId)
+        {
+            if (string.IsNullOrWhiteSpace(model.TeamName))
+                throw new ArgumentException("TeamName không được để trống.");
+
+            var now = VietnamTimeHelper.Now();
+
+            // ===== CHECK TEAM NAME DUPLICATE =====
+            var isExist = await UnitOfWork.TeamRepository.IsTeamNameExistsAsync(model.TeamName);
+
+            if (isExist)
+                throw new ArgumentException("TeamName đã tồn tại.");
+
+            // ===== GET ACTOR =====
+            var actor = await UnitOfWork.MemberRepository.GetByIdWithDetailsAsync(actorMemberId);
+            if (actor == null)
+                throw new ArgumentException("Người thực hiện không tồn tại.");
+
+            var actorName = actor.FullName ?? "Unknown";
+
+            // ===== VALIDATE LEADER =====
+            Member? leader = null;
+
+            if (model.LeaderMemberId.HasValue)
+            {
+                leader = await UnitOfWork.MemberRepository
+                    .GetByIdAsync(model.LeaderMemberId.Value, trackChanges: true);
+
+                if (leader == null)
+                    throw new ArgumentException("Leader không tồn tại.");
+
+                // không phải team leader
+                var leaderUser = await UnitOfWork.UserRepository.GetByIdAsync(leader.UserId);
+
+                if (leaderUser == null || leaderUser.RoleId != (long)StaffRole.TeamLeader)
+                    throw new ArgumentException("Leader phải có role TeamLeader.");
+
+            }
+
+            // ===== CREATE TEAM =====
+            var team = new Team
+            {
+                TeamName = model.TeamName,
+                LeaderMemberId = model.LeaderMemberId,
+                CreatedAt = now,
+                UpdatedAt = now
+            };
+
+            await UnitOfWork.TeamRepository.AddAsync(team);
+            await UnitOfWork.SaveChangesAsync();
+
+            // ===== ASSIGN LEADER TO TEAM =====
+            if (leader != null)
+            {
+                // Nếu member đang là leader team khác, set team cũ LeaderMemberId = null
+                if (leader.TeamId.HasValue)
+                {
+                    var oldTeam = await UnitOfWork.TeamRepository.GetByIdAsync(leader.TeamId.Value, trackChanges: true);
+                    if (oldTeam != null && oldTeam.LeaderMemberId == leader.MemberId)
+                    {
+                        oldTeam.LeaderMemberId = null;
+                        oldTeam.UpdatedAt = now;
+                        UnitOfWork.TeamRepository.Update(oldTeam);
+                    }
+                }
+                leader.TeamId = team.TeamId;
+                leader.UpdatedAt = now;
+                UnitOfWork.MemberRepository.Update(leader);
+
+                await UnitOfWork.SaveChangesAsync();
+            }
+
+            string description;
+
+            if (leader != null)
+            {
+                description = $"{actorName} đã tạo team (ID: {team.TeamId}, Name: '{team.TeamName}', LeaderName: {leader.FullName}(Id: {leader.MemberId}))";
+            }
+            else
+            {
+                description = $"{actorName} đã tạo team (ID: {team.TeamId}, Name: '{team.TeamName}')";
+            }
+
+            await UnitOfWork.AuditLogRepository.AddAuditLogAsync(
+                actor.UserId,
+                (short)AuditEntityType.Team,
+                "CREATE_TEAM",
+                description,
+                team.TeamId
+            );
+
+            await UnitOfWork.SaveChangesAsync();
+
+            return _mapper.Map<TeamBM>(team);
+        }
+
+        public async Task<TeamBM?> UpdateAsync(long teamId, TeamBM model, long actorMemberId)
+        {
+            if (teamId <= 0)
+                throw new ArgumentException("TeamId không hợp lệ.");
+
+            if (string.IsNullOrWhiteSpace(model.TeamName))
+                throw new ArgumentException("TeamName không được để trống.");
+
+            var now = VietnamTimeHelper.Now();
+
+            // ===== GET TEAM =====
+            var team = await UnitOfWork.TeamRepository.GetByIdAsync(teamId, trackChanges: true);
+            if (team == null)
+                throw new ArgumentException("Team không tìm thấy.");
+
+            // ===== CHECK DUPLICATE NAME =====
+            var isExist = await UnitOfWork.TeamRepository
+                .IsTeamNameExistsAsync(model.TeamName, teamId);
+
+            if (isExist)
+                throw new ArgumentException("TeamName đã tồn tại.");
+
+            // ===== GET ACTOR =====
+            var actor = await UnitOfWork.MemberRepository.GetByIdWithDetailsAsync(actorMemberId);
+            var actorName = actor?.FullName ?? "Unknown";
+
+            // ===== LƯU GIÁ TRỊ CŨ =====
+            var oldName = team.TeamName;
+            var oldLeaderId = team.LeaderMemberId;
+            // ===== VALIDATE LEADER =====
+            Member? newLeader = null;
+
+            if (model.LeaderMemberId.HasValue)
+            {
+                newLeader = await UnitOfWork.MemberRepository
+                    .GetByIdAsync(model.LeaderMemberId.Value, trackChanges: true);
+
+                if (newLeader == null)
+                    throw new ArgumentException("Leader không tồn tại.");
+
+                // phải có role TeamLeader
+                var leaderUser = await UnitOfWork.UserRepository.GetByIdAsync(newLeader.UserId);
+                if (leaderUser == null || leaderUser.RoleId != (long)StaffRole.TeamLeader)
+                    throw new ArgumentException("Leader phải có role TeamLeader.");
+            }
+
+            // ===== CHECK CÓ THAY ĐỔI =====
+            bool isChanged =
+                oldName != model.TeamName ||
+                oldLeaderId != model.LeaderMemberId;
+
+            if (!isChanged)
+                throw new ArgumentException("Không có thay đổi nào để cập nhật.");
+
+            // ===== UPDATE TEAM NAME =====
+            team.TeamName = model.TeamName.Trim();
+            team.UpdatedAt = now;
+
+            // ===== HANDLE LEADER =====
+            if (oldLeaderId != model.LeaderMemberId)
+            {
+                // remove leader cũ khỏi team
+                if (oldLeaderId.HasValue)
+                {
+                    var oldLeader = await UnitOfWork.MemberRepository
+                        .GetByIdAsync(oldLeaderId.Value, trackChanges: true);
+
+                    if (oldLeader != null)
+                    {
+                        oldLeader.TeamId = null;
+                        oldLeader.UpdatedAt = now;
+                        UnitOfWork.MemberRepository.Update(oldLeader);
+                    }
+                }
+
+                // set leader mới
+                if (newLeader != null)
+                {
+
+                    // Nếu member này đang là leader của team khác, xoá leader cũ
+                    if (newLeader.TeamId.HasValue && newLeader.TeamId != teamId)
+                    {
+                        var oldTeam = await UnitOfWork.TeamRepository.GetByIdAsync(newLeader.TeamId.Value, trackChanges: true);
+                        if (oldTeam != null && oldTeam.LeaderMemberId == newLeader.MemberId)
+                        {
+                            oldTeam.LeaderMemberId = null;
+                            oldTeam.UpdatedAt = now;
+                            UnitOfWork.TeamRepository.Update(oldTeam);
+                        }
+                    }
+
+                    newLeader.TeamId = teamId;
+                    newLeader.UpdatedAt = now;
+                    UnitOfWork.MemberRepository.Update(newLeader);
+
+                    team.LeaderMemberId = newLeader.MemberId;
+                }
+                else
+                {
+                    // xoá leader
+                    team.LeaderMemberId = null;
+                }
+            }
+
+            UnitOfWork.TeamRepository.Update(team);
+
+            // ===== BUILD CHANGE LOG =====
+            var changes = new List<string>();
+
+            if (oldName != model.TeamName)
+                changes.Add($"TeamName: từ '{oldName}' thành '{model.TeamName}'");
+
+            if (oldLeaderId != model.LeaderMemberId)
+            {
+                changes.Add($"LeaderMemberId: từ '{oldLeaderId}' thành '{model.LeaderMemberId}'");
+            }
+
+            var changeLog = string.Join("; ", changes);
+
+            // ===== AUDIT LOG =====
+            await UnitOfWork.AuditLogRepository.AddAuditLogAsync(
+                actor.UserId,
+                (short)AuditEntityType.Team,
+                "UPDATE_TEAM",
+                $"{actorName} đã cập nhật team {model.TeamName}(ID: {team.TeamId}). Thay đổi: {changeLog}",
+                team.TeamId
+            );
+
+            await UnitOfWork.SaveChangesAsync();
+
+            return _mapper.Map<TeamBM>(team);
         }
     }
 }

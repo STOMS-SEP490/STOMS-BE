@@ -3,6 +3,8 @@ using STOMS.Repository.Models;
 using STOMS.Repository.Repositories.Interfaces;
 using STOMS.Repository.UnitOfWork;
 using STOMS.Service.BussinessModel;
+using STOMS.Service.Common;
+using STOMS.Service.Services.Helpers;
 using STOMS.Service.Services.Interfaces;
 using System;
 using System.Collections.Generic;
@@ -34,22 +36,46 @@ namespace STOMS.Service.Services.Implementations
             return _mapper.Map<SkillBM>(entity);
         }
 
-        public async Task<SkillBM?> ActivateAsync(long id)
+        public async Task<SkillBM?> ActivateAsync(long id, long memberId)
         {
             var existing = await GetRepository().GetByIdAsync(id, trackChanges: true);
             if (existing == null)
-                return default;
+                throw new ArgumentException("Skill không tồn tại");
+
+            if (existing.IsActive)
+                throw new ArgumentException("Skill này đã ở trạng thái active");
+            await using var tran = await UnitOfWork.BeginTransactionAsync();
+
             existing.IsActive = true;
             GetRepository().Update(existing);
             await UnitOfWork.SaveChangesAsync();
+
+            // ===== Audit log =====
+            var member = await UnitOfWork.MemberRepository.GetByIdWithDetailsAsync(memberId);
+            var actorName = member?.FullName ?? "Unknown";
+
+            await UnitOfWork.AuditLogRepository.AddAuditLogAsync(
+                member.UserId,
+                (short)AuditEntityType.Skill,
+                "ACTIVATE_SKILL",
+                $"{actorName} đã kích hoạt skill \"{existing.SkillName}\" (ID: {existing.SkillId})",
+                existing.SkillId
+            );
+
+            await UnitOfWork.SaveChangesAsync();
+            await tran.CommitAsync();
             return await GetByIdAsync(id, includeDetails: true);
         }
 
-        public async Task<SkillBM?> DeactivateAsync(long id)
+        public async Task<SkillBM?> DeactivateAsync(long id, long memberId)
         {
             var existing = await GetRepository().GetByIdAsync(id, trackChanges: true);
             if (existing == null)
-                return default;
+                throw new ArgumentException("Không tìm thấy skill này");
+
+            // ===== Kiểm tra trạng thái =====
+            if (!existing.IsActive)
+                throw new ArgumentException("Skill này đã ở trạng thái inactive");
 
             await using var tran = await UnitOfWork.BeginTransactionAsync();
 
@@ -58,18 +84,206 @@ namespace STOMS.Service.Services.Implementations
             GetRepository().Update(existing);
             await UnitOfWork.SaveChangesAsync();
 
-            // Deactivate all SubjectSkill (Subject–Skill many-to-many) for this skill
-            await UnitOfWork.SubjectSkillRepository.DeactivateAllBySkillIdAsync(id);
+            // ===== Deactivate all related many-to-many =====
+            var subjectCount = await UnitOfWork.SubjectSkillRepository.DeactivateAllBySkillIdAsync(id);
+            var sessionCount = await UnitOfWork.EventSessionSkillRepository.DeactivateAllBySkillIdAsync(id);
+            var memberCount = await UnitOfWork.MemberSkillRepository.DeactivateAllBySkillIdAsync(id);
 
-            // Deactivate all EventSessionSkill (EventSession–Skill many-to-many) for this skill
-            await UnitOfWork.EventSessionSkillRepository.DeactivateAllBySkillIdAsync(id);
+            // ===== Audit log =====
+            var member = await UnitOfWork.MemberRepository.GetByIdWithDetailsAsync(memberId);
+            var actorName = member?.FullName ?? "Unknown";
 
-            // Deactivate all MemberSkill (Member–Skill many-to-many) for this skill
-            await UnitOfWork.MemberSkillRepository.DeactivateAllBySkillIdAsync(id);
+            await UnitOfWork.AuditLogRepository.AddAuditLogAsync(
+                member.UserId,
+                (short)AuditEntityType.Skill,
+                "DEACTIVATE_SKILL",
+                $"{actorName} đã vô hiệu hóa skill \"{existing.SkillName}\" (ID: {existing.SkillId}), " +
+                $"ảnh hưởng: {subjectCount} môn, {sessionCount} sự kiện, {memberCount} thành viên",
+                existing.SkillId
+            );
 
             await UnitOfWork.SaveChangesAsync();
             await tran.CommitAsync();
             return await GetByIdAsync(id, includeDetails: true);
+        }
+
+        public async Task<SkillBM> CreateAsync(SkillBM model, long memberId)
+        {
+            // 1. Validate Required + Trim
+            if (string.IsNullOrWhiteSpace(model.SkillName))
+                throw new ArgumentException("SkillName là bắt buộc");
+
+            if (string.IsNullOrWhiteSpace(model.Description))
+                throw new ArgumentException("Description là bắt buộc");
+
+            model.SkillName = model.SkillName.Trim();
+            model.Description = model.Description.Trim();
+            model.IsActive = true;
+            model.CreatedAt = VietnamTimeHelper.Now();
+           
+
+            // 3. Validate Duplicate (ignore case + trim)
+            var exists = await UnitOfWork.SkillRepository.IsSkillNameExistsAsync(model.SkillName);
+            if (exists)
+                throw new ArgumentException("SkillName đã tồn tại");
+
+            // 4. Transaction
+            await using var transaction = await UnitOfWork.BeginTransactionAsync();
+            try
+            {
+                var entity = _mapper.Map<Skill>(model);
+                await GetRepository().AddAsync(entity);
+
+                await UnitOfWork.SaveChangesAsync();
+
+                // 5. Audit Log
+                var member = await UnitOfWork.MemberRepository.GetByIdWithDetailsAsync(memberId);
+                var actorName = member?.FullName ?? "Unknown";
+
+                await UnitOfWork.AuditLogRepository.AddAuditLogAsync(
+                    member.UserId,
+                    (short)AuditEntityType.Skill,
+                    "CREATE_SKILL",
+                    $"{actorName} đã tạo skill \"{entity.SkillName}\" " +
+                    $"(ID: {entity.SkillId})",
+                    entity.SkillId
+                );
+
+                await UnitOfWork.SaveChangesAsync();
+                await transaction.CommitAsync();
+
+                return await GetByIdAsync(entity.SkillId);
+            }
+            catch
+            {
+                await transaction.RollbackAsync();
+                throw;
+            }
+        }
+
+        public async Task<SkillBM> UpdateAsync(long id, SkillBM model, long memberId)
+        {
+            var existing = await GetRepository().GetByIdAsync(id);
+            if (existing == null)
+                throw new ArgumentException("Không tìm thấy skill này");
+
+            if (string.IsNullOrWhiteSpace(model.SkillName))
+                throw new ArgumentException("SkillName là bắt buộc");
+
+            if (string.IsNullOrWhiteSpace(model.Description))
+                throw new ArgumentException("Description là bắt buộc");
+
+            model.SkillName = model.SkillName.Trim();
+            model.Description = model.Description.Trim();
+
+            var exists = await UnitOfWork.SkillRepository.IsSkillNameExistsAsync(model.SkillName, id);
+            if (exists)
+                throw new ArgumentException("SkillName đã tồn tại");
+
+            // ===== Kiểm tra có thay đổi gì không =====
+            bool hasChanges = existing.SkillName != model.SkillName ||
+                              existing.Description != model.Description;
+
+            if (!hasChanges)
+                throw new ArgumentException("Không có thay đổi nào để cập nhật");
+
+            await using var transaction = await UnitOfWork.BeginTransactionAsync();
+            try
+            {
+                // Cập nhật các trường
+                var oldSkillName = existing.SkillName;
+                var oldDescription = existing.Description;
+
+                existing.SkillName = model.SkillName;
+                existing.Description = model.Description;
+
+                GetRepository().Update(existing); 
+                await UnitOfWork.SaveChangesAsync();
+
+                // ===== Audit log chi tiết =====
+                var member = await UnitOfWork.MemberRepository.GetByIdWithDetailsAsync(memberId);
+                var actorName = member?.FullName ?? "Unknown";
+
+                var changes = new List<string>();
+                if (oldSkillName != existing.SkillName)
+                    changes.Add($"SkillName: \"{oldSkillName}\" thành \"{existing.SkillName}\"");
+                if (oldDescription != existing.Description)
+                    changes.Add($"Description: \"{oldDescription}\" thành \"{existing.Description}\"");
+
+                var changeDescription = $"{actorName} đã cập nhật skill \"{oldSkillName}\" (ID: {existing.SkillId}): {string.Join("; ", changes)}";
+
+                await UnitOfWork.AuditLogRepository.AddAuditLogAsync(
+                    member.UserId,
+                    (short)AuditEntityType.Skill,
+                    "UPDATE_SKILL",
+                    changeDescription,
+                    existing.SkillId
+                );
+
+                await UnitOfWork.SaveChangesAsync();
+                await transaction.CommitAsync();
+
+                return await GetByIdAsync(existing.SkillId);
+            }
+            catch
+            {
+                await transaction.RollbackAsync();
+                throw;
+            }
+        }
+
+        public async Task<bool> DeleteAsync(long skillId, long memberId)
+        {
+            var existing = await GetRepository().GetByIdAsync(skillId, trackChanges: true);
+            if (existing == null)
+                throw new ArgumentException("Không tìm thấy skill này");
+
+            // ===== Validate: còn liên quan trong các bảng many-to-many =====
+            var membersWithSkill = await UnitOfWork.MemberSkillRepository.CountBySkillIdAsync(skillId);
+            var subjectsWithSkill = await UnitOfWork.SubjectSkillRepository.CountBySkillIdAsync(skillId);
+            var sessionsWithSkill = await UnitOfWork.EventSessionSkillRepository.CountBySkillIdAsync(skillId);
+
+            var errors = new List<string>();
+            if (membersWithSkill > 0)
+                errors.Add($"{membersWithSkill} thành viên đang sở hữu skill");
+            if (subjectsWithSkill > 0)
+                errors.Add($"{subjectsWithSkill} môn học đang sử dụng skill");
+            if (sessionsWithSkill > 0)
+                errors.Add($"{sessionsWithSkill} session đang sử dụng skill");
+
+            if (errors.Count > 0)
+                throw new ArgumentException("Không thể xóa skill: " + string.Join("; ", errors));
+
+            await using var tran = await UnitOfWork.BeginTransactionAsync();
+
+            try
+            {
+                // Xóa skill
+                GetRepository().Delete(existing);
+                await UnitOfWork.SaveChangesAsync();
+
+                // ===== Audit log =====
+                var member = await UnitOfWork.MemberRepository.GetByIdWithDetailsAsync(memberId);
+                var actorName = member?.FullName ?? "Unknown";
+
+                await UnitOfWork.AuditLogRepository.AddAuditLogAsync(
+                    member.UserId,
+                    (short)AuditEntityType.Skill,
+                    "DELETE_SKILL",
+                    $"{actorName} đã xóa skill \"{existing.SkillName}\" (ID: {existing.SkillId})",
+                    existing.SkillId
+                );
+
+                await UnitOfWork.SaveChangesAsync();
+                await tran.CommitAsync();
+
+                return true;
+            }
+            catch
+            {
+                await tran.RollbackAsync();
+                throw;
+            }
         }
     }
 }

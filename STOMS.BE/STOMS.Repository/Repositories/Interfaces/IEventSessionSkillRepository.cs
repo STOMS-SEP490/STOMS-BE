@@ -9,5 +9,7 @@ namespace STOMS.Repository.Repositories.Interfaces
 
         /// <summary>Deactivate all EventSessionSkill rows for the given skill. Returns number of rows updated.</summary>
         Task<int> DeactivateAllBySkillIdAsync(long skillId);
+
+        Task<int> CountBySkillIdAsync(long skillId);
     }
 }

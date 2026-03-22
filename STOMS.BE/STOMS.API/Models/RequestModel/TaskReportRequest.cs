@@ -54,10 +54,6 @@ public class TaskReportUpdateRequest
 {
 
 
-    public long? RequestId { get; set; }
-
-    public long? SessionId { get; set; }
-
     public string Title { get; set; }
 
     public string Description { get; set; }

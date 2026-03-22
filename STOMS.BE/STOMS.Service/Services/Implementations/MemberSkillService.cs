@@ -91,7 +91,7 @@ public class MemberSkillService : IMemberSkillService
         if (!memberExists)
             throw new ArgumentException("Member không tồn tại");
 
-        await using var transaction = await _unitOfWork.DbContext.Database.BeginTransactionAsync();
+        await using var transaction = await _unitOfWork.BeginTransactionAsync();
         try
         {
             var created = new List<MemberSkillBM>();

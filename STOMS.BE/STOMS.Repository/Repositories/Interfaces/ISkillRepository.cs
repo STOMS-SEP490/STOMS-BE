@@ -9,5 +9,6 @@ namespace STOMS.Repository.Repositories.Interfaces
 {
     public interface ISkillRepository : IEntityRepository<Skill>
     {
+        Task<bool> IsSkillNameExistsAsync(string skillName, long? excludeId = null);
     }
 }

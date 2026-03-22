@@ -12,9 +12,12 @@ namespace STOMS.Service.Services.Interfaces
     {
         Task<TeamBM?> AssignLeaderAsync(long teamId, long leaderMemberId);
 
-        Task AddMembersAsync(long teamId, IReadOnlyList<long> memberIds);
-
-        Task RemoveMembersAsync(IReadOnlyList<long> memberIds);
+        Task AddMembersAsync(long teamId, IReadOnlyList<long> memberIds, long actorMemberId);
+        Task RemoveMembersAsync(IReadOnlyList<long> memberIds, long actorMemberId);
         Task<TeamDetailBM> GetTeamByMemberIdAsync(long memberId);
+
+        Task<bool> DeleteAsync(long teamId, long actorMemberId);
+        Task<TeamBM> CreateAsync(TeamBM model, long actorMemberId);
+        Task<TeamBM?> UpdateAsync(long teamId, TeamBM model, long actorMemberId);
     }
 }
