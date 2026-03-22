@@ -11,6 +11,9 @@ public class EventBM
 
     public bool IsActive { get; set; }
 
+    /// <summary>Phân trang/lọc: null = không lọc theo IsActive; true/false = lọc đúng giá trị.</summary>
+    public bool? IsActiveFilter { get; set; }
+
     public string Description { get; set; }
 
     public TimeSpan Duration { get; set; }

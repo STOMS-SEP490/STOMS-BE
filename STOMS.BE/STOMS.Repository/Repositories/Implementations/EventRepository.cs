@@ -35,10 +35,17 @@ namespace STOMS.Repository.Repositories.Implementations
         }
 
         public override async Task<(IReadOnlyList<Event> Items, int Total)>
-GetPagedWithDetailsAsync(
-    Event? filter,
-    int pageNumber,
-    int pageSize)
+            GetPagedWithDetailsAsync(
+                Event? filter,
+                int pageNumber,
+                int pageSize)
+            => await GetPagedWithDetailsAsync(filter, null, pageNumber, pageSize);
+
+        public async Task<(IReadOnlyList<Event> Items, int Total)> GetPagedWithDetailsAsync(
+            Event? filter,
+            bool? isActiveFilter,
+            int pageNumber,
+            int pageSize)
         {
             var query = _dbContext.Events
                 .AsNoTracking()
@@ -67,12 +74,6 @@ GetPagedWithDetailsAsync(
                 {
                     query = query.Where(x =>
                         x.EventName.Contains(filter.EventName));
-                }
-
-                // Filter theo IsActive
-                if (filter.IsActive)
-                {
-                    query = query.Where(x => x.IsActive);
                 }
 
                 // Filter theo Description
@@ -114,6 +115,12 @@ GetPagedWithDetailsAsync(
                     query = query.Where(x =>
                         x.NumberOfSession == filter.NumberOfSession);
                 }
+            }
+
+            if (isActiveFilter.HasValue)
+            {
+                var active = isActiveFilter.Value;
+                query = query.Where(x => x.IsActive == active);
             }
 
             // Tổng record
