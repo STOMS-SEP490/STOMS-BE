@@ -25,5 +25,7 @@ namespace STOMS.Repository.Repositories.Interfaces
 
         Task<bool> IsPhoneDuplicateAsync(long memberId, string phone);
         Task<bool> IsCinDuplicateAsync(long memberId, string cin);
+
+        Task<bool> HasMembersAsync(long teamId);
     }
 }

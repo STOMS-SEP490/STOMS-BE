@@ -129,5 +129,20 @@ namespace STOMS.Repository.Repositories.Implementations
 
             _dbContext.Attendances.RemoveRange(items);
         }
+
+        public async Task<bool> HasAttendanceInCompletedSessionAsync(long memberId, long requestId)
+        {
+            if (memberId <= 0 || requestId <= 0)
+                return false;
+
+            return await _dbContext.Attendances
+                .AsNoTracking()
+                .AnyAsync(a =>
+                    a.MemberId == memberId &&
+                    a.Session != null &&
+                    a.Session.RequestId == requestId &&
+                    a.Session.Status == 9 &&
+                    a.CheckoutAt != null);
+        }
     }
 }

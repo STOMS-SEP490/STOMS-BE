@@ -28,5 +28,7 @@ namespace STOMS.Repository.Repositories.Interfaces
         Task<IReadOnlyList<CourseSubject>> GetByCourseAndSubjectIdsAsync(long courseId, IEnumerable<long> subjectIds);
 
         Task<CourseSubject?> GetByCompositeKeyWithDetailsAsync(long courseId, long subjectId);
+
+        Task<int> CountCourseSubjectBySubjectIdAsync(long subjectId);
     }
 }

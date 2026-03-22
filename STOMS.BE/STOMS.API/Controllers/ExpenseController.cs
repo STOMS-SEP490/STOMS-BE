@@ -1,9 +1,11 @@
 using AutoMapper;
+using DocumentFormat.OpenXml.ExtendedProperties;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using STOMS.API.Models.RequestModel;
 using STOMS.API.Models.ResponseModel;
 using STOMS.Service.BussinessModel;
+using STOMS.Service.Common;
 using STOMS.Service.Services.Interfaces;
 
 namespace STOMS.API.Controllers;
@@ -71,14 +73,13 @@ public class ExpenseController : ControllerBase
     public async Task<ActionResult<ExpenseResponse>> Create([FromForm] ExpenseCreateRequest request)
     {
         var memberId = GetMemberIdFromClaims();
+        var isManager = User.IsInRole("1");
+
         if (memberId == null)
             return Unauthorized();
 
         if (request == null)
             return BadRequest("Body yêu cầu không được để trống.");
-
-        if (request.TaskReportId <= 0)
-            return BadRequest("TaskReportId không hợp lệ.");
 
         if (request.Amount <= 0)
             return BadRequest("Số tiền expense phải lớn hơn 0.");
@@ -89,10 +90,30 @@ public class ExpenseController : ControllerBase
         try
         {
             await using var stream = request.PaymentImg?.OpenReadStream();
+            if (isManager) 
+            {
+                if (request.WalletId == null || request.WalletId <= 0)
+                    return BadRequest("WalletId không hợp lệ.");
 
-            var created = await _service.CreateForTaskReportAsync(
+                var created = await _service.CreateExpenseByManagerAsync(
+                    memberId.Value,
+                    request.WalletId.Value,
+                    request.Amount,
+                    request.Description,
+                    stream,
+                    request.PaymentImg?.FileName,
+                    request.PaymentImg?.ContentType,
+                    request.PaymentImg?.Length);
+
+                return Ok(_mapper.Map<ExpenseResponse>(created));
+            }
+            else
+            {
+                if (request.TaskReportId <= 0)
+                    return BadRequest("TaskReportId không hợp lệ.");
+                var created = await _service.CreateForTaskReportAsync(
                 memberId.Value,
-                request.TaskReportId,
+                request.TaskReportId.Value,
                 request.Amount,
                 request.Description,
                 stream,
@@ -102,10 +123,11 @@ public class ExpenseController : ControllerBase
 
             var response = _mapper.Map<ExpenseResponse>(created);
 
-            return CreatedAtAction(
-                nameof(GetById),
-                new { id = response.ExpenseId },
-                response);
+                return CreatedAtAction(
+                    nameof(GetById),
+                    new { id = response.ExpenseId },
+                    response);
+            }
         }
         catch (UnauthorizedAccessException)
         {
@@ -246,5 +268,6 @@ public class ExpenseController : ControllerBase
 
         return long.TryParse(memberClaim.Value, out var id) ? id : null;
     }
+   
 }
 

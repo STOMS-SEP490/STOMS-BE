@@ -157,5 +157,13 @@ namespace STOMS.Repository.Repositories.Implementations
                 .Include(cs => cs.Subject)
                 .FirstOrDefaultAsync(cs => cs.CourseId == courseId && cs.SubjectId == subjectId);
         }
+
+
+        public async Task<int> CountCourseSubjectBySubjectIdAsync(long subjectId)
+        {
+            return await _dbContext.CourseSubjects
+                .AsNoTracking()
+                .CountAsync(cs => cs.SubjectId == subjectId);
+        }
     }
 }

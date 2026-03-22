@@ -1,4 +1,5 @@
 using AutoMapper;
+using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using STOMS.API.Models.RequestModel;
 using STOMS.API.Models.ResponseModel;
@@ -48,12 +49,25 @@ namespace STOMS.API.Controllers
             return Ok(_mapper.Map<SkillResponse>(item));
         }
 
+        private long? GetMemberIdFromClaims()
+        {
+            var memberClaim = User.FindFirst("memberId");
+            if (memberClaim == null)
+                return null;
+
+            return long.TryParse(memberClaim.Value, out var id) ? id : null;
+        }
+
         // POST: api/skills
         [HttpPost]
+        [Authorize(Roles = "1")]
         public async Task<ActionResult<SkillResponse>> Create(SkillCreateRequest request)
         {
+            var memberId = GetMemberIdFromClaims();
+            if (memberId == null)
+                return Unauthorized();
             var created = await _service.CreateAsync(
-                _mapper.Map<SkillBM>(request));
+                _mapper.Map<SkillBM>(request),memberId.Value);
 
             var response = _mapper.Map<SkillResponse>(created);
 
@@ -65,13 +79,17 @@ namespace STOMS.API.Controllers
 
         // PUT: api/skills/5
         [HttpPut("{id:long}")]
+        [Authorize(Roles = "1")]
         public async Task<ActionResult<SkillResponse>> Update(
             long id,
             SkillUpdateRequest request)
         {
+            var memberId = GetMemberIdFromClaims();
+            if (memberId == null)
+                return Unauthorized();
             var updated = await _service.UpdateAsync(
                 id,
-                _mapper.Map<SkillBM>(request));
+                _mapper.Map<SkillBM>(request),memberId.Value);
 
             if (updated == null)
                 return NotFound();
@@ -81,9 +99,14 @@ namespace STOMS.API.Controllers
 
         // PUT: api/skills/5/activate
         [HttpPut("{id:long}/activate")]
+        [Authorize(Roles = "1")]
+
         public async Task<ActionResult<SkillResponse>> Activate(long id)
         {
-            var updated = await _service.ActivateAsync(id);
+            var memberId = GetMemberIdFromClaims();
+            if (memberId == null)
+                return Unauthorized();
+            var updated = await _service.ActivateAsync(id,memberId.Value);
             if (updated == null)
                 return NotFound();
             return Ok(_mapper.Map<SkillResponse>(updated));
@@ -91,9 +114,13 @@ namespace STOMS.API.Controllers
 
         // PUT: api/skills/5/deactivate
         [HttpPut("{id:long}/deactivate")]
+        [Authorize(Roles = "1")]
         public async Task<ActionResult<SkillResponse>> Deactivate(long id)
         {
-            var updated = await _service.DeactivateAsync(id);
+            var memberId = GetMemberIdFromClaims();
+            if (memberId == null)
+                return Unauthorized();
+            var updated = await _service.DeactivateAsync(id,memberId.Value);
             if (updated == null)
                 return NotFound();
             return Ok(_mapper.Map<SkillResponse>(updated));
@@ -101,9 +128,13 @@ namespace STOMS.API.Controllers
 
         // DELETE: api/skills/5
         [HttpDelete("{id:long}")]
+        [Authorize(Roles = "1")]
         public async Task<IActionResult> Delete(long id)
         {
-            var ok = await _service.DeleteAsync(id);
+            var memberId = GetMemberIdFromClaims();
+            if (memberId == null)
+                return Unauthorized();
+            var ok = await _service.DeleteAsync(id,memberId.Value);
 
             if (!ok)
                 return NotFound();

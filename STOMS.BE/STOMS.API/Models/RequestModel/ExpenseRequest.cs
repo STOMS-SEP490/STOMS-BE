@@ -32,7 +32,9 @@ public class ExpenseFilterRequest
 
 public class ExpenseCreateRequest
 {
-    public long TaskReportId { get; set; }
+    public long? TaskReportId { get; set; } 
+
+    public long? WalletId { get; set; }
 
     public decimal Amount { get; set; }
 

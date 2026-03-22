@@ -297,7 +297,9 @@ namespace STOMS.Service.Services.Implementations
             var currentUser = await UnitOfWork.UserRepository.GetByIdAsync(currentUserId);
             if (currentUser == null)
                 throw new ArgumentException("Current user không tồn tại");
-            await using var transaction = await UnitOfWork.DbContext.Database.BeginTransactionAsync();
+            var now = VietnamTimeHelper.Now();
+
+            await using var transaction = await UnitOfWork.BeginTransactionAsync();
             try
             {
                 var updated = new List<UserBM>();
@@ -316,6 +318,35 @@ namespace STOMS.Service.Services.Implementations
                         throw new ArgumentException("Không thể thay đổi role của Manager khác");
                     }
                     var oldRoleId = entity.RoleId;
+
+                    var roleChanged = oldRoleId != roleId;
+
+                    // ===== HANDLE TEAM LOGIC =====
+                    if (roleChanged)
+                    {
+                        var member = await UnitOfWork.MemberRepository
+                            .GetByUserIdAsync(entity.UserId);
+
+                        if (member != null && member.TeamId != null)
+                        {
+                            var team = await UnitOfWork.TeamRepository
+                                .GetByIdAsync(member.TeamId.Value, trackChanges: true);
+
+                            // Nếu là leader → clear leader
+                            if (team != null && team.LeaderMemberId == member.MemberId)
+                            {
+                                team.LeaderMemberId = null;
+                                team.UpdatedAt = now;
+                                UnitOfWork.TeamRepository.Update(team);
+                            }
+
+                            // remove khỏi team
+                            member.TeamId = null;
+                            member.UpdatedAt = now;
+                            UnitOfWork.MemberRepository.Update(member);
+                        }
+                    }
+
                     var oldRoleName = Enum.GetName(typeof(StaffRole), oldRoleId) ?? "Unknown";
                     var newRoleName = Enum.GetName(typeof(StaffRole), roleId) ?? "Unknown";
                     entity.RoleId = roleId;

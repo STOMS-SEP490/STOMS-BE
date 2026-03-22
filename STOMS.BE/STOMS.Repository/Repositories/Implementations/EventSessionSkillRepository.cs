@@ -95,5 +95,12 @@ GetPagedWithDetailsAsync(
             }
             return toDeactivate.Count;
         }
+
+        public async Task<int> CountBySkillIdAsync(long skillId)
+        {
+            return await _dbContext.EventSessionSkills
+                .AsNoTracking()
+                .CountAsync(x => x.SkillId == skillId && x.IsActive);
+        }
     }
 }

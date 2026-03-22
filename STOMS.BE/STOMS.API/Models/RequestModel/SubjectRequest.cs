@@ -47,7 +47,7 @@ public class SubjectCreateRequest
     public string SubjectName { get; set; }
 
     /// <summary>Không bắt buộc. BE sẽ mặc định tạo IsActive = true.</summary>
-    public bool? IsActive { get; set; }
+    //public bool? IsActive { get; set; }
 
     public string Description { get; set; }
 

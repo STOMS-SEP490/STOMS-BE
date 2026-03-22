@@ -69,5 +69,12 @@ namespace STOMS.Repository.Repositories.Implementations
             }
             return toDeactivate.Count;
         }
+
+        public async Task<int> CountBySkillIdAsync(long skillId)
+        {
+            return await _dbContext.MemberSkills
+                .AsNoTracking()
+                .CountAsync(x => x.SkillId == skillId && x.IsActive);
+        }
     }
 }

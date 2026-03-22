@@ -12,5 +12,6 @@ namespace STOMS.Repository.Repositories.Interfaces
     {
         Task<bool> ExistsByTopicIdAsync(long topicId);
         Task<int> DeactivateAllByTopicIdAsync(long topicId);
+        Task<bool> IsSubjectCodeExistsAsync(string subjectCode, long? excludeId = null);
     }
 }

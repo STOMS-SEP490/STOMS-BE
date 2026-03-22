@@ -1,4 +1,5 @@
 using AutoMapper;
+using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using STOMS.API.Models.RequestModel;
 using STOMS.API.Models.ResponseModel;
@@ -54,10 +55,14 @@ namespace STOMS.API.Controllers
 
         // POST: api/subject-sessions
         [HttpPost]
+        [Authorize(Roles = "1")]
         public async Task<ActionResult<SubjectSessionResponse>> Create(SubjectSessionCreateRequest request)
         {
+            var memberId = GetMemberIdFromClaims();
+            if (memberId == null)
+                return Unauthorized();
             var created = await _service.CreateAsync(
-                _mapper.Map<SubjectSessionBM>(request));
+                _mapper.Map<SubjectSessionBM>(request),memberId.Value);
 
             var response = _mapper.Map<SubjectSessionResponse>(created);
 
@@ -69,9 +74,13 @@ namespace STOMS.API.Controllers
 
         // PUT: api/subject-sessions/5
         [HttpPut("{id:long}")]
+        [Authorize(Roles = "1")]
         public async Task<ActionResult<SubjectSessionResponse>> Update(long id, SubjectSessionUpdateRequest request)
         {
-            var updated = await _service.UpdateAsync(id, _mapper.Map<SubjectSessionBM>(request));
+            var memberId = GetMemberIdFromClaims();
+            if (memberId == null)
+                return Unauthorized();
+            var updated = await _service.UpdateAsync(id, _mapper.Map<SubjectSessionBM>(request), memberId.Value);
 
             if (updated == null)
                 return NotFound();
@@ -81,14 +90,26 @@ namespace STOMS.API.Controllers
 
         // DELETE: api/subject-sessions/5
         [HttpDelete("{id:long}")]
+        [Authorize(Roles = "1")]
         public async Task<IActionResult> Delete(long id)
         {
-            var ok = await _service.DeleteAsync(id);
+            var memberId = GetMemberIdFromClaims();
+            if (memberId == null)
+                return Unauthorized();
+            var ok = await _service.DeleteAsync(id,memberId.Value);
 
             if (!ok)
                 return NotFound();
 
             return NoContent();
+        }
+        private long? GetMemberIdFromClaims()
+        {
+            var memberClaim = User.FindFirst("memberId");
+            if (memberClaim == null)
+                return null;
+
+            return long.TryParse(memberClaim.Value, out var id) ? id : null;
         }
     }
 }

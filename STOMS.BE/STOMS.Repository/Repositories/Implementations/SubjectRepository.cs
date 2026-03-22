@@ -160,5 +160,20 @@ GetPagedWithDetailsAsync(
 
             return toDeactivate.Count;
         }
+
+        public async Task<bool> IsSubjectCodeExistsAsync(string subjectCode, long? excludeId = null)
+        {
+            if (string.IsNullOrWhiteSpace(subjectCode))
+                return false;
+
+            subjectCode = subjectCode.Trim();
+
+            return await _dbContext.Subjects
+                .AsNoTracking()
+                .AnyAsync(s =>
+                    s.SubjectCode == subjectCode &&
+                    (!excludeId.HasValue || s.SubjectId != excludeId.Value)
+                );
+        }
     }
 }

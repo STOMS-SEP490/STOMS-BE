@@ -55,7 +55,7 @@ namespace STOMS.Service.Services.Implementations
                 throw new System.ArgumentException("Gán topic cho team này đã tồn tại.");
 
             await using var transaction =
-                await UnitOfWork.DbContext.Database.BeginTransactionAsync();
+                await UnitOfWork.BeginTransactionAsync();
 
             try
             {
@@ -180,7 +180,7 @@ namespace STOMS.Service.Services.Implementations
                 return false;
 
             await using var transaction =
-                await UnitOfWork.DbContext.Database.BeginTransactionAsync();
+                await UnitOfWork.BeginTransactionAsync();
 
             try
             {
@@ -208,7 +208,7 @@ namespace STOMS.Service.Services.Implementations
                 return null;
 
             await using var transaction =
-                await UnitOfWork.DbContext.Database.BeginTransactionAsync();
+                await UnitOfWork.BeginTransactionAsync();
 
             try
             {

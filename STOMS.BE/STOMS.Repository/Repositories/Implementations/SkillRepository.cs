@@ -86,6 +86,15 @@ GetPagedWithDetailsAsync(
 
             return (items, total);
         }
+        public async Task<bool> IsSkillNameExistsAsync(string skillName, long? excludeId = null)
+        {
+            var query = _dbContext.Skills.AsNoTracking()
+                         .Where(s => s.SkillName.ToLower() == skillName.ToLower());
 
+            if (excludeId.HasValue)
+                query = query.Where(s => s.SkillId != excludeId.Value);
+
+            return await query.AnyAsync();
+        }
     }
 }

@@ -263,6 +263,16 @@ GetPagedWithDetailsAsync(
                 .AsNoTracking()
                 .AnyAsync(x => x.Cin == cin && x.MemberId != memberId);
         }
+
+        public async Task<bool> HasMembersAsync(long teamId)
+        {
+            if (teamId <= 0)
+                return false;
+
+            return await _dbContext.Members
+                .AsNoTracking()
+                .AnyAsync(m => m.TeamId == teamId);
+        }
     }
 
 }

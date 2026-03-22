@@ -50,6 +50,9 @@ public class ExpenseService : CrudService<Expense, ExpenseBM>, IExpenseService
         var distinctIds = expenseIds.Distinct().ToList();
         var updated = new List<Expense>();
 
+        var member = await UnitOfWork.MemberRepository.GetByIdWithDetailsAsync(approvedByMemberId);
+        var actorName = member?.FullName ?? "Unknown";
+
         foreach (var id in distinctIds)
         {
             var expense = await UnitOfWork.ExpenseRepository.GetByIdAsync(id, trackChanges: true);
@@ -83,6 +86,17 @@ public class ExpenseService : CrudService<Expense, ExpenseBM>, IExpenseService
 
             UnitOfWork.ExpenseRepository.Update(expense);
             updated.Add(expense);
+            await UnitOfWork.SaveChangesAsync();
+
+            // ===== Audit log từng expense =====
+            await UnitOfWork.AuditLogRepository.AddAuditLogAsync(
+                member.UserId,
+                (short)AuditEntityType.Transaction,
+                "CREATE_TRANSACTION",
+                $"{actorName} đã duyệt chí phí expense (ID: {expense.ExpenseId}) " +
+                $"→ tạo transaction (Amount: {expense.Amount}, WalletId: {walletId})",
+                transaction.TransactionId
+            );
         }
 
         if (updated.Count == 0)
@@ -210,6 +224,106 @@ public class ExpenseService : CrudService<Expense, ExpenseBM>, IExpenseService
         await UnitOfWork.SaveChangesAsync();
 
         return _mapper.Map<ExpenseBM>(expense);
+    }
+
+    public async Task<ExpenseBM> CreateExpenseByManagerAsync(
+    long memberId,
+    long walletId,
+    decimal amount,
+    string description,
+    Stream? paymentImgStream,
+    string? fileName,
+    string? contentType,
+    long? contentLength)
+    {
+        if (memberId <= 0)
+            throw new ArgumentException("MemberId không hợp lệ.");
+
+        if (walletId <= 0)
+            throw new ArgumentException("WalletId không được để trống hoặc không hợp lệ.");
+
+        if (amount <= 0)
+            throw new ArgumentException("Số tiền expense phải lớn hơn 0.");
+
+        if (string.IsNullOrWhiteSpace(description))
+            throw new ArgumentException("Description không được để trống.");
+
+        var wallet = await UnitOfWork.WalletRepository.GetByIdAsync(walletId, false);
+        if (wallet == null)
+            throw new ArgumentException("Wallet không tồn tại.");
+
+        var member = await UnitOfWork.MemberRepository.GetByIdWithDetailsAsync(memberId);
+        if (member == null)
+            throw new ArgumentException("Member không tồn tại.");
+        var actorName = member.FullName ?? "Unknown";
+
+        var now = VietnamTimeHelper.Now();
+
+        string? paymentUrl = null;
+        if (paymentImgStream != null && contentLength > 0)
+        {
+            paymentUrl = await _imageStorageService.UploadExpensePaymentAsync(
+                memberId,
+                0, 0, // không có request/session
+                paymentImgStream,
+                fileName ?? "",
+                contentType ?? "",
+                contentLength.Value);
+        }
+        await using var tran = await UnitOfWork.DbContext.Database.BeginTransactionAsync();
+        try
+        {
+            //  tạo transaction luôn
+            var transaction = new Transaction
+            {
+                WalletId = walletId,
+                Amount = amount,
+                Transactiontype = (short)TransactionType.Expense,
+                Description = description,
+                TransactionDate = now,
+                CreatedBy = memberId,
+                CreatedAt = now
+            };
+            await UnitOfWork.TransactionRepository.AddAsync(transaction);
+            await UnitOfWork.SaveChangesAsync();
+
+            //  expense auto approved
+            var expense = new Expense
+            {
+                TaskReportId = null,
+                Transaction = transaction,
+                Amount = amount,
+                Description = description,
+                PaymentImg = paymentUrl,
+                ApprovedByMemberId = memberId,
+                ApprovedAt = now,
+                Status = (short)ExpenseStatus.Approved,
+                CreatedAt = now
+            };
+
+            await UnitOfWork.ExpenseRepository.AddAsync(expense);
+            await UnitOfWork.SaveChangesAsync();
+
+            // ===== Audit log =====
+            await UnitOfWork.AuditLogRepository.AddAuditLogAsync(
+                member.UserId,
+                (short)AuditEntityType.Transaction,
+                "CREATE_TRANSACTION",
+                $"{actorName} đã tạo transaction {amount} từ ví \"{wallet.WalletName}\" " +
+                $"(WalletId: {walletId}, Với nội dung: {transaction.Description})",
+                transaction.TransactionId
+            );
+
+            await UnitOfWork.SaveChangesAsync();
+
+            await tran.CommitAsync();
+            return _mapper.Map<ExpenseBM>(expense);
+        }
+        catch
+        {
+            await tran.RollbackAsync();
+            throw;
+        }
     }
 }
 

@@ -239,18 +239,33 @@ namespace STOMS.API.Controllers
 
         // PUT: api/task-reports/5
         [HttpPut("{id:long}")]
+        [Authorize]
         public async Task<ActionResult<TaskReportResponse>> Update(
             long id,
             TaskReportUpdateRequest request)
         {
-            var updated = await _service.UpdateAsync(
+            var memberId = GetMemberIdFromClaims();
+            if (memberId == null)
+                return Unauthorized();
+            try
+            {
+                var updated = await _service.UpdateAsync(
                 id,
-                _mapper.Map<TaskReportBM>(request));
+                _mapper.Map<TaskReportBM>(request), memberId.Value);
 
-            if (updated == null)
-                return NotFound();
-
-            return Ok(_mapper.Map<TaskReportResponse>(updated));
+                if (updated == null)
+                    return NotFound();
+                return Ok(_mapper.Map<TaskReportResponse>(updated));
+            }
+            catch (UnauthorizedAccessException)
+            {
+                return Forbid();
+            }
+            catch (ArgumentException ex)
+            {
+                return BadRequest(ex.Message);
+            }
+           
         }
 
         // DELETE: api/task-reports/5

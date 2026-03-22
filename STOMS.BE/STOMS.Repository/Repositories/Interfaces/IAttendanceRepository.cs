@@ -12,5 +12,6 @@ namespace STOMS.Repository.Repositories.Interfaces
         Task<bool> HasCompletedAttendanceAsync(long sessionId, long memberId);
 
         Task DeleteByMemberAndSessionAsync(long memberId, long sessionId);
+        Task<bool> HasAttendanceInCompletedSessionAsync(long memberId, long requestId);
     }
 }

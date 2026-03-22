@@ -25,8 +25,24 @@ namespace STOMS.Repository.Repositories.Implementations
         public async Task<bool> ExistsByCourseIdAsync(long courseId)
             => await _dbContext.Requests.AnyAsync(r => r.CourseId == courseId);
 
+        //public async Task<bool> ExistsBySubjectIdAsync(long subjectId)
+        //    => await _dbContext.Requests.AnyAsync(r => r.SubjectId == subjectId);
+
         public async Task<bool> ExistsBySubjectIdAsync(long subjectId)
-            => await _dbContext.Requests.AnyAsync(r => r.SubjectId == subjectId);
+        {
+            if (subjectId <= 0)
+                return false;
+
+            return await _dbContext.Requests
+                .AnyAsync(r =>
+                    // case 1: request dùng trực tiếp subject
+                    r.SubjectId == subjectId
+
+                    // case 2: request dùng course mà course chứa subject này
+                    || (r.CourseId != null &&
+                        r.Course.CourseSubjects.Any(cs => cs.SubjectId == subjectId))
+                );
+        }
 
         public async Task<bool> HasAnySessionByEventIdAsync(long eventId)
             => await _dbContext.Requests.AnyAsync(r => r.EventId == eventId && r.Sessions.Any());
@@ -353,6 +369,34 @@ namespace STOMS.Repository.Repositories.Implementations
                      r.Status == 3 || // APPROVED
                      r.Status == 4 || // ASSIGNING
                      r.Status == 5)); // PUBLISHED
+        }
+
+        public async Task<bool> IsSubjectInUseAsync(long subjectId)
+        {
+            return await _dbContext.Requests
+                .AnyAsync(r =>
+                    // ===== ĐANG ACTIVE =====
+                    (r.Status == 1 ||
+                     r.Status == 3 ||
+                     r.Status == 4 ||
+                     r.Status == 5)
+
+                    &&
+
+                    (
+                        // 1. Dùng trực tiếp Subject
+                        (r.SubjectId == subjectId && r.Sessions.Any())
+
+                        ||
+
+                        // 2. Dùng qua Course chứa Subject
+                        (r.CourseId != null &&
+                         _dbContext.CourseSubjects
+                            .Any(cs => cs.CourseId == r.CourseId && cs.SubjectId == subjectId)
+                         &&
+                         r.Sessions.Any())
+                    )
+                );
         }
     }
 }

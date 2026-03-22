@@ -1,4 +1,5 @@
 using AutoMapper;
+using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using STOMS.API.Models.RequestModel;
 using STOMS.API.Models.ResponseModel;
@@ -54,10 +55,14 @@ namespace STOMS.API.Controllers
 
         // POST: api/subjects
         [HttpPost]
+        [Authorize(Roles = "1")]
         public async Task<ActionResult<SubjectResponse>> Create(SubjectCreateRequest request)
         {
+            var memberId = GetMemberIdFromClaims();
+            if (memberId == null)
+                return Unauthorized();
             var created = await _service.CreateAsync(
-                _mapper.Map<SubjectBM>(request));
+                _mapper.Map<SubjectBM>(request),memberId.Value);
 
             var response = _mapper.Map<SubjectResponse>(created);
 
@@ -69,11 +74,15 @@ namespace STOMS.API.Controllers
 
         // PUT: api/subjects/5/deactivate
         [HttpPut("{id:long}/deactivate")]
+        [Authorize(Roles = "1")]
         public async Task<ActionResult<SubjectResponse>> Deactivate(long id)
         {
             try
             {
-                var updated = await _service.DeactivateAsync(id);
+                var memberId = GetMemberIdFromClaims();
+                if (memberId == null)
+                    return Unauthorized();
+                var updated = await _service.DeactivateAsync(id,memberId.Value);
 
                 if (updated == null)
                     return NotFound();
@@ -88,9 +97,13 @@ namespace STOMS.API.Controllers
 
         // PUT: api/subjects/5/activate
         [HttpPut("{id:long}/activate")]
+        [Authorize(Roles = "1")]
         public async Task<ActionResult<SubjectResponse>> Activate(long id)
         {
-            var updated = await _service.ActivateAsync(id);
+            var memberId = GetMemberIdFromClaims();
+            if (memberId == null)
+                return Unauthorized();
+            var updated = await _service.ActivateAsync(id, memberId.Value);
 
             if (updated == null)
                 return NotFound();
@@ -99,28 +112,32 @@ namespace STOMS.API.Controllers
         }
 
         // PUT: api/subjects/5/topic
-        [HttpPut("{id:long}/topic")]
-        public async Task<ActionResult<SubjectResponse>> AssignTopic(long id, SubjectAssignTopicRequest request)
-        {
-            var updated = await _service.AssignTopicAsync(id, request?.TopicId);
+        //[HttpPut("{id:long}/topic")]
+        //public async Task<ActionResult<SubjectResponse>> AssignTopic(long id, SubjectAssignTopicRequest request)
+        //{
+        //    var updated = await _service.AssignTopicAsync(id, request?.TopicId);
 
-            if (updated == null)
-                return NotFound();
+        //    if (updated == null)
+        //        return NotFound();
 
-            return Ok(_mapper.Map<SubjectResponse>(updated));
-        }
+        //    return Ok(_mapper.Map<SubjectResponse>(updated));
+        //}
 
         // PUT: api/subjects/5
         [HttpPut("{id:long}")]
+        [Authorize(Roles = "1")]
         public async Task<ActionResult<SubjectResponse>> Update(
             long id,
             SubjectUpdateRequest request)
         {
             try
             {
+                var memberId = GetMemberIdFromClaims();
+                if (memberId == null)
+                    return Unauthorized();
                 var updated = await _service.UpdateAsync(
                     id,
-                    _mapper.Map<SubjectBM>(request));
+                    _mapper.Map<SubjectBM>(request),memberId.Value);
 
                 if (updated == null)
                     return NotFound();
@@ -135,14 +152,27 @@ namespace STOMS.API.Controllers
 
         // DELETE: api/subjects/5
         [HttpDelete("{id:long}")]
+        [Authorize(Roles = "1")]
         public async Task<IActionResult> Delete(long id)
         {
-            var ok = await _service.DeleteAsync(id);
-
+            var memberId = GetMemberIdFromClaims();
+            if (memberId == null)
+                return Unauthorized();
+            var ok = await _service.DeleteAsync(id, memberId.Value);
+            
             if (!ok)
                 return NotFound();
 
             return NoContent();
+        }
+
+        private long? GetMemberIdFromClaims()
+        {
+            var memberClaim = User.FindFirst("memberId");
+            if (memberClaim == null)
+                return null;
+
+            return long.TryParse(memberClaim.Value, out var id) ? id : null;
         }
     }
 }

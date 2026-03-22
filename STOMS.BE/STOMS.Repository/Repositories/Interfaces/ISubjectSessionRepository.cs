@@ -10,5 +10,8 @@ namespace STOMS.Repository.Repositories.Interfaces
     public interface ISubjectSessionRepository : IEntityRepository<SubjectSession>
     {
         Task<IReadOnlyList<SubjectSession>> GetBySubjectOrderedAsync(long subjectId);
+        Task<int> CountSessionBySubjectIdAsync(long subjectId);
+        Task DeleteAllBySubjectIdAsync(long subjectId);
+        Task<int> GenerateSessionNoAsync(long subjectId, int? sessionNo);
     }
 }
