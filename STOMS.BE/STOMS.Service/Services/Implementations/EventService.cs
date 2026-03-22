@@ -29,6 +29,36 @@ namespace STOMS.Service.Services.Implementations
         protected override IEntityRepository<Event> GetRepository()
             => UnitOfWork.EventRepository;
 
+        public override async Task<PagedResult<EventBM>> GetPagedFilteredAsync(
+            EventBM filter,
+            int pageNumber,
+            int pageSize)
+        {
+            if (pageNumber <= 0) pageNumber = 1;
+            if (pageSize <= 0) pageSize = 10;
+
+            var isActiveFilter = filter.IsActiveFilter;
+            var repositoryFilter = _mapper.Map<Event>(filter);
+
+            var (entities, total) = await UnitOfWork.EventRepository.GetPagedWithDetailsAsync(
+                repositoryFilter,
+                isActiveFilter,
+                pageNumber,
+                pageSize);
+
+            var items = _mapper.Map<IReadOnlyList<EventBM>>(entities);
+            var totalPages = (int)Math.Ceiling((double)total / pageSize);
+
+            return new PagedResult<EventBM>
+            {
+                PageNumber = pageNumber,
+                PageSize = pageSize,
+                TotalItems = total,
+                TotalPages = totalPages,
+                Items = items
+            };
+        }
+
         public async Task<EventBM> CreateAsync(EventBM model, long userId)
         {
             // Đồng bộ: tạo mới luôn IsActive = true

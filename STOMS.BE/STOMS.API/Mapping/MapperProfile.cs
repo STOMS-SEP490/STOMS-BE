@@ -156,7 +156,9 @@ namespace STOMS.API.Mapping
             // Event
             CreateMap<EventCreateRequest, EventBM>().ReverseMap();
             CreateMap<EventUpdateRequest, EventBM>().ReverseMap();
-            CreateMap<EventFilterRequest, EventBM>().ReverseMap();
+            CreateMap<EventFilterRequest, EventBM>()
+                .ForMember(dest => dest.IsActiveFilter, opt => opt.MapFrom(src => src.IsActive))
+                .ForMember(dest => dest.IsActive, opt => opt.Ignore());
             CreateMap<EventBM, EventResponse>().ReverseMap();
 
             // Event Session
