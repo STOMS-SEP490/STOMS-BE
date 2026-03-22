@@ -34,6 +34,7 @@ namespace STOMS.Repository.Repositories.Interfaces
             Request? filter,
             bool? isCourseOrSubjectRequest,
             IReadOnlyList<short>? statuses,
+            IReadOnlyList<short>? sessionStatuses,
             long? teamId,
             int pageNumber,
             int pageSize);

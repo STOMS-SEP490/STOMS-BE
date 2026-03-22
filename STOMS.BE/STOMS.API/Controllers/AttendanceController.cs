@@ -93,7 +93,7 @@ namespace STOMS.API.Controllers
         }
 
         // POST: /api/attendance/delegations
-        [HttpPost("/api/attendance/delegations")]
+        [HttpPost("/api/attendances/delegations")]
         [Authorize]
         public async Task<IActionResult> DelegateAttendance(AttendanceDelegateRequest request)
         {
@@ -120,7 +120,7 @@ namespace STOMS.API.Controllers
         }
 
         // POST: /api/attendance/checkin
-        [HttpPost("/api/attendance/checkin")]
+        [HttpPost("/api/attendances/checkin")]
         [Authorize]
         public async Task<ActionResult<AttendanceCheckInBatchResponse>> CheckIn(AttendanceCheckInBatchRequest request)
         {
@@ -154,7 +154,7 @@ namespace STOMS.API.Controllers
         }
 
         // POST: /api/attendance/checkout
-        [HttpPost("/api/attendance/checkout")]
+        [HttpPost("/api/attendances/checkout")]
         [Authorize]
         public async Task<ActionResult<AttendanceCheckOutBatchResponse>> CheckOut(AttendanceCheckOutBatchRequest request)
         {

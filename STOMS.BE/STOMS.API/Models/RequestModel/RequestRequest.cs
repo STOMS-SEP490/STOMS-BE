@@ -23,6 +23,11 @@ public class RequestFilterRequest
 
     public List<string>? Statuses { get; set; }
 
+    /// <summary>
+    /// Lọc request có ít nhất một session với status trong danh sách. Query: hỗ trợ số (1,2) hoặc tên enum (Pending, Approved).
+    /// </summary>
+    public List<string>? SessionStatuses { get; set; }
+
     public long? TeamId { get; set; }
 
     public bool? IsCourseOrSubjectRequest { get; set; }

@@ -30,7 +30,16 @@ namespace STOMS.API.Mapping
             CreateMap<AttendanceCreateRequest, AttendanceBM>().ReverseMap();
             CreateMap<AttendanceUpdateRequest, AttendanceBM>().ReverseMap();
             CreateMap<AttendanceFilterRequest, AttendanceBM>().ReverseMap();
-            CreateMap<AttendanceBM, AttendanceResponse>().ReverseMap();
+            CreateMap<MemberBM, AttendanceMemberBasicResponse>()
+                .ForMember(dest => dest.Email,
+                    opt => opt.MapFrom(src => src.User != null ? src.User.Email : null));
+            CreateMap<SessionBM, AttendanceSessionResponse>();
+            CreateMap<AttendanceBM, AttendanceResponse>()
+                .ForMember(dest => dest.Member,
+                    opt => opt.MapFrom(src => src.Member))
+                .ForMember(dest => dest.Session,
+                    opt => opt.MapFrom(src => src.Session))
+                .ReverseMap();
 
             // AuditLog
             CreateMap<AuditLogFilterRequest, AuditLogBM>().ReverseMap();
