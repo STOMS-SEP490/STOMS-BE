@@ -43,13 +43,14 @@ namespace STOMS.Repository.Repositories.Implementations
                 int pageNumber,
                 int pageSize)
         {
-            return await GetPagedWithDetailsAsync(filter, null, null, null, pageNumber, pageSize);
+            return await GetPagedWithDetailsAsync(filter, null, null, null, null, pageNumber, pageSize);
         }
 
         public async Task<(IReadOnlyList<Request> Items, int Total)> GetPagedWithDetailsAsync(
             Request? filter,
             bool? isCourseOrSubjectRequest,
             IReadOnlyList<short>? statuses,
+            IReadOnlyList<short>? sessionStatuses,
             long? teamId,
             int pageNumber,
             int pageSize)
@@ -198,6 +199,12 @@ namespace STOMS.Repository.Repositories.Implementations
             if (teamId.HasValue && teamId.Value > 0)
             {
                 query = query.Where(r => r.Sessions.Any(s => s.TeamSessions.Any(ts => ts.TeamId == teamId.Value)));
+            }
+
+            // ===== Session statuses (ít nhất một session khớp) =====
+            if (sessionStatuses != null && sessionStatuses.Count > 0)
+            {
+                query = query.Where(r => r.Sessions.Any(s => sessionStatuses.Contains(s.Status)));
             }
 
             // ===== Loại request: Subject/Course vs Event =====

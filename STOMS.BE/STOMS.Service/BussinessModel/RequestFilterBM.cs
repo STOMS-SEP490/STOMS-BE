@@ -25,6 +25,8 @@ public class RequestFilterBM
 
     public List<string>? Statuses { get; set; }
 
+    public List<string>? SessionStatuses { get; set; }
+
     public long? TeamId { get; set; }
 
     public bool? IsCourseOrSubjectRequest { get; set; }

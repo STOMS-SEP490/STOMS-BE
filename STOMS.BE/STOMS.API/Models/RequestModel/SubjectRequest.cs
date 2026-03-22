@@ -53,8 +53,6 @@ public class SubjectCreateRequest
 
     public long? TopicId { get; set; }
 
-    public int NumberOfSession { get; set; }
-
     public List<SubjectSessionItemRequest> SubjectSessions { get; set; }
 }
 

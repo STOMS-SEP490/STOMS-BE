@@ -70,10 +70,27 @@ namespace STOMS.Service.Services.Implementations
                 }
             }
 
+            var parsedSessionStatuses = new List<short>();
+            if (filter.SessionStatuses != null && filter.SessionStatuses.Any())
+            {
+                foreach (var s in filter.SessionStatuses)
+                {
+                    if (short.TryParse(s, out var numberStatus) && Enum.IsDefined(typeof(SessionStatus), numberStatus))
+                    {
+                        parsedSessionStatuses.Add(numberStatus);
+                    }
+                    else if (Enum.TryParse<SessionStatus>(s, true, out var enumStatus))
+                    {
+                        parsedSessionStatuses.Add((short)enumStatus);
+                    }
+                }
+            }
+
             var (entities, total) = await UnitOfWork.RequestRepository.GetPagedWithDetailsAsync(
                 repoFilter,
                 filter.IsCourseOrSubjectRequest,
                 parsedStatuses,
+                parsedSessionStatuses.Count > 0 ? parsedSessionStatuses : null,
                 filter.TeamId,
                 pageNumber,
                 pageSize);
