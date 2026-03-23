@@ -2,9 +2,11 @@ using System.Net.Http.Headers;
 using System.Net.Http.Json;
 using AutoMapper;
 using Google.Apis.Auth.OAuth2;
+using Microsoft.AspNetCore.SignalR;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.Logging;
+using STOMS.Service.SignalR;
 using STOMS.Repository.Models;
 using STOMS.Repository.Repositories.Interfaces;
 using STOMS.Repository.UnitOfWork;
@@ -25,19 +27,22 @@ namespace STOMS.Service.Services.Implementations
         private readonly IConfiguration _configuration;
         private readonly IHttpClientFactory _httpClientFactory;
         private readonly ILogger<NotificationService> _logger;
+        private readonly IHubContext<NotificationHub> _notificationHub;
 
         public NotificationService(
             IUnitOfWork unitOfWork,
             IMapper mapper,
             IConfiguration configuration,
             IHttpClientFactory httpClientFactory,
-            ILogger<NotificationService> logger)
+            ILogger<NotificationService> logger,
+            IHubContext<NotificationHub> notificationHub)
             : base(unitOfWork, mapper)
         {
             _mapper = mapper;
             _configuration = configuration;
             _httpClientFactory = httpClientFactory;
             _logger = logger;
+            _notificationHub = notificationHub;
         }
 
         protected override IEntityRepository<Notification> GetRepository()
@@ -121,9 +126,10 @@ namespace STOMS.Service.Services.Implementations
 
             // Create DB notifications (one per member)
             var now = VietnamTimeHelper.Now();
+            var createdNotifications = new List<Notification>();
             foreach (var mu in memberUsers)
             {
-                await UnitOfWork.NotificationRepository.AddAsync(new Notification
+                var entity = new Notification
                 {
                     MemberId = mu.MemberId,
                     Type = type,
@@ -131,10 +137,36 @@ namespace STOMS.Service.Services.Implementations
                     Message = message,
                     CreatedAt = now,
                     ReadAt = null
-                });
+                };
+                await UnitOfWork.NotificationRepository.AddAsync(entity);
+                createdNotifications.Add(entity);
             }
 
             await UnitOfWork.SaveChangesAsync();
+
+            // Realtime (SignalR) — gửi sau khi đã có NotificationId
+            foreach (var n in createdNotifications)
+            {
+                try
+                {
+                    await _notificationHub.Clients
+                        .Group($"member_{n.MemberId}")
+                        .SendAsync("ReceiveNotification", new
+                        {
+                            notificationId = n.NotificationId,
+                            memberId = n.MemberId,
+                            type = n.Type,
+                            title = n.Title,
+                            message = n.Message,
+                            createdAt = n.CreatedAt,
+                            readAt = n.ReadAt
+                        });
+                }
+                catch (Exception ex)
+                {
+                    _logger.LogWarning(ex, "SignalR ReceiveNotification failed for memberId={MemberId}", n.MemberId);
+                }
+            }
 
             // Send FCM per token (fail per token => log & continue)
             var projectId = _configuration["Firebase:ProjectId"];
