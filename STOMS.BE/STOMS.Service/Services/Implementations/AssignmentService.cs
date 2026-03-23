@@ -91,11 +91,12 @@ namespace STOMS.Service.Services.Implementations
                 if (assignment.AssignedByMemberId != currentMemberId)
                     throw new ArgumentException($"Chỉ được phân công các assignment thuộc team của bạn (Assignment {item.AssignmentId}).");
 
-                // Chỉ cho phép gán nhân sự cho assignment đang ở trạng thái Pending (1) hoặc Rejected (3)
+                // Chỉ xử lý assignment đang ở trạng thái Pending (1) hoặc Rejected (3).
+                // Các trạng thái khác: bỏ qua (không throw) để tiếp tục xử lý các assignment khác trong cùng request.
                 if (assignment.Status != (short)AssignmentStatus.Pending &&
                     assignment.Status != (short)AssignmentStatus.Rejected)
                 {
-                    throw new ArgumentException($"Chỉ được gán nhân sự cho assignment đang ở trạng thái Pending hoặc Rejected (Assignment {item.AssignmentId}).");
+                    continue;
                 }
 
                 var member = await UnitOfWork.MemberRepository.GetByIdAsync(item.StaffMemberId);
