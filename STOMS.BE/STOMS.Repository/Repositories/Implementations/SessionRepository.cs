@@ -211,6 +211,16 @@ GetPagedWithDetailsAsync(
             if (filter.MemberId.HasValue && filter.MemberId > 0)
                 query = query.Where(x => x.Assignments.Any(a => a.StaffMemberId == filter.MemberId.Value));
 
+            if (filter.StartAt.HasValue)
+            {
+                query = query.Where(x => x.EndAt > filter.StartAt.Value);
+            }
+
+            if (filter.EndAt.HasValue)
+            {
+                query = query.Where(x => x.StartAt < filter.EndAt.Value);
+            }
+
             // ===== Total =====
             var total = await query.CountAsync();
 

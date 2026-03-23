@@ -31,6 +31,10 @@ public class SessionFilterRequest
     // Filter theo member (thay thế /by-request-and-member)
     public long? MemberId { get; set; }
 
+    public DateTime? StartAt { get; set; }
+
+    public DateTime? EndAt { get; set; }
+
     public int PageNumber { get; set; } = 1;
     public int PageSize { get; set; } = 10;
 }

@@ -144,5 +144,16 @@ namespace STOMS.Repository.Repositories.Implementations
                     a.Session.Status == 9 &&
                     a.CheckoutAt != null);
         }
+
+        public async Task<List<Attendance>> GetBySessionIdAsync(long sessionId)
+        {
+            return await _dbContext.Attendances
+                .Where(a => a.SessionId == sessionId)
+                .ToListAsync();
+        }
+        public void DeleteRange(IEnumerable<Attendance> attendances)
+        {
+            _dbContext.Attendances.RemoveRange(attendances);
+        }
     }
 }

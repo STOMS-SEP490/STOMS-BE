@@ -68,6 +68,7 @@ namespace STOMS.API.Controllers
 
         // POST: api/requests
         [HttpPost]
+        [Authorize(Roles = "1,3")]
         public async Task<ActionResult<RequestResponse>> Create(RequestCreateRequest request)
         {
             var roleClaim = User.FindFirst("roleId")?.Value;
@@ -115,10 +116,14 @@ namespace STOMS.API.Controllers
 
         // PUT: api/requests/{id}/cancel
         [HttpPut("{id:long}/cancel")]
+        [Authorize(Roles = "1,3")]
         public async Task<ActionResult<RequestResponse>> Cancel(long id, [FromBody] RequestCancelRequest? body = null)
         {
+            var memberId = GetMemberIdFromClaims();
+            if (memberId == null)
+                return Unauthorized();
             var reason = body?.Reason;
-            var cancelled = await _service.CancelAsync(id, reason);
+            var cancelled = await _service.CancelAsync(id, memberId.Value,reason);
 
             if (cancelled == null)
                 return NotFound();
@@ -128,10 +133,13 @@ namespace STOMS.API.Controllers
 
         // PUT: api/requests/{id}/approve
         [HttpPut("{id:long}/approve")]
-        public async Task<ActionResult<RequestResponse>> Approve(long id, [FromBody] RequestApproveRequest? body = null)
+        [Authorize(Roles = "1,3")]
+        public async Task<ActionResult<RequestResponse>> Approve(long id)
         {
-            var approvedByMemberId = body?.ApprovedByMemberId;
-            var approved = await _service.ApproveAsync(id, approvedByMemberId);
+            var memberId = GetMemberIdFromClaims();
+            if (memberId == null)
+                return Unauthorized();
+            var approved = await _service.ApproveAsync(id, memberId.Value);
 
             if (approved == null)
                 return NotFound();
@@ -141,13 +149,16 @@ namespace STOMS.API.Controllers
 
         // PUT: api/requests/{id}/reject
         [HttpPut("{id:long}/reject")]
+        [Authorize(Roles = "1,3")]
         public async Task<ActionResult<RequestResponse>> Reject(long id, [FromBody] RequestRejectRequest? body = null)
         {
+            var memberId = GetMemberIdFromClaims();
+            if (memberId == null)
+                return Unauthorized();
             var reason = body?.Reason;
-            var approvedByMemberId = body?.ApprovedByMemberId;
             try
             {
-                var rejected = await _service.RejectAsync(id, reason, approvedByMemberId);
+                var rejected = await _service.RejectAsync(id, reason, memberId.Value);
 
                 if (rejected == null)
                     return NotFound();
@@ -162,6 +173,7 @@ namespace STOMS.API.Controllers
 
         // PUT: api/requests/{id}
         [HttpPut("{id:long}")]
+        [Authorize(Roles = "1,3")]
         public async Task<ActionResult<RequestResponse>> Update(
             long id,
             RequestUpdateRequest request)
