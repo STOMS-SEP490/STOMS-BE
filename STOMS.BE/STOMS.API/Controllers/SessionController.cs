@@ -105,19 +105,19 @@ namespace STOMS.API.Controllers
         }
 
         // POST: api/sessions
-        [HttpPost]
-        public async Task<ActionResult<SessionResponse>> Create(SessionCreateRequest request)
-        {
-            var created = await _sessionService.CreateAsync(
-                _mapper.Map<SessionBM>(request));
+        //[HttpPost]
+        //public async Task<ActionResult<SessionResponse>> Create(SessionCreateRequest request)
+        //{
+        //    var created = await _sessionService.CreateAsync(
+        //        _mapper.Map<SessionBM>(request));
 
-            var response = _mapper.Map<SessionResponse>(created);
+        //    var response = _mapper.Map<SessionResponse>(created);
 
-            return CreatedAtAction(
-                nameof(GetById),
-                new { id = response.SessionId },
-                response);
-        }
+        //    return CreatedAtAction(
+        //        nameof(GetById),
+        //        new { id = response.SessionId },
+        //        response);
+        //}
 
         // PUT: api/sessions/5
         [HttpPut("{id:long}")]
@@ -136,26 +136,30 @@ namespace STOMS.API.Controllers
         }
 
         // DELETE: api/sessions/5
-        [HttpDelete("{id:long}")]
-        public async Task<IActionResult> Delete(long id)
-        {
-            var ok = await _sessionService.DeleteAsync(id);
+        //[HttpDelete("{id:long}")]
+        //public async Task<IActionResult> Delete(long id)
+        //{
+        //    var ok = await _sessionService.DeleteAsync(id);
 
-            if (!ok)
-                return NotFound();
+        //    if (!ok)
+        //        return NotFound();
 
-            return NoContent();
-        }
+        //    return NoContent();
+        //}
 
-        [HttpPut("cancelled")]
+        [HttpPut("cancel")]
+        [Authorize(Roles = "1,3")]
         public async Task<IActionResult> CancelSessions([FromBody] CancelSessionsRequest request)
         {
+            var memberId = GetMemberIdFromClaims();
+            if (memberId == null)
+                return Unauthorized();
             if (request == null || request.SessionIds == null || !request.SessionIds.Any())
                 return BadRequest("SessionIds không được rỗng");
 
             var bm = _mapper.Map<CancelSessionsBM>(request);
 
-            await _sessionService.CancelSessionsAsync(bm);
+            await _sessionService.CancelSessionsAsync(bm,memberId.Value);
 
             return NoContent();
         }

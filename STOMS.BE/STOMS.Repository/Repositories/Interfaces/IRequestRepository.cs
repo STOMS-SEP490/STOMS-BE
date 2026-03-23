@@ -41,5 +41,7 @@ namespace STOMS.Repository.Repositories.Interfaces
         Task<bool> IsCourseInUseAsync(long courseId);
         Task<bool> IsEventInUseAsync(long eventId);
         Task<bool> IsSubjectInUseAsync(long subjectId);
+
+        Task<Request?> GetByIdWithSessionsAsync(long requestId);
     }
 }

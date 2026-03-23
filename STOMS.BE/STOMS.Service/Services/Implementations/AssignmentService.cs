@@ -497,48 +497,71 @@ namespace STOMS.Service.Services.Implementations
             var busyDeadline = session.StartAt.AddDays(-2);
             if (now >= busyDeadline)
                 throw new ArgumentException("Chỉ được báo bận trước khi session bắt đầu ít nhất 2 ngày.");
+            await using var transaction =
+                await UnitOfWork.BeginTransactionAsync();
 
-            assignment.Status = (short)AssignmentStatus.Cancelled;
-
-            var busyLine = $"Báo bận: {reason.Trim()}";
-            if (string.IsNullOrWhiteSpace(assignment.Reason))
+            try
             {
-                assignment.Reason = busyLine;
+                assignment.Status = (short)AssignmentStatus.Cancelled;
+
+                var busyLine = $"Báo bận: {reason.Trim()}";
+                if (string.IsNullOrWhiteSpace(assignment.Reason))
+                {
+                    assignment.Reason = busyLine;
+                }
+                else
+                {
+                    assignment.Reason = $"{assignment.Reason}\n{busyLine}";
+                }
+                repo.Update(assignment);
+
+                // Xóa attendance hiện tại của member này ở session của assignment
+                if (assignment.StaffMemberId.HasValue)
+                {
+                    await UnitOfWork.AttendanceRepository.DeleteByMemberAndSessionAsync(
+                        assignment.StaffMemberId.Value,
+                        assignment.SessionId);
+                }
+
+                // Tạo một assignment mới thay thế trong cùng session,
+                // giữ nguyên staff_role và assigned_by_member_id nhưng chưa gán staff_member_id
+                var replacementAssignment = new Assignment
+                {
+                    SessionId = assignment.SessionId,
+                    StaffMemberId = null,
+                    StaffRole = assignment.StaffRole,
+                    Status = (short)AssignmentStatus.Pending,
+                    AssignedByMemberId = assignment.AssignedByMemberId,
+                    AssignedAt = null,
+                    Reason = null,
+                    ApprovedAt = null,
+                    ApprovedByMemberId = null
+                };
+
+                await repo.AddAsync(replacementAssignment);
+
+                await UnitOfWork.SaveChangesAsync();
+
+                var staff = await UnitOfWork.MemberRepository.GetByIdAsync(staffMemberId);
+
+                await UnitOfWork.AuditLogRepository.AddAuditLogAsync(
+                    staff.UserId,
+                    (short)AuditEntityType.Assignment,
+                    "CANCEL_ASSIGNMENT",
+                    $"{staff.FullName} (MemberId: {staffMemberId}) đã báo bận assignment " +
+                    $"dạy buổi {session.SessionNo} - {session.Request.RequestCode}. Lý do: {reason.Trim()}",
+                    assignment.AssignmentId
+                );
+
+                await UnitOfWork.SaveChangesAsync();
+                await transaction.CommitAsync();
+                return _mapper.Map<AssignmentBM>(assignment);
             }
-            else
+            catch
             {
-                assignment.Reason = $"{assignment.Reason}\n{busyLine}";
+                await transaction.RollbackAsync();
+                throw;
             }
-            repo.Update(assignment);
-
-            // Xóa attendance hiện tại của member này ở session của assignment
-            if (assignment.StaffMemberId.HasValue)
-            {
-                await UnitOfWork.AttendanceRepository.DeleteByMemberAndSessionAsync(
-                    assignment.StaffMemberId.Value,
-                    assignment.SessionId);
-            }
-
-            // Tạo một assignment mới thay thế trong cùng session,
-            // giữ nguyên staff_role và assigned_by_member_id nhưng chưa gán staff_member_id
-            var replacementAssignment = new Assignment
-            {
-                SessionId = assignment.SessionId,
-                StaffMemberId = null,
-                StaffRole = assignment.StaffRole,
-                Status = (short)AssignmentStatus.Pending,
-                AssignedByMemberId = assignment.AssignedByMemberId,
-                AssignedAt = null,
-                Reason = null,
-                ApprovedAt = null,
-                ApprovedByMemberId = null
-            };
-
-            await repo.AddAsync(replacementAssignment);
-
-            await UnitOfWork.SaveChangesAsync();
-
-            return _mapper.Map<AssignmentBM>(assignment);
         }
 
         private static long MapAssignmentStaffRoleToRoleId(string staffRole)

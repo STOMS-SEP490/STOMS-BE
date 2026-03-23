@@ -398,5 +398,16 @@ namespace STOMS.Repository.Repositories.Implementations
                     )
                 );
         }
+
+        public async Task<Request?> GetByIdWithSessionsAsync(long requestId)
+        {
+            return await _dbContext.Requests
+                .Include(r => r.Sessions)
+                       .ThenInclude(s => s.Assignments)
+                .Include(r => r.Sessions)
+                       .ThenInclude(s => s.Reservation)
+                            .ThenInclude(r => r.EquipmentReservations)
+                .FirstOrDefaultAsync(r => r.RequestId == requestId);
+        }
     }
 }

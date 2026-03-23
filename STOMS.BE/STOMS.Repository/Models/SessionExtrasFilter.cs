@@ -27,4 +27,8 @@ public class SessionExtrasFilter
 
     /// <summary>Lọc sessions có assignment của member này (qua Assignments).</summary>
     public long? MemberId { get; set; }
+
+    public DateTime? StartAt { get; set; }
+
+    public DateTime? EndAt { get; set; }
 }
