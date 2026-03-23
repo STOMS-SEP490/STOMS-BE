@@ -263,11 +263,12 @@ namespace STOMS.Service.Services.Implementations
                 await UnitOfWork.BeginTransactionAsync();
 
             try
-            {
+            {   // Actor
                 var member = await UnitOfWork.MemberRepository.GetByUserIdAsync(userId);
 
                 if (member == null)
                     throw new ArgumentException("Không xác định được người thực hiện");
+                var actorName = member?.FullName ?? "Unknown";
 
                 // Load Borrowing + EquipmentBorrowings
                 var borrowing = await UnitOfWork.BorrowingRepository.GetDetailAsync(borrowingId);
@@ -360,6 +361,18 @@ namespace STOMS.Service.Services.Implementations
                         foreach (var er in futureReservations)
                         {
                             er.IsTemporarilyCancelled = true;
+
+                            var reasonText = entity.Equipment.Status == (short)EquipmentStatus.Damaged
+                             ? "thiết bị bị hư hỏng"
+                             : "thiết bị bị mất";
+
+                            await UnitOfWork.AuditLogRepository.AddAuditLogAsync(
+                                userId,
+                                (short)AuditEntityType.Reservation,
+                                "CANCEL_RESERVATION",
+                                $"{actorName} đã huỷ lịch đặt thiết bị (EquipmentId: {entity.EquipmentId}) do {reasonText} trong phiếu mượn (Id: {borrowing.BorrowingId})",
+                                er.ReservationId
+                            );
                         }
                     }
 
@@ -396,11 +409,10 @@ namespace STOMS.Service.Services.Implementations
                 }
 
 
-                // Actor
-                var actorName = member?.FullName ?? "Unknown";
+                
 
                 var changeLogs = request.Items
-                    .Select(x => $"EBId: {x.EquipmentBorrowingId} thành {((EquipmentBorrowingStatus)x.Status)}")
+                    .Select(x => $"EB(Id: {x.EquipmentBorrowingId}) thành {((EquipmentBorrowingStatus)x.Status)}")
                     .ToList();
 
                 var description =

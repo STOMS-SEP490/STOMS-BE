@@ -137,10 +137,10 @@ public class RequestCancelRequest
     public string? Reason { get; set; }
 }
 
-public class RequestApproveRequest
-{
-    public long? ApprovedByMemberId { get; set; }
-}
+//public class RequestApproveRequest
+//{
+//    public long? ApprovedByMemberId { get; set; }
+//}
 
 public class RequestRejectRequest
 {
@@ -152,5 +152,5 @@ public class RequestRejectRequest
     /// <summary>
     /// Member thực hiện từ chối (lưu vào ApprovedByMemberId – ai duyệt/từ chối).
     /// </summary>
-    public long? ApprovedByMemberId { get; set; }
+    //public long? ApprovedByMemberId { get; set; }
 }

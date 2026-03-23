@@ -294,6 +294,37 @@ namespace STOMS.Service.Services.Implementations
                 await UnitOfWork.RequestRepository.AddAsync(entity);
                 await UnitOfWork.SaveChangesAsync();
 
+                // ===== AUDIT LOG =====
+                var member = await UnitOfWork.MemberRepository.GetByIdWithDetailsAsync(model.ProgramCoordinatorId.Value);
+                var actorName = member?.FullName ?? "Unknown";
+
+                // Xác định loại request
+                string requestType = model.SubjectId.HasValue ? "Subject"
+                    : model.CourseId.HasValue ? "Course"
+                    : "Event";
+
+                // 1. Log Request
+                await UnitOfWork.AuditLogRepository.AddAuditLogAsync(
+                    member.UserId,
+                    (short)AuditEntityType.Request,
+                    "CREATE_REQUEST",
+                    $"{actorName} đã tạo request Code: \"{entity.RequestCode}\" (Type: {requestType}, Sessions: {entity.SessionsRequired})",
+                    entity.RequestId
+                );
+
+                // 2. Log từng session
+                foreach (var s in entity.Sessions)
+                {
+                    await UnitOfWork.AuditLogRepository.AddAuditLogAsync(
+                        member.UserId,
+                        (short)AuditEntityType.Session,
+                        "CREATE_SESSION",
+                        $"{actorName} đã tạo session \"Buổi {s.SessionNo}\" (Time: {s.StartAt:HH:mm} - {s.EndAt:HH:mm}, Location: {s.Location}) cho request {entity.RequestCode}(Id: {entity.RequestId})",
+                        s.SessionId
+                    );
+                }
+                await UnitOfWork.SaveChangesAsync();
+
                 await transaction.CommitAsync();
                 return await GetByIdAsync(entity.RequestId, includeDetails: true);
             }
@@ -304,27 +335,121 @@ namespace STOMS.Service.Services.Implementations
             }
         }
 
-        public async Task<RequestBM?> CancelAsync(long id, string? reason = null)
+        public async Task<RequestBM?> CancelAsync(long id, long memberId, string? reason = null)
         {
-            var repo = UnitOfWork.RequestRepository;
-            var entity = await repo.GetByIdAsync(id, trackChanges: true);
+            var request = await UnitOfWork.RequestRepository
+                .GetByIdWithSessionsAsync(id); 
 
-            if (entity == null)
+            if (request == null)
                 return null;
 
-            entity.Status = (short)RequestStatus.Cancelled;
-            if (!string.IsNullOrWhiteSpace(reason))
-                entity.Reason = reason;
-            entity.UpdatedAt = VietnamTimeHelper.Now();
+            var now = VietnamTimeHelper.Now();
+
+            if (request.Status != (short)RequestStatus.Assigning &&  request.Status != (short)RequestStatus.Published)
+            {
+                throw new ArgumentException("Chỉ có thể huỷ request khi đang ở trạng thái Assigning hoặc Published.");
+            }
 
             await using var transaction = await UnitOfWork.BeginTransactionAsync();
 
+            var member = await UnitOfWork.MemberRepository.GetByIdWithDetailsAsync(memberId);
+            var actorName = member?.FullName ?? "Unknown";
+           
             try
             {
-                repo.Update(entity);
+                var sessionsToCancel = request.Sessions
+                    .Where(s => s.StartAt > now)
+                    .ToList();
+
+                if (!sessionsToCancel.Any())
+                {
+                    throw new ArgumentException("Không có session nào chưa diễn ra để huỷ.");
+                }
+
+                foreach (var session in sessionsToCancel)
+                {
+                    // bỏ qua nếu đã cancel rồi
+                    if (session.Status == (short)SessionStatus.Cancelled)
+                        continue;
+
+                    // check status hợp lệ
+                    if (session.Status != (short)SessionStatus.Assigning && session.Status != (short)SessionStatus.Assigned)
+                        throw new ArgumentException($"Session {session.SessionId} không hợp lệ để cancel");
+
+                    // cancel session
+                    session.Status = (short)SessionStatus.Cancelled;
+
+                    await UnitOfWork.AuditLogRepository.AddAuditLogAsync(
+                        member.UserId,
+                        (short)AuditEntityType.Session,
+                        "CANCEL_SESSION",
+                        $"{actorName} đã cancel session \"Buổi {session.SessionNo}\" do request bị huỷ (Request: {request.RequestCode})",
+                        session.SessionId
+                    );
+                    if (session.Assignments != null)
+                    {
+                        // cancel assignments
+                        foreach (var assignment in session.Assignments)
+                        {
+                            assignment.Status = (short)AssignmentStatus.Cancelled;
+
+                            await UnitOfWork.AuditLogRepository.AddAuditLogAsync(
+                                member.UserId,
+                                (short)AuditEntityType.Assignment,
+                                "CANCEL_ASSIGNMENT",
+                                $"{actorName} đã huỷ phân công (AssignmentId: {assignment.AssignmentId}) do session \"Buổi {session.SessionNo}\" bị huỷ (Request: {session.Request?.RequestCode})",
+                                assignment.AssignmentId
+                            );
+                        }
+                    }
+
+                    // cancel reservation
+                    if (session.Reservation?.EquipmentReservations != null)
+                    {
+                        foreach (var equipment in session.Reservation.EquipmentReservations)
+                        {
+                            equipment.IsTemporarilyCancelled = true;
+
+                            await UnitOfWork.AuditLogRepository.AddAuditLogAsync(
+                                member.UserId,
+                                (short)AuditEntityType.Reservation,
+                                "CANCEL_RESERVATION",
+                                $"{actorName} đã huỷ lịch đặt thiết bị (EquipmentId: {equipment.EquipmentId}) do session \"Buổi {session.SessionNo}\" bị huỷ (Request: {session.Request?.RequestCode})",
+                                equipment.ReservationId
+                            );
+                        }
+                    }
+
+                    // delete attendance
+                    var attendances = await UnitOfWork.AttendanceRepository
+                        .GetBySessionIdAsync(session.SessionId);
+
+                    if (attendances.Any())
+                    {
+                        UnitOfWork.AttendanceRepository.DeleteRange(attendances);
+                    }
+                }
+
+                // cancel request
+                request.Status = (short)RequestStatus.Cancelled;
+                request.Reason = reason;
+                request.UpdatedAt = now;
+
                 await UnitOfWork.SaveChangesAsync();
+
+                // log request
+                await UnitOfWork.AuditLogRepository.AddAuditLogAsync(
+                    member.UserId,
+                    (short)AuditEntityType.Request,
+                    "CANCEL_REQUEST",
+                    $"{actorName} đã cancel request \"{request.RequestCode}\" và toàn bộ session chưa diễn ra",
+                    request.RequestId
+                );
+                await UnitOfWork.SaveChangesAsync();
+
                 await transaction.CommitAsync();
-                return _mapper.Map<RequestBM>(entity);
+
+                return _mapper.Map<RequestBM>(request);
             }
             catch
             {
@@ -555,6 +680,18 @@ namespace STOMS.Service.Services.Implementations
 
                 UnitOfWork.RequestRepository.Update(entity);
                 await UnitOfWork.SaveChangesAsync();
+
+                var coordinator = await UnitOfWork.MemberRepository.GetByIdAsync(model.ProgramCoordinatorId.Value);
+
+                await UnitOfWork.AuditLogRepository.AddAuditLogAsync(
+                    coordinator.UserId,
+                    (short)AuditEntityType.Request,
+                    "UPDATE_REQUEST",
+                    $"Program Coordinator {coordinator.FullName} đã cập nhật request {entity.RequestCode} (RequestId: {entity.RequestId}). " +
+                    $"Đã cập nhật {model.Sessions.Count} buổi. Request được reset về Pending để duyệt lại.",
+                    entity.RequestId
+                );
+
                 await transaction.CommitAsync();
                 return await GetByIdAsync(entity.RequestId, includeDetails: true);
             }
@@ -641,6 +778,21 @@ namespace STOMS.Service.Services.Implementations
 
                 UnitOfWork.RequestRepository.Update(entity);
                 await UnitOfWork.SaveChangesAsync();
+
+                if (approvedByMemberId.HasValue)
+                {
+                    var manager = await UnitOfWork.MemberRepository.GetByIdAsync(approvedByMemberId.Value);
+
+                    await UnitOfWork.AuditLogRepository.AddAuditLogAsync(
+                        manager.UserId,
+                        (short)AuditEntityType.Request,
+                        "APPROVE_REQUEST",
+                        $"Manager {manager.FullName} đã duyệt request {entity.RequestCode} (RequestId: {entity.RequestId}). " +
+                        $"Tất cả session đã được chuyển sang Approved.",
+                        entity.RequestId
+                    );
+                }
+                await UnitOfWork.SaveChangesAsync();
                 await transaction.CommitAsync();
                 return _mapper.Map<RequestBM>(entity);
             }
@@ -709,6 +861,21 @@ namespace STOMS.Service.Services.Implementations
             try
             {
                 UnitOfWork.RequestRepository.Update(entity);
+                await UnitOfWork.SaveChangesAsync();
+
+                if (approvedByMemberId.HasValue)
+                {
+                    var manager = await UnitOfWork.MemberRepository.GetByIdAsync(approvedByMemberId.Value);
+
+                    await UnitOfWork.AuditLogRepository.AddAuditLogAsync(
+                        manager.UserId,
+                        (short)AuditEntityType.Request,
+                        "REJECT_REQUEST",
+                        $"Manager {manager.FullName} đã từ chối request {entity.RequestCode} (RequestId: {entity.RequestId}) " +
+                        $"lần {nextN}. Lý do: {reason.Trim()}",
+                        entity.RequestId
+                    );
+                }
                 await UnitOfWork.SaveChangesAsync();
                 await transaction.CommitAsync();
                 return _mapper.Map<RequestBM>(entity);

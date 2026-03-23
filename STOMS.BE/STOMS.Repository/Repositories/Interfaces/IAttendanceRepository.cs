@@ -1,3 +1,4 @@
+using Microsoft.EntityFrameworkCore;
 using STOMS.Repository.Models;
 using System;
 using System.Collections.Generic;
@@ -13,5 +14,9 @@ namespace STOMS.Repository.Repositories.Interfaces
 
         Task DeleteByMemberAndSessionAsync(long memberId, long sessionId);
         Task<bool> HasAttendanceInCompletedSessionAsync(long memberId, long requestId);
+
+        Task<List<Attendance>> GetBySessionIdAsync(long sessionId);
+
+        void DeleteRange(IEnumerable<Attendance> attendances);
     }
 }
