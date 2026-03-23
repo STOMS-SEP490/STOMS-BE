@@ -352,7 +352,9 @@ namespace STOMS.API.Mapping
             CreateMap<ExpenseCreateRequest, ExpenseBM>().ReverseMap();
             CreateMap<ExpenseUpdateRequest, ExpenseBM>().ReverseMap();
             CreateMap<ExpenseFilterRequest, ExpenseBM>().ReverseMap();
-            CreateMap<ExpenseBM, ExpenseResponse>().ReverseMap();
+            CreateMap<ExpenseBM, ExpenseResponse>()
+                .ForMember(dest => dest.TaskReport, opt => opt.MapFrom(src => (TaskReportResponse)null))
+                .ReverseMap();
 
             // Wallet
             CreateMap<WalletCreateRequest, WalletBM>().ReverseMap();

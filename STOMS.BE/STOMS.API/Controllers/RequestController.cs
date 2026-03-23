@@ -30,10 +30,20 @@ namespace STOMS.API.Controllers
         }
 
         // GET: api/requests/filter
+        [Authorize]
         [HttpGet("filter")]
         public async Task<ActionResult<PagedResponse<RequestResponse>>> GetFilter([FromQuery] RequestFilterRequest request)
         {
             var filter = _mapper.Map<RequestFilterBM>(request);
+
+            if (request.IsMissingTaskReportForSessionsByMember == true)
+            {
+                var memberId = GetMemberIdFromClaims();
+                if (memberId == null)
+                    return Unauthorized();
+
+                filter.MissingTaskReportMemberId = memberId;
+            }
 
             var paged = await _service.GetPagedFilteredAsync(
                 filter,

@@ -28,6 +28,12 @@ public class RequestFilterRequest
     /// </summary>
     public List<string>? SessionStatuses { get; set; }
 
+    /// <summary>
+    /// Nếu true: chỉ lấy các request mà tồn tại ít nhất 1 session
+    /// mà memberId lấy từ token chưa tạo TaskReport cho session đó.
+    /// </summary>
+    public bool? IsMissingTaskReportForSessionsByMember { get; set; }
+
     public long? TeamId { get; set; }
 
     public bool? IsCourseOrSubjectRequest { get; set; }
