@@ -141,18 +141,44 @@ public class ExpenseController : ControllerBase
 
     // PUT: api/expenses/5
     [HttpPut("{id:long}")]
+    [Authorize]
     public async Task<ActionResult<ExpenseResponse>> Update(
         long id,
-        ExpenseUpdateRequest request)
+        [FromForm] ExpenseUpdateRequest request)
     {
-        var updated = await _service.UpdateAsync(
-            id,
-            _mapper.Map<ExpenseBM>(request));
+        var memberId = GetMemberIdFromClaims();
+        if (memberId == null)
+            return Unauthorized();
 
-        if (updated == null)
-            return NotFound();
+        if (request == null)
+            return BadRequest("Body yêu cầu không được để trống.");
 
-        return Ok(_mapper.Map<ExpenseResponse>(updated));
+        try
+        {
+            await using var stream = request.PaymentImg?.OpenReadStream();
+            var updated = await _service.UpdatePendingExpenseForTaskReportOwnerAsync(
+                id,
+                memberId.Value,
+                request.Amount,
+                request.Description,
+                stream,
+                request.PaymentImg?.FileName,
+                request.PaymentImg?.ContentType,
+                request.PaymentImg?.Length);
+
+            if (updated == null)
+                return NotFound();
+
+            return Ok(_mapper.Map<ExpenseResponse>(updated));
+        }
+        catch (UnauthorizedAccessException)
+        {
+            return Forbid();
+        }
+        catch (ArgumentException ex)
+        {
+            return BadRequest(ex.Message);
+        }
     }
 
     // DELETE: api/expenses/5

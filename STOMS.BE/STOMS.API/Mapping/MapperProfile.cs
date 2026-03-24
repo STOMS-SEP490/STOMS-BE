@@ -350,7 +350,7 @@ namespace STOMS.API.Mapping
 
             // Expense
             CreateMap<ExpenseCreateRequest, ExpenseBM>().ReverseMap();
-            CreateMap<ExpenseUpdateRequest, ExpenseBM>().ReverseMap();
+            CreateMap<ExpenseUpdateRequest, ExpenseBM>();
             CreateMap<ExpenseFilterRequest, ExpenseBM>().ReverseMap();
             CreateMap<ExpenseBM, ExpenseResponse>()
                 .ForMember(dest => dest.TaskReport, opt => opt.MapFrom(src => (TaskReportResponse)null))

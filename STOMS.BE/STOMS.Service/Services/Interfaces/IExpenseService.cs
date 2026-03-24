@@ -18,6 +18,16 @@ public interface IExpenseService : ICrudService<ExpenseBM>
         long expenseId,
         long memberId);
 
+    Task<ExpenseBM?> UpdatePendingExpenseForTaskReportOwnerAsync(
+        long expenseId,
+        long memberId,
+        decimal? amount,
+        string? description,
+        Stream? paymentImgStream,
+        string? fileName,
+        string? contentType,
+        long? contentLength);
+
     Task<ExpenseBM> CreateForTaskReportAsync(
         long memberId,
         long taskReportId,

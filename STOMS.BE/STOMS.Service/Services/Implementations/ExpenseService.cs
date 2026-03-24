@@ -165,6 +165,76 @@ public class ExpenseService : CrudService<Expense, ExpenseBM>, IExpenseService
         return true;
     }
 
+    public async Task<ExpenseBM?> UpdatePendingExpenseForTaskReportOwnerAsync(
+        long expenseId,
+        long memberId,
+        decimal? amount,
+        string? description,
+        Stream? paymentImgStream,
+        string? fileName,
+        string? contentType,
+        long? contentLength)
+    {
+        if (expenseId <= 0)
+            throw new ArgumentException("ExpenseId không hợp lệ.");
+
+        if (memberId <= 0)
+            throw new ArgumentException("MemberId không hợp lệ.");
+
+        var expense = await UnitOfWork.ExpenseRepository.GetByIdAsync(expenseId, trackChanges: true);
+        if (expense == null)
+            return null;
+
+        if (expense.Status == (short)ExpenseStatus.Approved ||
+            expense.Status == (short)ExpenseStatus.Rejected)
+        {
+            throw new ArgumentException("Expense đã duyệt hoặc đã từ chối thì không được chỉnh sửa.");
+        }
+
+        if (!expense.TaskReportId.HasValue || expense.TaskReportId.Value <= 0)
+            throw new UnauthorizedAccessException("Expense không thuộc task report hợp lệ.");
+
+        var taskReport = await UnitOfWork.TaskReportRepository.GetByIdAsync(expense.TaskReportId.Value, trackChanges: false);
+        if (taskReport == null || !taskReport.MemberId.HasValue)
+            throw new UnauthorizedAccessException("Task report không hợp lệ.");
+
+        if (taskReport.MemberId.Value != memberId)
+            throw new UnauthorizedAccessException("Bạn không có quyền chỉnh sửa expense này.");
+
+        if (amount.HasValue)
+        {
+            if (amount.Value <= 0)
+                throw new ArgumentException("Số tiền expense phải lớn hơn 0.");
+            expense.Amount = amount.Value;
+        }
+
+        if (description != null)
+        {
+            if (string.IsNullOrWhiteSpace(description))
+                throw new ArgumentException("Description không được để trống.");
+            expense.Description = description.Trim();
+        }
+
+        if (paymentImgStream != null && contentLength.HasValue && contentLength.Value > 0)
+        {
+            var paymentUrl = await _imageStorageService.UploadExpensePaymentAsync(
+                memberId,
+                taskReport.RequestId,
+                taskReport.SessionId,
+                paymentImgStream,
+                fileName ?? string.Empty,
+                contentType ?? string.Empty,
+                contentLength.Value);
+
+            expense.PaymentImg = paymentUrl;
+        }
+
+        UnitOfWork.ExpenseRepository.Update(expense);
+        await UnitOfWork.SaveChangesAsync();
+
+        return _mapper.Map<ExpenseBM>(expense);
+    }
+
     public async Task<ExpenseBM> CreateForTaskReportAsync(
         long memberId,
         long taskReportId,
