@@ -670,8 +670,8 @@ namespace STOMS.Service.Services.Implementations
                 IsOnline         = filter.IsOnline,
                 TeamId           = filter.FilterTeamId,
                 MemberId         = filter.FilterMemberId,
-                StartAt          = filter.StartAt,
-                EndAt            = filter.EndAt,
+                StartAt          = filter.StartAt > DateTime.MinValue ? filter.StartAt : (DateTime?)null,
+                EndAt            = filter.EndAt > DateTime.MinValue ? filter.EndAt : (DateTime?)null,
             };
 
             var (entities, total) = await UnitOfWork.SessionRepository
