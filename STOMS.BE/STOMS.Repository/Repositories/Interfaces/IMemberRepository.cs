@@ -27,5 +27,7 @@ namespace STOMS.Repository.Repositories.Interfaces
         Task<bool> IsCinDuplicateAsync(long memberId, string cin);
 
         Task<bool> HasMembersAsync(long teamId);
+
+        Task<List<Member>> GetMembersByRoleAsync(long roleId);
     }
 }
