@@ -92,6 +92,8 @@ namespace STOMS.Service.Services.Implementations
                 parsedStatuses,
                 parsedSessionStatuses.Count > 0 ? parsedSessionStatuses : null,
                 filter.TeamId,
+                filter.IsMissingTaskReportForSessionsByMember,
+                filter.MissingTaskReportMemberId,
                 pageNumber,
                 pageSize);
 

@@ -27,6 +27,13 @@ public class RequestFilterBM
 
     public List<string>? SessionStatuses { get; set; }
 
+    public bool? IsMissingTaskReportForSessionsByMember { get; set; }
+
+    /// <summary>
+    /// MemberId lấy từ token (dùng cho điều kiện IsMissingTaskReportForSessionsByMember).
+    /// </summary>
+    public long? MissingTaskReportMemberId { get; set; }
+
     public long? TeamId { get; set; }
 
     public bool? IsCourseOrSubjectRequest { get; set; }

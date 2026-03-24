@@ -59,7 +59,16 @@ namespace STOMS.Repository.Repositories.Implementations
                 int pageNumber,
                 int pageSize)
         {
-            return await GetPagedWithDetailsAsync(filter, null, null, null, null, pageNumber, pageSize);
+            return await GetPagedWithDetailsAsync(
+                filter,
+                null,
+                null,
+                null,
+                null,
+                null,
+                null,
+                pageNumber,
+                pageSize);
         }
 
         public async Task<(IReadOnlyList<Request> Items, int Total)> GetPagedWithDetailsAsync(
@@ -68,6 +77,8 @@ namespace STOMS.Repository.Repositories.Implementations
             IReadOnlyList<short>? statuses,
             IReadOnlyList<short>? sessionStatuses,
             long? teamId,
+            bool? isMissingTaskReportForSessionsByMember,
+            long? missingTaskReportMemberId,
             int pageNumber,
             int pageSize)
         {
@@ -231,6 +242,26 @@ namespace STOMS.Repository.Repositories.Implementations
             else if (isCourseOrSubjectRequest == false)
             {
                 query = query.Where(x => x.EventId.HasValue);
+            }
+
+            // ===== Missing TaskReport for member (filter-by-existence) =====
+            // Lấy request mà có ít nhất 1 session chưa có TaskReport của member đó.
+            if (isMissingTaskReportForSessionsByMember == true &&
+                missingTaskReportMemberId.HasValue &&
+                missingTaskReportMemberId.Value > 0)
+            {
+                var memberId = missingTaskReportMemberId.Value;
+
+                query = query.Where(r =>
+                    r.Sessions.Any(s =>
+                        // respect sessionStatuses if provided
+                        (sessionStatuses == null || sessionStatuses.Count == 0 || sessionStatuses.Contains(s.Status))
+                        // respect teamId constraint if provided
+                        && (!teamId.HasValue || teamId.Value <= 0 || s.TeamSessions.Any(ts => ts.TeamId == teamId.Value))
+                        // missing task report for this member
+                        && !s.TaskReports.Any(tr => tr.MemberId == memberId)
+                    )
+                );
             }
 
             // ===== Total =====

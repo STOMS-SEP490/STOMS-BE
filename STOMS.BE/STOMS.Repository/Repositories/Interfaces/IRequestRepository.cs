@@ -36,6 +36,8 @@ namespace STOMS.Repository.Repositories.Interfaces
             IReadOnlyList<short>? statuses,
             IReadOnlyList<short>? sessionStatuses,
             long? teamId,
+            bool? isMissingTaskReportForSessionsByMember,
+            long? missingTaskReportMemberId,
             int pageNumber,
             int pageSize);
         Task<bool> IsCourseInUseAsync(long courseId);

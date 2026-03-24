@@ -38,7 +38,9 @@ namespace STOMS.API.Controllers
                 request.PageNumber,
                 request.PageSize);
 
-            return Ok(_mapper.Map<PagedResponse<TaskReportResponse>>(paged));
+            var response = _mapper.Map<PagedResponse<TaskReportResponse>>(paged);
+
+            return Ok(response);
         }
 
         // GET: api/task-reports/1

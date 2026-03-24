@@ -2,13 +2,14 @@
 namespace STOMS.API.Models.RequestModel;
 
 using Microsoft.AspNetCore.Http;
+using Microsoft.AspNetCore.Mvc;
 
 public class TaskReportFilterRequest
 
 {
     public long? TaskReportId { get; set; }
 
-    public long? UserId { get; set; }
+    public long? MemberId { get; set; }
 
     public long? RequestId { get; set; }
 
@@ -18,12 +19,6 @@ public class TaskReportFilterRequest
 
     public string? Description { get; set; }
 
-    public DateTime? StartAt { get; set; }
-
-    public DateTime? EndAt { get; set; }
-
-    public DateTime? CreatedAt { get; set; }
-    
     public int PageNumber { get; set; } = 1;
     public int PageSize { get; set; } = 10;
 
