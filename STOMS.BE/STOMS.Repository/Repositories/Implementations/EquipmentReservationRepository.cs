@@ -99,11 +99,14 @@ namespace STOMS.Repository.Repositories.Implementations
         }
         public async Task<List<EquipmentReservation>> GetFutureReservationsAsync(long equipmentId, DateTime now)
         {
-            return await _dbContext.EquipmentReservations   
+            return await _dbContext.EquipmentReservations
                 .Include(er => er.Reservation)
+                    .ThenInclude(r => r.Sessions)
+                        .ThenInclude(s => s.Request)
                 .Where(er =>
                     er.EquipmentId == equipmentId &&
-                    er.Reservation.EndAt >= now)
+                    er.Reservation.StartAt >= now &&
+                    !er.IsTemporarilyCancelled)
                 .ToListAsync();
         }
         public async Task<List<EquipmentReservation>> GetReservationConflictsAsync( List<long> equipmentIds,  DateTime startAt, DateTime endAt)

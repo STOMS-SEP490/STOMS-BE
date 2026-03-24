@@ -438,6 +438,7 @@ namespace STOMS.Repository.Repositories.Implementations
                 .Include(r => r.Sessions)
                        .ThenInclude(s => s.Reservation)
                             .ThenInclude(r => r.EquipmentReservations)
+                            .ThenInclude(r => r.Equipment)
                 .FirstOrDefaultAsync(r => r.RequestId == requestId);
         }
     }

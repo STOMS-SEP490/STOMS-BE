@@ -19,17 +19,19 @@ namespace STOMS.Service.Services.Implementations
     public class EquipmentService : CrudService<Equipment, EquipmentBM>, IEquipmentService
     {
         private readonly IMapper _mapper;
+        private readonly INotificationService _notificationService;
 
-        public EquipmentService(IUnitOfWork unitOfWork, IMapper mapper)
+        public EquipmentService(IUnitOfWork unitOfWork, IMapper mapper, INotificationService notificationService)
             : base(unitOfWork, mapper)
         {
             _mapper = mapper;
+            _notificationService = notificationService;
         }
 
         protected override IEntityRepository<Equipment> GetRepository()
             => UnitOfWork.EquipmentRepository;
 
-        public async Task<EquipmentBM> CreateAsync(EquipmentBM model,long userId)
+        public async Task<EquipmentBM> CreateAsync(EquipmentBM model, long userId)
         {
             // Validate Required + Trim 
 
@@ -80,7 +82,7 @@ namespace STOMS.Service.Services.Implementations
 
             model.CreatedAt = VietnamTimeHelper.Now();
             model.Status = EquipmentStatus.Available;
-           
+
             // Transaction
 
             await using var transaction =
@@ -96,7 +98,7 @@ namespace STOMS.Service.Services.Implementations
                 // Actor
                 var member = await UnitOfWork.MemberRepository.GetByUserIdAsync(userId);
                 var actorName = member?.FullName ?? "Unknown";
-                
+
                 // Audit
                 await UnitOfWork.AuditLogRepository.AddAuditLogAsync(
                     userId,
@@ -204,7 +206,7 @@ namespace STOMS.Service.Services.Implementations
             await using var transaction =
                 await UnitOfWork.BeginTransactionAsync();
 
-     
+
 
             if (!changes.Any())
                 throw new ArgumentException("Không có thay đổi nào để cập nhật");
@@ -255,8 +257,13 @@ namespace STOMS.Service.Services.Implementations
 
             // ===== KHÔNG cho update nếu đang BORROWED =====
             if (existing.Status == (short)EquipmentStatus.Borrowed)
-                throw new InvalidOperationException(
+                throw new ArgumentException(
                     "Thiết bị đang được mượn. Vui lòng cập nhật thông qua Equipment Borrowing.");
+
+            var member = await UnitOfWork.MemberRepository.GetByUserIdAsync(userId);
+            if (member == null)
+                throw new ArgumentException("Người cập nhật thiết bị không tồn tại.");
+            var actorName = member?.FullName ?? "Unknown";
 
             // Validate Required + Trim
 
@@ -295,32 +302,82 @@ namespace STOMS.Service.Services.Implementations
             if (oldStatus == newStatus)
                 throw new ArgumentException("Trạng thái không có thay đổi");
             var now = VietnamTimeHelper.Now();
-
-            var futureReservations = await UnitOfWork.EquipmentReservationRepository.GetFutureReservationsAsync(id, now);
-
-            if (newStatus is EquipmentStatus.Damaged or EquipmentStatus.Lost or EquipmentStatus.Unavailable)
-            {
-                foreach (var item in futureReservations)
-                {
-                    item.IsTemporarilyCancelled = true;
-                }
-            }
-           
+            var cancelledCount = 0;
 
             // Transaction  
 
             await using var transaction =
                 await UnitOfWork.BeginTransactionAsync();
-           
-          
+
+
             try
             {
+                var futureReservations = await UnitOfWork.EquipmentReservationRepository.GetFutureReservationsAsync(id, now);
+
+                if (newStatus is EquipmentStatus.Damaged or EquipmentStatus.Lost or EquipmentStatus.Unavailable)
+                {
+                    var reasonText = newStatus switch
+                    {
+                        EquipmentStatus.Damaged => "thiết bị bị hư hỏng",
+                        EquipmentStatus.Lost => "thiết bị bị mất",
+                        EquipmentStatus.Unavailable => "thiết bị tạm thời không khả dụng",
+                        _ => "không xác định"
+                    };
+
+                    foreach (var er in futureReservations)
+                    {
+                        if (er.IsTemporarilyCancelled)
+                            continue;
+
+                        er.IsTemporarilyCancelled = true;
+                        cancelledCount++;
+    
+                        // ===== AUDIT LOG =====
+                        await UnitOfWork.AuditLogRepository.AddAuditLogAsync(
+                            userId,
+                            (short)AuditEntityType.Reservation,
+                            "CANCEL_RESERVATION",
+                            $"{actorName} đã huỷ lịch đặt thiết bị (Equipment Code: {existing.EquipmentCode}) do {reasonText}",
+                            er.ReservationId
+                        );
+
+                        // ===== NOTIFICATION =====
+                        try
+                        {
+                            var managerId = er.Reservation?.CreatedByMemberId;
+
+                            var sessions = er.Reservation?.Sessions?.ToList() ?? new List<Session>();
+
+                            var sessionInfo = sessions.Any()
+                                ? string.Join("; ",
+                                    sessions.Select(s =>
+                                        $"Buổi {s.SessionNo} ({s.Request?.RequestCode ?? "N/A"})"))
+                                : "không có buổi cụ thể";
+
+                            if (managerId.HasValue)
+                            {
+                                await _notificationService.SendPushToMembersAsync(
+                                    memberIds: new List<long> { managerId.Value },
+                                    type: "RESERVATION",
+                                    title: "Lịch đặt thiết bị bị huỷ",
+                                    message:
+                                        $"Lịch đặt thiết bị ({sessionInfo}) đã bị huỷ do {reasonText}. " +
+                                        $"Thiết bị: {existing.EquipmentCode}. Vui lòng kiểm tra và đặt lại nếu cần."
+                                );
+                            }
+                        }
+                        catch (Exception ex)
+                        {
+                            // nên log nếu có logger
+                        }
+                    }
+                }
+
+
+
                 existing.Status = (short)newStatus;
 
                 UnitOfWork.EquipmentRepository.Update(existing);
-
-                var member = await UnitOfWork.MemberRepository.GetByUserIdAsync(userId);
-                var actorName = member?.FullName ?? "Unknown";
 
 
                 var description =
@@ -330,9 +387,9 @@ namespace STOMS.Service.Services.Implementations
                 // Nếu có auto cancel reservation thì log thêm
                 if (newStatus is EquipmentStatus.Damaged or EquipmentStatus.Lost or EquipmentStatus.Unavailable)
                 {
-                    if (futureReservations.Any())
+                    if (cancelledCount > 0)
                     {
-                        description += $" Hệ thống đã tạm huỷ {futureReservations.Count} lịch đặt trong tương lai.";
+                        description += $" Hệ thống đã tạm huỷ {cancelledCount} lịch đặt trong tương lai.";
                     }
                 }
                 await UnitOfWork.AuditLogRepository.AddAuditLogAsync(
