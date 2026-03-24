@@ -18,11 +18,14 @@ namespace STOMS.Service.Services.Implementations
     public class BorrowingService : CrudService<Borrowing, BorrowingBM>, IBorrowingService
     {
         private readonly IMapper _mapper;
+        private readonly INotificationService _notificationService;
 
-        public BorrowingService(IUnitOfWork unitOfWork, IMapper mapper)
+
+        public BorrowingService(IUnitOfWork unitOfWork, IMapper mapper, INotificationService notificationService)
             : base(unitOfWork, mapper)
         {
             _mapper = mapper;
+            _notificationService = notificationService;
         }
 
         protected override IEntityRepository<Borrowing> GetRepository()
@@ -36,8 +39,8 @@ namespace STOMS.Service.Services.Implementations
             if (model.BorrowedByMemberId <= 0)
                 throw new ArgumentException("BorrowedByMemberId là bắt buộc");
 
-            if (model.LentByMemberId <= 0)
-                throw new ArgumentException("LentByMemberId là bắt buộc");
+            //if (model.LentByMemberId <= 0)
+            //    throw new ArgumentException("LentByMemberId là bắt buộc");
 
             if (model.ReturnedDueDate == null)
                 throw new ArgumentException("ReturnedDueDate là bắt buộc");
@@ -66,9 +69,9 @@ namespace STOMS.Service.Services.Implementations
                 throw new ArgumentException("BorrowedByMember không tồn tại");
 
             // Check người cho mượn có tồn tại không 
-            var lentMemberExists = await UnitOfWork.MemberRepository.ExistsByIdAsync(userId);
+            var lentMemberExists = await UnitOfWork.MemberRepository.GetByUserIdAsync(userId);
 
-            if (!lentMemberExists)
+            if (lentMemberExists == null)
                 throw new ArgumentException("LentByMember không tồn tại");
 
             // Check thiết bị đó có tồn tại không?
@@ -299,7 +302,6 @@ namespace STOMS.Service.Services.Implementations
 
                 // ===== AUDIT LOG =====
                 var borrowedMember = await UnitOfWork.MemberRepository.GetByIdAsync(model.BorrowedByMemberId);
-                var lentMember = await UnitOfWork.MemberRepository.GetByIdAsync(userId);
 
                 var equipmentCodes = string.Join(", ",
                     equipmentsToUpdate.Select(x => x.EquipmentCode));
@@ -311,16 +313,25 @@ namespace STOMS.Service.Services.Implementations
                     : "Không có";
 
                 await UnitOfWork.AuditLogRepository.AddAuditLogAsync(
-                    lentMember.UserId,
+                    lentMemberExists.UserId,
                     (short)AuditEntityType.Borrowing,
                     "CREATE_BORROWING",
-                    $"{lentMember.FullName} đã tạo đơn mượn cho {borrowedMember.FullName}" +
+                    $"{lentMemberExists.FullName} đã tạo đơn mượn cho {borrowedMember.FullName}" +
                     $"(MemberId: {model.BorrowedByMemberId}) với {equipmentIds.Count} thiết bị. " +
                     $"Thiết bị: {equipmentCodes}. Session: {sessionInfo}.",
                     entity.BorrowingId
                 );
 
                 await UnitOfWork.SaveChangesAsync(); // nhớ save log
+
+                // ===== NOTIFICATION =====
+
+                await _notificationService.SendPushToMembersAsync(
+                    memberIds: new List<long> { model.BorrowedByMemberId },
+                    type: "BORROWING",
+                    title: "Có đơn mượn thiết bị",
+                    message: $"Bạn đã được tạo đơn mượn {equipmentIds.Count} thiết bị cho buổi {sessionInfo}. Vui lòng kiểm tra và trả trước: {model.ReturnedDueDate:dd/MM/yyyy HH:mm}."
+                );
 
                 return await GetByIdAsync(entity.BorrowingId);
             }

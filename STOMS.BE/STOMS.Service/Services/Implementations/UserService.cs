@@ -26,11 +26,14 @@ namespace STOMS.Service.Services.Implementations
         private static readonly EmailAddressAttribute EmailValidator = new EmailAddressAttribute();
 
         private readonly IMapper _mapper;
+        private readonly INotificationService _notificationService;
 
-        public UserService(IUnitOfWork unitOfWork, IMapper mapper)
+
+        public UserService(IUnitOfWork unitOfWork, IMapper mapper, INotificationService notificationService)
             : base(unitOfWork, mapper)
         {
             _mapper = mapper;
+            _notificationService = notificationService;
         }
 
         protected override IEntityRepository<User> GetRepository()
@@ -298,6 +301,9 @@ namespace STOMS.Service.Services.Implementations
             if (currentUser == null)
                 throw new ArgumentException("Current user không tồn tại");
             var now = VietnamTimeHelper.Now();
+            var memberIdsToNotify = new List<long>();
+            // Lấy tên role từ enum StaffRole
+            var newRoleName = Enum.GetName(typeof(StaffRole), roleId) ?? "Unknown";
 
             await using var transaction = await UnitOfWork.BeginTransactionAsync();
             try
@@ -320,35 +326,41 @@ namespace STOMS.Service.Services.Implementations
                     var oldRoleId = entity.RoleId;
 
                     var roleChanged = oldRoleId != roleId;
-
+                    // Nếu role không thay đổi → bỏ qua
+                    if (!roleChanged)
+                        continue;
                     // ===== HANDLE TEAM LOGIC =====
-                    if (roleChanged)
+
+                    var member = await UnitOfWork.MemberRepository
+                        .GetByUserIdAsync(entity.UserId);
+
+                    if (member != null && member.TeamId != null)
                     {
-                        var member = await UnitOfWork.MemberRepository
-                            .GetByUserIdAsync(entity.UserId);
+                        var team = await UnitOfWork.TeamRepository
+                            .GetByIdAsync(member.TeamId.Value, trackChanges: true);
 
-                        if (member != null && member.TeamId != null)
+                        // Nếu là leader → clear leader
+                        if (team != null && team.LeaderMemberId == member.MemberId)
                         {
-                            var team = await UnitOfWork.TeamRepository
-                                .GetByIdAsync(member.TeamId.Value, trackChanges: true);
-
-                            // Nếu là leader → clear leader
-                            if (team != null && team.LeaderMemberId == member.MemberId)
-                            {
-                                team.LeaderMemberId = null;
-                                team.UpdatedAt = now;
-                                UnitOfWork.TeamRepository.Update(team);
-                            }
-
-                            // remove khỏi team
-                            member.TeamId = null;
-                            member.UpdatedAt = now;
-                            UnitOfWork.MemberRepository.Update(member);
+                            team.LeaderMemberId = null;
+                            team.UpdatedAt = now;
+                            UnitOfWork.TeamRepository.Update(team);
                         }
+
+                        // remove khỏi team
+                        member.TeamId = null;
+                        member.UpdatedAt = now;
+                        UnitOfWork.MemberRepository.Update(member);
+
+                       
+                    }
+                    // Lưu MemberId để push notification
+                    if (member != null)
+                    {
+                        memberIdsToNotify.Add(member.MemberId);
                     }
 
                     var oldRoleName = Enum.GetName(typeof(StaffRole), oldRoleId) ?? "Unknown";
-                    var newRoleName = Enum.GetName(typeof(StaffRole), roleId) ?? "Unknown";
                     entity.RoleId = roleId;
                     UnitOfWork.UserRepository.Update(entity);
 
@@ -369,6 +381,20 @@ namespace STOMS.Service.Services.Implementations
 
 
                 await UnitOfWork.SaveChangesAsync();
+
+
+
+                // Gửi push notification cho tất cả member vừa đổi role
+                if (memberIdsToNotify.Any())
+                {
+                    await _notificationService.SendPushToMembersAsync(
+                        memberIds: memberIdsToNotify,
+                        type: "USER",
+                        title: "Cập nhật vai trò",
+                        message: $"Vai trò của bạn đã được cập nhật thành '{newRoleName}' bởi Quản lý '{currentUser.Email}'. Bạn hãy vào xem lại thông tin nhé!"
+                    );
+                }
+
                 await transaction.CommitAsync();
                 return updated;
             }

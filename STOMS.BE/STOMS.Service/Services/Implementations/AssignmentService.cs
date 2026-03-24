@@ -226,7 +226,7 @@ namespace STOMS.Service.Services.Implementations
                         managerIds,
                         "ASSIGNMENT",
                         "Phân công đã được cập nhật",
-                        $"Buổi {session.SessionNo} - {session.Request.RequestCode} vừa được cập nhật phân công"
+                        $"Buổi {session.SessionNo} - {session.Request.RequestCode} vừa được cập nhật phân công. Bạn hãy vào phê duyệt nhé!"
                     );
                 }
                 else if (isNotifyAssignmentComplete)
@@ -235,7 +235,7 @@ namespace STOMS.Service.Services.Implementations
                         managerIds,
                         "ASSIGNMENT",
                         "Hoàn tất phân công",
-                        $"Tất cả buổi của yêu cầu {session.Request.RequestCode} đã được phân công"
+                        $"Tất cả buổi của yêu cầu {session.Request.RequestCode} đã được phân công. Bạn hãy vào phê duyệt nhé!"
                     );
 
                 }
@@ -505,11 +505,22 @@ namespace STOMS.Service.Services.Implementations
                 manager.UserId,
                 (short)AuditEntityType.Assignment,
                 "REJECT_ASSIGNMENT",
-                $"Manager {manager.FullName} đã từ chối phân công lần {nextIndex} cho {assignment.StaffMember.FullName} (MemberId: {assignment.StaffMemberId}) " +
+                $"Quản lý {manager.FullName} đã từ chối phân công lần {nextIndex} cho {assignment.StaffMember.FullName} (MemberId: {assignment.StaffMemberId}) " +
                 $"dạy buổi {assignment.Session.SessionNo} - {assignment.Session.Request.RequestCode}. Lý do: {trimmedReason}",
                 assignment.AssignmentId
             );
             await UnitOfWork.SaveChangesAsync();
+
+            // Gửi notification cho người đã assign
+            if (assignment.AssignedByMemberId.HasValue)
+            {
+                await _notificationService.SendPushToMembersAsync(
+                    memberIds: new List<long> { assignment.AssignedByMemberId.Value },
+                    type: "ASSIGNMENT",
+                    title: "Phân công bị từ chối",
+                    message: $"Phân công lần {nextIndex} của {assignment.StaffMember.FullName} cho buổi {assignment.Session.SessionNo} - {assignment.Session.Request.RequestCode} đã bị từ chối bởi Quản lý {manager.FullName}. Lý do: {trimmedReason}"
+                    );
+            }
 
             return _mapper.Map<AssignmentBM>(assignment);
         }

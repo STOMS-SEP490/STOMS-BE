@@ -19,11 +19,13 @@ namespace STOMS.Service.Services.Implementations
     public class RequestService : CrudService<Request, RequestBM>, IRequestService
     {
         private readonly IMapper _mapper;
+        private readonly INotificationService _notificationService;
 
-        public RequestService(IUnitOfWork unitOfWork, IMapper mapper)
+        public RequestService(IUnitOfWork unitOfWork, IMapper mapper, INotificationService notificationService)
             : base(unitOfWork, mapper)
         {
             _mapper = mapper;
+            _notificationService = notificationService;
         }
 
         protected override IEntityRepository<Request> GetRepository()
@@ -326,6 +328,20 @@ namespace STOMS.Service.Services.Implementations
                     );
                 }
                 await UnitOfWork.SaveChangesAsync();
+
+
+                // ===== NOTIFICATION: Gửi cho tất cả Manager =====
+                var managers = await UnitOfWork.MemberRepository.GetMembersByRoleAsync((short)StaffRole.Manager);
+                var managerIds = managers.Select(m => m.MemberId).ToList();
+                if (managerIds.Any())
+                {
+                    await _notificationService.SendPushToMembersAsync(
+                        memberIds: managerIds,
+                        type: "REQUEST",
+                        title: "Yêu cầu mới cần duyệt",
+                        message: $"Yêu cầu {entity.RequestCode} ({entity.SessionsRequired} buổi) vừa được tạo và đang chờ bạn duyệt."
+                        );
+                }
 
                 await transaction.CommitAsync();
                 return await GetByIdAsync(entity.RequestId, includeDetails: true);
@@ -694,6 +710,26 @@ namespace STOMS.Service.Services.Implementations
                     entity.RequestId
                 );
 
+                await UnitOfWork.SaveChangesAsync();
+
+                var managers = await UnitOfWork.MemberRepository.GetMembersByRoleAsync((short)StaffRole.Manager);
+
+                var managerIds = managers
+                    .Select(m => m.MemberId)
+                    .Distinct()
+                    .ToList();
+
+                // ===== NOTIFICATION =====
+                if (managerIds.Any())
+                {
+                    await _notificationService.SendPushToMembersAsync(
+                        memberIds: managerIds,
+                        type: "REQUEST",
+                        title: "Yêu cầu cần duyệt lại",
+                        message: $"Yêu cầu {entity.RequestCode} đã được cập nhật và cần được duyệt lại."
+                    );
+                }
+
                 await transaction.CommitAsync();
                 return await GetByIdAsync(entity.RequestId, includeDetails: true);
             }
@@ -711,7 +747,7 @@ namespace STOMS.Service.Services.Implementations
 
             if (entity == null)
                 return null;
-
+            var pcMemberId = entity.ProgramCoordinatorId;
             var sessionWithoutTeam = entity.Sessions?
                 .FirstOrDefault(s => s.TeamSessions == null || !s.TeamSessions.Any());
 
@@ -795,6 +831,39 @@ namespace STOMS.Service.Services.Implementations
                     );
                 }
                 await UnitOfWork.SaveChangesAsync();
+
+                // ===== LẤY LEADER IDS =====
+                var leaderIds = entity.Sessions?
+                    .SelectMany(s => s.TeamSessions ?? Enumerable.Empty<TeamSession>())
+                    .Select(ts => ts.Team?.LeaderMemberId)
+                    .Where(id => id.HasValue)
+                    .Select(id => id.Value)
+                    .Distinct()
+                    .ToList() ?? new List<long>();
+
+                // ===== NOTIFICATION =====
+
+                // PC
+                if (entity.ProgramCoordinatorId.HasValue)
+                {
+                    await _notificationService.SendPushToMembersAsync(
+                        memberIds: new List<long> { entity.ProgramCoordinatorId.Value },
+                        type: "REQUEST",
+                        title: "Yêu cầu đã được duyệt",
+                        message: $"Yêu cầu {entity.RequestCode} đã được duyệt. Các buổi đã sẵn sàng để phân công."
+                    );
+                }
+
+                // Leader
+                if (leaderIds.Any())
+                {
+                    await _notificationService.SendPushToMembersAsync(
+                        memberIds: leaderIds,
+                        type: "REQUEST",
+                        title: "Có phân công mới",
+                        message: $"Bạn đã được phân công quản lý các buổi của yêu cầu {entity.RequestCode}. Hãy tiến hành phân công nhân sự."
+                    );
+                }
                 await transaction.CommitAsync();
                 return _mapper.Map<RequestBM>(entity);
             }
@@ -879,6 +948,20 @@ namespace STOMS.Service.Services.Implementations
                     );
                 }
                 await UnitOfWork.SaveChangesAsync();
+
+                // ===== NOTIFICATION =====
+
+                // Gửi cho Program Coordinator (người tạo request)
+                if (entity.ProgramCoordinatorId.HasValue)
+                {
+                    await _notificationService.SendPushToMembersAsync(
+                        memberIds: new List<long> { entity.ProgramCoordinatorId.Value },
+                        type: "REQUEST",
+                        title: "Yêu cầu bị từ chối",
+                        message: $"Yêu cầu {entity.RequestCode} đã bị từ chối lần {nextN}. Lý do: {reason.Trim()}"
+                    );
+                }
+
                 await transaction.CommitAsync();
                 return _mapper.Map<RequestBM>(entity);
             }
