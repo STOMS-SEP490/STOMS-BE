@@ -18,18 +18,20 @@ namespace STOMS.Service.Services.Implementations
     public class EquipmentBorrowingService : CrudService<EquipmentBorrowing, EquipmentBorrowingBM>, IEquipmentBorrowingService
     {
         private readonly IMapper _mapper;
+        private readonly INotificationService _notificationService;
 
-        public EquipmentBorrowingService(IUnitOfWork unitOfWork, IMapper mapper)
+        public EquipmentBorrowingService(IUnitOfWork unitOfWork, IMapper mapper, INotificationService notificationService)
             : base(unitOfWork, mapper)
         {
             _mapper = mapper;
+            _notificationService = notificationService;
         }
 
         protected override IEntityRepository<EquipmentBorrowing> GetRepository()
             => UnitOfWork.EquipmentBorrowingRepository;
 
 
-        public async Task<EquipmentBorrowingBM> CreateAsync(EquipmentBorrowingBM request,long userId)
+        public async Task<EquipmentBorrowingBM> CreateAsync(EquipmentBorrowingBM request, long userId)
         {
             var now = VietnamTimeHelper.Now();
 
@@ -211,21 +213,21 @@ namespace STOMS.Service.Services.Implementations
             await using var transaction =
                     await UnitOfWork.BeginTransactionAsync();
 
-                try
+            try
+            {
+                var newEquipmentBorrowing = new EquipmentBorrowing
                 {
-                    var newEquipmentBorrowing = new EquipmentBorrowing
-                    {
-                        BorrowingId = borrowing.BorrowingId,
-                        EquipmentId = request.EquipmentId,
-                        Status = (short)EquipmentBorrowingStatus.Borrowed,
-                        CheckinAt = null,
-                        CheckoutAt = now
-                    };
+                    BorrowingId = borrowing.BorrowingId,
+                    EquipmentId = request.EquipmentId,
+                    Status = (short)EquipmentBorrowingStatus.Borrowed,
+                    CheckinAt = null,
+                    CheckoutAt = now
+                };
 
-                    await UnitOfWork.EquipmentBorrowingRepository
-                        .AddAsync(newEquipmentBorrowing);
+                await UnitOfWork.EquipmentBorrowingRepository
+                    .AddAsync(newEquipmentBorrowing);
 
-                    equipment.Status = (short)EquipmentStatus.Borrowed;
+                equipment.Status = (short)EquipmentStatus.Borrowed;
 
 
                 //  Audit log
@@ -244,16 +246,51 @@ namespace STOMS.Service.Services.Implementations
                 );
                 await UnitOfWork.SaveChangesAsync();
 
-                    await transaction.CommitAsync();
+                await transaction.CommitAsync();
 
-                    return await GetByIdAsync(newEquipmentBorrowing.EquipmentBorrowingId);
+
+                // ===== NOTIFICATION =====
+                try
+                {
+
+                    var sessionInfo = sessions.Any()
+                        ? string.Join("; ",
+                            sessions
+                                .GroupBy(s => s.Request?.RequestCode ?? "N/A")
+                                .Select(g =>
+                                {
+                                    var sessionNos = g.Select(s => s.SessionNo).ToList();
+                                    var preview = sessionNos.Take(2);
+
+                                    var sessionText = string.Join(", ", preview)
+                                        + (sessionNos.Count > 2 ? ", ..." : "");
+
+                                    return $"Buổi {sessionText} của {g.Key}";
+                                })
+                        )
+                        : "không có buổi cụ thể";
+
+                    await _notificationService.SendPushToMembersAsync(
+                        memberIds: new List<long> { borrowing.BorrowedByMemberId },
+                        type: "BORROWING",
+                        title: "Thêm thiết bị vào đơn mượn",
+                        message: $"Đơn mượn đã được thêm thiết bị {equipment.EquipmentCode} ({sessionInfo}). Vui lòng kiểm tra và trả trước: {borrowing.ReturnedDueDate:dd/MM/yyyy HH:mm}."
+                    );
                 }
                 catch
                 {
-                    await transaction.RollbackAsync();
-                    throw;
+                    // Không ảnh hưởng flow chính
                 }
+
+
+                return await GetByIdAsync(newEquipmentBorrowing.EquipmentBorrowingId);
             }
+            catch
+            {
+                await transaction.RollbackAsync();
+                throw;
+            }
+        }
 
         public async Task<BorrowingBM> UpdateEquipmentBorrowingsAsync(long borrowingId, EquipmentBorrowingUpdateBM request, long userId)
         {
@@ -281,7 +318,7 @@ namespace STOMS.Service.Services.Implementations
 
                 if (!borrowing.EquipmentBorrowings.Any())
                     throw new ArgumentException("Phiếu mượn không có thiết bị nào");
-
+                var oldStatus = borrowing.Status;
                 //  Check duplicate
                 var duplicateIds = request.Items
                     .GroupBy(x => x.EquipmentBorrowingId)
@@ -409,7 +446,7 @@ namespace STOMS.Service.Services.Implementations
                 }
 
 
-                
+
 
                 var changeLogs = request.Items
                     .Select(x => $"EB(Id: {x.EquipmentBorrowingId}) thành {((EquipmentBorrowingStatus)x.Status)}")
@@ -429,6 +466,71 @@ namespace STOMS.Service.Services.Implementations
 
                 await UnitOfWork.SaveChangesAsync();
                 await transaction.CommitAsync();
+
+
+                // ===== NOTIFICATION: BORROWING COMPLETED =====
+                try
+                {
+                    var notifyMemberIds = new HashSet<long>();
+
+                    // Luôn notify người mượn
+                    notifyMemberIds.Add(borrowing.BorrowedByMemberId);
+
+                    // Chỉ notify người cho mượn nếu KHÔNG phải người đang thao tác
+                    if (borrowing.LentByMemberId != member.MemberId)
+                    {
+                        notifyMemberIds.Add(borrowing.LentByMemberId);
+                    }
+
+                    
+                    var completedStatuses = new List<short>
+                    {
+                        (short)BorrowingStatus.PartialReturned,
+                        (short)BorrowingStatus.Returned
+                    };
+
+                    var wasCompleted = completedStatuses.Contains(oldStatus);
+                    var isCompletedNow = completedStatuses.Contains(borrowing.Status);
+
+                    // Chỉ gửi khi chuyển từ chưa hoàn tất -> hoàn tất
+                    if (!wasCompleted && isCompletedNow)
+                    {
+                        var sessions = borrowing.Sessions?.ToList() ?? new List<Session>();
+
+                        var sessionInfo = sessions.Any()
+                            ? string.Join("; ",
+                                sessions
+                                    .GroupBy(s => s.Request?.RequestCode ?? "N/A")
+                                    .Select(g =>
+                                    {
+                                        var sessionNos = g.Select(s => s.SessionNo).ToList();
+                                        var preview = sessionNos.Take(2);
+
+                                        var sessionText = string.Join(", ", preview)
+                                            + (sessionNos.Count > 2 ? ", ..." : "");
+
+                                        return $"Buổi {sessionText} của {g.Key}";
+                                    })
+                            )
+                            : "không có buổi cụ thể";
+
+                        var isPartial = borrowing.Status == (short)BorrowingStatus.PartialReturned;
+
+                        var message = isPartial
+                            ? $"Đơn mượn của bạn ({sessionInfo}) đã hoàn tất (có thiết bị bị mất/hư hỏng). Vui lòng hãy kiểm tra lại thông tin!"
+                            : $"Đơn mượn của bạn ({sessionInfo}) đã hoàn tất. Vui lòng hãy kiểm tra lại thông tin!";
+
+                        await _notificationService.SendPushToMembersAsync(
+                        memberIds: notifyMemberIds.ToList(),
+                        type: "BORROWING",
+                        title: "Hoàn tất đơn mượn",
+                        message: message
+                        );
+                    }
+                }
+                catch
+                {
+                }
 
                 var result = await UnitOfWork.BorrowingRepository.GetFullDetailAsync(borrowing.BorrowingId);
 

@@ -26,19 +26,19 @@ namespace STOMS.Repository.Repositories.Implementations
         int pageNumber,
         int pageSize)
         {
-                var query = _dbContext.Borrowings
-                .AsNoTracking()
-                .Include(x => x.BorrowedByMember)
-                    .ThenInclude(x => x.Team)
-                .Include(x => x.BorrowedByMember)
-                    .ThenInclude(x => x.User)
+            var query = _dbContext.Borrowings
+            .AsNoTracking()
+            .Include(x => x.BorrowedByMember)
+                .ThenInclude(x => x.Team)
+            .Include(x => x.BorrowedByMember)
+                .ThenInclude(x => x.User)
 
-                .Include(x => x.LentByMember)
-                    .ThenInclude(x => x.Team)
-                .Include(x => x.LentByMember)
-                    .ThenInclude(x => x.User)
+            .Include(x => x.LentByMember)
+                .ThenInclude(x => x.Team)
+            .Include(x => x.LentByMember)
+                .ThenInclude(x => x.User)
 
-                .AsQueryable();
+            .AsQueryable();
 
             if (filter != null)
             {
@@ -143,6 +143,9 @@ namespace STOMS.Repository.Repositories.Implementations
         {
             return await _dbContext.Borrowings
                 .Include(b => b.EquipmentBorrowings)
+                    .ThenInclude(x => x.Equipment)
+                 .Include(x => x.Sessions)
+                    .ThenInclude(s => s.Request)
                 .FirstOrDefaultAsync(b => b.BorrowingId == borrowingId);
         }
         public async Task<Borrowing?> GetDetailAsync(long borrowingId)
@@ -150,6 +153,8 @@ namespace STOMS.Repository.Repositories.Implementations
             return await _dbContext.Borrowings
                 .Include(x => x.EquipmentBorrowings)
                     .ThenInclude(x => x.Equipment)
+                .Include(x => x.Sessions)
+                    .ThenInclude(s => s.Request)
                 .FirstOrDefaultAsync(x => x.BorrowingId == borrowingId);
         }
         public async Task<Borrowing?> GetFullDetailAsync(long borrowingId)
