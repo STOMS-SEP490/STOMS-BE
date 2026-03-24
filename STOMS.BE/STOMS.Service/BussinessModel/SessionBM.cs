@@ -49,6 +49,12 @@ public  class SessionBM
     /// <summary>Lọc sessions mà member này có assignment (qua Assignments). Dùng trong GetPagedFilteredAsync.</summary>
     public long? FilterMemberId { get; set; }
 
+    /// <summary>Lọc theo việc member (từ token) đã có contract trong session hay chưa.</summary>
+    public bool? FilterHasContract { get; set; }
+
+    /// <summary>MemberId dùng để check contract exists/not exists theo session.</summary>
+    public long? FilterContractMemberId { get; set; }
+
     public  IReadOnlyList<AssignmentBM> Assignments { get; set; } 
 
     public  IReadOnlyList<AttendanceBM> Attendances { get; set; } 

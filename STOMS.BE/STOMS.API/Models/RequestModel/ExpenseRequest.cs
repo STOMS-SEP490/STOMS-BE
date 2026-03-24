@@ -45,13 +45,11 @@ public class ExpenseCreateRequest
 
 public class ExpenseUpdateRequest
 {
-    public long? TransactionId { get; set; }
+    public decimal? Amount { get; set; }
 
-    public long? ApprovedByMemberId { get; set; }
+    public string? Description { get; set; }
 
-    public string? RejectReason { get; set; }
-
-    public short? Status { get; set; }
+    public IFormFile? PaymentImg { get; set; }
 }
 
 public class ExpenseApproveRequest

@@ -209,7 +209,23 @@ GetPagedWithDetailsAsync(
 
             // ===== MemberId (via Assignments) =====
             if (filter.MemberId.HasValue && filter.MemberId > 0)
-                query = query.Where(x => x.Assignments.Any(a => a.StaffMemberId == filter.MemberId.Value));
+                query = query.Where(x => x.Assignments.Any(a =>
+                    a.StaffMemberId == filter.MemberId.Value &&
+                    a.Status != 3 && // REJECTED
+                    a.Status != 4)); // CANCELLED
+
+            // ===== HasContract (theo member trong token) =====
+            if (filter.HasContract.HasValue && filter.ContractMemberId.HasValue && filter.ContractMemberId > 0)
+            {
+                if (filter.HasContract.Value)
+                {
+                    query = query.Where(x => x.Contracts.Any(c => c.CreatedByMemberId == filter.ContractMemberId.Value));
+                }
+                else
+                {
+                    query = query.Where(x => !x.Contracts.Any(c => c.CreatedByMemberId == filter.ContractMemberId.Value));
+                }
+            }
 
             if (filter.StartAt.HasValue)
             {

@@ -31,6 +31,10 @@ public class SessionFilterRequest
     // Filter theo member (thay thế /by-request-and-member)
     public long? MemberId { get; set; }
 
+    // true: chỉ lấy session đã có contract của member trong token
+    // false: chỉ lấy session chưa có contract của member trong token
+    public bool? HasContract { get; set; }
+
     public DateTime? StartAt { get; set; }
 
     public DateTime? EndAt { get; set; }
