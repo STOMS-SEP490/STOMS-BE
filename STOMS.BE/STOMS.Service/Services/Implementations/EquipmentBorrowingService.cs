@@ -300,7 +300,10 @@ namespace STOMS.Service.Services.Implementations
                 await UnitOfWork.BeginTransactionAsync();
 
             try
-            {   // Actor
+            {
+                if (request?.Items == null || !request.Items.Any())
+                    throw new ArgumentException("Danh sách cập nhật không hợp lệ");
+                // Actor
                 var member = await UnitOfWork.MemberRepository.GetByUserIdAsync(userId);
 
                 if (member == null)
@@ -361,6 +364,8 @@ namespace STOMS.Service.Services.Implementations
                             $"Thiết bị {entity.Equipment.EquipmentCode} đã được xử lý trước đó");
 
                     var newStatus = item.Status;
+                    if (!Enum.IsDefined(typeof(EquipmentBorrowingStatus), newStatus))
+                        throw new ArgumentException("Status không hợp lệ");
 
                     // Không cho set lại BORROWED
                     if (newStatus == EquipmentBorrowingStatus.Borrowed)
@@ -397,6 +402,8 @@ namespace STOMS.Service.Services.Implementations
                     {
                         foreach (var er in futureReservations)
                         {
+                            if (er.IsTemporarilyCancelled)
+                                continue;
                             er.IsTemporarilyCancelled = true;
 
                             var reasonText = entity.Equipment.Status == (short)EquipmentStatus.Damaged
@@ -407,9 +414,38 @@ namespace STOMS.Service.Services.Implementations
                                 userId,
                                 (short)AuditEntityType.Reservation,
                                 "CANCEL_RESERVATION",
-                                $"{actorName} đã huỷ lịch đặt thiết bị (EquipmentId: {entity.EquipmentId}) do {reasonText} trong phiếu mượn (Id: {borrowing.BorrowingId})",
+                                $"{actorName} đã huỷ lịch đặt thiết bị (Equipment Code: {entity.Equipment.EquipmentCode}) do {reasonText} trong phiếu mượn (Id: {borrowing.BorrowingId})",
                                 er.ReservationId
                             );
+
+                            // ===== NOTIFICATION =====
+                            try
+                            {
+                                var managerId = er.Reservation.CreatedByMemberId;
+
+                                var sessions = er.Reservation.Sessions?.ToList() ?? new List<Session>();
+
+                                var sessionInfo = sessions.Any()
+                                    ? string.Join("; ",
+                                        sessions.Select(s =>
+                                            $"Buổi {s.SessionNo} ({s.Request?.RequestCode ?? "N/A"})"))
+                                    : "không có buổi cụ thể";
+
+                                if (managerId.HasValue)
+                                {
+                                    await _notificationService.SendPushToMembersAsync(
+                                    memberIds: new List<long> { managerId.Value },
+                                    type: "RESERVATION",
+                                    title: "Lịch đặt thiết bị bị huỷ",
+                                    message:
+                                        $"Lịch đặt thiết bị ({sessionInfo}) đã bị huỷ do {reasonText}. " +
+                                        $"Thiết bị: {entity.Equipment.EquipmentCode}. Vui lòng kiểm tra và đặt lại nếu cần."
+                                );
+                                }
+                            }
+                            catch (Exception ex)
+                            {
+                            }
                         }
                     }
 
@@ -482,7 +518,7 @@ namespace STOMS.Service.Services.Implementations
                         notifyMemberIds.Add(borrowing.LentByMemberId);
                     }
 
-                    
+
                     var completedStatuses = new List<short>
                     {
                         (short)BorrowingStatus.PartialReturned,

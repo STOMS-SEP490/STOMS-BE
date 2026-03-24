@@ -313,8 +313,7 @@ namespace STOMS.Service.Services.Implementations
 
             return availableMembers;
         }
-
-        public async Task<IReadOnlyList<AssignmentBM>> ApproveAssignmentsAsync(
+  public async Task<IReadOnlyList<AssignmentBM>> ApproveAssignmentsAsync(
             IReadOnlyList<long> assignmentIds,
             long approvedByMemberId)
         {
@@ -368,6 +367,17 @@ namespace STOMS.Service.Services.Implementations
                 repo.Update(assignment);
                 updated.Add(assignment);
 
+                if (assignment.StaffMemberId.HasValue)
+                {
+                    await _notificationService.SendPushToMembersAsync(
+                        memberIds: new List<long> { assignment.StaffMemberId.Value },
+                        type: "ASSIGNMENT",
+                        title: "Bạn đã được phân công",
+                        message:
+                            $"Bạn đã được duyệt dạy buổi {assignment.Session.SessionNo} - {assignment.Session.Request.RequestCode}. Vui lòng kiểm tra lịch và báo bận trước 2 ngày diễn ra!"
+                    );
+                }
+
                 var manager = await UnitOfWork.MemberRepository.GetByIdAsync(approvedByMemberId);
                 await UnitOfWork.AuditLogRepository.AddAuditLogAsync(
                     manager.UserId,
@@ -415,9 +425,38 @@ namespace STOMS.Service.Services.Implementations
                         // Lưu thay đổi của session trước khi kiểm tra các session khác của request
                         await UnitOfWork.SaveChangesAsync();
 
+                        // ===== LẤY REQUEST 1 LẦN DUY NHẤT =====
+                        var request = await UnitOfWork.RequestRepository.GetByIdAsync(sessionEntity.RequestId, trackChanges: true);
+
+                        // ===== NOTIFICATION: SESSION ASSIGNED =====
+                        try
+                        {
+                            var notifyIds = new HashSet<long>();
+
+                            if (request?.ProgramCoordinator != null)
+                                notifyIds.Add(request.ProgramCoordinatorId.Value);
+
+                            if (notifyIds.Any())
+                            {
+                                await _notificationService.SendPushToMembersAsync(
+                                    memberIds: notifyIds.ToList(),
+                                    type: "SESSION",
+                                    title: "Buổi học đã được phân công",
+                                    message:
+                                        $"Buổi {sessionEntity.SessionNo} ({request?.RequestCode}) " +
+                                        $"đã được phân công đầy đủ giảng viên. Vui lòng kiểm tra thông tin."
+                                );
+                            }
+                        }
+                        catch (Exception ex)
+                        {
+                            // log nếu cần
+                        }
+
+
                         // Khi tất cả session của request đều ở trạng thái ASSIGNED (6) hoặc CANCELLED (7)
                         // và có ít nhất một session ASSIGNED (6), thì chuyển request sang PUBLISHED (5)
-                        var request = await UnitOfWork.RequestRepository.GetByIdAsync(sessionEntity.RequestId, trackChanges: true);
+
                         if (request != null && request.Status == (short)RequestStatus.Assigning)
                         {
                             var sessionsOfRequest = await UnitOfWork.SessionRepository
@@ -436,6 +475,25 @@ namespace STOMS.Service.Services.Implementations
                                 request.UpdatedAt = now;
                                 UnitOfWork.RequestRepository.Update(request);
                                 await UnitOfWork.SaveChangesAsync();
+
+                                // ===== NOTIFICATION: REQUEST PUBLISHED =====
+                                try
+                                {
+                                    if (request.ProgramCoordinatorId.HasValue)
+                                    {
+                                        await _notificationService.SendPushToMembersAsync(
+                                            memberIds: new List<long> { request.ProgramCoordinatorId.Value },
+                                            type: "REQUEST",
+                                            title: "Yêu cầu đã sẵn sàng",
+                                            message:
+                                                $"Yêu cầu ({request.RequestCode}) đã được phân công đầy đủ và sẵn sàng triển khai."
+                                        );
+                                    }
+                                }
+                                catch (Exception ex)
+                                {
+                                    // log nếu cần
+                                }
                             }
                         }
                     }
@@ -446,6 +504,7 @@ namespace STOMS.Service.Services.Implementations
             await UnitOfWork.SaveChangesAsync();
             return _mapper.Map<IReadOnlyList<AssignmentBM>>(updated);
         }
+      
 
         public async Task<AssignmentBM> RejectAssignmentAsync(
             long assignmentId,
