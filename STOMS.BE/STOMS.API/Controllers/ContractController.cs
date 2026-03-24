@@ -1,4 +1,5 @@
 using AutoMapper;
+using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using STOMS.API.Models.RequestModel;
 using STOMS.API.Models.ResponseModel;
@@ -50,46 +51,98 @@ namespace STOMS.API.Controllers
 
         // POST: api/contracts
         [HttpPost]
+        [Authorize]
         public async Task<ActionResult<ContractResponse>> Create(ContractCreateRequest request)
         {
-            var created = await _service.CreateAsync(
-                _mapper.Map<ContractBM>(request));
+            var memberId = GetMemberIdFromClaims();
+            if (memberId == null)
+                return Unauthorized();
 
-            var response = _mapper.Map<ContractResponse>(created);
+            try
+            {
+                var model = _mapper.Map<ContractBM>(request);
+                model.CreatedByMemberId = memberId.Value;
 
-            return CreatedAtAction(
-                nameof(GetById),
-                new { id = response.ContractId },
-                response);
+                var created = await _service.CreateAsync(model);
+
+                var response = _mapper.Map<ContractResponse>(created);
+
+                return CreatedAtAction(
+                    nameof(GetById),
+                    new { id = response.ContractId },
+                    response);
+            }
+            catch (ArgumentException ex)
+            {
+                return BadRequest(ex.Message);
+            }
         }
 
         // PUT: api/contracts/5
         [HttpPut("{id:long}")]
+        [Authorize]
         public async Task<ActionResult<ContractResponse>> Update(
             long id,
             ContractInfoUpdateRequest request)
         {
-            var updated = await _service.UpdateAsync(
-                id,
-                _mapper.Map<ContractBM>(request));
+            var memberId = GetMemberIdFromClaims();
+            if (memberId == null)
+                return Unauthorized();
 
-            if (updated == null)
+            var existing = await _service.GetByIdAsync(id, includeDetails: false);
+            if (existing == null)
                 return NotFound();
 
-            return Ok(_mapper.Map<ContractResponse>(updated));
-        }
-        // PUT: api/contracts/5/contract-status
+            if (existing.CreatedByMemberId != memberId.Value)
+                return Forbid();
 
-        [HttpPut("{id:long}/contract-status")]
+            try
+            {
+                var updated = await _service.UpdateAsync(
+                    id,
+                    _mapper.Map<ContractBM>(request));
+
+                if (updated == null)
+                    return NotFound();
+
+                return Ok(_mapper.Map<ContractResponse>(updated));
+            }
+            catch (ArgumentException ex)
+            {
+                return BadRequest(ex.Message);
+            }
+        }
+        // PUT: api/contracts/5/mark-paid
+
+        [HttpPut("{id:long}/mark-paid")]
+        [Authorize]
         public async Task<ActionResult<ContractResponse>> UpdatePaymentStatus(long id)
         {
-            // Gọi service mark paid
-            var updated = await _service.MarkAsPaidAsync(id);
+            var memberId = GetMemberIdFromClaims();
+            if (memberId == null)
+                return Unauthorized();
 
-            if (updated == null)
+            var existing = await _service.GetByIdAsync(id, includeDetails: false);
+            if (existing == null)
                 return NotFound();
 
-            return Ok(_mapper.Map<ContractResponse>(updated));
+            if (existing.CreatedByMemberId != memberId.Value)
+                return Forbid();
+
+            try
+            {
+                // Cập nhật trạng thái thanh toán: false -> true
+                var updated = await _service.MarkAsPaidAsync(id);
+
+                if (updated == null)
+                    return NotFound();
+
+                return Ok(_mapper.Map<ContractResponse>(updated));
+            }
+            catch (ArgumentException ex)
+            {
+                return BadRequest(ex.Message);
+            }
         }
 
 
@@ -104,5 +157,14 @@ namespace STOMS.API.Controllers
 
         //    return NoContent();
         //}
+
+        private long? GetMemberIdFromClaims()
+        {
+            var memberClaim = User.FindFirst("memberId");
+            if (memberClaim == null)
+                return null;
+
+            return long.TryParse(memberClaim.Value, out var id) ? id : null;
+        }
     }
 }

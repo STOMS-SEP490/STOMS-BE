@@ -25,10 +25,6 @@ public class ContractFilterRequest
 }
 public class ContractCreateRequest
 {
-    [Required(ErrorMessage = "CreatedByMemberId là bắt buộc")]
-    [Range(1, long.MaxValue, ErrorMessage = "CreatedByMemberId phải > 0")]
-    public long CreatedByMemberId { get; set; }
-
     [Required(ErrorMessage = "SessionId là bắt buộc")]
     [Range(1, long.MaxValue, ErrorMessage = "SessionId phải > 0")]
     public long SessionId { get; set; }

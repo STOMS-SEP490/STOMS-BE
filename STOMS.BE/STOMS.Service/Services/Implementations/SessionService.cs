@@ -670,6 +670,8 @@ namespace STOMS.Service.Services.Implementations
                 IsOnline         = filter.IsOnline,
                 TeamId           = filter.FilterTeamId,
                 MemberId         = filter.FilterMemberId,
+                HasContract      = filter.FilterHasContract,
+                ContractMemberId = filter.FilterContractMemberId,
                 StartAt          = filter.StartAt > DateTime.MinValue ? filter.StartAt : (DateTime?)null,
                 EndAt            = filter.EndAt > DateTime.MinValue ? filter.EndAt : (DateTime?)null,
             };

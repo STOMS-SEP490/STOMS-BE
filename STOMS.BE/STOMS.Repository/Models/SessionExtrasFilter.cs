@@ -28,6 +28,12 @@ public class SessionExtrasFilter
     /// <summary>Lọc sessions có assignment của member này (qua Assignments).</summary>
     public long? MemberId { get; set; }
 
+    /// <summary>true: có contract, false: chưa có contract (theo ContractMemberId).</summary>
+    public bool? HasContract { get; set; }
+
+    /// <summary>MemberId dùng để check contract exists/not exists.</summary>
+    public long? ContractMemberId { get; set; }
+
     public DateTime? StartAt { get; set; }
 
     public DateTime? EndAt { get; set; }

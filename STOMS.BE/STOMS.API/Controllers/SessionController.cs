@@ -47,10 +47,21 @@ namespace STOMS.API.Controllers
             filter.FilterStatuses = ParseStatuses(request.Statuses);
             filter.FilterTeamId   = request.TeamId;
             filter.FilterMemberId = request.MemberId;
+            filter.FilterHasContract = request.HasContract;
 
             // ===== Role-based auto-assignment =====
             var roleId   = GetRoleIdFromClaims();
             var memberId = GetMemberIdFromClaims();
+
+            if (request.HasContract.HasValue)
+            {
+                if (!memberId.HasValue)
+                    return Unauthorized("Không tìm thấy memberId trong token.");
+
+                // Lọc session của chính member trong token và check contract theo member đó
+                filter.FilterMemberId = memberId.Value;
+                filter.FilterContractMemberId = memberId.Value;
+            }
 
             if (roleId.HasValue && memberId.HasValue)
             {
