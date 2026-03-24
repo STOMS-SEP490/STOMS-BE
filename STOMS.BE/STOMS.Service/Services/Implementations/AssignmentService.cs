@@ -18,10 +18,12 @@ namespace STOMS.Service.Services.Implementations
     public class AssignmentService : CrudService<Assignment, AssignmentBM>, IAssignmentService
     {
         private readonly IMapper _mapper;
+        private readonly INotificationService _notificationService;
 
-        public AssignmentService(IUnitOfWork unitOfWork, IMapper mapper) : base(unitOfWork, mapper)
+        public AssignmentService(IUnitOfWork unitOfWork, IMapper mapper, INotificationService notificationService) : base(unitOfWork, mapper)
         {
             _mapper = mapper;
+            _notificationService = notificationService;
         }
 
         protected override IEntityRepository<Assignment> GetRepository() => UnitOfWork.AssignmentRepository;
@@ -36,13 +38,16 @@ namespace STOMS.Service.Services.Implementations
             var now = VietnamTimeHelper.Now();
             var assignmentRepo = UnitOfWork.AssignmentRepository;
             var updatedList = new List<Assignment>();
-
+            bool isReAssignment = false;
             // Xác định sessionId chung từ danh sách assignment; đảm bảo tất cả assignment thuộc cùng một session
             long? commonSessionId = null;
             IReadOnlyList<long> assignmentIds = items
                 .Select(i => i.AssignmentId)
                 .Distinct()
                 .ToList();
+            var leader = await UnitOfWork.MemberRepository.GetByIdAsync(currentMemberId);
+            bool isNotifyAssignmentComplete = false;
+
             foreach (var id in assignmentIds)
             {
                 var a = await assignmentRepo.GetByIdAsync(id);
@@ -123,6 +128,18 @@ namespace STOMS.Service.Services.Implementations
                 }
                 usedStaffIds.Add(item.StaffMemberId);
 
+                var isChanged = assignment.StaffMemberId != item.StaffMemberId;
+
+
+                if (!isChanged)
+                {
+                    continue; // Không update, không log, không noti
+                }
+                if (assignment.StaffMemberId.HasValue && isChanged)
+                {
+                    isReAssignment = true;
+                }
+
                 assignment.StaffMemberId = item.StaffMemberId;
                 assignment.AssignedAt = now;
                 // Khi update phân công thì luôn set assignment về Pending (1)
@@ -131,7 +148,6 @@ namespace STOMS.Service.Services.Implementations
                 assignmentRepo.Update(assignment);
                 updatedList.Add(assignment);
 
-                var leader = await UnitOfWork.MemberRepository.GetByIdAsync(currentMemberId);
                 await UnitOfWork.AuditLogRepository.AddAuditLogAsync(
                     leader.UserId,
                     (short)AuditEntityType.Assignment,
@@ -177,6 +193,8 @@ namespace STOMS.Service.Services.Implementations
                             request.UpdatedAt = now;
                             UnitOfWork.RequestRepository.Update(request);
                             await UnitOfWork.SaveChangesAsync();
+                            isNotifyAssignmentComplete = true; // đánh dấu đã gửi thông báo hoàn tất
+
                         }
                     }
                 }
@@ -190,6 +208,36 @@ namespace STOMS.Service.Services.Implementations
                     sessionEntity.UpdatedAt = now;
                     UnitOfWork.SessionRepository.Update(sessionEntity);
                     await UnitOfWork.SaveChangesAsync();
+                }
+            }
+
+            // ===== GET MANAGERS =====
+            var managers = await UnitOfWork.MemberRepository.GetMembersByRoleAsync((short)StaffRole.Manager);
+
+            var managerIds = managers.Select(m => m.MemberId).ToList();
+
+            if (managerIds.Any())
+            {
+
+                // ===== CASE 1: RE-ASSIGN → gửi luôn =====
+                if (isReAssignment)
+                {
+                    await _notificationService.SendPushToMembersAsync(
+                        managerIds,
+                        "ASSIGNMENT",
+                        "Phân công đã được cập nhật",
+                        $"Buổi {session.SessionNo} - {session.Request.RequestCode} vừa được cập nhật phân công"
+                    );
+                }
+                else if (isNotifyAssignmentComplete)
+                {
+                    await _notificationService.SendPushToMembersAsync(
+                        managerIds,
+                        "ASSIGNMENT",
+                        "Hoàn tất phân công",
+                        $"Tất cả buổi của yêu cầu {session.Request.RequestCode} đã được phân công"
+                    );
+
                 }
             }
 

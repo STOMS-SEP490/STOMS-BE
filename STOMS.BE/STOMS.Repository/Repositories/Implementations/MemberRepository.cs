@@ -273,6 +273,17 @@ GetPagedWithDetailsAsync(
                 .AsNoTracking()
                 .AnyAsync(m => m.TeamId == teamId);
         }
+
+        public async Task<List<Member>> GetMembersByRoleAsync(long roleId)
+        {
+            return await _dbContext.Members
+                .AsNoTracking()
+                .Include(m => m.User)
+                .Where(m => m.User != null
+                            && m.User.RoleId == roleId
+                            && m.User.IsActive)
+                .ToListAsync();
+        }
     }
 
 }
