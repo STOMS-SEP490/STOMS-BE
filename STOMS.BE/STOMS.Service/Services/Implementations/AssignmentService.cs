@@ -313,9 +313,9 @@ namespace STOMS.Service.Services.Implementations
 
             return availableMembers;
         }
-  public async Task<IReadOnlyList<AssignmentBM>> ApproveAssignmentsAsync(
-            IReadOnlyList<long> assignmentIds,
-            long approvedByMemberId)
+        public async Task<IReadOnlyList<AssignmentBM>> ApproveAssignmentsAsync(
+                  IReadOnlyList<long> assignmentIds,
+                  long approvedByMemberId)
         {
             if (assignmentIds == null || !assignmentIds.Any())
                 throw new ArgumentException("Danh sách assignmentId không được để trống.");
@@ -325,186 +325,255 @@ namespace STOMS.Service.Services.Implementations
             var attendanceRepo = UnitOfWork.AttendanceRepository;
             var now = VietnamTimeHelper.Now();
             var updated = new List<Assignment>();
-
-            // Kiểm tra tất cả assignmentId truyền vào có cùng thuộc 1 session không
-            long? commonSessionId = null;
-            foreach (var id in distinctIds)
+            await using var transaction =
+               await UnitOfWork.BeginTransactionAsync();
+            try
             {
-                var a = await repo.GetByIdAsync(id);
-                if (a == null)
-                    throw new ArgumentException($"Assignment với Id {id} không tồn tại.");
-                if (commonSessionId == null)
-                    commonSessionId = a.SessionId;
-                else if (a.SessionId != commonSessionId.Value)
-                    throw new ArgumentException("Các assignment phải thuộc cùng một session. Không thể phê duyệt.");
-            }
-
-            foreach (var id in distinctIds)
-            {
-                var assignment = await repo.GetByIdWithDetailsAsync(id);
-                if (assignment == null)
-                    throw new ArgumentException($"Assignment với Id {id} không tồn tại.");
-
-                // Không duyệt nếu chưa có StaffMemberId
-                if (!assignment.StaffMemberId.HasValue)
+                // Kiểm tra tất cả assignmentId truyền vào có cùng thuộc 1 session không
+                long? commonSessionId = null;
+                foreach (var id in distinctIds)
                 {
-                    continue;
+                    var a = await repo.GetByIdAsync(id);
+                    if (a == null)
+                        throw new ArgumentException($"Assignment với Id {id} không tồn tại.");
+                    if (commonSessionId == null)
+                        commonSessionId = a.SessionId;
+                    else if (a.SessionId != commonSessionId.Value)
+                        throw new ArgumentException("Các assignment phải thuộc cùng một session. Không thể phê duyệt.");
                 }
 
-                // Kiểm tra trùng lịch với các assignment khác của cùng staff
-                await EnsureNoScheduleConflictAsync(assignment.StaffMemberId.Value, assignment.SessionId);
-
-                // Bỏ qua nếu đã Approved hoặc Cancelled
-                if (assignment.Status == (short)AssignmentStatus.Approved ||
-                    assignment.Status == (short)AssignmentStatus.Cancelled)
+                foreach (var id in distinctIds)
                 {
-                    continue;
-                }
+                    var assignment = await repo.GetByIdWithDetailsAsync(id);
+                    if (assignment == null)
+                        throw new ArgumentException($"Assignment với Id {id} không tồn tại.");
 
-                assignment.Status = (short)AssignmentStatus.Approved;
-                assignment.ApprovedByMemberId = approvedByMemberId;
-                assignment.ApprovedAt = now;
-                repo.Update(assignment);
-                updated.Add(assignment);
+                    // Không duyệt nếu chưa có StaffMemberId
+                    if (!assignment.StaffMemberId.HasValue)
+                    {
+                        continue;
+                    }
 
-                if (assignment.StaffMemberId.HasValue)
-                {
-                    await _notificationService.SendPushToMembersAsync(
-                        memberIds: new List<long> { assignment.StaffMemberId.Value },
-                        type: "ASSIGNMENT",
-                        title: "Bạn đã được phân công",
-                        message:
-                            $"Bạn đã được duyệt dạy buổi {assignment.Session.SessionNo} - {assignment.Session.Request.RequestCode}. Vui lòng kiểm tra lịch và báo bận trước 2 ngày diễn ra!"
+                    // Kiểm tra trùng lịch với các assignment khác của cùng staff
+                    await EnsureNoScheduleConflictAsync(assignment.StaffMemberId.Value, assignment.SessionId);
+
+                    // Bỏ qua nếu đã Approved hoặc Cancelled
+                    if (assignment.Status == (short)AssignmentStatus.Approved ||
+                        assignment.Status == (short)AssignmentStatus.Cancelled)
+                    {
+                        continue;
+                    }
+
+                    assignment.Status = (short)AssignmentStatus.Approved;
+                    assignment.ApprovedByMemberId = approvedByMemberId;
+                    assignment.ApprovedAt = now;
+                    repo.Update(assignment);
+                    updated.Add(assignment);
+
+                    var requestStatus = assignment.Session?.Request?.Status;
+
+                    if (assignment.StaffMemberId.HasValue &&
+                        requestStatus == (short)RequestStatus.Published)
+                    {
+                        await _notificationService.SendPushToMembersAsync(
+                            memberIds: new List<long> { assignment.StaffMemberId.Value },
+                            type: "ASSIGNMENT",
+                            title: "Bạn có lịch dạy mới",
+                            message:
+                                $"Bạn được phân công dạy buổi {assignment.Session.SessionNo} - {assignment.Session.Request.RequestCode}. Vui lòng kiểm tra lịch và báo bận trước 2 ngày diễn ra!."
+                        );
+                    }
+
+                    var manager = await UnitOfWork.MemberRepository.GetByIdAsync(approvedByMemberId);
+                    await UnitOfWork.AuditLogRepository.AddAuditLogAsync(
+                        manager.UserId,
+                        (short)AuditEntityType.Assignment,
+                        "APPROVE_ASSIGNMENT",
+                        $"Manager {manager.FullName} đã phê duyệt phân công {assignment.StaffMember.FullName}(MemberId: {assignment.StaffMemberId}) dạy buổi {assignment.Session.SessionNo} - {assignment.Session.Request.RequestCode}",
+                        assignment.AssignmentId
                     );
+
+                    // Tạo attendance cho staff của assignment sau khi duyệt
+                    if (assignment.StaffMemberId.HasValue)
+                    {
+                        var attendance = new Attendance
+                        {
+                            MemberId = assignment.StaffMemberId.Value,
+                            SessionId = assignment.SessionId,
+                            CheckinAt = null,
+                            CheckoutAt = null,
+                            AttendanceByMemberId = assignment.AssignedByMemberId,
+                            Note = null
+                        };
+
+                        await attendanceRepo.AddAsync(attendance);
+                    }
                 }
 
-                var manager = await UnitOfWork.MemberRepository.GetByIdAsync(approvedByMemberId);
-                await UnitOfWork.AuditLogRepository.AddAuditLogAsync(
-                    manager.UserId,
-                    (short)AuditEntityType.Assignment,
-                    "APPROVE_ASSIGNMENT",
-                    $"Manager {manager.FullName} đã phê duyệt phân công {assignment.StaffMember.FullName}(MemberId: {assignment.StaffMemberId}) dạy buổi {assignment.Session.SessionNo} - {assignment.Session.Request.RequestCode}",
-                    assignment.AssignmentId
-                );
+                if (updated.Count == 0)
+                    return Array.Empty<AssignmentBM>();
 
-                // Tạo attendance cho staff của assignment sau khi duyệt
-                if (assignment.StaffMemberId.HasValue)
+                // Nếu tất cả assignment của session đó đều có status APPROVED (2) thì chuyển session sang ASSIGNED (6)
+                if (commonSessionId.HasValue)
                 {
-                    var attendance = new Attendance
+                    var allInSession = await repo.GetBySessionIdAsync(commonSessionId.Value);
+                    var allApproved = allInSession.Count > 0 &&
+                        allInSession.All(a => a.Status == (short)AssignmentStatus.Approved);
+                    if (allApproved)
                     {
-                        MemberId = assignment.StaffMemberId.Value,
-                        SessionId = assignment.SessionId,
-                        CheckinAt = null,
-                        CheckoutAt = null,
-                        AttendanceByMemberId = assignment.AssignedByMemberId,
-                        Note = null
-                    };
-
-                    await attendanceRepo.AddAsync(attendance);
-                }
-            }
-
-            if (updated.Count == 0)
-                return Array.Empty<AssignmentBM>();
-
-            // Nếu tất cả assignment của session đó đều có status APPROVED (2) thì chuyển session sang ASSIGNED (6)
-            if (commonSessionId.HasValue)
-            {
-                var allInSession = await repo.GetBySessionIdAsync(commonSessionId.Value);
-                var allApproved = allInSession.Count > 0 &&
-                    allInSession.All(a => a.Status == (short)AssignmentStatus.Approved);
-                if (allApproved)
-                {
-                    var sessionEntity = await UnitOfWork.SessionRepository.GetByIdAsync(commonSessionId.Value, trackChanges: true);
-                    if (sessionEntity != null)
-                    {
-                        sessionEntity.Status = (short)SessionStatus.Assigned;
-                        sessionEntity.UpdatedAt = now;
-                        UnitOfWork.SessionRepository.Update(sessionEntity);
-
-                        // Lưu thay đổi của session trước khi kiểm tra các session khác của request
-                        await UnitOfWork.SaveChangesAsync();
-
-                        // ===== LẤY REQUEST 1 LẦN DUY NHẤT =====
-                        var request = await UnitOfWork.RequestRepository.GetByIdAsync(sessionEntity.RequestId, trackChanges: true);
-
-                        // ===== NOTIFICATION: SESSION ASSIGNED =====
-                        try
+                        var sessionEntity = await UnitOfWork.SessionRepository.GetByIdAsync(commonSessionId.Value, trackChanges: true);
+                        if (sessionEntity != null)
                         {
-                            var notifyIds = new HashSet<long>();
 
-                            if (request?.ProgramCoordinator != null)
-                                notifyIds.Add(request.ProgramCoordinatorId.Value);
-
-                            if (notifyIds.Any())
+                            // ===== LẤY REQUEST 1 LẦN DUY NHẤT =====
+                            var request = await UnitOfWork.RequestRepository.GetByIdAsync(sessionEntity.RequestId, trackChanges: true);
+                            var wasAssigned = sessionEntity.Status == (short)SessionStatus.Assigned;
+                            if (!wasAssigned)
                             {
-                                await _notificationService.SendPushToMembersAsync(
-                                    memberIds: notifyIds.ToList(),
-                                    type: "SESSION",
-                                    title: "Buổi học đã được phân công",
-                                    message:
-                                        $"Buổi {sessionEntity.SessionNo} ({request?.RequestCode}) " +
-                                        $"đã được phân công đầy đủ giảng viên. Vui lòng kiểm tra thông tin."
-                                );
-                            }
-                        }
-                        catch (Exception ex)
-                        {
-                            // log nếu cần
-                        }
+                                sessionEntity.Status = (short)SessionStatus.Assigned;
+                                sessionEntity.UpdatedAt = now;
+                                UnitOfWork.SessionRepository.Update(sessionEntity);
 
-
-                        // Khi tất cả session của request đều ở trạng thái ASSIGNED (6) hoặc CANCELLED (7)
-                        // và có ít nhất một session ASSIGNED (6), thì chuyển request sang PUBLISHED (5)
-
-                        if (request != null && request.Status == (short)RequestStatus.Assigning)
-                        {
-                            var sessionsOfRequest = await UnitOfWork.SessionRepository
-                                .GetAllAsync(s => s.RequestId == sessionEntity.RequestId);
-
-                            var anyAssigned = sessionsOfRequest.Any(s =>
-                                s.Status == (short)SessionStatus.Assigned);
-
-                            var allAssignedOrCancelled = sessionsOfRequest.Count > 0 && sessionsOfRequest.All(s =>
-                                s.Status == (short)SessionStatus.Assigned ||
-                                s.Status == (short)SessionStatus.Cancelled);
-
-                            if (anyAssigned && allAssignedOrCancelled)
-                            {
-                                request.Status = (short)RequestStatus.Published;
-                                request.UpdatedAt = now;
-                                UnitOfWork.RequestRepository.Update(request);
                                 await UnitOfWork.SaveChangesAsync();
 
-                                // ===== NOTIFICATION: REQUEST PUBLISHED =====
+                                // ===== NOTIFY TL (ANTI-SPAM SAFE) =====
                                 try
                                 {
-                                    if (request.ProgramCoordinatorId.HasValue)
+                                    var assignedByIds = allInSession
+                                        .Where(a => a.AssignedByMemberId.HasValue)
+                                        .Select(a => a.AssignedByMemberId.Value)
+                                        .Distinct()
+                                        .ToList();
+
+                                    if (assignedByIds.Any())
                                     {
                                         await _notificationService.SendPushToMembersAsync(
-                                            memberIds: new List<long> { request.ProgramCoordinatorId.Value },
-                                            type: "REQUEST",
-                                            title: "Yêu cầu đã sẵn sàng",
+                                            memberIds: assignedByIds,
+                                            type: "ASSIGNMENT",
+                                            title: "Phân công đã được duyệt hoàn tất",
                                             message:
-                                                $"Yêu cầu ({request.RequestCode}) đã được phân công đầy đủ và sẵn sàng triển khai."
+                                                $"Buổi {sessionEntity.SessionNo} - {request?.RequestCode} đã được duyệt đầy đủ giảng viên!."
                                         );
                                     }
                                 }
-                                catch (Exception ex)
+                                catch { }
+                            }
+                            //sessionEntity.Status = (short)SessionStatus.Assigned;
+                            //sessionEntity.UpdatedAt = now;
+                            //UnitOfWork.SessionRepository.Update(sessionEntity);
+
+                            //// Lưu thay đổi của session trước khi kiểm tra các session khác của request
+                            //await UnitOfWork.SaveChangesAsync();
+
+                            // ===== NOTIFICATION: SESSION ASSIGNED =====
+                            try
+                            {
+                                var notifyIds = new HashSet<long>();
+
+                                if (request?.ProgramCoordinator != null)
+                                    notifyIds.Add(request.ProgramCoordinatorId.Value);
+
+                                if (notifyIds.Any())
                                 {
-                                    // log nếu cần
+                                    await _notificationService.SendPushToMembersAsync(
+                                        memberIds: notifyIds.ToList(),
+                                        type: "SESSION",
+                                        title: "Buổi học đã hoàn tất phân công",
+                                        message:
+                                            $"Buổi {sessionEntity.SessionNo} - {request?.RequestCode} - " +
+                                            $"đã được duyệt đầy đủ giảng viên. Vui lòng kiểm tra thông tin."
+                                    );
+                                }
+                            }
+                            catch (Exception ex)
+                            {
+                                // log nếu cần
+                            }
+
+
+                            // Khi tất cả session của request đều ở trạng thái ASSIGNED (6) hoặc CANCELLED (7)
+                            // và có ít nhất một session ASSIGNED (6), thì chuyển request sang PUBLISHED (5)
+
+                            if (request != null && request.Status == (short)RequestStatus.Assigning)
+                            {
+                                var sessionsOfRequest = await UnitOfWork.SessionRepository
+                                    .GetAllAsync(s => s.RequestId == sessionEntity.RequestId);
+
+                                var anyAssigned = sessionsOfRequest.Any(s =>
+                                    s.Status == (short)SessionStatus.Assigned);
+
+                                var allAssignedOrCancelled = sessionsOfRequest.Count > 0 && sessionsOfRequest.All(s =>
+                                    s.Status == (short)SessionStatus.Assigned ||
+                                    s.Status == (short)SessionStatus.Cancelled);
+
+                                if (anyAssigned && allAssignedOrCancelled)
+                                {
+                                    request.Status = (short)RequestStatus.Published;
+                                    request.UpdatedAt = now;
+                                    UnitOfWork.RequestRepository.Update(request);
+                                    await UnitOfWork.SaveChangesAsync();
+
+                                    // ===== NOTIFICATION: REQUEST PUBLISHED =====
+                                    try
+                                    {
+                                        // ===== NOTIFY ALL STAFF IN THIS REQUEST =====
+                                        var sessions = await UnitOfWork.SessionRepository
+                                            .GetAllAsync(s => s.RequestId == request.RequestId);
+
+                                        var sessionIds = sessions.Select(s => s.SessionId).ToList();
+
+                                        var assignments = await UnitOfWork.AssignmentRepository
+                                            .GetAllAsync(a => sessionIds.Contains(a.SessionId)
+                                                           && a.Status == (short)AssignmentStatus.Approved
+                                                           && a.StaffMemberId.HasValue);
+
+                                        var staffIds = assignments
+                                            .Select(a => a.StaffMemberId.Value)
+                                            .Distinct()
+                                            .ToList();
+
+                                        if (staffIds.Any())
+                                        {
+                                            await _notificationService.SendPushToMembersAsync(
+                                                memberIds: staffIds,
+                                                type: "ASSIGNMENT",
+                                                title: "Bạn có lịch dạy mới",
+                                                message: $"Bạn đã có lịch dạy từ yêu cầu {request.RequestCode}. Vui lòng kiểm tra lịch và báo bận trước 2 ngày diễn ra!."
+                                            );
+                                        }
+
+                                        if (request.ProgramCoordinatorId.HasValue)
+                                        {
+                                            await _notificationService.SendPushToMembersAsync(
+                                                memberIds: new List<long> { request.ProgramCoordinatorId.Value },
+                                                type: "REQUEST",
+                                                title: "Yêu cầu đã sẵn sàng",
+                                                message:
+                                                    $"Yêu cầu ({request.RequestCode}) đã được phân công đầy đủ và sẵn sàng triển khai!."
+                                            );
+                                        }
+                                    }
+                                    catch (Exception ex)
+                                    {
+                                        // log nếu cần
+                                    }
                                 }
                             }
                         }
                     }
                 }
+                await UnitOfWork.SaveChangesAsync();
+            }
+            catch
+            {
+                await transaction.RollbackAsync();
+                throw;
             }
 
             // Nếu không rơi vào case cập nhật session/request ở trên thì vẫn cần lưu các thay đổi assignment
-            await UnitOfWork.SaveChangesAsync();
             return _mapper.Map<IReadOnlyList<AssignmentBM>>(updated);
         }
-      
+
 
         public async Task<AssignmentBM> RejectAssignmentAsync(
             long assignmentId,
