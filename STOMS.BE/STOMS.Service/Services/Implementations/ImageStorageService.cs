@@ -92,6 +92,42 @@ public class ImageStorageService : IImageStorageService
             $"expense_{requestId}_{sessionPart}{memberId}_{Guid.NewGuid():N}");
     }
 
+    public Task<string> UploadEquipmentImageAsync(
+        long equipmentId,
+        Stream fileStream,
+        string fileName,
+        string contentType,
+        long contentLength)
+    {
+        return UploadImageInternalAsync(
+            fileStream,
+            fileName,
+            contentType,
+            contentLength,
+            MaxPaymentImgSizeBytes,
+            "Kích thước ảnh thiết bị tối đa 10 MB.",
+            "equipments/images",
+            $"equipment_{equipmentId}_{Guid.NewGuid():N}");
+    }
+
+    public Task<string> UploadEquipmentHandoverMinuteAsync(
+        long equipmentId,
+        Stream fileStream,
+        string fileName,
+        string contentType,
+        long contentLength)
+    {
+        return UploadImageInternalAsync(
+            fileStream,
+            fileName,
+            contentType,
+            contentLength,
+            MaxPaymentImgSizeBytes,
+            "Kích thước ảnh biên bản bàn giao tối đa 10 MB.",
+            "equipments/handover-minutes",
+            $"equipment_handover_{equipmentId}_{Guid.NewGuid():N}");
+    }
+
     public async Task<string> UploadRequestAttachmentAsync(
         long requestId,
         long uploadedByMemberId,

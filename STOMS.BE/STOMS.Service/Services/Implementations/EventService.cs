@@ -120,7 +120,7 @@ namespace STOMS.Service.Services.Implementations
                 // ===== BUILD DESCRIPTION =====
                 var sessionInfoText = sessionInfos.Any()
                     ? string.Join("; ", sessionInfos)
-                    : "Không có";
+                    : "Không có buôi cụ thể";
 
                 var description =
                     $"{member.FullName} đã tạo sự kiện \"{created.EventName}\" " +

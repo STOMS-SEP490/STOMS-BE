@@ -263,7 +263,7 @@ namespace STOMS.Service.Services.Implementations
                 // Session info
                 var sessionInfo = sessions.Any()
                     ? string.Join(", ", sessions.Select(s => s.SessionId))
-                    : "Không có";
+                    : "Không có buổi cụ thể" ;
                 var equipmentInfos = equipments.Select(x => $"{x.EquipmentCode} (Id: {x.EquipmentId})")
                 .ToList();
 
@@ -622,10 +622,16 @@ namespace STOMS.Service.Services.Implementations
                 // filter theo EquipmentReservation
                 if (filter.IsTemporarilyCancelled.HasValue)
                 {
-                    query = query.Where(x =>
-                        x.EquipmentReservations.Any(er =>
-                            er.IsTemporarilyCancelled ==
-                            filter.IsTemporarilyCancelled.Value));
+                    if (filter.IsTemporarilyCancelled.Value)
+                    {
+                        // Lấy reservation có ít nhất 1 equipment bị cancel
+                        query = query.Where(x => x.EquipmentReservations.Any(er => er.IsTemporarilyCancelled));
+                    }
+                    else
+                    {
+                        // Lấy reservation mà tất cả equipment không bị cancel
+                        query = query.Where(x => x.EquipmentReservations.All(er => !er.IsTemporarilyCancelled));
+                    }
                 }
             }
 

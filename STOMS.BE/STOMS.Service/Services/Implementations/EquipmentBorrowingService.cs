@@ -246,7 +246,6 @@ namespace STOMS.Service.Services.Implementations
                 );
                 await UnitOfWork.SaveChangesAsync();
 
-                await transaction.CommitAsync();
 
 
                 // ===== NOTIFICATION =====
@@ -281,6 +280,8 @@ namespace STOMS.Service.Services.Implementations
                 {
                     // Không ảnh hưởng flow chính
                 }
+
+                await transaction.CommitAsync();
 
 
                 return await GetByIdAsync(newEquipmentBorrowing.EquipmentBorrowingId);
@@ -501,7 +502,6 @@ namespace STOMS.Service.Services.Implementations
                 );
 
                 await UnitOfWork.SaveChangesAsync();
-                await transaction.CommitAsync();
 
 
                 // ===== NOTIFICATION: BORROWING COMPLETED =====
@@ -567,6 +567,7 @@ namespace STOMS.Service.Services.Implementations
                 catch
                 {
                 }
+                await transaction.CommitAsync();
 
                 var result = await UnitOfWork.BorrowingRepository.GetFullDetailAsync(borrowing.BorrowingId);
 

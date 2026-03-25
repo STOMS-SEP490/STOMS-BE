@@ -10,6 +10,7 @@ using STOMS.Service.Services.Helpers;
 using STOMS.Service.Services.Interfaces;
 using System;
 using System.Collections.Generic;
+using System.IO;
 using System.Linq;
 using System.Text;
 using System.Threading.Tasks;
@@ -20,18 +21,34 @@ namespace STOMS.Service.Services.Implementations
     {
         private readonly IMapper _mapper;
         private readonly INotificationService _notificationService;
+        private readonly IImageStorageService _imageStorageService;
 
-        public EquipmentService(IUnitOfWork unitOfWork, IMapper mapper, INotificationService notificationService)
+        public EquipmentService(
+            IUnitOfWork unitOfWork,
+            IMapper mapper,
+            INotificationService notificationService,
+            IImageStorageService imageStorageService)
             : base(unitOfWork, mapper)
         {
             _mapper = mapper;
             _notificationService = notificationService;
+            _imageStorageService = imageStorageService;
         }
 
         protected override IEntityRepository<Equipment> GetRepository()
             => UnitOfWork.EquipmentRepository;
 
-        public async Task<EquipmentBM> CreateAsync(EquipmentBM model, long userId)
+        public async Task<EquipmentBM> CreateAsync(
+            EquipmentBM model,
+            long userId,
+            Stream? imgStream,
+            string? imgFileName,
+            string? imgContentType,
+            long? imgContentLength,
+            Stream? handoverMinuteStream,
+            string? handoverMinuteFileName,
+            string? handoverMinuteContentType,
+            long? handoverMinuteContentLength)
         {
             // Validate Required + Trim 
 
@@ -46,6 +63,13 @@ namespace STOMS.Service.Services.Implementations
 
             if (string.IsNullOrWhiteSpace(model.SponsoredBy))
                 throw new ArgumentException("SponsoredBy là bắt buộc");
+
+            if (handoverMinuteStream == null ||
+                !handoverMinuteContentLength.HasValue ||
+                handoverMinuteContentLength.Value <= 0)
+            {
+                throw new ArgumentException("Hình ảnh biên bản bàn giao là bắt buộc");
+            }
 
             model.EquipmentName = model.EquipmentName.Trim();
             model.EquipmentCode = model.EquipmentCode.Trim();
@@ -90,6 +114,24 @@ namespace STOMS.Service.Services.Implementations
 
             try
             {
+                // DB column handover_minute is NOT NULL, so upload and set URL before insert.
+                model.HandoverMinute = await _imageStorageService.UploadEquipmentHandoverMinuteAsync(
+                    0,
+                    handoverMinuteStream,
+                    handoverMinuteFileName ?? string.Empty,
+                    handoverMinuteContentType ?? string.Empty,
+                    handoverMinuteContentLength.Value);
+
+                if (imgStream != null && imgContentLength.HasValue && imgContentLength.Value > 0)
+                {
+                    model.ImgLink = await _imageStorageService.UploadEquipmentImageAsync(
+                        0,
+                        imgStream,
+                        imgFileName ?? string.Empty,
+                        imgContentType ?? string.Empty,
+                        imgContentLength.Value);
+                }
+
                 var created = await base.CreateAsync(model);
 
                 if (created == null)
@@ -122,7 +164,18 @@ namespace STOMS.Service.Services.Implementations
             }
         }
 
-        public async Task<EquipmentBM> UpdateAsync(long id, EquipmentBM model, long userId)
+        public async Task<EquipmentBM> UpdateAsync(
+            long id,
+            EquipmentBM model,
+            long userId,
+            Stream? imgStream,
+            string? imgFileName,
+            string? imgContentType,
+            long? imgContentLength,
+            Stream? handoverMinuteStream,
+            string? handoverMinuteFileName,
+            string? handoverMinuteContentType,
+            long? handoverMinuteContentLength)
         {
             // Lấy equipment hiện tại
             var existing = await UnitOfWork.EquipmentRepository.GetByIdAsync(id);
@@ -147,7 +200,6 @@ namespace STOMS.Service.Services.Implementations
             model.EquipmentName = model.EquipmentName.Trim();
             model.EquipmentCode = model.EquipmentCode.Trim();
             model.SponsoredBy = model.SponsoredBy.Trim();
-            model.HandoverMinute = model.HandoverMinute?.Trim();
             model.Description = model.Description?.Trim();
 
             // Validate Length
@@ -189,13 +241,37 @@ namespace STOMS.Service.Services.Implementations
             if (existing.SponsoredBy != model.SponsoredBy)
                 changes.Add($"Người tài trợ: \"{existing.SponsoredBy}\" thành \"{model.SponsoredBy}\"");
 
-            if (existing.HandoverMinute != model.HandoverMinute)
+            var uploadedHandoverMinuteUrl = existing.HandoverMinute;
+            if (handoverMinuteStream != null &&
+                handoverMinuteContentLength.HasValue &&
+                handoverMinuteContentLength.Value > 0)
+            {
+                uploadedHandoverMinuteUrl = await _imageStorageService.UploadEquipmentHandoverMinuteAsync(
+                    existing.EquipmentId,
+                    handoverMinuteStream,
+                    handoverMinuteFileName ?? string.Empty,
+                    handoverMinuteContentType ?? string.Empty,
+                    handoverMinuteContentLength.Value);
+            }
+
+            if (existing.HandoverMinute != uploadedHandoverMinuteUrl)
                 changes.Add("Đã thay đổi hình ảnh biên bản bàn giao");
 
             if (existing.Description != model.Description)
                 changes.Add($"Mô tả: \"{existing.Description}\" thành \"{model.Description}\"");
 
-            if (existing.ImgLink != model.ImgLink)
+            var uploadedImgUrl = model.ImgLink;
+            if (imgStream != null && imgContentLength.HasValue && imgContentLength.Value > 0)
+            {
+                uploadedImgUrl = await _imageStorageService.UploadEquipmentImageAsync(
+                    existing.EquipmentId,
+                    imgStream,
+                    imgFileName ?? string.Empty,
+                    imgContentType ?? string.Empty,
+                    imgContentLength.Value);
+            }
+
+            if (existing.ImgLink != uploadedImgUrl)
                 changes.Add("Đã thay đổi hình ảnh sản phẩm");
 
             var changeText = changes.Any()
@@ -217,9 +293,9 @@ namespace STOMS.Service.Services.Implementations
                 existing.EquipmentName = model.EquipmentName;
                 existing.EquipmentCode = model.EquipmentCode;
                 existing.SponsoredBy = model.SponsoredBy;
-                existing.HandoverMinute = model.HandoverMinute;
+                existing.HandoverMinute = uploadedHandoverMinuteUrl;
                 existing.Description = model.Description;
-                existing.ImgLink = model.ImgLink;
+                existing.ImgLink = uploadedImgUrl;
 
                 UnitOfWork.EquipmentRepository.Update(existing);
 
