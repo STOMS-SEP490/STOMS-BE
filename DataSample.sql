@@ -1508,3 +1508,323 @@ INSERT INTO audit_logs (user_id, action, entity_type, entity_id, description, cr
   (1,'REJECT_TRANSACTION',20,4,
    'Nguyen Van Minh đã từ chối transaction liên quan đến Expense mua bang dinh 90.000 VND. Lý do: thiếu hóa đơn hợp lệ.',
    '2026-03-13 10:00:00');
+
+   -- =========================================================
+--  PATCH: Thêm Team 3 & Team 4
+--  Chạy SAU khi đã chạy DataSample.sql gốc
+--
+--  Team 3 – AI & Computer Vision (team_id=3)
+--    TL:      member_id=26 | Nguyen Hoang Bach  | user_id=26
+--    Teacher: member_id=27 | Le Thi Thu Hang    | user_id=27
+--    Teacher: member_id=28 | Vo Minh Khoi       | user_id=28
+--    TA:      member_id=29 | Pham Thi Lan Anh   | user_id=29
+--    TA:      member_id=30 | Dao Van Phuc        | user_id=30
+--
+--  Team 4 – Electronics & Embedded (team_id=4)
+--    TL:      member_id=31 | Tran Duc Hieu       | user_id=31
+--    Teacher: member_id=32 | Nguyen Thi Kim Chi  | user_id=32
+--    Teacher: member_id=33 | Bui Thanh Lam       | user_id=33
+--    TA:      member_id=34 | Do Thi Quynh        | user_id=34
+--    TA:      member_id=35 | Ly Van Thanh        | user_id=35
+--
+--  Topic trùng vs team cũ (để test 2 team cùng phụ trách 1 session):
+--    Team 3: topic 8(Xu ly hinh anh), 9(Lap trinh Python)  ← trùng team 1
+--            topic 7(Dien tu & Nhung), 10(Thiet ke 3D)      ← mới
+--    Team 4: topic 7(Dien tu & Nhung), 9(Lap trinh Python)  ← trùng team 2 & 3
+--            topic 2(Lap trinh Drone), 6(Lap trinh ROS)      ← trùng team 1 & 2
+-- =========================================================
+
+-- =========================
+-- 1) USERS mới (user_id=26..35)
+-- =========================
+INSERT INTO users (email, password_hash, is_active, role_id) VALUES
+  ('tl.ai@fpt.edu.vn',            '$2a$11$PM6vMx/fzfKPtvIvHgFgQucrNNhWI4NDZx0WT82IPfAUsYzN3arxe', true, 2),  -- 26: TL Team3
+  ('teacher.ai1@fpt.edu.vn',      '$2a$11$PM6vMx/fzfKPtvIvHgFgQucrNNhWI4NDZx0WT82IPfAUsYzN3arxe', true, 4),  -- 27
+  ('teacher.ai2@fpt.edu.vn',      '$2a$11$PM6vMx/fzfKPtvIvHgFgQucrNNhWI4NDZx0WT82IPfAUsYzN3arxe', true, 4),  -- 28
+  ('ta.ai1@fpt.edu.vn',           '$2a$11$PM6vMx/fzfKPtvIvHgFgQucrNNhWI4NDZx0WT82IPfAUsYzN3arxe', true, 5),  -- 29
+  ('ta.ai2@fpt.edu.vn',           '$2a$11$PM6vMx/fzfKPtvIvHgFgQucrNNhWI4NDZx0WT82IPfAUsYzN3arxe', true, 5),  -- 30
+  ('tl.embedded@fpt.edu.vn',      '$2a$11$PM6vMx/fzfKPtvIvHgFgQucrNNhWI4NDZx0WT82IPfAUsYzN3arxe', true, 2),  -- 31: TL Team4
+  ('teacher.embedded1@fpt.edu.vn','$2a$11$PM6vMx/fzfKPtvIvHgFgQucrNNhWI4NDZx0WT82IPfAUsYzN3arxe', true, 4),  -- 32
+  ('teacher.embedded2@fpt.edu.vn','$2a$11$PM6vMx/fzfKPtvIvHgFgQucrNNhWI4NDZx0WT82IPfAUsYzN3arxe', true, 4),  -- 33
+  ('ta.embedded1@fpt.edu.vn',     '$2a$11$PM6vMx/fzfKPtvIvHgFgQucrNNhWI4NDZx0WT82IPfAUsYzN3arxe', true, 5),  -- 34
+  ('ta.embedded2@fpt.edu.vn',     '$2a$11$PM6vMx/fzfKPtvIvHgFgQucrNNhWI4NDZx0WT82IPfAUsYzN3arxe', true, 5);  -- 35
+
+
+-- =========================
+-- 2) TEAMS mới (team_id=3,4) — chưa có leader, set sau
+-- =========================
+INSERT INTO teams (team_name) VALUES
+  ('Team AI & Computer Vision'),  -- team_id=3
+  ('Team Electronics & Embedded');-- team_id=4
+
+
+-- =========================
+-- 3) MEMBERS mới (member_id=26..35)
+-- =========================
+INSERT INTO members (user_id, team_id, full_name, phone, address, cin, bank_code, bank_name, tax_number) VALUES
+  -- Team 3: AI & CV
+  (26, 3, 'Nguyen Hoang Bach',  '0902111001', '15 Hai Ba Trung, Q1, TP.HCM',        '079201020001', 'VCB',  'Vietcombank', NULL),        -- TL  m=26
+  (27, 3, 'Le Thi Thu Hang',    '0902111002', '27 Nam Ky Khoi Nghia, Q3, TP.HCM',   '079201020002', 'TCB',  'Techcombank', '8201120001'), -- Teacher m=27
+  (28, 3, 'Vo Minh Khoi',       '0902111003', '39 Pasteur, Q3, TP.HCM',             '079201020003', 'ACB',  'ACB',         '8201120002'), -- Teacher m=28
+  (29, 3, 'Pham Thi Lan Anh',   '0902111004', '51 Nguyen Thi Minh Khai, Q3, TP.HCM','079201020004', 'MB',   'MB Bank',     NULL),         -- TA      m=29
+  (30, 3, 'Dao Van Phuc',       '0902111005', '63 Dien Bien Phu, BT, TP.HCM',       '079201020005', 'BIDV', 'BIDV',        NULL),         -- TA      m=30
+
+  -- Team 4: Electronics & Embedded
+  (31, 4, 'Tran Duc Hieu',      '0902222001', '18 Vo Thi Sau, Q3, TP.HCM',          '079201030001', 'VCB',  'Vietcombank', NULL),         -- TL  m=31
+  (32, 4, 'Nguyen Thi Kim Chi', '0902222002', '30 Nguyen Dinh Chieu, Q3, TP.HCM',   '079201030002', 'TCB',  'Techcombank', '8201130001'), -- Teacher m=32
+  (33, 4, 'Bui Thanh Lam',      '0902222003', '42 Le Quy Don, Q3, TP.HCM',          '079201030003', 'MB',   'MB Bank',     '8201130002'), -- Teacher m=33
+  (34, 4, 'Do Thi Quynh',       '0902222004', '54 Tran Quoc Thao, Q3, TP.HCM',      '079201030004', 'VCB',  'Vietcombank', NULL),         -- TA      m=34
+  (35, 4, 'Ly Van Thanh',       '0902222005', '66 Cong Quynh, Q1, TP.HCM',          '079201030005', 'ACB',  'ACB',         NULL);         -- TA      m=35
+
+-- Set team leaders
+UPDATE teams SET leader_member_id = 26 WHERE team_id = 3;
+UPDATE teams SET leader_member_id = 31 WHERE team_id = 4;
+
+
+-- =========================
+-- 4) MEMBER_SKILLS (bao gồm TL)
+-- Skills:
+--  1=Python, 2=C/C++, 3=ROS/ROS2, 4=Tello SDK, 5=Mission Planner,
+--  6=FPV, 7=Kinematics, 8=Dobot/uArm, 9=CV&OpenCV, 10=Thiet ke mach,
+--  11=3D Fusion360, 12=Bao tri drone, 13=Thuyet trinh, 14=Quan ly lop, 15=An toan
+-- =========================
+INSERT INTO member_skills (member_id, skill_id, is_active) VALUES
+  -- TL Team 3: Nguyen Hoang Bach — CV, Python, ROS, thuyết trình, quản lý lớp
+  (26,  1, true),(26,  3, true),(26,  9, true),(26, 13, true),(26, 14, true),(26, 15, true),
+
+  -- Teacher AI 1: Le Thi Thu Hang — CV, Python, ROS, 3D, an toàn
+  (27,  1, true),(27,  3, true),(27,  9, true),(27, 11, true),(27, 15, true),
+
+  -- Teacher AI 2: Vo Minh Khoi — CV, C/C++, thiet ke mach, thuyết trình, an toàn
+  (28,  2, true),(28,  9, true),(28, 10, true),(28, 13, true),(28, 15, true),
+
+  -- TA AI 1: Pham Thi Lan Anh — Python, CV, quản lý lớp, an toàn
+  (29,  1, true),(29,  9, true),(29, 14, true),(29, 15, true),
+
+  -- TA AI 2: Dao Van Phuc — Python, ROS, CV, an toàn
+  (30,  1, true),(30,  3, true),(30,  9, true),(30, 15, true),
+
+  -- TL Team 4: Tran Duc Hieu — C/C++, Arduino/mạch, ROS, thuyết trình, quản lý lớp
+  (31,  1, true),(31,  2, true),(31,  3, true),(31, 10, true),(31, 13, true),(31, 14, true),
+
+  -- Teacher Embedded 1: Nguyen Thi Kim Chi — C/C++, mạch, Tello SDK, Python, an toàn
+  (32,  1, true),(32,  2, true),(32,  4, true),(32, 10, true),(32, 15, true),
+
+  -- Teacher Embedded 2: Bui Thanh Lam — C/C++, ROS, mạch, 3D Fusion, thuyết trình
+  (33,  2, true),(33,  3, true),(33, 10, true),(33, 11, true),(33, 13, true),
+
+  -- TA Embedded 1: Do Thi Quynh — C/C++, Python, mạch, an toàn
+  (34,  1, true),(34,  2, true),(34, 10, true),(34, 15, true),
+
+  -- TA Embedded 2: Ly Van Thanh — C/C++, ROS, Python, an toàn
+  (35,  1, true),(35,  2, true),(35,  3, true),(35, 15, true);
+
+
+-- =========================
+-- 5) TEAM_TOPICS
+-- Topic IDs:
+--  1=Drone&UAV, 2=Lap trinh Drone, 3=An toan bay, 4=Canh tay Robot,
+--  5=Dong hoc Robot, 6=Lap trinh ROS, 7=Dien tu&Nhung,
+--  8=Xu ly hinh anh, 9=Lap trinh Python, 10=Thiet ke 3D
+--
+-- Team 3 – AI & CV:
+--   topic 8 ← trùng Team 1 (Drone) + Team 2 (ArmBot)
+--   topic 9 ← trùng Team 1 (Drone)
+--   topic 7 ← trùng Team 2 (ArmBot) + mới vs Team 1
+--   topic 10 ← mới (chỉ Team 3)
+--
+-- Team 4 – Embedded:
+--   topic 9 ← trùng Team 1 + Team 3
+--   topic 7 ← trùng Team 2 + Team 3
+--   topic 2 ← trùng Team 1 (Drone)
+--   topic 6 ← trùng Team 2 (ArmBot)
+-- =========================
+INSERT INTO team_topics (team_id, topic_id, is_active) VALUES
+  -- Team 3: AI & CV
+  (3, 8,  true),  -- Xu ly hinh anh       ← cùng Team 1 & 2
+  (3, 9,  true),  -- Lap trinh Python      ← cùng Team 1
+  (3, 7,  true),  -- Dien tu & Nhung       ← cùng Team 2
+  (3, 10, true),  -- Thiet ke 3D           ← chỉ Team 3
+
+  -- Team 4: Embedded
+  (4, 9,  true),  -- Lap trinh Python      ← cùng Team 1 & 3
+  (4, 7,  true),  -- Dien tu & Nhung       ← cùng Team 2 & 3
+  (4, 2,  true),  -- Lap trinh Drone       ← cùng Team 1
+  (4, 6,  true);  -- Lap trinh ROS         ← cùng Team 2
+
+
+-- =========================================================
+-- 6) SESSION MỚI để test 2 team mới cùng phụ trách
+--    REQ-010: PUBLISHED — 1 session được phân cho Team 3 + Team 4
+--    (session_id=22 — sau 21 session của data gốc)
+--
+--    Kịch bản: PC1 tạo request dạy về AI + Embedded cho trường THPT
+--    Session duy nhất cần 2 Teacher + 2 TA → Manager phân:
+--      Team 3 (AI): 1 Teacher + 1 TA
+--      Team 4 (Embedded): 1 Teacher + 1 TA
+-- =========================================================
+
+-- REQUEST mới REQ-010
+INSERT INTO requests (
+  program_coordinator_id, subject_id, course_id, event_id,
+  start_date, sessions_required, request_code, request_name,
+  customer_name, note, reason, status,
+  approved_at, approved_by_member_id,
+  created_at, updated_at
+) VALUES
+  (4, NULL, NULL, NULL, '2026-04-01', 1,
+   'REQ-2026-010',
+   'AI & Embedded STEM - THPT Nguyen Huu Tho',
+   'THPT Nguyen Huu Tho Q7',
+   'Buoi demo ket hop Computer Vision va lap trinh nhung cho hoc sinh lop 11-12.',
+   NULL, 5,
+   '2026-03-22 14:00:00', 1,
+   '2026-03-20 10:00:00', '2026-03-24 11:00:00');
+
+
+-- SESSION REQ-010 (session_id=22)
+INSERT INTO sessions (
+  request_id, session_no, start_at, end_at,
+  notes, status, subject_session_id, event_session_id,
+  teachers_required, tas_required,
+  location, is_online, created_at, updated_at
+) VALUES
+  (10, 1, '2026-04-01 08:00:00', '2026-04-01 11:00:00',
+   'Demo: nhan dien vat the bang CV + dieu khien mach nhung theo ket qua nhan dien. 2 team cung tham gia.',
+   6,
+   NULL, NULL, 2, 2,
+   'THPT Nguyen Huu Tho - Phong STEM', false,
+   '2026-03-20 10:00:00', '2026-03-24 11:00:00');
+
+-- RESERVATION cho session 22
+INSERT INTO reservations (created_by_member_id, start_at, end_at, created_at) VALUES
+  (1, '2026-04-01 07:30:00', '2026-04-01 11:30:00', '2026-03-22 14:30:00');  -- id=11
+
+-- Equipment reservation: TV#1 + RPi#1 + Arduino#1 (không trùng lịch)
+INSERT INTO equipment_reservations (reservation_id, equipment_id, is_temporarily_cancelled) VALUES
+  (11, 13, false),  -- RPi#1
+  (11, 15, false),  -- Arduino#1
+  (11, 19, false);  -- TV#1
+
+-- Gán reservation cho session 22
+UPDATE sessions SET reservation_id = 11 WHERE session_id = 22;
+
+-- TEAM_SESSIONS: cả Team 3 và Team 4 cùng phụ trách session 22
+INSERT INTO team_sessions (team_id, session_id, teachers_required, tas_required) VALUES
+  (3, 22, 1, 1),  -- Team AI: 1 Teacher + 1 TA
+  (4, 22, 1, 1);  -- Team Embedded: 1 Teacher + 1 TA
+
+-- ASSIGNMENTS session 22
+-- Team 3 (AI): Teacher=Le Thi Thu Hang(27), TA=Pham Thi Lan Anh(29), assigned_by TL3(26)
+-- Team 4 (Embedded): Teacher=Nguyen Thi Kim Chi(32), TA=Do Thi Quynh(34), assigned_by TL4(31)
+INSERT INTO assignments (
+  session_id, staff_member_id, staff_role, status,
+  assigned_by_member_id, assigned_at,
+  approved_by_member_id, approved_at, reason
+) VALUES
+  (22, 27, 'teacher', 2, 26, '2026-03-23 09:00:00', 1, '2026-03-24 09:00:00', NULL),
+  (22, 29, 'ta',      2, 26, '2026-03-23 09:05:00', 1, '2026-03-24 09:05:00', NULL),
+  (22, 32, 'teacher', 2, 31, '2026-03-23 10:00:00', 1, '2026-03-24 09:10:00', NULL),
+  (22, 34, 'ta',      2, 31, '2026-03-23 10:05:00', 1, '2026-03-24 09:15:00', NULL);
+
+-- ATTENDANCE session 22 (ASSIGNED, chưa diễn ra → checkin null)
+INSERT INTO attendance (member_id, session_id, checkin_at, checkout_at, attendance_by_member_id, note) VALUES
+  (27, 22, NULL, NULL, 26, NULL),
+  (29, 22, NULL, NULL, 26, NULL),
+  (32, 22, NULL, NULL, 31, NULL),
+  (34, 22, NULL, NULL, 31, NULL);
+
+-- CONTRACT cho session 22
+INSERT INTO contracts (created_by_member_id, session_id, amount, contract_code, is_paid, created_at, updated_at) VALUES
+  (26, 22, 5000000, 'CTR-2026-010-S1', false, '2026-03-22 15:00:00', '2026-03-22 15:00:00');
+
+
+-- =========================================================
+-- 7) NOTIFICATIONS cho team mới & REQ-010
+-- =========================================================
+INSERT INTO notifications (member_id, type, title, message, created_at, read_at) VALUES
+  (4,  'REQUEST',    'REQ-010 da duoc phe duyet',
+   'REQ-2026-010 AI & Embedded STEM - THPT Nguyen Huu Tho da duoc phe duyet. 1 session can phan cong 2 team.',
+   '2026-03-22 14:05:00', '2026-03-22 14:30:00'),
+  (26, 'REQUEST',    'REQ-010 can phan cong - Team AI & CV',
+   'REQ-2026-010 da duoc phe duyet. Team AI & CV can cung cap 1 Teacher + 1 TA cho session ngay 01/04/2026.',
+   '2026-03-22 14:10:00', '2026-03-22 15:00:00'),
+  (31, 'REQUEST',    'REQ-010 can phan cong - Team Embedded',
+   'REQ-2026-010 da duoc phe duyet. Team Embedded can cung cap 1 Teacher + 1 TA cho session ngay 01/04/2026.',
+   '2026-03-22 14:10:00', '2026-03-22 15:30:00'),
+  (27, 'ASSIGNMENT', 'Ban duoc phan cong day buoi hoc',
+   'TL Nguyen Hoang Bach phan cong ban day buoi REQ-2026-010 tai THPT Nguyen Huu Tho ngay 01/04/2026.',
+   '2026-03-23 09:05:00', '2026-03-23 09:30:00'),
+  (29, 'ASSIGNMENT', 'Ban duoc phan cong lam TA',
+   'TL Nguyen Hoang Bach phan cong ban lam TA buoi REQ-2026-010 tai THPT Nguyen Huu Tho ngay 01/04/2026.',
+   '2026-03-23 09:10:00', '2026-03-23 10:00:00'),
+  (32, 'ASSIGNMENT', 'Ban duoc phan cong day buoi hoc',
+   'TL Tran Duc Hieu phan cong ban day buoi REQ-2026-010 tai THPT Nguyen Huu Tho ngay 01/04/2026.',
+   '2026-03-23 10:05:00', '2026-03-23 10:30:00'),
+  (34, 'ASSIGNMENT', 'Ban duoc phan cong lam TA',
+   'TL Tran Duc Hieu phan cong ban lam TA buoi REQ-2026-010 tai THPT Nguyen Huu Tho ngay 01/04/2026.',
+   '2026-03-23 10:10:00', '2026-03-23 11:00:00'),
+  (27, 'ASSIGNMENT', 'Phan cong duoc Manager phe duyet',
+   'Manager da phe duyet phan cong cua ban cho REQ-2026-010 session 01/04/2026.',
+   '2026-03-24 09:05:00', '2026-03-24 09:30:00'),
+  (32, 'ASSIGNMENT', 'Phan cong duoc Manager phe duyet',
+   'Manager da phe duyet phan cong cua ban cho REQ-2026-010 session 01/04/2026.',
+   '2026-03-24 09:15:00', '2026-03-24 10:00:00');
+
+
+-- =========================================================
+-- 8) AUDIT LOGS cho team mới & REQ-010
+-- =========================================================
+INSERT INTO audit_logs (user_id, action, entity_type, entity_id, description, created_at) VALUES
+  -- Tạo team
+  (1, 'CREATE_TEAM', 18, 3,
+   'Nguyen Van Minh đã tạo team (ID: 3, Name: ''Team AI & Computer Vision'', LeaderName: Nguyen Hoang Bach (Id: 26)).',
+   '2026-03-20 08:00:00'),
+  (1, 'CREATE_TEAM', 18, 4,
+   'Nguyen Van Minh đã tạo team (ID: 4, Name: ''Team Electronics & Embedded'', LeaderName: Tran Duc Hieu (Id: 31)).',
+   '2026-03-20 08:15:00'),
+  -- Tạo user cho TL mới
+  (1, 'CREATE_USER', 10, 26,
+   'Nguyen Van Minh đã tạo user ''tl.ai@fpt.edu.vn'' với roleId 2. MemberInfo: Nguyen Hoang Bach - Team AI & Computer Vision.',
+   '2026-03-20 08:05:00'),
+  (1, 'CREATE_USER', 10, 31,
+   'Nguyen Van Minh đã tạo user ''tl.embedded@fpt.edu.vn'' với roleId 2. MemberInfo: Tran Duc Hieu - Team Electronics & Embedded.',
+   '2026-03-20 08:20:00'),
+  -- REQ-010
+  (4, 'CREATE_REQUEST', 12, 10,
+   'PC Nguyen Thi Hoa đã tạo yêu cầu REQ-2026-010 "AI & Embedded STEM - THPT Nguyen Huu Tho". Số buổi: 1.',
+   '2026-03-20 10:00:00'),
+  (1, 'APPROVE_REQUEST', 12, 10,
+   'Manager Nguyen Van Minh đã phê duyệt yêu cầu REQ-2026-010. Đã tạo 1 session, phân 2 team (Team AI + Team Embedded).',
+   '2026-03-22 14:00:00'),
+  -- Reservation
+  (1, 'CREATE_RESERVATION', 8, 11,
+   'Nguyen Van Minh đã tạo lịch đặt thiết bị (ReservationId: 11) từ 01/04/2026 07:30 đến 11:30. Thiết bị: EQ-RPI-001, EQ-ARD-001, EQ-TV-001. Session: Buổi 1 - REQ-2026-010.',
+   '2026-03-22 14:30:00'),
+  -- Assignments Team 3
+  (26, 'ASSIGN_MEMBER', 1, 36,
+   'Team Leader Nguyen Hoang Bach đã phân công Le Thi Thu Hang (MemberId: 27) dạy buổi 1 - REQ-2026-010',
+   '2026-03-23 09:00:00'),
+  (26, 'ASSIGN_MEMBER', 1, 37,
+   'Team Leader Nguyen Hoang Bach đã phân công Pham Thi Lan Anh (MemberId: 29) dạy buổi 1 - REQ-2026-010',
+   '2026-03-23 09:05:00'),
+  -- Assignments Team 4
+  (31, 'ASSIGN_MEMBER', 1, 38,
+   'Team Leader Tran Duc Hieu đã phân công Nguyen Thi Kim Chi (MemberId: 32) dạy buổi 1 - REQ-2026-010',
+   '2026-03-23 10:00:00'),
+  (31, 'ASSIGN_MEMBER', 1, 39,
+   'Team Leader Tran Duc Hieu đã phân công Do Thi Quynh (MemberId: 34) dạy buổi 1 - REQ-2026-010',
+   '2026-03-23 10:05:00'),
+  -- Manager duyệt
+  (1, 'APPROVE_ASSIGNMENT', 1, 36,
+   'Manager Nguyen Van Minh đã phê duyệt phân công Le Thi Thu Hang (MemberId: 27) dạy buổi 1 - REQ-2026-010',
+   '2026-03-24 09:00:00'),
+  (1, 'APPROVE_ASSIGNMENT', 1, 37,
+   'Manager Nguyen Van Minh đã phê duyệt phân công Pham Thi Lan Anh (MemberId: 29) dạy buổi 1 - REQ-2026-010',
+   '2026-03-24 09:05:00'),
+  (1, 'APPROVE_ASSIGNMENT', 1, 38,
+   'Manager Nguyen Van Minh đã phê duyệt phân công Nguyen Thi Kim Chi (MemberId: 32) dạy buổi 1 - REQ-2026-010',
+   '2026-03-24 09:10:00'),
+  (1, 'APPROVE_ASSIGNMENT', 1, 39,
+   'Manager Nguyen Van Minh đã phê duyệt phân công Do Thi Quynh (MemberId: 34) dạy buổi 1 - REQ-2026-010',
+   '2026-03-24 09:15:00');
