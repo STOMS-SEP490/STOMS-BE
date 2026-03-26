@@ -163,7 +163,7 @@ namespace STOMS.Service.Services.Implementations
             };
         }
 
-        public async Task<MemberBM> UpdateAsync(long memberId, MemberBM model)
+        public async Task<MemberBM> UpdateAsync(long memberId, MemberBM model, bool hasAvatarChanges = false)
         {
             var existing = await UnitOfWork.MemberRepository.GetByIdWithDetailsAsync(memberId);
 
@@ -241,14 +241,20 @@ namespace STOMS.Service.Services.Implementations
                 throw new ArgumentException("CCCD/CMND đã tồn tại");
 
             // ===== NO CHANGE =====
-            if (existing.FullName == model.FullName &&
-                existing.Phone == model.Phone &&
-                existing.Address == model.Address &&
-                existing.Cin == model.Cin &&
-                existing.BankCode == model.BankCode &&
-                existing.BankName == model.BankName &&
-                existing.TaxNumber == model.TaxNumber)
+            var hasProfileChanges =
+                existing.FullName != model.FullName ||
+                existing.Phone != model.Phone ||
+                existing.Address != model.Address ||
+                existing.Cin != model.Cin ||
+                existing.BankCode != model.BankCode ||
+                existing.BankName != model.BankName ||
+                existing.TaxNumber != model.TaxNumber;
+
+            if (!hasProfileChanges)
             {
+                if (hasAvatarChanges)
+                    return _mapper.Map<MemberBM>(existing);
+
                 throw new ArgumentException("Không có thay đổi nào để cập nhật");
             }
 
