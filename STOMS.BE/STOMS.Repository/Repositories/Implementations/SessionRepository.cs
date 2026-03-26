@@ -158,6 +158,19 @@ GetPagedWithDetailsAsync(
                 .Include(x => x.TaskReports)
                 // TeamSessions
                 .Include(x => x.TeamSessions)
+                // EventSessions
+                .Include(x => x.EventSession)
+                    // EventSessionsSkill
+                    .ThenInclude(x => x.EventSessionSkills)
+                        // Skill
+                        .ThenInclude(x => x.Skill)
+                //SubjectSkill
+                .Include(x => x.SubjectSession)
+                    // subjectSkill
+                    .ThenInclude(x => x.Subject)
+                        // Skill
+                        .ThenInclude(x => x.SubjectSkills)
+                           .ThenInclude(x => x.Skill)
                 .AsQueryable();
 
             // ===== SessionId =====

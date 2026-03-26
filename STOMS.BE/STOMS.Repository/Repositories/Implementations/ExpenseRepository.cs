@@ -17,20 +17,23 @@ public class ExpenseRepository : EntityRepository<Expense>, IExpenseRepository
     public override Task<Expense> GetByIdWithDetailsAsync(long id)
     {
         return _dbContext.Expenses
-            .Include(x => x.TaskReport)
-            .Include(x => x.ApprovedByMember)
+             .Include(x => x.TaskReport)
+                        .ThenInclude(x => x.Member).Include(x => x.ApprovedByMember)
             .Include(x => x.Transaction)
             .FirstOrDefaultAsync(x => x.ExpenseId == id);
     }
 
-    public override async Task<(IReadOnlyList<Expense> Items, int Total)> GetPagedWithDetailsAsync(
+    public async Task<(IReadOnlyList<Expense> Items, int Total)> GetPagedWithDetailsAsync(
         Expense? filter,
+           DateTime? startAt,
+            DateTime? endAt,
         int pageNumber,
         int pageSize)
     {
         var query = _dbContext.Expenses
             .AsNoTracking()
             .Include(x => x.TaskReport)
+                        .ThenInclude(x => x.Member)
             .Include(x => x.ApprovedByMember)
             .Include(x => x.Transaction)
             .AsQueryable();
@@ -82,14 +85,26 @@ public class ExpenseRepository : EntityRepository<Expense>, IExpenseRepository
             if (filter.ApprovedAt.HasValue)
             {
                 var date = filter.ApprovedAt.Value.Date;
-                query = query.Where(x => x.ApprovedAt.HasValue && x.ApprovedAt.Value.Date == date);
+                query = query.Where(x =>
+                    x.ApprovedAt.HasValue &&
+                    x.ApprovedAt.Value.Date == date);
             }
 
             if (filter.CreatedAt.HasValue)
             {
-                var createdDate = filter.CreatedAt.Value.Date;
-                query = query.Where(x => x.CreatedAt.HasValue && x.CreatedAt.Value.Date == createdDate);
+                query = query.Where(x => x.CreatedAt == filter.CreatedAt);
             }
+
+            if (startAt.HasValue)
+            {
+                query = query.Where(x => x.CreatedAt >= startAt);
+            }
+
+            if (endAt.HasValue)
+            {
+                query = query.Where(x => x.CreatedAt <= endAt);
+            }
+
         }
 
         var total = await query.CountAsync();

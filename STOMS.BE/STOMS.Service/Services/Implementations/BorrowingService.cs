@@ -280,6 +280,8 @@ namespace STOMS.Service.Services.Implementations
                     });
                 }
                 await UnitOfWork.BorrowingRepository.AddAsync(entity);
+                await UnitOfWork.SaveChangesAsync();
+
                 // Update Equipment.Status = BORROWED
                 var equipmentsToUpdate = await UnitOfWork.EquipmentRepository.GetByIdsAsync(equipmentIds);
 

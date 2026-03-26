@@ -21,6 +21,9 @@ public class TaskReportBM
 
     public DateTime? CreatedAt { get; set; }
 
+    public DateTime? Start { get; set; }   // từ ngày lọc
+    public DateTime? End { get; set; }     // đến ngày
+
     public RequestBM Request { get; set; }
 
     public SessionBM Session { get; set; }

@@ -1,16 +1,17 @@
 using AutoMapper;
+using Microsoft.EntityFrameworkCore;
 using STOMS.Repository.Models;
 using STOMS.Repository.Repositories.Interfaces;
 using STOMS.Repository.UnitOfWork;
 using STOMS.Service.BussinessModel;
 using STOMS.Service.Common;
+using STOMS.Service.Services.Common;
 using STOMS.Service.Services.Helpers;
 using STOMS.Service.Services.Interfaces;
 using System;
 using System.Collections.Generic;
 using System.Linq;
 using System.Threading.Tasks;
-using Microsoft.EntityFrameworkCore;
 
 namespace STOMS.Service.Services.Implementations
 {
@@ -233,7 +234,7 @@ namespace STOMS.Service.Services.Implementations
             return true;
         }
 
-        public async Task<TaskReportBM?> UpdateAsync( long taskReportId,  TaskReportBM model, long memberId)
+        public async Task<TaskReportBM?> UpdateAsync(long taskReportId, TaskReportBM model, long memberId)
         {
             if (taskReportId <= 0)
                 throw new ArgumentException("TaskReportId không hợp lệ.");
@@ -250,7 +251,7 @@ namespace STOMS.Service.Services.Implementations
                 throw new UnauthorizedAccessException("Bạn không có quyền sửa task report này.");
 
             // ===== CHECK REQUEST COMPLETED =====
-            if (entity.Request != null && entity.Request.Status == (short)RequestStatus.Completed) 
+            if (entity.Request != null && entity.Request.Status == (short)RequestStatus.Completed)
                 throw new ArgumentException("Request đã hoàn thành, không thể chỉnh sửa.");
 
             // ===== CHECK EXPENSE =====
@@ -327,6 +328,51 @@ namespace STOMS.Service.Services.Implementations
             await UnitOfWork.SaveChangesAsync();
 
             return _mapper.Map<TaskReportBM>(entity);
+        }
+
+
+
+        public async Task<PagedResult<TaskReportBM>> GetPagedFilteredAsync(
+        TaskReportBM filter,
+        int pageNumber,
+        int pageSize)
+        {
+            if (pageNumber <= 0) pageNumber = 1;
+            if (pageSize <= 0) pageSize = 10;
+
+            // Map sang entity để filter
+            var repoFilter = new TaskReport
+            {
+                TaskReportId = filter.TaskReportId,
+                MemberId = filter.MemberId,
+                RequestId = filter.RequestId,
+                SessionId = filter.SessionId,
+                Title = filter.Title ?? string.Empty,
+                Description = filter.Description ?? string.Empty,
+                StartAt = filter.StartAt,
+                EndAt = filter.EndAt,
+                CreatedAt = filter.CreatedAt
+            };
+
+            var (entities, total) = await UnitOfWork.TaskReportRepository.GetPagedWithDetailsAsync(
+                repoFilter,
+                filter.Start,
+                filter.End,
+                pageNumber,
+                pageSize);
+
+            var items = _mapper.Map<IReadOnlyList<TaskReportBM>>(entities);
+
+            var totalPages = (int)Math.Ceiling((double)total / pageSize);
+
+            return new PagedResult<TaskReportBM>
+            {
+                PageNumber = pageNumber,
+                PageSize = pageSize,
+                TotalItems = total,
+                TotalPages = totalPages,
+                Items = items
+            };
         }
     }
 }

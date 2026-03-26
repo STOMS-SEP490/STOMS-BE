@@ -4,8 +4,9 @@ using STOMS.Repository.Repositories.Interfaces;
 using STOMS.Repository.UnitOfWork;
 using STOMS.Service.BussinessModel;
 using STOMS.Service.Common;
-using STOMS.Service.Services.Interfaces;
+using STOMS.Service.Services.Common;
 using STOMS.Service.Services.Helpers;
+using STOMS.Service.Services.Interfaces;
 using System;
 using System.Collections.Generic;
 using System.Linq;
@@ -395,5 +396,50 @@ public class ExpenseService : CrudService<Expense, ExpenseBM>, IExpenseService
             throw;
         }
     }
+
+    public async Task<PagedResult<ExpenseBM>> GetPagedFilteredAsync(
+     ExpenseBM filter,
+     int pageNumber,
+     int pageSize)
+    {
+        if (pageNumber <= 0) pageNumber = 1;
+        if (pageSize <= 0) pageSize = 10;
+
+        var repoFilter = new Expense
+        {
+            ExpenseId = filter.ExpenseId,
+            TaskReportId = filter.TaskReportId,
+            TransactionId = filter.TransactionId,
+            Amount = filter.Amount,
+            Description = filter.Description ?? string.Empty,
+            PaymentImg = filter.PaymentImg ?? string.Empty,
+            ApprovedByMemberId = filter.ApprovedByMemberId,
+            ApprovedAt = filter.ApprovedAt,
+            RejectReason = filter.RejectReason ?? string.Empty,
+            Status = filter.Status,
+            CreatedAt = filter.CreatedAt
+        };
+
+        var (entities, total) = await UnitOfWork.ExpenseRepository.GetPagedWithDetailsAsync(
+            repoFilter,
+            filter.StartAt,
+            filter.EndAt,
+            pageNumber,
+            pageSize);
+
+        var items = _mapper.Map<IReadOnlyList<ExpenseBM>>(entities);
+        var totalPages = (int)Math.Ceiling((double)total / pageSize);
+
+        return new PagedResult<ExpenseBM>
+        {
+            PageNumber = pageNumber,
+            PageSize = pageSize,
+            TotalItems = total,
+            TotalPages = totalPages,
+            Items = items
+        };
+    }
+
+
 }
 
