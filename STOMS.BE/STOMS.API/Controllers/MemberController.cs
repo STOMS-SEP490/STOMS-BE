@@ -82,32 +82,17 @@ namespace STOMS.API.Controllers
             if (!ModelState.IsValid)
                 return BadRequest(ModelState);
 
-            MemberBM? updated = null;
-            try
-            {
-                updated = await _service.UpdateAsync(
-                    tokenMemberId.Value,
-                    _mapper.Map<MemberBM>(request));
-            }
-            catch (ArgumentException ex) when (avatarFile != null && ex.Message.Contains("Không có thay đổi"))
-            {
-                // Nếu chỉ upload avatar mà các field text không thay đổi, MemberService sẽ ném "NO CHANGE".
-                // Trường hợp này vẫn cho phép upload avatar (vì controller xử lý avatarFile sau).
-                updated = await _service.GetByIdAsync(tokenMemberId.Value, includeDetails: true);
-            }
-            catch (ArgumentException ex)
-            {
-                return BadRequest(ex.Message);
-            }
+            var hasAvatarChanges = avatarFile != null && avatarFile.Length > 0;
+            var updated = await _service.UpdateAsync(
+                tokenMemberId.Value,
+                _mapper.Map<MemberBM>(request),
+                hasAvatarChanges);
 
-            if (updated == null)
-                return NotFound();
-
-            if (avatarFile != null)
+            if (hasAvatarChanges)
             {
                 try
                 {
-                    await using var stream = avatarFile.OpenReadStream();
+                    await using var stream = avatarFile!.OpenReadStream();
                     updated = await _service.UploadAvatarAsync(
                         tokenMemberId.Value, stream, avatarFile.FileName,
                         avatarFile.ContentType ?? "", avatarFile.Length);
@@ -122,28 +107,6 @@ namespace STOMS.API.Controllers
             }
 
             return Ok(_mapper.Map<MemberResponse>(updated));
-        }
-
-        // PUT: api/members/5/avatar — upload ảnh avatar lên Cloudinary và cập nhật AvatarUrl
-        [HttpPut("{id:long}/avatar")]
-        [RequestSizeLimit(MaxAvatarSizeBytes)]
-        public async Task<ActionResult<MemberResponse>> UploadAvatar(long id, IFormFile file)
-        {
-            if (file == null)
-                return BadRequest("Vui lòng chọn file ảnh.");
-
-            try
-            {
-                await using var stream = file.OpenReadStream();
-                var updated = await _service.UploadAvatarAsync(id, stream, file.FileName, file.ContentType ?? "", file.Length);
-                if (updated == null)
-                    return NotFound();
-                return Ok(_mapper.Map<MemberResponse>(updated));
-            }
-            catch (ArgumentException ex)
-            {
-                return BadRequest(ex.Message);
-            }
         }
 
         // DELETE: api/members/5

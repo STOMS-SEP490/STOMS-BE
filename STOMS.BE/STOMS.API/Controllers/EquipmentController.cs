@@ -52,20 +52,41 @@ namespace STOMS.API.Controllers
         // POST: api/equipment
         [HttpPost]
         [Authorize(Roles = "6")]
-        public async Task<ActionResult<EquipmentResponse>> Create(EquipmentCreateRequest request)
+        public async Task<ActionResult<EquipmentResponse>> Create([FromForm] EquipmentCreateRequest request)
         {
             var userId = GetUserIdFromClaims();
             if (userId == null)
                 return Unauthorized();
-            var created = await _service.CreateAsync(
-                _mapper.Map<EquipmentBM>(request), userId.Value);
+            if (request == null)
+                return BadRequest("Body yêu cầu không được để trống.");
 
-            var response = _mapper.Map<EquipmentResponse>(created);
+            try
+            {
+                await using var stream = request.Img?.OpenReadStream();
+                await using var handoverMinuteStream = request.HandoverMinuteImg?.OpenReadStream();
+                var created = await _service.CreateAsync(
+                    _mapper.Map<EquipmentBM>(request),
+                    userId.Value,
+                    stream,
+                    request.Img?.FileName,
+                    request.Img?.ContentType,
+                    request.Img?.Length,
+                    handoverMinuteStream,
+                    request.HandoverMinuteImg?.FileName,
+                    request.HandoverMinuteImg?.ContentType,
+                    request.HandoverMinuteImg?.Length);
 
-            return CreatedAtAction(
-                nameof(GetById),
-                new { id = response.EquipmentId },
-                response);
+                var response = _mapper.Map<EquipmentResponse>(created);
+
+                return CreatedAtAction(
+                    nameof(GetById),
+                    new { id = response.EquipmentId },
+                    response);
+            }
+            catch (ArgumentException ex)
+            {
+                return BadRequest(ex.Message);
+            }
         }
 
         // PUT: api/equipments/5
@@ -73,19 +94,40 @@ namespace STOMS.API.Controllers
         [Authorize(Roles = "6")]
         public async Task<ActionResult<EquipmentResponse>> UpdateInfo(
             long id,
-            EquipmentInfoUpdateRequest request)
+            [FromForm] EquipmentInfoUpdateRequest request)
         {
             var userId = GetUserIdFromClaims();
             if (userId == null)
                 return Unauthorized();
-            var updated = await _service.UpdateAsync(
-                id,
-                _mapper.Map<EquipmentBM>(request), userId.Value);
+            if (request == null)
+                return BadRequest("Body yêu cầu không được để trống.");
 
-            if (updated == null)
-                return NotFound();
+            try
+            {
+                await using var stream = request.Img?.OpenReadStream();
+                await using var handoverMinuteStream = request.HandoverMinuteImg?.OpenReadStream();
+                var updated = await _service.UpdateAsync(
+                    id,
+                    _mapper.Map<EquipmentBM>(request),
+                    userId.Value,
+                    stream,
+                    request.Img?.FileName,
+                    request.Img?.ContentType,
+                    request.Img?.Length,
+                    handoverMinuteStream,
+                    request.HandoverMinuteImg?.FileName,
+                    request.HandoverMinuteImg?.ContentType,
+                    request.HandoverMinuteImg?.Length);
 
-            return Ok(_mapper.Map<EquipmentResponse>(updated));
+                if (updated == null)
+                    return NotFound();
+
+                return Ok(_mapper.Map<EquipmentResponse>(updated));
+            }
+            catch (ArgumentException ex)
+            {
+                return BadRequest(ex.Message);
+            }
         }
 
         // PUT: api/equipments/5/status
