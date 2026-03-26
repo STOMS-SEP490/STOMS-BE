@@ -82,18 +82,17 @@ namespace STOMS.API.Controllers
             if (!ModelState.IsValid)
                 return BadRequest(ModelState);
 
+            var hasAvatarChanges = avatarFile != null && avatarFile.Length > 0;
             var updated = await _service.UpdateAsync(
                 tokenMemberId.Value,
-                _mapper.Map<MemberBM>(request));
+                _mapper.Map<MemberBM>(request),
+                hasAvatarChanges);
 
-            if (updated == null)
-                return NotFound();
-
-            if (avatarFile != null)
+            if (hasAvatarChanges)
             {
                 try
                 {
-                    await using var stream = avatarFile.OpenReadStream();
+                    await using var stream = avatarFile!.OpenReadStream();
                     updated = await _service.UploadAvatarAsync(
                         tokenMemberId.Value, stream, avatarFile.FileName,
                         avatarFile.ContentType ?? "", avatarFile.Length);
@@ -108,28 +107,6 @@ namespace STOMS.API.Controllers
             }
 
             return Ok(_mapper.Map<MemberResponse>(updated));
-        }
-
-        // PUT: api/members/5/avatar — upload ảnh avatar lên Cloudinary và cập nhật AvatarUrl
-        [HttpPut("{id:long}/avatar")]
-        [RequestSizeLimit(MaxAvatarSizeBytes)]
-        public async Task<ActionResult<MemberResponse>> UploadAvatar(long id, IFormFile file)
-        {
-            if (file == null)
-                return BadRequest("Vui lòng chọn file ảnh.");
-
-            try
-            {
-                await using var stream = file.OpenReadStream();
-                var updated = await _service.UploadAvatarAsync(id, stream, file.FileName, file.ContentType ?? "", file.Length);
-                if (updated == null)
-                    return NotFound();
-                return Ok(_mapper.Map<MemberResponse>(updated));
-            }
-            catch (ArgumentException ex)
-            {
-                return BadRequest(ex.Message);
-            }
         }
 
         // DELETE: api/members/5
