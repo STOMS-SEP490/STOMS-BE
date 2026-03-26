@@ -82,9 +82,23 @@ namespace STOMS.API.Controllers
             if (!ModelState.IsValid)
                 return BadRequest(ModelState);
 
-            var updated = await _service.UpdateAsync(
-                tokenMemberId.Value,
-                _mapper.Map<MemberBM>(request));
+            MemberBM? updated = null;
+            try
+            {
+                updated = await _service.UpdateAsync(
+                    tokenMemberId.Value,
+                    _mapper.Map<MemberBM>(request));
+            }
+            catch (ArgumentException ex) when (avatarFile != null && ex.Message.Contains("Không có thay đổi"))
+            {
+                // Nếu chỉ upload avatar mà các field text không thay đổi, MemberService sẽ ném "NO CHANGE".
+                // Trường hợp này vẫn cho phép upload avatar (vì controller xử lý avatarFile sau).
+                updated = await _service.GetByIdAsync(tokenMemberId.Value, includeDetails: true);
+            }
+            catch (ArgumentException ex)
+            {
+                return BadRequest(ex.Message);
+            }
 
             if (updated == null)
                 return NotFound();
