@@ -41,6 +41,7 @@ public class ExpenseController : ControllerBase
             item.ApprovedByMember = null;
             item.TaskReport = null;
             item.Transaction = null;
+            item.CreateByMember = null; 
         }
 
         var response = new PagedResponse<ExpenseResponse>

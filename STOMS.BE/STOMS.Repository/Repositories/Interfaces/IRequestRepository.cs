@@ -38,6 +38,8 @@ namespace STOMS.Repository.Repositories.Interfaces
             long? teamId,
             bool? isMissingTaskReportForSessionsByMember,
             long? missingTaskReportMemberId,
+            DateOnly? startAt,
+            DateOnly? endAt,
             int pageNumber,
             int pageSize);
         Task<bool> IsCourseInUseAsync(long courseId);

@@ -96,6 +96,8 @@ namespace STOMS.Service.Services.Implementations
                 filter.TeamId,
                 filter.IsMissingTaskReportForSessionsByMember,
                 filter.MissingTaskReportMemberId,
+                filter.StartAt,
+                filter.EndAt,
                 pageNumber,
                 pageSize);
 

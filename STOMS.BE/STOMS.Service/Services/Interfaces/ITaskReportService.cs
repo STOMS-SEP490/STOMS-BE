@@ -22,5 +22,10 @@ namespace STOMS.Service.Services.Interfaces
             long taskReportId,
             long memberId);
         Task<TaskReportBM?> UpdateAsync( long taskReportId, TaskReportBM model, long memberId);
+
+        Task<PagedResult<TaskReportBM>> GetPagedFilteredAsync(
+        TaskReportBM filter,
+        int pageNumber,
+        int pageSize);
     }
 }

@@ -15,7 +15,7 @@ public class EventSessionSkillResponse
 
     public DateTime? CreatedAt { get; set; }
 
-    public  EventSessionResponse EventSession { get; set; }
+    //public  EventSessionResponse EventSession { get; set; }
 
     public  SkillResponse Skill { get; set; }
 }

@@ -30,9 +30,11 @@ namespace STOMS.Repository.Repositories.Implementations
                 .FirstOrDefaultAsync(x => x.TaskReportId == id);
         }
 
-        public override async Task<(IReadOnlyList<TaskReport> Items, int Total)>
+        public async Task<(IReadOnlyList<TaskReport> Items, int Total)>
         GetPagedWithDetailsAsync(
     TaskReport? filter,
+    DateTime? start,
+    DateTime? end,
     int pageNumber,
     int pageSize)
         {
@@ -117,12 +119,25 @@ namespace STOMS.Repository.Repositories.Implementations
                 }
 
                 // ===== CreatedAt =====
-                if (filter.CreatedAt.HasValue)
+                //if (filter.CreatedAt.HasValue)
+                //{
+                //    query = query.Where(x =>
+                //        x.CreatedAt.HasValue &&
+                //        x.CreatedAt.Value.Date ==
+                //        filter.CreatedAt.Value.Date);
+                //}
+
+                // ===== FILTER RANGE THEO CreatedAt =====
+                if (start.HasValue)
                 {
                     query = query.Where(x =>
-                        x.CreatedAt.HasValue &&
-                        x.CreatedAt.Value.Date ==
-                        filter.CreatedAt.Value.Date);
+                        x.CreatedAt >= start);
+                }
+
+                if (end.HasValue)
+                {
+                    query = query.Where(x =>
+                        x.CreatedAt <= end);
                 }
             }
 
