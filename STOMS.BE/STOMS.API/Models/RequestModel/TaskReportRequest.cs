@@ -19,6 +19,9 @@ public class TaskReportFilterRequest
 
     public string? Description { get; set; }
 
+    public DateTime? Start { get; set; }   // từ ngày lọc
+    public DateTime? End { get; set; }     // đến ngày
+
     public int PageNumber { get; set; } = 1;
     public int PageSize { get; set; } = 10;
 

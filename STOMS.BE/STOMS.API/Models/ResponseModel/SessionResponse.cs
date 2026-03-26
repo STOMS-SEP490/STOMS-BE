@@ -49,4 +49,7 @@ public class SessionResponse
 
     public IReadOnlyList<TeamSessionResponse> TeamSessions { get; set; }
 
+    public IReadOnlyList<EventSessionSkillResponse> EventSessionSkill { get; set; }
+    public IReadOnlyList<SubjectSkillResponse> SubjectSkill { get; set; }
+
 }

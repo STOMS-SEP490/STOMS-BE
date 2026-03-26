@@ -246,7 +246,20 @@ namespace STOMS.API.Mapping
             CreateMap<SessionCreateRequest, SessionBM>().ReverseMap();
             CreateMap<SessionUpdateRequest, SessionBM>().ReverseMap();
             CreateMap<SessionFilterRequest, SessionBM>().ReverseMap();
-            CreateMap<SessionBM, SessionResponse>().ReverseMap();
+            CreateMap<SessionBM, SessionResponse>()
+                    // Event Skills
+                    .ForMember(dest => dest.EventSessionSkill,
+                        opt => opt.MapFrom(src =>
+                            src.EventSession != null
+                                ? src.EventSession.EventSessionSkills
+                                : new List<EventSessionSkillBM>()))
+
+                    // Subject Skills
+                    .ForMember(dest => dest.SubjectSkill,
+                        opt => opt.MapFrom(src =>
+                            src.SubjectSession != null && src.SubjectSession.Subject != null
+                                ? src.SubjectSession.Subject.SubjectSkills
+                                : new List<SubjectSkillBM>()));
             CreateMap<UserBM, UserEmailOnlyResponse>()
                 .ForMember(dest => dest.Email, opt => opt.MapFrom(src => src.Email ?? string.Empty));
             CreateMap<MemberSkillBM, MemberSkillLiteResponse>()
@@ -351,6 +364,7 @@ namespace STOMS.API.Mapping
             CreateMap<ExpenseFilterRequest, ExpenseBM>().ReverseMap();
             CreateMap<ExpenseBM, ExpenseResponse>()
                 .ForMember(dest => dest.TaskReport, opt => opt.MapFrom(src => (TaskReportResponse)null))
+                 .ForMember(dest => dest.CreateByMember, opt => opt.MapFrom(src => src.TaskReport.Member))
                 .ReverseMap();
 
             // Wallet
@@ -424,7 +438,15 @@ namespace STOMS.API.Mapping
             CreateMap<MemberBM, MemberBorrowingResponse>()
              .ForMember(dest => dest.Email, opt => opt.MapFrom(src => src.User.Email));
             CreateMap<MemberBM, CreateByUserReservationResponse>();
-
+            CreateMap<EventSessionSkillBM, EventSessionSkillResponse>()
+                .ForMember(dest => dest.SkillName,
+                    opt => opt.MapFrom(src => src.Skill.SkillName))
+                .ForMember(dest => dest.Skill, opt => opt.Ignore());
+            CreateMap<SubjectSkillBM, SubjectSkillResponse>()
+    .ForMember(dest => dest.SkillName,
+        opt => opt.MapFrom(src => src.Skill.SkillName))
+     .ForMember(dest => dest.Skill, opt => opt.Ignore())
+    .ForMember(dest => dest.Subject, opt => opt.Ignore());
             // User
             CreateMap<UserCreateRequest, UserBM>().ReverseMap();
             CreateMap<UserUpdateRequest, UserBM>()

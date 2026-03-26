@@ -8,6 +8,7 @@ public class SubjectSkillResponse
     public long SubjectId { get; set; }
 
     public long SkillId { get; set; }
+    public string SkillName { get; set; }
 
     public bool IsActive { get; set; }
 

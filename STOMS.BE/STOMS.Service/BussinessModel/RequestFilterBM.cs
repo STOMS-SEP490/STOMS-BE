@@ -45,5 +45,8 @@ public class RequestFilterBM
     public DateTime? CreatedAt { get; set; }
 
     public DateTime? UpdatedAt { get; set; }
+
+    public DateOnly? StartAt { get; set; }   // từ ngày lọc theo request startAt
+    public DateOnly? EndAt { get; set; }     // đến ngày
 }
 
