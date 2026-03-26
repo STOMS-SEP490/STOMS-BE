@@ -9,5 +9,12 @@ namespace STOMS.Repository.Repositories.Interfaces
 {
     public interface ITaskReportRepository : IEntityRepository<TaskReport>
     {
+        Task<(IReadOnlyList<TaskReport> Items, int Total)>
+        GetPagedWithDetailsAsync(
+    TaskReport? filter,
+    DateTime? star,
+    DateTime? end,
+    int pageNumber,
+    int pageSize);
     }
 }

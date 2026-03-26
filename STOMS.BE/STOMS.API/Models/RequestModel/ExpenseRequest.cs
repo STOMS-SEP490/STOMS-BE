@@ -14,7 +14,7 @@ public class ExpenseFilterRequest
 
     public string? Description { get; set; }
 
-    public string? PaymentImg { get; set; }
+    //public string? PaymentImg { get; set; }
 
     public long? ApprovedByMemberId { get; set; }
 
@@ -25,6 +25,10 @@ public class ExpenseFilterRequest
     public short? Status { get; set; }
 
     public DateTime? CreatedAt { get; set; }
+
+    public DateTime? StartAt { get; set; }   // từ ngày lọc
+    public DateTime? EndAt { get; set; }     // đến ngày
+
 
     public int PageNumber { get; set; } = 1;
     public int PageSize { get; set; } = 10;

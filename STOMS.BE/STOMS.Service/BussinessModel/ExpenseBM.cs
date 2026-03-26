@@ -24,6 +24,9 @@ public class ExpenseBM
 
     public DateTime? CreatedAt { get; set; }
 
+    public DateTime? StartAt { get; set; }   // từ ngày lọc
+    public DateTime? EndAt { get; set; }     // đến ngày
+
     public MemberBM ApprovedByMember { get; set; }
 
     public TaskReportBM TaskReport { get; set; }

@@ -32,6 +32,20 @@ public interface IImageStorageService
         string contentType,
         long contentLength);
 
+    Task<string> UploadEquipmentImageAsync(
+        long equipmentId,
+        Stream fileStream,
+        string fileName,
+        string contentType,
+        long contentLength);
+
+    Task<string> UploadEquipmentHandoverMinuteAsync(
+        long equipmentId,
+        Stream fileStream,
+        string fileName,
+        string contentType,
+        long contentLength);
+
     Task<string> UploadRequestAttachmentAsync(
         long requestId,
         long uploadedByMemberId,

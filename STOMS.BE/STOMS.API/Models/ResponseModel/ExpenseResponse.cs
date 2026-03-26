@@ -25,6 +25,7 @@ public class ExpenseResponse
     public DateTime? CreatedAt { get; set; }
 
     public MemberResponse ApprovedByMember { get; set; }
+    public MemberResponse CreateByMember { get; set; }
 
     public TaskReportResponse TaskReport { get; set; }
 

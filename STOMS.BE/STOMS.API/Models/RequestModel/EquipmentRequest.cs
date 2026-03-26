@@ -1,5 +1,4 @@
-﻿
-
+using Microsoft.AspNetCore.Http;
 using System.ComponentModel.DataAnnotations;
 
 namespace STOMS.API.Models.RequestModel;
@@ -43,13 +42,13 @@ public class EquipmentCreateRequest
     [StringLength(255, ErrorMessage = "EquipmentCode tối đa 255 ký tự")]
     public string EquipmentCode { get; set; }
 
-    [StringLength(255, ErrorMessage = "HandoverMinute tối đa 255 ký tự")]
-    public string? HandoverMinute { get; set; }
-
     [StringLength(1000, ErrorMessage = "Description tối đa 1000 ký tự")]
     public string? Description { get; set; }
 
-    public string? ImgLink { get; set; }
+    public IFormFile? Img { get; set; }
+    [Required(ErrorMessage = "HandoverMinuteImg là bắt buộc")]
+    public IFormFile? HandoverMinuteImg { get; set; }
+
 
 }
 public class EquipmentInfoUpdateRequest
@@ -70,11 +69,12 @@ public class EquipmentInfoUpdateRequest
     [MaxLength(255, ErrorMessage = "EquipmentCode tối đa 255 ký tự")]
     public string EquipmentCode { get; set; }
 
-    public string HandoverMinute { get; set; }
     [StringLength(1000, ErrorMessage = "Description tối đa 1000 ký tự")]
     public string Description { get; set; }
 
-    public string? ImgLink { get; set; }
+    public IFormFile? Img { get; set; }
+    public IFormFile? HandoverMinuteImg { get; set; }
+
 
 }
 

@@ -280,6 +280,8 @@ namespace STOMS.Service.Services.Implementations
                     });
                 }
                 await UnitOfWork.BorrowingRepository.AddAsync(entity);
+                await UnitOfWork.SaveChangesAsync();
+
                 // Update Equipment.Status = BORROWED
                 var equipmentsToUpdate = await UnitOfWork.EquipmentRepository.GetByIdsAsync(equipmentIds);
 
@@ -297,7 +299,6 @@ namespace STOMS.Service.Services.Implementations
 
                 await UnitOfWork.SaveChangesAsync();
 
-                await transaction.CommitAsync();
 
                 // ===== AUDIT LOG =====
                 var borrowedMember = await UnitOfWork.MemberRepository.GetByIdAsync(model.BorrowedByMemberId);
@@ -309,7 +310,7 @@ namespace STOMS.Service.Services.Implementations
                     ? string.Join(", ",
                         sessions.Select(s =>
                             $"Buổi {s.SessionNo} - ({(s.Request != null ? s.Request.RequestCode : "N / A")})"))
-                    : "Không có";
+                    : "Không có buổi";
 
                 await UnitOfWork.AuditLogRepository.AddAuditLogAsync(
                     lentMemberExists.UserId,
@@ -329,8 +330,9 @@ namespace STOMS.Service.Services.Implementations
                     memberIds: new List<long> { model.BorrowedByMemberId },
                     type: "BORROWING",
                     title: "Có đơn mượn thiết bị",
-                    message: $"Bạn được phân mượn {equipmentIds.Count} thiết bị cho buổi {sessionInfo}. Vui lòng kiểm tra và trả trước: {model.ReturnedDueDate:dd/MM/yyyy HH:mm}."
+                    message: $"Bạn được phân mượn {equipmentIds.Count} thiết bị ({sessionInfo}). Vui lòng kiểm tra và trả trước: {model.ReturnedDueDate:dd/MM/yyyy HH:mm}."
                 );
+                await transaction.CommitAsync();
 
                 return await GetByIdAsync(entity.BorrowingId);
             }

@@ -45,7 +45,10 @@ public class RequestFilterRequest
     public DateTime? CreatedAt { get; set; }
 
     public DateTime? UpdatedAt { get; set; }
-    
+
+    public DateOnly? StartAt { get; set; }   // từ ngày lọc theo request startAt
+    public DateOnly? EndAt { get; set; }     // đến ngày
+
     public int PageNumber { get; set; } = 1;
     public int PageSize { get; set; } = 10;
 }

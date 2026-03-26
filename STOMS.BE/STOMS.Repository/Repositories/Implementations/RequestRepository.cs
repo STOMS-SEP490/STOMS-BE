@@ -66,6 +66,7 @@ namespace STOMS.Repository.Repositories.Implementations
                 null,
                 null,
                 null,
+                null, null,
                 null,
                 pageNumber,
                 pageSize);
@@ -79,6 +80,8 @@ namespace STOMS.Repository.Repositories.Implementations
             long? teamId,
             bool? isMissingTaskReportForSessionsByMember,
             long? missingTaskReportMemberId,
+            DateOnly? startAt,
+            DateOnly? endAt,
             int pageNumber,
             int pageSize)
         {
@@ -220,6 +223,18 @@ namespace STOMS.Repository.Repositories.Implementations
                         x.UpdatedAt.Value.Date ==
                         filter.UpdatedAt.Value.Date);
                 }
+
+                // ===== StartAt Range =====
+                if (startAt.HasValue)
+                {
+                    query = query.Where(x => x.StartDate >= startAt);
+                }
+
+                if (endAt.HasValue)
+                {
+                    query = query.Where(x => x.StartDate <= endAt);
+                }
+
             }
 
             // ===== TeamId =====
