@@ -170,7 +170,12 @@ namespace STOMS.Service.Services.Helpers
                 .ForMember(dest => dest.EventSessionTopics, opt => opt.Ignore())
                 .ForMember(dest => dest.Subjects, opt => opt.Ignore())
                 .ForMember(dest => dest.TeamTopics, opt => opt.Ignore());
-            CreateMap<Transaction, TransactionBM>().ReverseMap();
+            // Map tường minh để đảm bảo `CreatedByNavigation` (Entity) -> `CreatedByMember` (BM).
+            // Nếu không, AutoMapper có thể không map do lệch tên property.
+            CreateMap<Transaction, TransactionBM>()
+                .ForMember(dest => dest.CreatedByMember,
+                    opt => opt.MapFrom(src => src.CreatedByNavigation))
+                .ReverseMap();
             CreateMap<Expense, ExpenseBM>().ReverseMap();
             CreateMap<Wallet, WalletBM>().ReverseMap();
             CreateMap<Contribution, ContributionBM>().ReverseMap();

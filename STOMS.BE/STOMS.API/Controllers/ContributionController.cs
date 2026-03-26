@@ -1,4 +1,5 @@
 using AutoMapper;
+using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using STOMS.API.Models.RequestModel;
 using STOMS.API.Models.ResponseModel;
@@ -13,6 +14,7 @@ public class ContributionController : ControllerBase
 {
     private readonly IContributionService _service;
     private readonly IMapper _mapper;
+    private const long MaxPaymentImgSizeBytes = 10 * 1024 * 1024; // 10 MB
 
     public ContributionController(IContributionService service, IMapper mapper)
     {
@@ -64,10 +66,33 @@ public class ContributionController : ControllerBase
 
     // POST: api/contributions
     [HttpPost]
-    public async Task<ActionResult<ContributionResponse>> Create(ContributionCreateRequest request)
+    [Authorize]
+    [RequestSizeLimit(MaxPaymentImgSizeBytes)]
+    public async Task<ActionResult<ContributionResponse>> Create([FromForm] ContributionCreateRequest request)
     {
-        var created = await _service.CreateAsync(
-            _mapper.Map<ContributionBM>(request));
+        var memberId = GetMemberIdFromClaims();
+        if (memberId == null)
+            return Unauthorized();
+
+        if (request == null)
+            return BadRequest("Body yêu cầu không được để trống.");
+        if (request.WalletId <= 0)
+            return BadRequest("WalletId không hợp lệ.");
+        if (request.Amount <= 0)
+            return BadRequest("Số tiền đóng góp phải lớn hơn 0.");
+        if (request.PaymentImg == null)
+            return BadRequest("Vui lòng upload ảnh thanh toán.");
+
+        await using var stream = request.PaymentImg.OpenReadStream();
+        var created = await _service.SubmitContributionAsync(
+            request.WalletId,
+            memberId.Value,
+            request.Amount,
+            request.Description,
+            stream,
+            request.PaymentImg.FileName,
+            request.PaymentImg.ContentType ?? "",
+            request.PaymentImg.Length);
 
         var response = _mapper.Map<ContributionResponse>(created);
 
@@ -75,6 +100,15 @@ public class ContributionController : ControllerBase
             nameof(GetById),
             new { id = response.ContributionId },
             response);
+    }
+
+    private long? GetMemberIdFromClaims()
+    {
+        var memberClaim = User.FindFirst("memberId");
+        if (memberClaim == null)
+            return null;
+
+        return long.TryParse(memberClaim.Value, out var id) ? id : null;
     }
 
     // PUT: api/contributions/5

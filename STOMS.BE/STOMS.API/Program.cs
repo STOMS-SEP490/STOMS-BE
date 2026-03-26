@@ -19,7 +19,7 @@ var builder = WebApplication.CreateBuilder(args);
 
 // Load appsettings.Development.local.json khi chạy Development (file chứa key local, đã gitignore)
 if (builder.Environment.IsDevelopment())
-    builder.Configuration.AddJsonFile("appsettings.Development.local.json", optional: true, reloadOnChange: true);
+    builder.Configuration.AddJsonFile("appsettings.Development.local.json", optional: true, reloadOnChange: false);
 
 // Cấu hình để chạy trên Docker/Render
 builder.WebHost.ConfigureKestrel(serverOptions =>

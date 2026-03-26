@@ -28,8 +28,10 @@ namespace STOMS.API.Controllers
         {
             var filter = _mapper.Map<TransactionBM>(request);
 
-            var paged = await _service.GetPagedFilteredAsync(
+            var paged = await _service.GetPagedFilteredByTransactionDateRangeAsync(
                 filter,
+                request.StartAt,
+                request.EndAt,
                 request.PageNumber,
                 request.PageSize);
 
@@ -40,12 +42,12 @@ namespace STOMS.API.Controllers
         [HttpGet("{id:long}")]
         public async Task<ActionResult<TransactionResponse>> GetById(long id)
         {
-            var item = await _service.GetByIdAsync(id, includeDetails: true);
+            var detail = await _service.GetDetailAsync(id);
 
-            if (item == null)
+            if (detail == null)
                 return NotFound();
 
-            return Ok(_mapper.Map<TransactionResponse>(item));
+            return Ok(_mapper.Map<TransactionResponse>(detail));
         }
 
         // POST: api/transactions
