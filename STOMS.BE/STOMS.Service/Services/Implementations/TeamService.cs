@@ -19,11 +19,13 @@ namespace STOMS.Service.Services.Implementations
     public class TeamService : CrudService<Team, TeamBM>, ITeamService
     {
         private readonly IMapper _mapper;
+        private readonly INotificationService _notificationService;
 
-        public TeamService(IUnitOfWork unitOfWork, IMapper mapper)
+        public TeamService(IUnitOfWork unitOfWork, IMapper mapper, INotificationService notificationService)
             : base(unitOfWork, mapper)
         {
             _mapper = mapper;
+            _notificationService = notificationService;
         }
 
         protected override IEntityRepository<Team> GetRepository()
@@ -38,14 +40,14 @@ namespace STOMS.Service.Services.Implementations
             var member = await UnitOfWork.MemberRepository.GetByIdAsync(leaderMemberId);
             if (member == null)
                 throw new ArgumentException($"Thành viên {leaderMemberId} không tồn tại.");
-            
+
             if (member.User.RoleId != 2)
                 throw new ArgumentException($"Người dùng phải là leader để được gán.");
-            
+
             if (member.TeamId != null && member.TeamId != teamId)
                 throw new ArgumentException($"Thành viên {leaderMemberId} phải thuộc team {teamId} trước khi được gán làm leader.");
 
-            
+
             member.TeamId = teamId;
             team.LeaderMemberId = leaderMemberId;
             team.UpdatedAt = VietnamTimeHelper.Now();
@@ -84,8 +86,8 @@ namespace STOMS.Service.Services.Implementations
                     throw new ArgumentException($"Thành viên {memberId} không tồn tại.");
 
                 // thuộc team khác → chặn
-                if (member.TeamId != null && member.TeamId != teamId)
-                    throw new ArgumentException($"Thành viên {member.FullName} {member.MemberId} đã thuộc team khác.");
+                //if (member.TeamId != null && member.TeamId != teamId)
+                //    throw new ArgumentException($"Thành viên {member.FullName} {member.MemberId} đã thuộc team khác.");
 
                 //  thuộc chính team này → bỏ qua
                 if (member.TeamId == teamId)
@@ -116,6 +118,28 @@ namespace STOMS.Service.Services.Implementations
             );
 
             await UnitOfWork.SaveChangesAsync();
+
+            // ===== SEND NOTIFICATIONS =====
+
+            // 1) Gửi notification tới các member vừa được thêm
+            var addedMemberIds = members.Select(m => m.MemberId).ToList();
+            await _notificationService.SendPushToMembersAsync(
+                memberIds: addedMemberIds,
+                type: "TEAM",
+                title: "Bạn đã được thêm vào nhóm",
+                message: $"{actorName} đã thêm bạn vào nhóm '{team.TeamName}' (ID: {team.TeamId}). Hãy vào kiểm tra thông tin nhóm bạn!"
+            );
+
+            // 2) Gửi notification tới Team Leader hiện tại (nếu có)
+            if (team.LeaderMemberId.HasValue)
+            {
+                await _notificationService.SendPushToMembersAsync(
+                    memberIds: new List<long> { team.LeaderMemberId.Value },
+                    type: "TEAM",
+                    title: "Nhóm của bạn có thành viên mới",
+                    message: $"{actorName} đã thêm thành viên mới vào nhóm '{team.TeamName}' (ID: {team.TeamId}) mà bạn đang quản lý. Hãy vào kiểm tra thông tin nhóm bạn!"
+                );
+            }
         }
 
         public async Task RemoveMembersAsync(IReadOnlyList<long> memberIds, long actorMemberId)
@@ -159,7 +183,7 @@ namespace STOMS.Service.Services.Implementations
                 member.UpdatedAt = now;
                 UnitOfWork.MemberRepository.Update(member);
 
-              
+
 
                 // ===== AUDIT LOG =====
                 await UnitOfWork.AuditLogRepository.AddAuditLogAsync(
@@ -171,7 +195,7 @@ namespace STOMS.Service.Services.Implementations
                 );
             }
 
-                await UnitOfWork.SaveChangesAsync();    
+            await UnitOfWork.SaveChangesAsync();
         }
 
         public async Task<TeamDetailBM> GetTeamByMemberIdAsync(long memberId)
@@ -334,6 +358,19 @@ namespace STOMS.Service.Services.Implementations
                 UnitOfWork.MemberRepository.Update(leader);
 
                 await UnitOfWork.SaveChangesAsync();
+
+
+                // ===== SEND NOTIFICATION TO NEW LEADER =====
+                if (leader != null)
+                {
+                    await _notificationService.SendPushToMembersAsync(
+                        memberIds: new List<long> { leader.MemberId },
+                        type: "TEAM",
+                        title: "Bạn đã được gán làm Trưởng Nhóm",
+                        message: $"{actorName} đã gán bạn làm trưởng nhóm cho nhóm '{team.TeamName}' (ID: {team.TeamId}). Hãy vào kiểm tra thông tin nhóm!"
+                    );
+                }
+
             }
 
             string description;
@@ -456,6 +493,7 @@ namespace STOMS.Service.Services.Implementations
                     UnitOfWork.MemberRepository.Update(newLeader);
 
                     team.LeaderMemberId = newLeader.MemberId;
+
                 }
                 else
                 {
@@ -489,6 +527,33 @@ namespace STOMS.Service.Services.Implementations
             );
 
             await UnitOfWork.SaveChangesAsync();
+
+            // ===== SEND NOTIFICATION =====
+            long? notifyLeaderId = null;
+            string notifyMessage = "";
+
+            if (oldLeaderId != model.LeaderMemberId && newLeader != null)
+            {
+                // Case 1: leader mới được gán
+                notifyLeaderId = newLeader.MemberId;
+                notifyMessage = $"{actorName} đã gán bạn làm trưởng nhóm cho nhóm '{team.TeamName}' (ID: {team.TeamId}). Hãy vào kiểm tra thông tin nhóm!";
+            }
+            else if (oldLeaderId.HasValue && oldName != model.TeamName)
+            {
+                // Case 2: chỉ đổi tên team, gửi cho leader hiện tại
+                notifyLeaderId = oldLeaderId.Value;
+                notifyMessage = $"{actorName} đã cập nhật tên nhóm thành '{team.TeamName}' (ID: {team.TeamId}) mà bạn đang làm trưởng nhóm. Hãy vào kiểm tra thông tin nhóm!";
+            }
+
+            if (notifyLeaderId.HasValue)
+            {
+                await _notificationService.SendPushToMembersAsync(
+                    memberIds: new List<long> { notifyLeaderId.Value },
+                    type: "TEAM",
+                    title: "Cập nhật thông tin nhóm",
+                    message: notifyMessage
+                );
+            }
 
             return _mapper.Map<TeamBM>(team);
         }
