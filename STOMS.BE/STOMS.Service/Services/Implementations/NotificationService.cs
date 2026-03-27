@@ -96,33 +96,32 @@ namespace STOMS.Service.Services.Implementations
                 throw new ArgumentException("memberIds không hợp lệ");
 
             // Resolve active users for members
-            var memberUsers = await UnitOfWork.DbContext.Members
-                .AsNoTracking()
-                .Include(m => m.User)
-                .Where(m => distinctMemberIds.Contains(m.MemberId) &&
-                            m.User != null &&
-                            m.User.IsActive)
-                .Select(m => new { m.MemberId, m.UserId })
-                .ToListAsync();
+            var memberUsers = await UnitOfWork.MemberRepository.GetActiveUserIdsByMemberIdsAsync(distinctMemberIds);
 
-            if (memberUsers.Count == 0)
-                return; // nothing to send / create
+            if (!memberUsers.Any())
+                return;
+
+            //if (memberUsers.Count == 0)
+            //    return; // nothing to send / create
 
             var userIds = memberUsers.Select(x => x.UserId).Distinct().ToList();
 
             // Load active devices with fcm token
-            var devices = await UnitOfWork.DbContext.UserDevices
-                .AsNoTracking()
-                .Where(d => userIds.Contains(d.UserId) &&
-                            d.IsActive &&
-                            d.FcmToken != null &&
-                            d.FcmToken != "")
-                .Select(d => new { d.UserId, d.FcmToken })
-                .ToListAsync();
+            //var devices = await UnitOfWork.DbContext.UserDevices
+            //    .AsNoTracking()
+            //    .Where(d => userIds.Contains(d.UserId) &&
+            //                d.IsActive &&
+            //                d.FcmToken != null &&
+            //                d.FcmToken != "")
+            //    .Select(d => new { d.UserId, d.FcmToken })
+            //    .ToListAsync();
 
-            var tokensByUserId = devices
-                .GroupBy(x => x.UserId)
-                .ToDictionary(g => g.Key, g => g.Select(x => x.FcmToken!).Distinct().ToList());
+            //var tokensByUserId = devices
+            //    .GroupBy(x => x.UserId)
+            //    .ToDictionary(g => g.Key, g => g.Select(x => x.FcmToken!).Distinct().ToList());
+
+            var tokensByUserId = await UnitOfWork.UserDeviceRepository
+                .GetActiveFcmTokensByUserIdsAsync(userIds);
 
             // Create DB notifications (one per member)
             var now = VietnamTimeHelper.Now();
