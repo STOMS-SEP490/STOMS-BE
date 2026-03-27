@@ -5,6 +5,8 @@ namespace STOMS.Service.Services.Interfaces;
 
 public interface IWalletService : ICrudService<WalletBM>
 {
+    Task<WalletDetailBM?> GetDetailAsync(long id);
+
     Task<WalletBM> CreateForMemberAsync(
         long memberId,
         string walletName,

@@ -1,4 +1,4 @@
-﻿using STOMS.Repository.Models;
+using STOMS.Repository.Models;
 using System;
 using System.Collections.Generic;
 using System.Linq;
@@ -9,5 +9,11 @@ namespace STOMS.Repository.Repositories.Interfaces
 {
     public interface ITransactionRepository : IEntityRepository<Transaction>
     {
+        Task<(IReadOnlyList<Transaction> Items, int Total)> GetPagedWithDetailsByTransactionDateRangeAsync(
+            Transaction? filter,
+            DateTime? startAt,
+            DateTime? endAt,
+            int pageNumber,
+            int pageSize);
     }
 }

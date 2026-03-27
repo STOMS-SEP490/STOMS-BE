@@ -17,5 +17,9 @@ public class WalletResponse
     public DateTime? UpdatedAt { get; set; }
 
     public MemberResponse Member { get; set; }
+
+    // Danh sách giao dịch thuộc ví này.
+    // Lưu ý: trong controller sẽ set `tx.Wallet = null` để tránh vòng lặp JSON.
+    public IReadOnlyList<TransactionResponse>? Transactions { get; set; }
 }
 

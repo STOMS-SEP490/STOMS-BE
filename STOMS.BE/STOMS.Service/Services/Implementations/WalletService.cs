@@ -13,15 +13,52 @@ namespace STOMS.Service.Services.Implementations;
 public class WalletService : CrudService<Wallet, WalletBM>, IWalletService
 {
     private readonly IMapper _mapper;
+    private readonly IUnitOfWork _unitOfWork;
 
     public WalletService(IUnitOfWork unitOfWork, IMapper mapper)
         : base(unitOfWork, mapper)
     {
         _mapper = mapper;
+        _unitOfWork = unitOfWork;
     }
 
     protected override IEntityRepository<Wallet> GetRepository()
         => UnitOfWork.WalletRepository;
+
+    public async Task<WalletDetailBM?> GetDetailAsync(long id)
+    {
+        var entity = await _unitOfWork.WalletRepository.GetByIdWithDetailsAsync(id);
+        if (entity == null)
+            return null;
+
+        var baseBm = _mapper.Map<WalletBM>(entity);
+
+        var detail = new WalletDetailBM
+        {
+            WalletId = baseBm.WalletId,
+            MemberId = baseBm.MemberId,
+            WalletName = baseBm.WalletName,
+            Balance = baseBm.Balance,
+            Description = baseBm.Description,
+            CreatedAt = baseBm.CreatedAt,
+            UpdatedAt = baseBm.UpdatedAt,
+            Member = baseBm.Member,
+        };
+
+        // Map transactions và cắt vòng lặp: mỗi tx không trả Wallet.
+        var txItems = entity.Transactions == null
+            ? null
+            : _mapper.Map<IReadOnlyList<TransactionBM>>(entity.Transactions);
+
+        if (txItems != null)
+        {
+            foreach (var tx in txItems)
+                tx.Wallet = null;
+        }
+
+        detail.TransactionItems = txItems;
+        return detail;
+    }
 
     public async Task<WalletBM> CreateForMemberAsync(
         long memberId,

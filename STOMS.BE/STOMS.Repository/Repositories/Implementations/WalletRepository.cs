@@ -71,5 +71,18 @@ public class WalletRepository : EntityRepository<Wallet>, IWalletRepository
 
         return (items, total);
     }
+
+    public override async Task<Wallet> GetByIdWithDetailsAsync(long id)
+    {
+        // Include để trả về transactions của ví + member tạo transaction (created_by).
+        return await _dbContext.Wallets
+            .AsNoTracking()
+            .Include(w => w.Member)
+                .ThenInclude(m => m.User)
+            .Include(w => w.Transactions)
+                .ThenInclude(t => t.CreatedByNavigation)
+                    .ThenInclude(m => m.User)
+            .FirstOrDefaultAsync(w => w.WalletId == id);
+    }
 }
 

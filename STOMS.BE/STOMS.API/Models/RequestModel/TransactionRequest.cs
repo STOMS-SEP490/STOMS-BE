@@ -14,11 +14,12 @@ public class TransactionFilterRequest
 
     public string? Description { get; set; }
 
-    public DateTime? TransactionDate { get; set; }
-
     public long? CreatedBy { get; set; }
 
-    public DateTime? CreatedAt { get; set; }
+    // Lọc theo transaction_date của transaction
+    public DateTime? StartAt { get; set; }
+
+    public DateTime? EndAt { get; set; }
 
 
     public int PageNumber { get; set; } = 1;

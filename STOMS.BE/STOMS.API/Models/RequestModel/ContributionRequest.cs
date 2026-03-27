@@ -24,15 +24,13 @@ public class ContributionFilterRequest
 
 public class ContributionCreateRequest
 {
-    public long MemberId { get; set; }
-
-    public long TransactionId { get; set; }
+    public long WalletId { get; set; }
 
     public decimal Amount { get; set; }
 
     public string? Description { get; set; }
 
-    public string? PaymentImg { get; set; }
+    public IFormFile PaymentImg { get; set; }
 }
 
 public class ContributionUpdateRequest

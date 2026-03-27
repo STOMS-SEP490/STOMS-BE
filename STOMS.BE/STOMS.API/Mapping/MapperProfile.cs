@@ -404,7 +404,21 @@ namespace STOMS.API.Mapping
             CreateMap<TransactionCreateRequest, TransactionBM>().ReverseMap();
             CreateMap<TransactionUpdateRequest, TransactionBM>().ReverseMap();
             CreateMap<TransactionFilterRequest, TransactionBM>().ReverseMap();
-            CreateMap<TransactionBM, TransactionResponse>().ReverseMap();
+            // Mapping mặc định (list/filter): không map các field detail (Contributions/Expenses lite)
+            CreateMap<TransactionBM, TransactionResponse>()
+                .ForMember(dest => dest.Contributions, opt => opt.Ignore())
+                .ForMember(dest => dest.Expenses, opt => opt.Ignore())
+                .ReverseMap()
+                .ForMember(dest => dest.Contributions, opt => opt.Ignore())
+                .ForMember(dest => dest.Expenses, opt => opt.Ignore());
+            CreateMap<TransactionDetailBM, TransactionResponse>()
+                .ForMember(dest => dest.Contributions,
+                    opt => opt.MapFrom(src => src.ContributionItems))
+                .ForMember(dest => dest.Expenses,
+                    opt => opt.MapFrom(src => src.ExpenseItems));
+            CreateMap<TransactionContributionItemBM, TransactionContributionItemResponse>();
+            CreateMap<TransactionExpenseItemBM, TransactionExpenseItemResponse>();
+            CreateMap<TransactionExpenseTaskReportItemBM, TransactionExpenseTaskReportItemResponse>();
 
             // Expense
             CreateMap<ExpenseCreateRequest, ExpenseBM>().ReverseMap();
@@ -419,7 +433,15 @@ namespace STOMS.API.Mapping
             CreateMap<WalletCreateRequest, WalletBM>().ReverseMap();
             CreateMap<WalletUpdateRequest, WalletBM>().ReverseMap();
             CreateMap<WalletFilterRequest, WalletBM>().ReverseMap();
-            CreateMap<WalletBM, WalletResponse>().ReverseMap();
+            // Mapping mặc định: không map Wallet.Transactions để tránh map sâu/vòng lặp khi Wallet lồng trong TransactionResponse
+            CreateMap<WalletBM, WalletResponse>()
+                .ForMember(dest => dest.Transactions, opt => opt.Ignore())
+                .ReverseMap()
+                .ForMember(dest => dest.Transactions, opt => opt.Ignore());
+
+            CreateMap<WalletDetailBM, WalletResponse>()
+                .ForMember(dest => dest.Transactions,
+                    opt => opt.MapFrom(src => src.TransactionItems));
 
             // Contribution
             CreateMap<ContributionCreateRequest, ContributionBM>().ReverseMap();

@@ -4,6 +4,7 @@ using STOMS.Repository.Models;
 using STOMS.Repository.Repositories.Interfaces;
 using System.Collections.Generic;
 using System.Linq;
+using System;
 using System.Threading.Tasks;
 
 namespace STOMS.Repository.Repositories.Implementations;
@@ -25,7 +26,15 @@ public class TransactionRepository : EntityRepository<Transaction>, ITransaction
                 .ThenInclude(w => w.Member)
             .Include(x => x.CreatedByNavigation)
             .Include(x => x.Contributions)
+                .ThenInclude(c => c.Member)
+                    .ThenInclude(m => m.User)
             .Include(x => x.Expenses)
+                .ThenInclude(e => e.ApprovedByMember)
+                    .ThenInclude(m => m.User)
+            .Include(x => x.Expenses)
+                .ThenInclude(e => e.TaskReport)
+                    .ThenInclude(tr => tr.Session)
+                        .ThenInclude(s => s.Request)
             .FirstOrDefaultAsync(x => x.TransactionId == id);
     }
 
@@ -93,6 +102,64 @@ public class TransactionRepository : EntityRepository<Transaction>, ITransaction
                     x.CreatedAt.Value.Date == createdDate);
             }
         }
+
+        var total = await query.CountAsync();
+
+        var items = await query
+            .OrderByDescending(x => x.TransactionId)
+            .Skip((pageNumber - 1) * pageSize)
+            .Take(pageSize)
+            .ToListAsync();
+
+        return (items, total);
+    }
+
+    public async Task<(IReadOnlyList<Transaction> Items, int Total)> GetPagedWithDetailsByTransactionDateRangeAsync(
+        Transaction? filter,
+        DateTime? startAt,
+        DateTime? endAt,
+        int pageNumber,
+        int pageSize)
+    {
+        var query = _dbContext.Transactions
+            .AsNoTracking()
+            .Include(x => x.Wallet)
+                .ThenInclude(w => w.Member)
+            .Include(x => x.CreatedByNavigation)
+            .Include(x => x.Contributions)
+            .Include(x => x.Expenses)
+            .AsQueryable();
+
+        if (filter != null)
+        {
+            if (filter.TransactionId > 0)
+                query = query.Where(x => x.TransactionId == filter.TransactionId);
+
+            if (filter.WalletId > 0)
+                query = query.Where(x => x.WalletId == filter.WalletId);
+
+            if (filter.CreatedBy.HasValue && filter.CreatedBy > 0)
+                query = query.Where(x => x.CreatedBy == filter.CreatedBy);
+
+            if (filter.Amount > 0)
+                query = query.Where(x => x.Amount == filter.Amount);
+
+            if (filter.Transactiontype > 0)
+                query = query.Where(x => x.Transactiontype == filter.Transactiontype);
+
+            if (!string.IsNullOrWhiteSpace(filter.Description))
+            {
+                var desc = filter.Description.ToLower();
+                query = query.Where(x => x.Description.ToLower().Contains(desc));
+            }
+        }
+
+        // Range filter theo transaction_date
+        if (startAt.HasValue)
+            query = query.Where(x => x.TransactionDate.HasValue && x.TransactionDate.Value >= startAt.Value);
+
+        if (endAt.HasValue)
+            query = query.Where(x => x.TransactionDate.HasValue && x.TransactionDate.Value <= endAt.Value);
 
         var total = await query.CountAsync();
 
