@@ -27,6 +27,7 @@ namespace STOMS.API.Controllers
 
         // GET: api/teams/filter
         [HttpGet("filter")]
+        [Authorize]
         public async Task<ActionResult<PagedResponse<TeamResponse>>> GetFilter([FromQuery] TeamFilterRequest request)
         {
             var filter = _mapper.Map<TeamBM>(request);
@@ -41,14 +42,16 @@ namespace STOMS.API.Controllers
 
         // GET: api/teams/1
         [HttpGet("{id:long}")]
-        public async Task<ActionResult<TeamResponse>> GetById(long id)
+        [Authorize]
+        public async Task<ActionResult<TeamDetailResponse>> GetById(long id)
         {
+
             var item = await _service.GetByIdAsync(id, includeDetails: true);
 
             if (item == null)
                 return NotFound();
 
-            return Ok(_mapper.Map<TeamResponse>(item));
+            return Ok(_mapper.Map<TeamDetailResponse>(item));
         }
 
         // POST: api/teams
@@ -170,14 +173,14 @@ namespace STOMS.API.Controllers
             return NoContent();
         }
 
-        [HttpGet("member/{memberId:long}")]
-        public async Task<IActionResult> GetTeamByMemberId([FromRoute]long memberId)
-        {
+        //[HttpGet("member/{memberId:long}")]
+        //public async Task<IActionResult> GetTeamByMemberId([FromRoute]long memberId)
+        //{
 
-            var result = await _service.GetTeamByMemberIdAsync(memberId);
+        //    var result = await _service.GetTeamByMemberIdAsync(memberId);
 
-            return Ok(_mapper.Map<TeamDetailResponse>(result));
-        }
+        //    return Ok(_mapper.Map<TeamDetailResponse>(result));
+        //}
 
         private long? GetMemberIdFromClaims()
         {

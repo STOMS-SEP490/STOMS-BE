@@ -60,6 +60,8 @@ public class TeamMemberItem
     public string TaxNumber { get; set; }
 
     public string Email { get; set; }
+    public List<MemberSkillItem> Skills { get; set; } = new List<MemberSkillItem>();
+
 }
 
 public class TeamTopicItem
@@ -67,4 +69,14 @@ public class TeamTopicItem
     public long TopicId { get; set; }
 
     public string TopicName { get; set; }
+}
+
+public class MemberSkillItem
+{
+    public long SkillId { get; set; }
+
+    public string SkillName { get; set; }
+
+    public bool IsActive { get; set; }
+
 }
