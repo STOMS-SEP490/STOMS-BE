@@ -76,5 +76,24 @@ namespace STOMS.Repository.Repositories.Implementations
                 .AsNoTracking()
                 .CountAsync(x => x.SkillId == skillId && x.IsActive);
         }
+
+        // Trong MemberSkillRepository
+        public async Task<bool> ExistsAsync(long memberId, long skillId)
+        {
+            return await _dbContext.MemberSkills
+                .AnyAsync(ms => ms.MemberId == memberId && ms.SkillId == skillId);
+        }
+
+        public async Task<List<MemberSkill>> GetManyAsync(long memberId, IEnumerable<long> skillIds)
+        {
+            var idList = skillIds?.Distinct().ToList() ?? new List<long>();
+            if (idList.Count == 0)
+                return new List<MemberSkill>();
+
+            return await _dbContext.MemberSkills
+                .Include(ms => ms.Skill) // load thông tin skill để hiển thị tên
+                .Where(ms => ms.MemberId == memberId && idList.Contains(ms.SkillId))
+                .ToListAsync();
+        }
     }
 }

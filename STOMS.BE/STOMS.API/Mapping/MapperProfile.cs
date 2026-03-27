@@ -259,8 +259,22 @@ namespace STOMS.API.Mapping
             CreateMap<TeamDetailBM, TeamDetailResponse>();
             CreateMap<TeamMemberBM, TeamMemberItem>();
             CreateMap<TeamTopicItemBM, TeamTopicItem>();
+            // TeamBM -> TeamDetailResponse
+            CreateMap<TeamBM, TeamDetailResponse>()
+             .ForMember(dest => dest.Members, opt => opt.MapFrom(src => src.Members.ToList()))
+             .ForMember(dest => dest.Topics, opt => opt.MapFrom(src => src.TeamTopics.Select(tt => new TeamTopicItem
+             {
+                 TopicId = tt.TopicId,
+                 TopicName = tt.Topic.TopicName
+             })));
+            CreateMap<MemberBM, TeamMemberItem>()
+     .ForMember(dest => dest.Email, opt => opt.MapFrom(src => src.User.Email))
+     .ForMember(dest => dest.Skills, opt => opt.MapFrom(src => src.MemberSkills));
 
-
+            CreateMap<MemberSkillBM, MemberSkillItem>()
+    .ForMember(dest => dest.SkillId, opt => opt.MapFrom(src => src.Skill.SkillId))
+    .ForMember(dest => dest.SkillName, opt => opt.MapFrom(src => src.Skill.SkillName))
+    .ForMember(dest => dest.IsActive, opt => opt.MapFrom(src => src.Skill.IsActive));
             // Team Session
             CreateMap<TeamSessionCreateRequest, TeamSessionBM>().ReverseMap();
             CreateMap<TeamSessionUpdateRequest, TeamSessionBM>().ReverseMap();

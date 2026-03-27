@@ -1,4 +1,5 @@
 using AutoMapper;
+using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using STOMS.API.Models.RequestModel;
 using STOMS.API.Models.ResponseModel;
@@ -64,12 +65,16 @@ public class MemberSkillController : ControllerBase
 
     /// <summary>Tạo nhiều MemberSkill: gán nhiều skill cho 1 member.</summary>
     [HttpPost("bulk")]
+    [Authorize(Roles = "1")]
     public async Task<ActionResult<IReadOnlyList<MemberSkillResponse>>> CreateManyForMember([FromBody] MemberSkillBulkCreateRequest request)
     {
+        var memberId = GetMemberIdFromClaims();
+        if (memberId == null)
+            return Unauthorized("Token không chứa thông tin member");
         if (request?.SkillIds == null || request.SkillIds.Count == 0)
             return Ok(Array.Empty<MemberSkillResponse>());
 
-        var created = await _service.CreateManyForMemberAsync(request.MemberId, request.SkillIds);
+        var created = await _service.CreateManyForMemberAsync(request.MemberId, request.SkillIds, memberId.Value);
         var response = created.Select(_mapper.Map<MemberSkillResponse>).ToList();
         return Ok(response);
     }
@@ -83,43 +88,61 @@ public class MemberSkillController : ControllerBase
         return NoContent();
     }
 
-    [HttpPut("{memberId:long}/{skillId:long}/activate")]
-    public async Task<ActionResult<MemberSkillResponse>> Activate(long memberId, long skillId)
-    {
-        var result = await _service.ActivateAsync(memberId, skillId);
-        if (result == null)
-            return NotFound();
-        return Ok(_mapper.Map<MemberSkillResponse>(result));
-    }
+    //[HttpPut("{memberId:long}/{skillId:long}/activate")]
+    //public async Task<ActionResult<MemberSkillResponse>> Activate(long memberId, long skillId)
+    //{
+    //    var result = await _service.ActivateAsync(memberId, skillId);
+    //    if (result == null)
+    //        return NotFound();
+    //    return Ok(_mapper.Map<MemberSkillResponse>(result));
+    //}
 
-    [HttpPut("{memberId:long}/{skillId:long}/deactivate")]
-    public async Task<ActionResult<MemberSkillResponse>> Deactivate(long memberId, long skillId)
-    {
-        var result = await _service.DeactivateAsync(memberId, skillId);
-        if (result == null)
-            return NotFound();
-        return Ok(_mapper.Map<MemberSkillResponse>(result));
-    }
+    //[HttpPut("{memberId:long}/{skillId:long}/deactivate")]
+    //public async Task<ActionResult<MemberSkillResponse>> Deactivate(long memberId, long skillId)
+    //{
+    //    var result = await _service.DeactivateAsync(memberId, skillId);
+    //    if (result == null)
+    //        return NotFound();
+    //    return Ok(_mapper.Map<MemberSkillResponse>(result));
+    //}
 
     /// <summary>Bật nhiều skill của member (PUT api/member-skills/member/{memberId}/skills/activate).</summary>
     [HttpPut("member/{memberId:long}/skills/activate")]
+    [Authorize(Roles = "1")]
+
     public async Task<IActionResult> ActivateMany(long memberId, [FromBody] MemberSkillBulkSkillIdsRequest request)
     {
+        var actorMemberId = GetMemberIdFromClaims();
+        if (actorMemberId == null)
+            return Unauthorized("Token không chứa thông tin member");
         var skillIds = request?.SkillIds ?? new List<long>();
         if (skillIds.Count == 0)
             return BadRequest("skillIds không được rỗng");
-        await _service.ActivateManyAsync(memberId, skillIds);
+        await _service.ActivateManyAsync(memberId, skillIds,actorMemberId.Value);
         return NoContent();
     }
 
     /// <summary>Tắt nhiều skill của member (PUT api/member-skills/member/{memberId}/skills/deactivate).</summary>
     [HttpPut("member/{memberId:long}/skills/deactivate")]
+    [Authorize(Roles = "1")]
+
     public async Task<IActionResult> DeactivateMany(long memberId, [FromBody] MemberSkillBulkSkillIdsRequest request)
     {
+        var actorMemberId = GetMemberIdFromClaims();
+        if (actorMemberId == null)
+            return Unauthorized("Token không chứa thông tin member");
         var skillIds = request?.SkillIds ?? new List<long>();
         if (skillIds.Count == 0)
             return BadRequest("skillIds không được rỗng");
-        await _service.DeactivateManyAsync(memberId, skillIds);
+        await _service.DeactivateManyAsync(memberId, skillIds,actorMemberId.Value);
         return NoContent();
+    }
+    private long? GetMemberIdFromClaims()
+    {
+        var memberClaim = User.FindFirst("memberId");
+        if (memberClaim == null)
+            return null;
+
+        return long.TryParse(memberClaim.Value, out var id) ? id : null;
     }
 }
