@@ -10,6 +10,12 @@ namespace STOMS.Service.Services.Interfaces
 {
     public interface ITopicService : ICrudService<TopicBM>
     {
+        Task<PagedResult<TopicBM>> GetPagedFilteredWithIsActiveAsync(
+            TopicBM filter,
+            bool? isActive,
+            int pageNumber,
+            int pageSize);
+        Task<TopicDetailBM?> GetDetailAsync(long id, bool isManager);
         Task<TopicBM?> ActivateAsync(long id, long userId);
         Task<TopicBM?> DeactivateAsync(long id,long userId);
         Task<TopicBM> CreateAsync(TopicBM model, long userId);

@@ -29,8 +29,10 @@ namespace STOMS.API.Controllers
         {
             var filter = _mapper.Map<ContractBM>(request);
 
-            var paged = await _service.GetPagedFilteredAsync(
+            var paged = await _service.GetPagedFilteredByCreatedAtRangeAsync(
                 filter,
+                request.StartAt,
+                request.EndAt,
                 request.PageNumber,
                 request.PageSize);
 

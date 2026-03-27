@@ -159,7 +159,6 @@ namespace STOMS.Service.Services.Helpers
             CreateMap<TeamTopic, TeamTopicBM>().ReverseMap();
             CreateMap<Topic, TopicBM>();
             CreateMap<TopicBM, Topic>()
-                .ForMember(dest => dest.TopicId, opt => opt.Ignore())
                 // Preserve DB-created timestamp on update (requests don't send it)
                 .ForMember(dest => dest.CreatedAt, opt => opt.Ignore())
                 .ForMember(dest => dest.IsActive, opt =>

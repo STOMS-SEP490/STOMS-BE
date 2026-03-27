@@ -5,6 +5,7 @@ using STOMS.Repository.UnitOfWork;
 using STOMS.Service.BussinessModel;
 using STOMS.Service.Common;
 using STOMS.Service.Services.Helpers;
+using STOMS.Service.Services.Common;
 using STOMS.Service.Services.Interfaces;
 using System;
 using System.Collections.Generic;
@@ -17,15 +18,128 @@ namespace STOMS.Service.Services.Implementations
     public class TopicService : CrudService<Topic, TopicBM>, ITopicService
     {
         private readonly IMapper _mapper;
+        private readonly IUnitOfWork _unitOfWork;
 
         public TopicService(IUnitOfWork unitOfWork, IMapper mapper)
             : base(unitOfWork, mapper)
         {
             _mapper = mapper;
+            _unitOfWork = unitOfWork;
         }
 
         protected override IEntityRepository<Topic> GetRepository()
             => UnitOfWork.TopicRepository;
+
+        public async Task<PagedResult<TopicBM>> GetPagedFilteredWithIsActiveAsync(
+            TopicBM filter,
+            bool? isActive,
+            int pageNumber,
+            int pageSize)
+        {
+            var repoFilter = _mapper.Map<Topic>(filter);
+            var (entities, total) = await _unitOfWork.TopicRepository.GetPagedBasicAsync(
+                repoFilter,
+                isActive,
+                pageNumber,
+                pageSize);
+
+            var items = _mapper.Map<IReadOnlyList<TopicBM>>(entities);
+            var totalPages = (int)Math.Ceiling((double)total / pageSize);
+
+            return new PagedResult<TopicBM>
+            {
+                PageNumber = pageNumber,
+                PageSize = pageSize,
+                TotalItems = total,
+                TotalPages = totalPages,
+                Items = items
+            };
+        }
+
+        public async Task<TopicDetailBM?> GetDetailAsync(long id, bool isManager)
+        {
+            var topic = await UnitOfWork.TopicRepository.GetByIdWithDetailIncludesAsync(id);
+            if (topic == null)
+                return null;
+
+            // Non-manager chỉ thấy topic active
+            if (!isManager && !topic.IsActive)
+                return null;
+
+            var eventItems = topic.EventSessionTopics?
+                .Where(est =>
+                    est.EventSession != null &&
+                    est.EventSession.Event != null &&
+                    (isManager || (est.IsActive && est.EventSession.Event.IsActive)))
+                .GroupBy(est => new
+                {
+                    est.EventSession!.EventId,
+                    EventCode = est.EventSession!.Event!.EventCode,
+                    EventName = est.EventSession!.Event!.EventName
+                })
+                .Select(g => new TopicEventGroupItemBM
+                {
+                    EventId = g.Key.EventId,
+                    EventCode = g.Key.EventCode,
+                    EventName = g.Key.EventName,
+                    IsActive = g.Any(x => x.EventSession?.Event?.IsActive == true),
+                    EventSessions = g
+                        .GroupBy(x => x.EventSessionId)
+                        .Select(sg => sg.First())
+                        .Select(est => new TopicEventSessionItemBM
+                        {
+                            EventSessionNo = est.EventSession?.SessionNo,
+                            Title = est.EventSession?.Title
+                        })
+                        .OrderBy(x => x.EventSessionNo)
+                        .ToList()
+                })
+                .OrderBy(x => x.EventCode)
+                .ToList() ?? new List<TopicEventGroupItemBM>();
+
+            var subjectItems = topic.Subjects?
+                .Where(s => isManager || s.IsActive)
+                .Select(s => new TopicSubjectItemBM
+                {
+                    SubjectId = s.SubjectId,
+                    SubjectCode = s.SubjectCode,
+                    SubjectName = s.SubjectName,
+                    IsActive = s.IsActive
+                })
+                .ToList() ?? new List<TopicSubjectItemBM>();
+
+            var teamItems = topic.TeamTopics?
+                .Where(tt => isManager || tt.IsActive)
+                .Select(tt => new TopicTeamItemBM
+                {
+                    TeamId = tt.TeamId,
+                    TeamName = tt.Team?.TeamName,
+                    TeamTopicIsActive = tt.IsActive,
+                    TeamTopicCreatedAt = tt.CreatedAt,
+                    LeaderMember = tt.Team?.LeaderMember == null
+                        ? null
+                        : new TopicLeaderMemberItemBM
+                        {
+                            MemberId = tt.Team.LeaderMember.MemberId,
+                            FullName = tt.Team.LeaderMember.FullName,
+                            AvatarUrl = tt.Team.LeaderMember.AvatarUrl,
+                            Email = tt.Team.LeaderMember.User?.Email
+                        }
+                })
+                .ToList() ?? new List<TopicTeamItemBM>();
+
+            return new TopicDetailBM
+            {
+                TopicId = topic.TopicId,
+                TopicName = topic.TopicName,
+                Description = topic.Description,
+                IsActive = topic.IsActive,
+                CreatedAt = topic.CreatedAt,
+                Events = eventItems,
+                Subjects = subjectItems,
+                Teams = teamItems
+            };
+        }
 
         public async Task<TopicBM> CreateAsync(TopicBM model, long userId)
         {

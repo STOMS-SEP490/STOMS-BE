@@ -235,6 +235,12 @@ namespace STOMS.API.Mapping
             CreateMap<TopicUpdateRequest, TopicBM>().ReverseMap();
             CreateMap<TopicFilterRequest, TopicBM>().ReverseMap();
             CreateMap<TopicBM, TopicResponse>().ReverseMap();
+            CreateMap<TopicDetailBM, TopicDetailResponse>();
+            CreateMap<TopicEventGroupItemBM, TopicEventGroupItemResponse>();
+            CreateMap<TopicEventSessionItemBM, TopicEventSessionItemResponse>();
+            CreateMap<TopicSubjectItemBM, TopicSubjectItemResponse>();
+            CreateMap<TopicTeamItemBM, TopicTeamItemResponse>();
+            CreateMap<TopicLeaderMemberItemBM, TopicLeaderMemberItemResponse>();
 
             // Skill
             CreateMap<SkillCreateRequest, SkillBM>().ReverseMap();

@@ -9,7 +9,7 @@ public class TopicFilterRequest
 
     public string? Description { get; set; }
 
-    public DateTime? CreatedAt { get; set; }
+    public bool? IsActive { get; set; }
     
     public int PageNumber { get; set; } = 1;
     public int PageSize { get; set; } = 10;
