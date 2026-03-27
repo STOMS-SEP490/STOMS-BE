@@ -1,4 +1,5 @@
 using AutoMapper;
+using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using System.Security.Claims;
 using STOMS.API.Models.RequestModel;
@@ -94,6 +95,7 @@ namespace STOMS.API.Controllers
 
         // POST: api/attachments/requests/{id}
         [HttpPost("requests/{id:long}")]
+        [Authorize]
         [Consumes("multipart/form-data")]
         public async Task<ActionResult<IReadOnlyList<AttachmentResponse>>> UploadAttachmentsForRequest(
             long id,
@@ -131,6 +133,56 @@ namespace STOMS.API.Controllers
                 }
 
                 return Ok(_mapper.Map<IReadOnlyList<AttachmentResponse>>(results));
+            }
+            catch (ArgumentException ex)
+            {
+                return BadRequest(ex.Message);
+            }
+        }
+
+        // PUT: api/attachments/requests/{id} (replace full list)
+        [HttpPut("requests/{id:long}")]
+        [Authorize]
+        [Consumes("multipart/form-data")]
+        public async Task<ActionResult<IReadOnlyList<AttachmentResponse>>> ReplaceAttachmentsForRequest(
+            long id,
+            [FromForm] List<IFormFile> files)
+        {
+            var memberClaim = User.FindFirst("memberId")?.Value;
+            if (string.IsNullOrEmpty(memberClaim) || !long.TryParse(memberClaim, out var memberId))
+                return Unauthorized("Token không chứa memberId hợp lệ.");
+
+            if (files == null || files.Count == 0)
+                return BadRequest("Danh sách file đính kèm không được để trống.");
+
+            try
+            {
+                var payload = new List<(System.IO.Stream Stream, string FileName, string ContentType, long Length)>();
+                foreach (var f in files)
+                {
+                    if (f == null)
+                        continue;
+                    payload.Add((f.OpenReadStream(), f.FileName, f.ContentType ?? string.Empty, f.Length));
+                }
+
+                var results = new List<AttachmentBM>();
+                try
+                {
+                    results = (await _service.ReplaceForRequestAsync(id, memberId, payload)).ToList();
+                }
+                finally
+                {
+                    foreach (var p in payload)
+                    {
+                        try { p.Stream.Dispose(); } catch { /* ignore */ }
+                    }
+                }
+
+                return Ok(_mapper.Map<IReadOnlyList<AttachmentResponse>>(results));
+            }
+            catch (UnauthorizedAccessException)
+            {
+                return Forbid();
             }
             catch (ArgumentException ex)
             {

@@ -14,5 +14,10 @@ namespace STOMS.Service.Services.Interfaces
             long requestId,
             long uploadedByMemberId,
             IReadOnlyList<(Stream Stream, string FileName, string ContentType, long Length)> files);
+
+    Task<IReadOnlyList<AttachmentBM>> ReplaceForRequestAsync(
+        long requestId,
+        long uploadedByMemberId,
+        IReadOnlyList<(Stream Stream, string FileName, string ContentType, long Length)> files);
     }
 }
