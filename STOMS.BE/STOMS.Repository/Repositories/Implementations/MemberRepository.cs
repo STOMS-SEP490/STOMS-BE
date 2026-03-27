@@ -284,6 +284,18 @@ GetPagedWithDetailsAsync(
                             && m.User.IsActive)
                 .ToListAsync();
         }
+
+        public async Task<List<(long MemberId, long UserId)>> GetActiveUserIdsByMemberIdsAsync(List<long> memberIds)
+        {
+            return await _dbContext.Members
+                .Include(m => m.User)
+                .AsNoTracking()
+                .Where(m => memberIds.Contains(m.MemberId) &&
+                            m.User != null &&
+                            m.User.IsActive)
+                .Select(m => new ValueTuple<long, long>(m.MemberId, m.UserId))
+                .ToListAsync();
+        }
     }
 
 }

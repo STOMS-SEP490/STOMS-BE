@@ -18,11 +18,13 @@ namespace STOMS.Service.Services.Implementations
     public class SessionService : CrudService<Session, SessionBM>, ISessionService
     {
         private readonly IMapper _mapper;
+        private readonly INotificationService _notificationService;
 
-        public SessionService(IUnitOfWork unitOfWork, IMapper mapper)
+        public SessionService(IUnitOfWork unitOfWork, IMapper mapper, INotificationService notificationService)
             : base(unitOfWork, mapper)
         {
             _mapper = mapper;
+            _notificationService = notificationService;
         }
 
         protected override IEntityRepository<Session> GetRepository()
@@ -463,7 +465,12 @@ namespace STOMS.Service.Services.Implementations
 
             if (!sessions.Any())
                 throw new ArgumentException("Không tìm thấy session");
+            var requestIds = sessions.Select(s => s.RequestId)
+                            .Distinct()
+                            .ToList();
 
+            if (requestIds.Count > 1)
+                throw new ArgumentException("Các session phải thuộc cùng một request.");
             await using var transaction = await UnitOfWork.BeginTransactionAsync();
 
             // ===== AUDIT LOG =====
@@ -474,7 +481,7 @@ namespace STOMS.Service.Services.Implementations
                 foreach (var session in sessions)
                 {
                     // check status hợp lệ
-                    if (session.Status != (short)SessionStatus.Assigning && session.Status != (short)SessionStatus.Assigned)
+                    if (session.Status != (short)SessionStatus.Assigning && session.Status != (short)SessionStatus.Assigned && session.Status != (short)SessionStatus.Approved)
                         throw new ArgumentException($"Session {session.SessionId} không hợp lệ để cancel");
 
                     // check valid date
@@ -582,6 +589,78 @@ namespace STOMS.Service.Services.Implementations
                 }
                 await UnitOfWork.SaveChangesAsync();
                 await transaction.CommitAsync();
+
+
+                var notifyIds = new HashSet<long>();
+
+                // Gom theo từng session bị cancel
+                foreach (var session in sessions)
+                {
+                    // 1. Program Coordinator
+                    if (session.Request?.ProgramCoordinatorId != null)
+                        notifyIds.Add(session.Request.ProgramCoordinatorId.Value);
+
+                    // 2. Assignments
+                    if (session.Assignments != null)
+                    {
+                        foreach (var assignment in session.Assignments)
+                        {
+                            if (assignment.StaffMemberId.HasValue)
+                                notifyIds.Add(assignment.StaffMemberId.Value);
+
+                            if (assignment.AssignedByMemberId.HasValue)
+                                notifyIds.Add(assignment.AssignedByMemberId.Value);
+                        }
+                    }
+
+                    // 3. Reservation owner
+                    if (session.Reservation?.CreatedByMemberId != null)
+                    {
+                        notifyIds.Add(session.Reservation.CreatedByMemberId.Value);
+                    }
+                }
+
+                // 4. Managers
+                var managers = await UnitOfWork.MemberRepository
+                    .GetMembersByRoleAsync((short)StaffRole.Manager);
+
+                foreach (var manager in managers)
+                {
+                    notifyIds.Add(manager.MemberId);
+                }
+
+                // Loại bỏ người hủy session
+                notifyIds.Remove(memberId);
+
+                // ===== BUILD MESSAGE =====
+                var requestCode = sessions.FirstOrDefault()?.Request?.RequestCode ?? "N/A";
+
+                // format danh sách session
+                var sessionInfos = sessions
+                    .Select(s => $"Buổi {s.SessionNo}")
+                    .ToList();
+
+                var sessionText = string.Join(", ", sessionInfos);
+
+                // phân biệt 1 hay nhiều session
+                var message = sessions.Count == 1
+                      ? $"Buổi {sessions.First().SessionNo} (yêu cầu {requestCode}) đã bị huỷ bởi {actorName}. " +
+                        $"Các phân công và lịch liên quan đã được cập nhật. " +
+                        $"Vui lòng kiểm tra lại công việc, lịch làm việc hoặc tài nguyên bạn đang phụ trách."
+                      : $"Các buổi {sessionText} (yêu cầu {requestCode}) đã bị huỷ bởi {actorName}. " +
+                        $"Các phân công và lịch liên quan đã được cập nhật. " +
+                        $"Vui lòng kiểm tra lại công việc, lịch làm việc hoặc tài nguyên bạn đang phụ trách.";
+
+                // ===== SEND NOTIFICATION =====
+                if (notifyIds.Any())
+                {
+                    await _notificationService.SendPushToMembersAsync(
+                        memberIds: notifyIds.ToList(),
+                        type: "SESSION",
+                        title: "Phiên đã bị huỷ",
+                        message: message
+                    );
+                }
             }
             catch
             {

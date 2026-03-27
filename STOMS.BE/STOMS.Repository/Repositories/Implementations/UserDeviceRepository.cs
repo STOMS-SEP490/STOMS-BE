@@ -130,5 +130,22 @@ GetPagedWithDetailsAsync(
                 .FirstOrDefaultAsync(x => x.UserId == userId && x.DeviceUid == deviceUid);
         }
 
+        public async Task<Dictionary<long, List<string>>> GetActiveFcmTokensByUserIdsAsync(List<long> userIds)
+        {
+            var devices = await _dbContext.UserDevices
+                .AsNoTracking()
+                .Where(d => userIds.Contains(d.UserId) &&
+                            d.IsActive &&
+                            !string.IsNullOrEmpty(d.FcmToken))
+                .Select(d => new { d.UserId, d.FcmToken })
+                .ToListAsync();
+
+            return devices
+                .GroupBy(x => x.UserId)
+                .ToDictionary(
+                    g => g.Key,
+                    g => g.Select(x => x.FcmToken!).Distinct().ToList()
+                );
+        }
     }
 }
