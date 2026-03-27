@@ -5,6 +5,7 @@ using STOMS.Repository.Repositories.Interfaces;
 using System;
 using System.Collections.Generic;
 using System.Linq;
+using System.Linq.Expressions;
 using System.Text;
 using System.Threading.Tasks;
 
@@ -517,6 +518,26 @@ GetPagedWithDetailsAsync(
                     .ThenInclude(r => r.Sessions)
                 .ToListAsync();
         }
+        public async Task<List<Session>> GetSessionsForAutoProcessAsync(Expression<Func<Session, bool>> predicate)
+        {
+            return await _dbContext.Sessions
+                .Include(x => x.Request)
+                .Include(x => x.Assignments)
+                .Include(x => x.Reservation)
+                    .ThenInclude(r => r.EquipmentReservations)
+                .Where(predicate)
+                .ToListAsync();
+        }
 
+        public async Task<List<Session>> GetAssignedSessionsToStartAsync(DateTime now)
+        {
+            return await _dbContext.Sessions
+                .Where(s =>
+                    s.Status == 6 &&
+                    s.StartAt <= now &&
+                    s.Request.Status == 5
+                )
+                .ToListAsync(); // KHÔNG AsNoTracking
+        }
     }
 }

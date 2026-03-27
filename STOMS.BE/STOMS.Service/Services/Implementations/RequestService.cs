@@ -365,7 +365,7 @@ namespace STOMS.Service.Services.Implementations
 
             var now = VietnamTimeHelper.Now();
 
-            if (request.Status != (short)RequestStatus.Assigning &&  request.Status != (short)RequestStatus.Published)
+            if (request.Status != (short)RequestStatus.Assigning &&  request.Status != (short)RequestStatus.Published && request.Status != (short)RequestStatus.Approved)
             {
                 throw new ArgumentException("Chỉ có thể huỷ request khi đang ở trạng thái Assigning hoặc Published.");
             }
@@ -393,7 +393,7 @@ namespace STOMS.Service.Services.Implementations
                         continue;
 
                     // check status hợp lệ
-                    if (session.Status != (short)SessionStatus.Assigning && session.Status != (short)SessionStatus.Assigned)
+                    if (session.Status != (short)SessionStatus.Assigning && session.Status != (short)SessionStatus.Assigned && session.Status != (short)SessionStatus.Approved)
                         throw new ArgumentException($"Session {session.SessionId} không hợp lệ để cancel");
 
                     // cancel session
@@ -468,6 +468,59 @@ namespace STOMS.Service.Services.Implementations
                 await UnitOfWork.SaveChangesAsync();
 
                 await transaction.CommitAsync();
+
+                var notifyIds = new HashSet<long>();
+
+                // 1. Người tạo request
+                if (request.ProgramCoordinatorId.HasValue)
+                    notifyIds.Add(request.ProgramCoordinatorId.Value);
+
+                // 2. Sessions
+                foreach (var session in sessionsToCancel)
+                {
+                    // Assignments
+                    if (session.Assignments != null)
+                    {
+                        foreach (var assignment in session.Assignments)
+                        {
+                            if (assignment.StaffMemberId.HasValue)
+                                notifyIds.Add(assignment.StaffMemberId.Value);
+
+                            if (assignment.AssignedByMemberId.HasValue)
+                                notifyIds.Add(assignment.AssignedByMemberId.Value);
+                        }
+                    }
+
+                    // Reservation
+                    if (session.Reservation?.CreatedByMemberId != null)
+                    {
+                        notifyIds.Add(session.Reservation.CreatedByMemberId.Value);
+                    }
+                }
+
+                // 3. Managers
+                var managers = await UnitOfWork.MemberRepository
+                    .GetMembersByRoleAsync((short)StaffRole.Manager);
+
+                foreach (var manager in managers)
+                {
+                    notifyIds.Add(manager.MemberId);
+                }
+
+                // Loại bỏ người thực hiện cancel
+                notifyIds.Remove(memberId);
+
+                // ===== SEND NOTIFICATION =====
+                if (notifyIds.Any())
+                {
+                    await _notificationService.SendPushToMembersAsync(
+                        memberIds: notifyIds.ToList(),
+                        type: "REQUEST",
+                        title: "Yêu cầu đã bị huỷ",
+                        message: $"Yêu cầu {request.RequestCode} đã bị huỷ bởi {actorName}. " +
+                                 $"Tất cả các buổi chưa diễn ra, phân công nhân sự và lịch đặt thiết bị liên quan đã được huỷ. Vui lòng kiểm tra lại các nhiệm vụ, lịch làm việc hoặc tài nguyên bạn phụ trách!"
+                    );
+                }
 
                 return _mapper.Map<RequestBM>(request);
             }

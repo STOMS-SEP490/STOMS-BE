@@ -1,6 +1,8 @@
+using Microsoft.EntityFrameworkCore;
 using STOMS.Repository.Models;
 using System;
 using System.Collections.Generic;
+using System.Linq.Expressions;
 using System.Threading.Tasks;
 
 namespace STOMS.Repository.Repositories.Interfaces
@@ -51,5 +53,9 @@ namespace STOMS.Repository.Repositories.Interfaces
             SessionExtrasFilter filter,
             int pageNumber,
             int pageSize);
+
+        Task<List<Session>> GetSessionsForAutoProcessAsync(Expression<Func<Session, bool>> predicate);
+
+        Task<List<Session>> GetAssignedSessionsToStartAsync(DateTime now);
     }
 }

@@ -113,9 +113,26 @@ namespace STOMS.Repository.Repositories.Implementations
         public override async Task<Equipment> GetByIdWithDetailsAsync(long id)
         {
             return await _dbContext.Equipment
+                .Include(e => e.Category)
                 .Include(e => e.EquipmentBorrowings)
+                    .ThenInclude(eb => eb.Borrowing)
+                        .ThenInclude(b => b.BorrowedByMember)
+                .Include(e => e.EquipmentBorrowings)
+                    .ThenInclude(eb => eb.Borrowing)
+                        .ThenInclude(b => b.LentByMember)
+                .Include(e => e.EquipmentBorrowings)
+                    .ThenInclude(eb => eb.Borrowing)
+                        .ThenInclude(b => b.Sessions)
+                            .ThenInclude(s => s.Request)
+                .Include(e => e.EquipmentBorrowings)
+                    .ThenInclude(eb => eb.ReceivedByMember)
                 .Include(e => e.EquipmentReservations)
                     .ThenInclude(r => r.Reservation)
+                        .ThenInclude(res => res.CreatedByMember)
+                .Include(e => e.EquipmentReservations)
+                    .ThenInclude(r => r.Reservation)
+                        .ThenInclude(res => res.Sessions)
+                            .ThenInclude(s => s.Request)
                 .AsNoTracking()
                 .FirstOrDefaultAsync(e => e.EquipmentId == id);
         }
