@@ -29,24 +29,43 @@ namespace STOMS.API.Controllers
         {
             var filter = _mapper.Map<TopicBM>(request);
 
-            var paged = await _service.GetPagedFilteredAsync(
+            var paged = await _service.GetPagedFilteredWithIsActiveAsync(
                 filter,
+                request.IsActive,
                 request.PageNumber,
                 request.PageSize);
 
-            return Ok(_mapper.Map<PagedResponse<TopicResponse>>(paged));
+            // Filter API chỉ trả thông tin topic, không trả include lists.
+            var items = _mapper.Map<IReadOnlyList<TopicResponse>>(paged.Items);
+            foreach (var item in items)
+            {
+                item.EventSessionTopics = null;
+                item.Subjects = null;
+                item.TeamTopics = null;
+            }
+
+            return Ok(new PagedResponse<TopicResponse>
+            {
+                PageNumber = paged.PageNumber,
+                PageSize = paged.PageSize,
+                TotalItems = paged.TotalItems,
+                TotalPages = paged.TotalPages,
+                Items = items
+            });
         }
 
         // GET: api/topics/1
         [HttpGet("{id:long}")]
-        public async Task<ActionResult<TopicResponse>> GetById(long id)
+        [Authorize]
+        public async Task<ActionResult<TopicDetailResponse>> GetById(long id)
         {
-            var item = await _service.GetByIdAsync(id, includeDetails: true);
+            var isManager = User.IsInRole("1");
+            var item = await _service.GetDetailAsync(id, isManager);
 
             if (item == null)
                 return NotFound();
 
-            return Ok(_mapper.Map<TopicResponse>(item));
+            return Ok(_mapper.Map<TopicDetailResponse>(item));
         }
 
         // POST: api/topics

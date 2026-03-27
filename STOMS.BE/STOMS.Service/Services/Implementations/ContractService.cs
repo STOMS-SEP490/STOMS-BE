@@ -6,6 +6,7 @@ using STOMS.Repository.UnitOfWork;
 using STOMS.Service.BussinessModel;
 using STOMS.Service.Common;
 using STOMS.Service.Services.Helpers;
+using STOMS.Service.Services.Common;
 using STOMS.Service.Services.Interfaces;
 using System;
 using System.Collections.Generic;
@@ -18,15 +19,47 @@ namespace STOMS.Service.Services.Implementations
     public class ContractService : CrudService<Contract, ContractBM>, IContractService
     {
         private readonly IMapper _mapper;
+        private readonly IUnitOfWork _unitOfWork;
 
         public ContractService(IUnitOfWork unitOfWork, IMapper mapper)
             : base(unitOfWork, mapper)
         {
             _mapper = mapper;
+            _unitOfWork = unitOfWork;
         }
 
         protected override IEntityRepository<Contract> GetRepository()
             => UnitOfWork.ContractRepository;
+
+        public async Task<PagedResult<ContractBM>> GetPagedFilteredByCreatedAtRangeAsync(
+            ContractBM filter,
+            DateTime? startAt,
+            DateTime? endAt,
+            int pageNumber,
+            int pageSize)
+        {
+            var repoFilter = _mapper.Map<Contract>(filter);
+
+            var (entities, total) =
+                await _unitOfWork.ContractRepository.GetPagedWithDetailsByCreatedAtRangeAsync(
+                    repoFilter,
+                    startAt,
+                    endAt,
+                    pageNumber,
+                    pageSize);
+
+            var items = _mapper.Map<IReadOnlyList<ContractBM>>(entities);
+            var totalPages = (int)Math.Ceiling((double)total / pageSize);
+
+            return new PagedResult<ContractBM>
+            {
+                PageNumber = pageNumber,
+                PageSize = pageSize,
+                TotalItems = total,
+                TotalPages = totalPages,
+                Items = items
+            };
+        }
 
         public override async Task<ContractBM> CreateAsync(ContractBM model)
         {

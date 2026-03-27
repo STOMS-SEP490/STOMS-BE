@@ -16,9 +16,10 @@ public class ContractFilterRequest
 
     public bool? IsPaid { get; set; }
 
-    public DateTime? CreatedAt { get; set; }
+    // Lọc theo created_at của contract
+    public DateTime? StartAt { get; set; }
 
-    public DateTime? UpdatedAt { get; set; }
+    public DateTime? EndAt { get; set; }
     
     public int PageNumber { get; set; } = 1;
     public int PageSize { get; set; } = 10;

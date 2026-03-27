@@ -108,6 +108,61 @@ namespace STOMS.Repository.Repositories.Implementations
             return (items, total);
         }
 
+        public async Task<(IReadOnlyList<Contract> Items, int Total)> GetPagedWithDetailsByCreatedAtRangeAsync(
+            Contract? filter,
+            DateTime? startAt,
+            DateTime? endAt,
+            int pageNumber,
+            int pageSize)
+        {
+            var query = _dbContext.Contracts
+                .AsNoTracking()
+                .Include(x => x.Session)
+                .ThenInclude(x => x.Request)
+                .Include(x => x.Session)
+                .ThenInclude(x => x.SubjectSession)
+                .Include(x => x.Session)
+                .ThenInclude(x => x.EventSession)
+                .Include(x => x.CreatedByMember)
+                .ThenInclude(x => x.User)
+                .AsQueryable();
+
+            if (filter != null)
+            {
+                if (filter.CreatedByMemberId > 0)
+                    query = query.Where(x => x.CreatedByMemberId == filter.CreatedByMemberId);
+
+                if (filter.SessionId > 0)
+                    query = query.Where(x => x.SessionId == filter.SessionId);
+
+                if (!string.IsNullOrWhiteSpace(filter.ContractCode))
+                    query = query.Where(x => x.ContractCode.ToLower().Contains(filter.ContractCode.ToLower()));
+
+                if (filter.Amount.HasValue)
+                    query = query.Where(x => x.Amount == filter.Amount);
+
+                if (filter.IsPaid.HasValue)
+                    query = query.Where(x => x.IsPaid == filter.IsPaid);
+            }
+
+            // Range filter theo created_at
+            if (startAt.HasValue)
+                query = query.Where(x => x.CreatedAt.HasValue && x.CreatedAt.Value >= startAt.Value);
+
+            if (endAt.HasValue)
+                query = query.Where(x => x.CreatedAt.HasValue && x.CreatedAt.Value <= endAt.Value);
+
+            var total = await query.CountAsync();
+
+            var items = await query
+                .OrderByDescending(x => x.CreatedAt)
+                .Skip((pageNumber - 1) * pageSize)
+                .Take(pageSize)
+                .ToListAsync();
+
+            return (items, total);
+        }
+
         public override async Task<Contract> GetByIdWithDetailsAsync(long id)
         {
             return await _dbContext.Contracts
