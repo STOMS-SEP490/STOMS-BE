@@ -1,14 +1,17 @@
 using AutoMapper;
+using AutoMapper.Execution;
 using Microsoft.EntityFrameworkCore;
 using STOMS.Repository.Models;
 using STOMS.Repository.UnitOfWork;
 using STOMS.Service.BussinessModel;
+using STOMS.Service.Common;
 using STOMS.Service.Services.Common;
 using STOMS.Service.Services.Helpers;
 using STOMS.Service.Services.Interfaces;
 using System;
 using System.Collections.Generic;
 using System.Linq;
+using System.Numerics;
 using System.Threading.Tasks;
 
 namespace STOMS.Service.Services.Implementations;
@@ -17,11 +20,13 @@ public class MemberSkillService : IMemberSkillService
 {
     private readonly IUnitOfWork _unitOfWork;
     private readonly IMapper _mapper;
+    private readonly INotificationService _notificationService;
 
-    public MemberSkillService(IUnitOfWork unitOfWork, IMapper mapper)
+    public MemberSkillService(IUnitOfWork unitOfWork, IMapper mapper, INotificationService notificationService)
     {
         _unitOfWork = unitOfWork;
         _mapper = mapper;
+        _notificationService = notificationService;
     }
 
     public async Task<PagedResult<MemberSkillBM>> GetPagedFilteredAsync(MemberSkillBM filter, int pageNumber, int pageSize)
@@ -81,30 +86,34 @@ public class MemberSkillService : IMemberSkillService
         return _mapper.Map<MemberSkillBM>(entity);
     }
 
-    public async Task<IReadOnlyList<MemberSkillBM>> CreateManyForMemberAsync(long memberId, IEnumerable<long> skillIds)
+    public async Task<IReadOnlyList<MemberSkillBM>> CreateManyForMemberAsync(long memberId, IEnumerable<long> skillIds, long actorMemberId)
     {
         var skillIdList = skillIds?.Distinct().ToList() ?? new List<long>();
         if (skillIdList.Count == 0)
             return Array.Empty<MemberSkillBM>();
 
-        var memberExists = await _unitOfWork.MemberRepository.GetByIdAsync(memberId) != null;
-        if (!memberExists)
+        var memberExists = await _unitOfWork.MemberRepository.GetByIdAsync(memberId);
+        if (memberExists == null)
             throw new ArgumentException("Member không tồn tại");
+
+        var actor = await _unitOfWork.MemberRepository.GetByIdAsync(actorMemberId);
+        var actorName = actor?.FullName ?? "Unknown";
 
         await using var transaction = await _unitOfWork.BeginTransactionAsync();
         try
         {
             var created = new List<MemberSkillBM>();
+            var addedSkillsLog = new List<string>();
+
             foreach (var skillId in skillIdList)
             {
-                var skillExists = await _unitOfWork.SkillRepository.GetByIdAsync(skillId) != null;
-                if (!skillExists)
+                var skillExists = await _unitOfWork.SkillRepository.GetByIdAsync(skillId);
+                if (skillExists == null)
                     throw new ArgumentException($"SkillId {skillId} không tồn tại");
 
-                var alreadyExists = await _unitOfWork.DbContext.MemberSkills
-                    .AnyAsync(ms => ms.MemberId == memberId && ms.SkillId == skillId);
+                var alreadyExists = await _unitOfWork.MemberSkillRepository.ExistsAsync(memberId, skillId);
                 if (alreadyExists)
-                    throw new ArgumentException($"Member đã có SkillId {skillId}");
+                    continue;
 
                 var entity = new MemberSkill
                 {
@@ -115,7 +124,27 @@ public class MemberSkillService : IMemberSkillService
                 };
                 await _unitOfWork.MemberSkillRepository.AddAsync(entity);
                 created.Add(_mapper.Map<MemberSkillBM>(entity));
+                addedSkillsLog.Add(skillExists.SkillName);
+
             }
+
+            // ===== AUDIT LOG =====
+            var skillsText = string.Join(", ", addedSkillsLog);
+            await _unitOfWork.AuditLogRepository.AddAuditLogAsync(
+                actor.UserId,
+                (short)AuditEntityType.Member,
+                "ADD_MEMBER_SKILLS",
+                $"{actorName} đã gán các kỹ năng [{skillsText}] cho member {memberExists.FullName} (ID: {memberId})",
+                memberId
+            );
+
+            // ===== SEND NOTIFICATION =====
+            await _notificationService.SendPushToMembersAsync(
+                memberIds: new List<long> { memberId },
+                type: "SKILL",
+                title: "Bạn vừa được gán kỹ năng mới",
+                message: $"{actorName} đã gán cho bạn các kỹ năng mới: [{skillsText}]. Hãy vào kiểm tra thông tin kỹ năng!"
+            );
 
             await _unitOfWork.SaveChangesAsync();
             await transaction.CommitAsync();
@@ -160,37 +189,95 @@ public class MemberSkillService : IMemberSkillService
         return _mapper.Map<MemberSkillBM>(entity);
     }
 
-    public async Task ActivateManyAsync(long memberId, IEnumerable<long> skillIds)
+    public async Task ActivateManyAsync(long memberId, IEnumerable<long> skillIds, long actorMemberId)
     {
         var idList = skillIds?.Distinct().ToList() ?? new List<long>();
-        if (idList.Count == 0)
-            return;
-        var entities = await _unitOfWork.DbContext.MemberSkills
-            .Where(ms => ms.MemberId == memberId && idList.Contains(ms.SkillId))
-            .ToListAsync();
-        foreach (var e in entities)
+        if (idList.Count == 0) return;
+
+        // Lấy skill của member từ repository
+        var entities = await _unitOfWork.MemberSkillRepository.GetManyAsync(memberId, idList);
+
+        // Chỉ lấy những skill đang inactive
+        var toActivate = entities.Where(ms => !ms.IsActive).ToList();
+        if (!toActivate.Any()) return; // không có gì thay đổi → không log, không noti
+
+        var now = VietnamTimeHelper.Now();
+        foreach (var e in toActivate)
         {
             e.IsActive = true;
             _unitOfWork.MemberSkillRepository.Update(e);
         }
-        if (entities.Count > 0)
-            await _unitOfWork.SaveChangesAsync();
+
+        await _unitOfWork.SaveChangesAsync();
+
+        // ===== AUDIT LOG =====
+        var actor = await _unitOfWork.MemberRepository.GetByIdAsync(actorMemberId);
+        var actorName = actor?.FullName ?? "Unknown";
+
+        var member = await _unitOfWork.MemberRepository.GetByIdAsync(memberId);
+        var memberName = member?.FullName ?? "Unknown";
+
+        var skillsText = string.Join(", ", toActivate.Select(ms => ms.Skill.SkillName));
+        await _unitOfWork.AuditLogRepository.AddAuditLogAsync(
+            actorMemberId,
+            (short)AuditEntityType.Member,
+            "ACTIVATE_MEMBER_SKILLS",
+            $"{actorName} đã kích hoạt các kỹ năng [{skillsText}] cho nhân sự {memberName} (ID: {memberId})",
+            memberId
+        );
+
+        // ===== NOTIFICATION =====
+        await _notificationService.SendPushToMembersAsync(
+            memberIds: new List<long> { memberId },
+            type: "SKILL",
+            title: "Kỹ năng của bạn đã được kích hoạt",
+            message: $"{actorName} đã kích hoạt các kỹ năng mới cho bạn: [{skillsText}]. Hãy vào kiểm tra thông tin kỹ năng!"
+        );
     }
 
-    public async Task DeactivateManyAsync(long memberId, IEnumerable<long> skillIds)
+    public async Task DeactivateManyAsync(long memberId, IEnumerable<long> skillIds, long actorMemberId)
     {
         var idList = skillIds?.Distinct().ToList() ?? new List<long>();
-        if (idList.Count == 0)
-            return;
-        var entities = await _unitOfWork.DbContext.MemberSkills
-            .Where(ms => ms.MemberId == memberId && idList.Contains(ms.SkillId))
-            .ToListAsync();
-        foreach (var e in entities)
+        if (idList.Count == 0) return;
+
+        // Lấy skill của member từ repository
+        var entities = await _unitOfWork.MemberSkillRepository.GetManyAsync(memberId, idList);
+
+        // Chỉ lấy những skill đang active
+        var toDeactivate = entities.Where(ms => ms.IsActive).ToList();
+        if (!toDeactivate.Any()) return; // không có gì thay đổi → không log, không noti
+
+        var now = VietnamTimeHelper.Now();
+        foreach (var e in toDeactivate)
         {
             e.IsActive = false;
             _unitOfWork.MemberSkillRepository.Update(e);
         }
-        if (entities.Count > 0)
-            await _unitOfWork.SaveChangesAsync();
+
+        await _unitOfWork.SaveChangesAsync();
+
+        // ===== AUDIT LOG =====
+        var actor = await _unitOfWork.MemberRepository.GetByIdAsync(actorMemberId);
+        var actorName = actor?.FullName ?? "Unknown";
+
+        var member = await _unitOfWork.MemberRepository.GetByIdAsync(memberId);
+        var memberName = member?.FullName ?? "Unknown";
+
+        var skillsText = string.Join(", ", toDeactivate.Select(ms => ms.Skill.SkillName));
+        await _unitOfWork.AuditLogRepository.AddAuditLogAsync(
+            actorMemberId,
+            (short)AuditEntityType.Member,
+            "DEACTIVATE_MEMBER_SKILLS",
+            $"{actorName} đã hủy kích hoạt các kỹ năng [{skillsText}] của nhân sự {memberName} (ID: {memberId})",
+            memberId
+        );
+
+        // ===== NOTIFICATION =====
+        await _notificationService.SendPushToMembersAsync(
+            memberIds: new List<long> { memberId },
+            type: "SKILL",
+            title: "Kỹ năng của bạn đã bị hủy kích hoạt",
+            message: $"{actorName} đã hủy kích hoạt các kỹ năng cho bạn: [{skillsText}]. Hãy vào kiểm tra thông tin kỹ năng!"
+        );
     }
 }
