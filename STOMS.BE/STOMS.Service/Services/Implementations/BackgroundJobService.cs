@@ -16,21 +16,61 @@ public class BackgroundJobService : IBackgroundJobService
 {
     private readonly IUnitOfWork _unitOfWork;
     private readonly IMapper _mapper;
+    private readonly INotificationService _notificationService;
 
-    public BackgroundJobService(IUnitOfWork unitOfWork, IMapper mapper)
+    public BackgroundJobService(IUnitOfWork unitOfWork, IMapper mapper, INotificationService notificationService)
     {
         _unitOfWork = unitOfWork;
         _mapper = mapper;
+        _notificationService = notificationService;
     }
 
     public async Task ProcessSessionStatusesAsync()
     {
         var now = VietnamTimeHelper.Now();
 
+        // 0) AUTO CANCEL: Assigned nhưng tới giờ mà request chưa Published
+        var invalidSessions = await _unitOfWork.SessionRepository .GetSessionsForAutoProcessAsync(
+        s => s.Status == (short)SessionStatus.Assigned &&
+             s.StartAt <= now &&
+             s.Request.Status != (short)RequestStatus.Published
+    );
+
+        foreach (var session in invalidSessions)
+        {
+            session.Status = (short)SessionStatus.Cancelled;
+            session.UpdatedAt = now;
+            _unitOfWork.SessionRepository.Update(session);
+
+            // cancel assignment
+            foreach (var assignment in session.Assignments)
+            {
+                assignment.Status = (short)AssignmentStatus.Cancelled;
+            }
+
+            // cancel reservation
+            if (session.Reservation?.EquipmentReservations != null)
+            {
+                foreach (var equipment in session.Reservation.EquipmentReservations)
+                {
+                    equipment.IsTemporarilyCancelled = true;
+                }
+            }
+
+            // delete attendance
+            var attendances = await _unitOfWork.AttendanceRepository
+                .GetBySessionIdAsync(session.SessionId);
+
+            if (attendances.Any())
+            {
+                _unitOfWork.AttendanceRepository.DeleteRange(attendances);
+            }
+        }
+        if ( invalidSessions.Count > 0)
+            await _unitOfWork.SaveChangesAsync();
+
         // 1) ASSIGNED (6) → ONGOING (8) khi StartAt <= now
-        var assignedSessions = await _unitOfWork.SessionRepository
-            .GetAllAsync(
-                s => s.Status == (short)SessionStatus.Assigned && s.StartAt <= now);
+        var assignedSessions = await _unitOfWork.SessionRepository.GetAssignedSessionsToStartAsync(now);
 
         foreach (var session in assignedSessions)
         {
@@ -80,26 +120,123 @@ public class BackgroundJobService : IBackgroundJobService
             await _unitOfWork.SaveChangesAsync();
     }
 
-    public async Task ProcessBorrowingStatusesAsync()
-    {
-        var now = VietnamTimeHelper.Now();
+        public async Task ProcessBorrowingStatusesAsync()
+        {
+            var now = VietnamTimeHelper.Now();
 
-        // Borrowed (1) → Overdue (4) khi ReturnedDueDate < now
-        var borrowed = await _unitOfWork.BorrowingRepository
-            .GetAllAsync(
+
+            // ======================================
+            // 1. REMINDER TRƯỚC 30 PHÚT (window 15p)
+            // ======================================
+            var reminderStart = now.AddMinutes(30);
+            var reminderEnd = now.AddMinutes(45);
+
+            var upcoming = await _unitOfWork.BorrowingRepository.GetAllAsync(
                 b => b.Status == (short)BorrowingStatus.Borrowed &&
                      b.ReturnedDueDate.HasValue &&
-                     b.ReturnedDueDate.Value < now);
+                     b.ReturnedDueDate.Value >= reminderStart &&
+                     b.ReturnedDueDate.Value < reminderEnd
+            );
 
-        foreach (var borrowing in borrowed)
-        {
-            borrowing.Status = (short)BorrowingStatus.Overdue;
-            _unitOfWork.BorrowingRepository.Update(borrowing);
+            foreach (var borrowing in upcoming)
+            {
+                var notifyIds = new HashSet<long>();
+
+                if (borrowing.BorrowedByMemberId > 0)
+                    notifyIds.Add(borrowing.BorrowedByMemberId);
+
+                if (borrowing.LentByMemberId > 0)
+                    notifyIds.Add(borrowing.LentByMemberId);
+
+                if (notifyIds.Any())
+                {
+                    await _notificationService.SendPushToMembersAsync(
+                        memberIds: notifyIds.ToList(),
+                        type: "BORROWING",
+                        title: "Sắp đến hạn trả thiết bị",
+                        message: $"Đơn mượn #{borrowing.BorrowingId} sẽ hết hạn lúc {borrowing.ReturnedDueDate:HH:mm dd/MM}. Vui lòng chuẩn bị hoàn trả."
+                    );
+                }
+            }
+
+            // Borrowed (1) → Overdue (4) khi ReturnedDueDate < now
+            var borrowed = await _unitOfWork.BorrowingRepository
+                .GetAllAsync(
+                    b => b.Status == (short)BorrowingStatus.Borrowed &&
+                         b.ReturnedDueDate.HasValue &&
+                         b.ReturnedDueDate.Value < now);
+
+
+            if (!borrowed.Any())
+                return;
+
+            foreach (var borrowing in borrowed)
+            {
+                // Update status
+                borrowing.Status = (short)BorrowingStatus.Overdue;
+                _unitOfWork.BorrowingRepository.Update(borrowing);
+
+                // Collect notify users
+                var notifyIds = new HashSet<long>();
+
+                if (borrowing.BorrowedByMemberId > 0)
+                    notifyIds.Add(borrowing.BorrowedByMemberId);
+
+                if (borrowing.LentByMemberId > 0)
+                    notifyIds.Add(borrowing.LentByMemberId);
+
+                // Send notification
+                if (notifyIds.Any())
+                {
+                    await _notificationService.SendPushToMembersAsync(
+                        memberIds: notifyIds.ToList(),
+                        type: "BORROWING",
+                        title: "Đơn mượn đã quá hạn trả",
+                        message: $"Đơn mượn #{borrowing.BorrowingId} đã hết hạn trả. Vui lòng kiểm tra và xử lý gấp!"
+                    );
+                }
+            }
+
+            await _unitOfWork.SaveChangesAsync();
+
         }
 
-        if (borrowed.Count > 0)
+    public async Task SendDailyDueBorrowingReminderAsync()
+    {
+        var now = VietnamTimeHelper.Now();
+        var today = now.Date;
+        var tomorrow = today.AddDays(1);
+
+        // Lấy các đơn sẽ hết hạn trong hôm nay
+        var dueToday = await _unitOfWork.BorrowingRepository.GetAllAsync(
+            b => b.Status == (short)BorrowingStatus.Borrowed &&
+                 b.ReturnedDueDate.HasValue &&
+                 b.ReturnedDueDate.Value >= today &&
+                 b.ReturnedDueDate.Value < tomorrow
+        );
+
+        if (!dueToday.Any())
+            return;
+
+        foreach (var borrowing in dueToday)
         {
-            await _unitOfWork.SaveChangesAsync();
+            var notifyIds = new HashSet<long>();
+
+            if (borrowing.BorrowedByMemberId > 0)
+                notifyIds.Add(borrowing.BorrowedByMemberId);
+
+            if (borrowing.LentByMemberId > 0)
+                notifyIds.Add(borrowing.LentByMemberId);
+
+            if (notifyIds.Any())
+            {
+                await _notificationService.SendPushToMembersAsync(
+                    memberIds: notifyIds.ToList(),
+                    type: "BORROWING",
+                    title: "Nhắc nhở trả thiết bị hôm nay",
+                    message: $"Đơn mượn #{borrowing.BorrowingId} cần được trả hôm nay trước {borrowing.ReturnedDueDate:HH:mm}. Vui lòng sắp xếp thời gian hoàn trả."
+                );
+            }
         }
     }
 }

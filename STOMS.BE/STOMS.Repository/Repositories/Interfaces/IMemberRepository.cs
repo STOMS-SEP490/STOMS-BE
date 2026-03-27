@@ -29,5 +29,6 @@ namespace STOMS.Repository.Repositories.Interfaces
         Task<bool> HasMembersAsync(long teamId);
 
         Task<List<Member>> GetMembersByRoleAsync(long roleId);
+        Task<List<(long MemberId, long UserId)>> GetActiveUserIdsByMemberIdsAsync(List<long> memberIds);
     }
 }

@@ -458,6 +458,7 @@ namespace STOMS.Service.Services.Implementations
                                 }
                                 catch { }
                             }
+
                             //sessionEntity.Status = (short)SessionStatus.Assigned;
                             //sessionEntity.UpdatedAt = now;
                             //UnitOfWork.SessionRepository.Update(sessionEntity);
@@ -743,6 +744,15 @@ namespace STOMS.Service.Services.Implementations
 
                 await UnitOfWork.SaveChangesAsync();
                 await transaction.CommitAsync();
+
+                // Noti
+                await _notificationService.SendPushToMembersAsync(
+                    memberIds: new List<long> { assignment.AssignedByMemberId.Value },
+                    type: "ASSIGNMENT",
+                    title: "Nhân sự báo bận",
+                    message: $"Nhân sự {staff.FullName} đã báo bận cho buổi {session.SessionNo} - {session.Request.RequestCode}. Lý do: {reason.Trim()}. Vui lòng kiểm tra thông tin và thay thế nhân sự khác!"
+                );
+
                 return _mapper.Map<AssignmentBM>(assignment);
             }
             catch

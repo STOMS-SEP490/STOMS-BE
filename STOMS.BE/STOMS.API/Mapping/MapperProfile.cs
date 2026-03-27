@@ -140,7 +140,31 @@ namespace STOMS.API.Mapping
             CreateMap<EquipmentBorrowingUpdateRequest, EquipmentBorrowingBM>().ReverseMap();
             CreateMap<EquipmentBorrowingFilterRequest, EquipmentBorrowingBM>().ReverseMap();
             CreateMap<EquipmentBorrowingBM, EquipmentBorrowingResponse>().ReverseMap();
-            CreateMap<EquipmentBorrowingBM, EquipmentBorrowingItemResponse>();
+            CreateMap<EquipmentBorrowingBM, EquipmentBorrowingItemResponse>()
+                .ForMember(dest => dest.ReceivedByMemberName,
+                    opt => opt.MapFrom(src => src.ReceivedByMember != null ? src.ReceivedByMember.FullName : null))
+                .ForMember(dest => dest.ReturnedDueDate,
+                    opt => opt.MapFrom(src => src.Borrowing != null ? src.Borrowing.ReturnedDueDate : null))
+                .ForMember(dest => dest.BorrowingDescription,
+                    opt => opt.MapFrom(src => src.Borrowing != null ? src.Borrowing.Description : null))
+                .ForMember(dest => dest.BorrowingNote,
+                    opt => opt.MapFrom(src => src.Borrowing != null ? src.Borrowing.Note : null))
+                .ForMember(dest => dest.BorrowedByMemberId,
+                    opt => opt.MapFrom(src => src.Borrowing != null ? src.Borrowing.BorrowedByMemberId : (long?)null))
+                .ForMember(dest => dest.BorrowedByMemberName,
+                    opt => opt.MapFrom(src =>
+                        src.Borrowing != null && src.Borrowing.BorrowedByMember != null
+                            ? src.Borrowing.BorrowedByMember.FullName
+                            : null))
+                .ForMember(dest => dest.LentByMemberId,
+                    opt => opt.MapFrom(src => src.Borrowing != null ? src.Borrowing.LentByMemberId : (long?)null))
+                .ForMember(dest => dest.LentByMemberName,
+                    opt => opt.MapFrom(src =>
+                        src.Borrowing != null && src.Borrowing.LentByMember != null
+                            ? src.Borrowing.LentByMember.FullName
+                            : null))
+                .ForMember(dest => dest.Sessions,
+                    opt => opt.MapFrom(src => src.Borrowing != null ? src.Borrowing.Sessions : null));
             CreateMap<EquipmentBorrowingBM, BorrowingEquipmentItemResponse>();
             CreateMap<EquipmentBorrowingUpdateRequest, EquipmentBorrowingUpdateBM>();
             CreateMap<EquipmentBorrowingUpdateItem, EquipmentBorrowingUpdateItemBM>();
@@ -149,8 +173,28 @@ namespace STOMS.API.Mapping
              CreateMap<EquipmentReservationCreateRequest, EquipmentReservationBM>().ReverseMap();
             CreateMap<EquipmentReservationFilterRequest, EquipmentReservationBM>().ReverseMap();
             CreateMap<EquipmentReservationBM, EquipmentReservationResponse>().ReverseMap();
-            CreateMap<EquipmentReservationBM, EquipmentReservationInfoResponse>();
+            CreateMap<EquipmentReservationBM, EquipmentReservationInfoResponse>()
+                .ForMember(dest => dest.CreatedByMemberName,
+                    opt => opt.MapFrom(src =>
+                        src.Reservation != null && src.Reservation.CreatedByMember != null
+                            ? src.Reservation.CreatedByMember.FullName
+                            : null))
+                .ForMember(dest => dest.StartAt,
+                    opt => opt.MapFrom(src => src.Reservation != null ? src.Reservation.StartAt : null))
+                .ForMember(dest => dest.EndAt,
+                    opt => opt.MapFrom(src => src.Reservation != null ? src.Reservation.EndAt : null))
+                .ForMember(dest => dest.CreatedAt,
+                    opt => opt.MapFrom(src => src.Reservation != null ? src.Reservation.CreatedAt : null))
+                .ForMember(dest => dest.CreatedByMemberId,
+                    opt => opt.MapFrom(src => src.Reservation != null ? src.Reservation.CreatedByMemberId : null))
+                .ForMember(dest => dest.Sessions,
+                    opt => opt.MapFrom(src => src.Reservation != null ? src.Reservation.Sessions : null));
             CreateMap<EquipmentReservationBM, EquipmentReservationItemResponse>();
+            CreateMap<SessionBM, EquipmentRelatedSessionResponse>()
+                .ForMember(dest => dest.RequestCode,
+                    opt => opt.MapFrom(src => src.Request != null ? src.Request.RequestCode : null))
+                .ForMember(dest => dest.RequestId,
+                    opt => opt.MapFrom(src => src.RequestId > 0 ? src.RequestId : (long?)null));
 
 
             // Event
@@ -345,7 +389,11 @@ namespace STOMS.API.Mapping
                 .ForMember(dest => dest.Sessions, opt => opt.MapFrom(src => src.Sessions))
                 .ForMember(dest => dest.IsTemporarilyCancelled,
                             opt => opt.MapFrom(src => src.IsTemporarilyCancelled));
-            CreateMap<ReservationBM, EquipmentReservationInfoResponse>();
+            CreateMap<ReservationBM, EquipmentReservationInfoResponse>()
+                .ForMember(dest => dest.CreatedByMemberName,
+                    opt => opt.MapFrom(src => src.CreatedByMember != null ? src.CreatedByMember.FullName : null))
+                .ForMember(dest => dest.Sessions,
+                    opt => opt.MapFrom(src => src.Sessions));
             CreateMap<CheckAvailabilityRequest, CheckAvailabilityBM>();
             CreateMap<EquipmentReservationItemCreateRequest, EquipmentReservationBM>();
 
