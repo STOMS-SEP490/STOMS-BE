@@ -558,6 +558,8 @@ GetPagedWithDetailsAsync(
                         .ThenInclude(m => m.User)
                 // TaskReports
                 .Include(x => x.TaskReports)
+                    .ThenInclude(a => a.Expenses)
+                .Include(x => x.TaskReports)
                    .ThenInclude(a => a.Member)
                         .ThenInclude(m => m.User)
                 // TeamSessions

@@ -88,11 +88,30 @@ namespace STOMS.Service.Services.Implementations
                 }
             }
 
+            var parsedAssignmentStatuses = new List<short>();
+            if (filter.AssignmentStatuses != null && filter.AssignmentStatuses.Any())
+            {
+                foreach (var s in filter.AssignmentStatuses)
+                {
+                    if (string.IsNullOrWhiteSpace(s))
+                        continue;
+                    if (short.TryParse(s.Trim(), out var numberStatus) && Enum.IsDefined(typeof(AssignmentStatus), numberStatus))
+                    {
+                        parsedAssignmentStatuses.Add(numberStatus);
+                    }
+                    else if (Enum.TryParse<AssignmentStatus>(s.Trim(), true, out var enumStatus))
+                    {
+                        parsedAssignmentStatuses.Add((short)enumStatus);
+                    }
+                }
+            }
+
             var (entities, total) = await UnitOfWork.RequestRepository.GetPagedWithDetailsAsync(
                 repoFilter,
                 filter.IsCourseOrSubjectRequest,
                 parsedStatuses,
                 parsedSessionStatuses.Count > 0 ? parsedSessionStatuses : null,
+                parsedAssignmentStatuses.Count > 0 ? parsedAssignmentStatuses : null,
                 filter.TeamId,
                 filter.IsMissingTaskReportForSessionsByMember,
                 filter.MissingTaskReportMemberId,
