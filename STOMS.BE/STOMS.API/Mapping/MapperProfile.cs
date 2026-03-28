@@ -170,7 +170,7 @@ namespace STOMS.API.Mapping
             CreateMap<EquipmentBorrowingUpdateItem, EquipmentBorrowingUpdateItemBM>();
 
             // Equipment Reservation
-             CreateMap<EquipmentReservationCreateRequest, EquipmentReservationBM>().ReverseMap();
+            CreateMap<EquipmentReservationCreateRequest, EquipmentReservationBM>().ReverseMap();
             CreateMap<EquipmentReservationFilterRequest, EquipmentReservationBM>().ReverseMap();
             CreateMap<EquipmentReservationBM, EquipmentReservationResponse>().ReverseMap();
             CreateMap<EquipmentReservationBM, EquipmentReservationInfoResponse>()
@@ -269,6 +269,7 @@ namespace STOMS.API.Mapping
              })));
             CreateMap<MemberBM, TeamMemberItem>()
      .ForMember(dest => dest.Email, opt => opt.MapFrom(src => src.User.Email))
+     .ForMember(dest => dest.RoleId, opt => opt.MapFrom(src => src.User.RoleId))
      .ForMember(dest => dest.Skills, opt => opt.MapFrom(src => src.MemberSkills));
 
             CreateMap<MemberSkillBM, MemberSkillItem>()
@@ -488,6 +489,7 @@ namespace STOMS.API.Mapping
                     opt => opt.MapFrom(src => src.User != null ? src.User.LockedAt : null))
                 .ForMember(dest => dest.RoleId,
                     opt => opt.MapFrom(src => src.User != null ? src.User.RoleId : 0))
+                .ForMember(dest => dest.Skills, opt => opt.MapFrom(src => src.MemberSkills))
                 .ReverseMap()
                 .ForMember(dest => dest.User, opt => opt.Ignore());
 
@@ -577,7 +579,7 @@ namespace STOMS.API.Mapping
             CreateMap<DashboardTeamStatisticsBM, DashboardTeamStatisticsResponse>();
             CreateMap<DashboardTeamTopicDistributionBM, DashboardTeamTopicDistributionResponse>();
             CreateMap<DashboardEquipmentStatisticsBM, DashboardEquipmentStatisticsResponse>();
-            CreateMap<DashboardEquipmentCategoryDistributionBM,DashboardEquipmentCategoryDistributionResponse>();
+            CreateMap<DashboardEquipmentCategoryDistributionBM, DashboardEquipmentCategoryDistributionResponse>();
             CreateMap<DashboardCourseSummaryBM, DashboardCourseSummaryResponse>();
             CreateMap<DashboardSubjectTopicDistributionBM, DashboardSubjectTopicDistributionResponse>();
             CreateMap<DashboardSubjectSessionStatisticsBM, DashboardSubjectSessionStatisticsResponse>();
@@ -586,7 +588,7 @@ namespace STOMS.API.Mapping
             CreateMap<DashboardEventSummaryBM, DashboardEventSummaryResponse>();
             CreateMap<DashboardEventStatusDistributionBM, DashboardEventStatusDistributionResponse>();
             CreateMap<DashboardEventSessionStatisticsBM, DashboardEventSessionStatisticsResponse>();
-            CreateMap<DashboardEventSessionDistributionBM,DashboardEventSessionDistributionResponse>();
+            CreateMap<DashboardEventSessionDistributionBM, DashboardEventSessionDistributionResponse>();
             CreateMap<DashboardUpcomingEventBM, DashboardUpcomingEventResponse>();
             CreateMap<DashboardContractSummaryBM, DashboardContractSummaryResponse>();
             CreateMap<DashboardContractValueStatisticsBM, DashboardContractValueStatisticsResponse>();

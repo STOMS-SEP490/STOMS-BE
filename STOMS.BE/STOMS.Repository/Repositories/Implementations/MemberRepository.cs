@@ -25,6 +25,8 @@ namespace STOMS.Repository.Repositories.Implementations
                 .AsNoTracking()
                 .Include(x => x.User)
                 .Include(x => x.Team)
+                                .Include(x => x.MemberSkills)
+                .ThenInclude(x => x.Skill)
                 .FirstOrDefaultAsync(x => x.MemberId == id);
         }
 
