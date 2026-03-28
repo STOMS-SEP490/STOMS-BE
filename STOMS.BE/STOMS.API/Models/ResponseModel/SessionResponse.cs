@@ -1,5 +1,4 @@
 
-using STOMS.Repository.Models;
 
 namespace STOMS.API.Models.ResponseModel;
 
@@ -50,6 +49,7 @@ public class SessionResponse
     public IReadOnlyList<TeamSessionResponse> TeamSessions { get; set; }
 
     public IReadOnlyList<EventSessionSkillResponse> EventSessionSkill { get; set; }
+
     public IReadOnlyList<SubjectSkillResponse> SubjectSkill { get; set; }
 
 }
