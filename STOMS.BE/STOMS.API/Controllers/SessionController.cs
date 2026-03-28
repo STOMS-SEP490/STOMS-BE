@@ -106,9 +106,14 @@ namespace STOMS.API.Controllers
         // Trả đầy đủ thông tin session kèm Assignments → StaffMember → User/Skills,
         // Attendances, Contracts → CreatedByMember, TaskReports, TeamSessions → Team
         [HttpGet("{id:long}")]
+        [Authorize]
         public async Task<ActionResult<SessionResponse>> GetById(long id)
         {
-            var item = await _sessionService.GetDetailsByIdAsync(id);
+            var memberId = GetMemberIdFromClaims();
+            if (memberId == null)
+                return Unauthorized();
+            var roleId = GetRoleIdFromClaims();
+            var item = await _sessionService.GetDetailsByIdAsync(id, memberId.Value, roleId);
 
             if (item == null)
                 return NotFound();
