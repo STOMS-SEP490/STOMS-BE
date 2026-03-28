@@ -371,7 +371,7 @@ GetPagedWithDetailsAsync(
 
             var query = _dbContext.Sessions
                 .AsNoTracking()
-                .Include(s=>s.SubjectSession)
+                .Include(s => s.SubjectSession)
                 .Include(s => s.EventSession)
                 .Include(s => s.Assignments)
                 .Include(s => s.Attendances)
@@ -538,6 +538,53 @@ GetPagedWithDetailsAsync(
                     s.Request.Status == 5
                 )
                 .ToListAsync(); // KHÔNG AsNoTracking
+        }
+
+        public async Task<Session?> GetByIdForStaffAsync(long id, long memberId)
+        {
+            return await _dbContext.Sessions
+                .AsNoTracking()
+                .Include(s => s.TaskReports.Where(tr => tr.MemberId == memberId))
+                .Include(s => s.Contracts.Where(c => c.CreatedByMemberId == memberId))
+                .Include(s => s.Request)
+                .FirstOrDefaultAsync(s => s.SessionId == id);
+        }
+
+        public async Task<Session?> GetByIdWithFullDetailsAsync(long id)
+        {
+            return await _dbContext.Sessions
+                .AsNoTracking()
+                // Assignments → StaffMember → User (cần cho AssignmentResponse.StaffMember)
+                .Include(x => x.Assignments)
+                    .ThenInclude(a => a.StaffMember)
+                        .ThenInclude(m => m.User)
+                // Attendances
+                .Include(x => x.Attendances)
+                // Contracts
+                .Include(x => x.Contracts)
+                .ThenInclude(a => a.CreatedByMember)
+                        .ThenInclude(m => m.User)
+                // TaskReports
+                .Include(x => x.TaskReports)
+                   .ThenInclude(a => a.Member)
+                        .ThenInclude(m => m.User)
+                // TeamSessions
+                .Include(x => x.TeamSessions)
+                   .ThenInclude(a => a.Team)
+                // EventSessions
+                .Include(x => x.EventSession)
+                    // EventSessionsSkill
+                    .ThenInclude(x => x.EventSessionSkills)
+                        // Skill
+                        .ThenInclude(x => x.Skill)
+                //SubjectSkill
+                .Include(x => x.SubjectSession)
+                    // subjectSkill
+                    .ThenInclude(x => x.Subject)
+                        // Skill
+                        .ThenInclude(x => x.SubjectSkills)
+                           .ThenInclude(x => x.Skill)
+                .FirstOrDefaultAsync(s => s.SessionId == id);
         }
     }
 }
