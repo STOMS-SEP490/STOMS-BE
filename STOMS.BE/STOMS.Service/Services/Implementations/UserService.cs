@@ -265,7 +265,7 @@ namespace STOMS.Service.Services.Implementations
 
             // Nếu trạng thái đã đúng rồi thì không làm gì
             if (entity.IsActive == isActive)
-                throw new ArgumentException($"Tài khoản đã {(isActive ? "được kích hoạt" : "bị vô hiệu hóa")} trước đó.");
+                return _mapper.Map<UserBM>(entity);
 
 
             entity.IsActive = isActive;

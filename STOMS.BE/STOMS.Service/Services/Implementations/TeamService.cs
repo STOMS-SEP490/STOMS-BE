@@ -449,7 +449,7 @@ namespace STOMS.Service.Services.Implementations
                 oldLeaderId != model.LeaderMemberId;
 
             if (!isChanged)
-                throw new ArgumentException("Không có thay đổi nào để cập nhật.");
+                return _mapper.Map<TeamBM>(team);
 
             // ===== UPDATE TEAM NAME =====
             team.TeamName = model.TeamName.Trim();

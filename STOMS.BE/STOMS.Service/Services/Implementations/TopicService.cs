@@ -190,7 +190,7 @@ namespace STOMS.Service.Services.Implementations
 
             // ===== CHECK CURRENT STATE =====
             if (existing.IsActive)
-                throw new ArgumentException("Topic đã ở trạng thái Active.");
+                return await GetByIdAsync(id, includeDetails: true);
 
             // ===== UPDATE =====
             existing.IsActive = true;
@@ -225,7 +225,7 @@ namespace STOMS.Service.Services.Implementations
 
             // ===== CHECK CURRENT STATE =====
             if (!existing.IsActive)
-                throw new ArgumentException("Topic đã ở trạng thái Inactive.");
+                return await GetByIdAsync(id, includeDetails: true);
 
             // ===== UPDATE =====
             existing.IsActive = false;
@@ -321,7 +321,7 @@ namespace STOMS.Service.Services.Implementations
 
             // ===== CHECK NO CHANGE =====
             if (!changes.Any())
-                throw new ArgumentException("Không có thay đổi nào để cập nhật.");
+                return _mapper.Map<TopicBM>(existing);
 
             // ===== AUDIT LOG =====
             var changeText = string.Join(", ", changes);

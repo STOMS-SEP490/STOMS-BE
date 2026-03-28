@@ -43,7 +43,7 @@ namespace STOMS.Service.Services.Implementations
                 throw new ArgumentException("Skill không tồn tại");
 
             if (existing.IsActive)
-                throw new ArgumentException("Skill này đã ở trạng thái active");
+                return await GetByIdAsync(id, includeDetails: true);
             await using var tran = await UnitOfWork.BeginTransactionAsync();
 
             existing.IsActive = true;
@@ -75,7 +75,7 @@ namespace STOMS.Service.Services.Implementations
 
             // ===== Kiểm tra trạng thái =====
             if (!existing.IsActive)
-                throw new ArgumentException("Skill này đã ở trạng thái inactive");
+                return await GetByIdAsync(id, includeDetails: true);
 
             await using var tran = await UnitOfWork.BeginTransactionAsync();
 
@@ -185,7 +185,7 @@ namespace STOMS.Service.Services.Implementations
                               existing.Description != model.Description;
 
             if (!hasChanges)
-                throw new ArgumentException("Không có thay đổi nào để cập nhật");
+                return await GetByIdAsync(existing.SkillId);
 
             await using var transaction = await UnitOfWork.BeginTransactionAsync();
             try

@@ -111,7 +111,7 @@ namespace STOMS.Service.Services.Implementations
 
             // ===== KHÔNG CÓ THAY ĐỔI =====
             if (changes.Count == 0)
-                throw new ArgumentException("Không có thay đổi nào để cập nhật.");
+                return await GetByIdAsync(id);
 
             existing.UpdatedAt = VietnamTimeHelper.Now();
 
