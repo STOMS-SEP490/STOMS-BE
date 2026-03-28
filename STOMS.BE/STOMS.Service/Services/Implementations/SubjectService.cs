@@ -189,7 +189,7 @@ namespace STOMS.Service.Services.Implementations
 
             // Không có thay đổi
             if (changes.Count == 0)
-                throw new ArgumentException("Không có thay đổi nào để cập nhật.");
+                return await GetByIdAsync(id);
 
             // ===== UPDATE =====
             existing.UpdatedAt = VietnamTimeHelper.Now();
@@ -219,8 +219,12 @@ namespace STOMS.Service.Services.Implementations
             var existing = await GetRepository().GetByIdAsync(id, trackChanges: true);
             if (existing == null)
                 return default;
+            if (!existing.IsActive)
+            {
+                return await GetByIdAsync(id); // đã inactive rồi → bỏ qua, không log
+            }
             if (await UnitOfWork.RequestRepository.IsSubjectInUseAsync(id))
-                throw new ArgumentException("Subject đã được thực hiện ở các session. Không thể deactivate.");
+                throw new ArgumentException("Subject đang được thực hiện ở các session. Không thể deactivate.");
 
             // Deactivate Subject
             existing.IsActive = false;
@@ -254,7 +258,7 @@ namespace STOMS.Service.Services.Implementations
 
             // Đã active rồi → không cho làm
             if (existing.IsActive)
-                throw new ArgumentException("Subject đã ở trạng thái hoạt động.");
+                return await GetByIdAsync(id);
 
             existing.IsActive = true;
             existing.UpdatedAt = VietnamTimeHelper.Now();

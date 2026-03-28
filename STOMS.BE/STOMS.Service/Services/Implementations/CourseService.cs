@@ -111,7 +111,7 @@ namespace STOMS.Service.Services.Implementations
             if (existing == null)
                 throw new ArgumentException("Không tìm thấy khóa học");
             if (!existing.IsActive)
-                throw new ArgumentException("Course đã ở trạng thái không hoạt động");
+                return await GetByIdAsync(id, includeDetails: true);
 
             await using var tran = await UnitOfWork.BeginTransactionAsync();
 
@@ -158,7 +158,7 @@ namespace STOMS.Service.Services.Implementations
             if (existing == null)
                 throw new ArgumentException("Không tìm thấy khóa học");
             if (existing.IsActive)
-                throw new ArgumentException("Course đã ở trạng thái hoạt động");
+                return await GetByIdAsync(id, includeDetails: true);
             await using var tran = await UnitOfWork.BeginTransactionAsync();
 
             try
@@ -243,8 +243,8 @@ namespace STOMS.Service.Services.Implementations
                 changes.Add($"Description: \"{oldDescription}\" thành \"{existing.Description}\"");
 
             if (!changes.Any())
-                throw new ArgumentException("Không có thay đổi nào để cập nhật");
-            // Duration, NumberOfSession do DB tự tính — không cập nhật khi update
+                return await GetByIdAsync(id, includeDetails: true);
+             // Duration, NumberOfSession do DB tự tính — không cập nhật khi update
 
             existing.UpdatedAt = VietnamTimeHelper.Now();
             await using var transaction = await UnitOfWork.BeginTransactionAsync();
