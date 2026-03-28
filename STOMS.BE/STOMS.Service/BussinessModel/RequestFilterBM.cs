@@ -27,6 +27,8 @@ public class RequestFilterBM
 
     public List<string>? SessionStatuses { get; set; }
 
+    public List<string>? AssignmentStatuses { get; set; }
+
     public bool? IsMissingTaskReportForSessionsByMember { get; set; }
 
     /// <summary>

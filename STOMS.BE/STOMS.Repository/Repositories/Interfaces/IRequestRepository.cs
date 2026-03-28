@@ -35,6 +35,7 @@ namespace STOMS.Repository.Repositories.Interfaces
             bool? isCourseOrSubjectRequest,
             IReadOnlyList<short>? statuses,
             IReadOnlyList<short>? sessionStatuses,
+            IReadOnlyList<short>? assignmentStatuses,
             long? teamId,
             bool? isMissingTaskReportForSessionsByMember,
             long? missingTaskReportMemberId,

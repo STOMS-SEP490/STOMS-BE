@@ -29,6 +29,12 @@ public class RequestFilterRequest
     public List<string>? SessionStatuses { get; set; }
 
     /// <summary>
+    /// Lọc request có ít nhất một session có assignment với status trong danh sách.
+    /// Hỗ trợ số (1–4) hoặc tên enum: Pending, Approved, Rejected, Cancelled.
+    /// </summary>
+    public List<string>? AssignmentStatuses { get; set; }
+
+    /// <summary>
     /// Nếu true: chỉ lấy các request mà tồn tại ít nhất 1 session
     /// mà memberId lấy từ token chưa tạo TaskReport cho session đó.
     /// </summary>

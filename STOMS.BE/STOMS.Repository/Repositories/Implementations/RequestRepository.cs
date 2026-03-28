@@ -66,7 +66,9 @@ namespace STOMS.Repository.Repositories.Implementations
                 null,
                 null,
                 null,
-                null, null,
+                null,
+                null,
+                null,
                 null,
                 pageNumber,
                 pageSize);
@@ -77,6 +79,7 @@ namespace STOMS.Repository.Repositories.Implementations
             bool? isCourseOrSubjectRequest,
             IReadOnlyList<short>? statuses,
             IReadOnlyList<short>? sessionStatuses,
+            IReadOnlyList<short>? assignmentStatuses,
             long? teamId,
             bool? isMissingTaskReportForSessionsByMember,
             long? missingTaskReportMemberId,
@@ -247,6 +250,14 @@ namespace STOMS.Repository.Repositories.Implementations
             if (sessionStatuses != null && sessionStatuses.Count > 0)
             {
                 query = query.Where(r => r.Sessions.Any(s => sessionStatuses.Contains(s.Status)));
+            }
+
+            // ===== Assignment statuses (ít nhất một session có assignment khớp) =====
+            if (assignmentStatuses != null && assignmentStatuses.Count > 0)
+            {
+                query = query.Where(r =>
+                    r.Sessions.Any(s =>
+                        s.Assignments.Any(a => assignmentStatuses.Contains(a.Status))));
             }
 
             // ===== Loại request: Subject/Course vs Event =====
