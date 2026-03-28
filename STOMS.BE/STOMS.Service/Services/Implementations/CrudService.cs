@@ -24,7 +24,7 @@ public abstract class CrudService<TEntity, TBusinessModel> : ICrudService<TBusin
 
     protected abstract IEntityRepository<TEntity> GetRepository();
 
-    public async Task<TBusinessModel> GetByIdAsync(int id, bool includeDetails = true)
+    public virtual async Task<TBusinessModel> GetByIdAsync(int id, bool includeDetails = true)
     {
         var repo = GetRepository();
         var entity = includeDetails
@@ -32,7 +32,7 @@ public abstract class CrudService<TEntity, TBusinessModel> : ICrudService<TBusin
             : await repo.GetByIdAsync(id);
         return _mapper.Map<TBusinessModel>(entity);
     }
-    public async Task<TBusinessModel> GetByIdAsync(long id, bool includeDetails = true)
+    public virtual async Task<TBusinessModel> GetByIdAsync(long id, bool includeDetails = true)
     {
         var repo = GetRepository();
         var entity = includeDetails

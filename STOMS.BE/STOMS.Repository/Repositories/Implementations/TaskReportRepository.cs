@@ -25,8 +25,11 @@ namespace STOMS.Repository.Repositories.Implementations
                 .AsNoTracking()
                 .Include(x => x.Session)
                 .Include(x => x.Member)
+                    .ThenInclude(m => m.User)
                 .Include(x => x.Request)
                 .Include(x => x.Expenses)
+                    .ThenInclude(e => e.ApprovedByMember)
+                        .ThenInclude(m => m.User)
                 .FirstOrDefaultAsync(x => x.TaskReportId == id);
         }
 

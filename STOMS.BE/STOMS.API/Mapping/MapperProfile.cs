@@ -370,7 +370,13 @@ namespace STOMS.API.Mapping
             CreateMap<TaskReportCreateRequest, TaskReportBM>().ReverseMap();
             CreateMap<TaskReportUpdateRequest, TaskReportBM>().ReverseMap();
             CreateMap<TaskReportFilterRequest, TaskReportBM>().ReverseMap();
-            CreateMap<TaskReportBM, TaskReportResponse>().ReverseMap();
+            CreateMap<MemberBM, TaskReportMemberBasicResponse>();
+            CreateMap<TaskReportBM, TaskReportResponse>()
+                .ForMember(dest => dest.ApprovedByMemberId,
+                    opt => opt.MapFrom(src =>
+                        src.ApprovedByMember != null ? (long?)src.ApprovedByMember.MemberId : null));
+            CreateMap<TaskReportResponse, TaskReportBM>()
+                .ForMember(dest => dest.ApprovedByMember, opt => opt.Ignore());
 
             // Notification
             CreateMap<NotificationCreateRequest, NotificationBM>().ReverseMap();
