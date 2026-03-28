@@ -20,6 +20,10 @@ public class ExpenseRepository : EntityRepository<Expense>, IExpenseRepository
              .Include(x => x.TaskReport)
                         .ThenInclude(x => x.Member).Include(x => x.ApprovedByMember)
             .Include(x => x.Transaction)
+             .Include(x => x.TaskReport)
+             .ThenInclude(x => x.Request)
+            .Include(x => x.TaskReport)
+                         .ThenInclude(x => x.Session)
             .FirstOrDefaultAsync(x => x.ExpenseId == id);
     }
 

@@ -16,12 +16,13 @@ public class ContributionService : CrudService<Contribution, ContributionBM>, IC
 {
     private readonly IMapper _mapper;
     private readonly IImageStorageService _imageStorageService;
-
-    public ContributionService(IUnitOfWork unitOfWork, IMapper mapper, IImageStorageService imageStorageService)
+    private readonly INotificationService _notificationService;
+    public ContributionService(IUnitOfWork unitOfWork, IMapper mapper, IImageStorageService imageStorageService, INotificationService notificationService)
         : base(unitOfWork, mapper)
     {
         _mapper = mapper;
         _imageStorageService = imageStorageService;
+        _notificationService = notificationService;
     }
 
     protected override IEntityRepository<Contribution> GetRepository()
@@ -107,6 +108,22 @@ public class ContributionService : CrudService<Contribution, ContributionBM>, IC
         );
 
         await UnitOfWork.SaveChangesAsync();
+
+        var managers = await UnitOfWork.MemberRepository.GetMembersByRoleAsync((short)StaffRole.Manager);
+
+        var managerIds = managers.Select(m => m.MemberId)
+            .Where(id => id != memberId) // loại người đóng góp nếu cần
+            .ToList();
+
+        if (managerIds.Any())
+        {
+            await _notificationService.SendPushToMembersAsync(
+                memberIds: managerIds,
+                type: "TRANSACTION",
+                title: "Có đóng góp mới",
+                message: $"{member.FullName} đã đóng góp {amount:N0} VNĐ vào quỹ \"{wallet.WalletName}\"."
+            );
+        }
 
         return _mapper.Map<ContributionBM>(contribution);
     }
