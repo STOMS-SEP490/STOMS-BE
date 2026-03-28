@@ -165,7 +165,7 @@ namespace STOMS.Service.Services.Implementations
 
             // ===== CHECK STATUS (ANTI SPAM LOG) =====
             if (existing.IsActive == false)
-                throw new ArgumentException("Sự kiện đã ở trạng thái không hoạt động.");
+                return await GetByIdAsync(id, includeDetails: true);
 
             // ===== UPDATE =====
             existing.IsActive = false;
@@ -208,7 +208,7 @@ namespace STOMS.Service.Services.Implementations
 
             // ===== CHECK STATUS (ANTI SPAM LOG) =====
             if (existing.IsActive == true)
-                throw new ArgumentException("Sự kiện đã ở trạng thái hoạt động.");
+                return await GetByIdAsync(id, includeDetails: true);
 
             // ===== UPDATE =====
             existing.IsActive = true;
@@ -288,7 +288,7 @@ namespace STOMS.Service.Services.Implementations
 
             // ===== ANTI SPAM LOG =====
             if (!changes.Any())
-                throw new ArgumentException("Không có thông tin gì thay đổi. Không thể cập nhật.");
+                return await GetByIdAsync(id, includeDetails: true);
 
             // ===== UPDATE =====
             existing.UpdatedAt = VietnamTimeHelper.Now();
