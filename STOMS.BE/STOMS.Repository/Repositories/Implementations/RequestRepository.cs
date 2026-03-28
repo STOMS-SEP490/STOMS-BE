@@ -361,7 +361,6 @@ namespace STOMS.Repository.Repositories.Implementations
                     .ThenInclude(s => s.Contracts)
                 .Include(r => r.Sessions)
                     .ThenInclude(s => s.TaskReports)
-                .Include(r => r.Attachments)
                 .FirstOrDefaultAsync(r => r.RequestId == id);
         }
 

@@ -292,7 +292,57 @@ INSERT INTO subject_sessions (title, description, subject_id, duration, session_
   ('Dobot SDK - B2: Pick-and-Place',        'Lap trinh Python gap vat tu vi tri A den B, loop tu dong',            8,'2 hours',2),
   ('Dobot SDK - B3: Du an sort vat',        'Hoc sinh thiet ke bai toan sap xep vat theo mau sac',                8,'2 hours',3),
   ('ROS - B1: Nodes & Topics',              'ROS nodes, topic pub/sub, roslaunch co ban',                          9,'2 hours',1),
-  ('ROS - B2: MoveIt! Planning',            'Lap trinh MoveIt! dieu khien canh tay 6DOF',                          9,'2 hours',2);
+  ('ROS - B2: MoveIt! Planning',            'Lap trinh MoveIt! dieu khien canh tay 6DOF',                          9,'2 hours',2),
+  ('Mission Planner - B1: Cai dat & Giao dien',
+   'Cai dat Mission Planner, ket noi Pixhawk/ArduPilot qua USB, kham pha giao dien chinh',
+   4, '2 hours', 1),
+
+  ('Mission Planner - B2: Thiet lap Waypoint',
+   'Tao va cai dat waypoint tren ban do, cau hinh toc do va do cao cho tung diem',
+   4, '2 hours', 2),
+
+  ('Mission Planner - B3: Failsafe & Giam sat',
+   'Cau hinh failsafe (RTL, Land), theo doi telemetry, phan tich log sau khi bay',
+   4, '2 hours', 3),
+
+-- SUB-D05: Drone va Computer Vision (subject_id=5)
+  ('CV Drone - B1: OpenCV Co Ban',
+   'Cai dat OpenCV, xu ly anh: doc mau, threshold, phat hien bien Canny',
+   5, '2 hours', 1),
+
+  ('CV Drone - B2: Nhan dien & Tracking',
+   'Phat hien vat the theo mau sac (HSV masking), tracking doi tuong bang camshift/KCF',
+   5, '2 hours', 2),
+
+  ('CV Drone - B3: Tich hop voi Drone',
+   'Ket noi camera drone, xu ly frame realtime, dieu khien drone theo doi tuong nhan dien',
+   5, '2 hours', 3),
+
+-- SUB-A02: Kinematics Co Ban (subject_id=7)
+  ('Kinematics - B1: Forward Kinematics',
+   'Bieu dien Denavit-Hartenberg (D-H), tinh toa do end-effector tu goc khop',
+   7, '2 hours', 1),
+
+  ('Kinematics - B2: Inverse Kinematics',
+   'Phuong phap giai IK bang hinh hoc va so (Jacobian), tinh toan goc khop tu vi tri dich',
+   7, '2 hours', 2),
+
+  ('Kinematics - B3: Thuc hanh tren Dobot',
+   'Ung dung FK/IK tren Dobot Magician: nhap toa do, kiem chung ket qua thuc te',
+   7, '2 hours', 3),
+
+-- SUB-A05: Computer Vision cho Robot (subject_id=10)
+  ('CV Robot - B1: Nhan dien vat the',
+   'OpenCV + Python: phat hien contour, nhan dien hinh dang va mau sac vat the tren bang chuyen',
+   10, '2 hours', 1),
+
+  ('CV Robot - B2: Tinh toa do vat the',
+   'Tinh toa do trung tam vat the tu toa do pixel, chuyen sang toa do thuc qua calibration',
+   10, '2 hours', 2),
+
+  ('CV Robot - B3: Tich hop canh tay robot',
+   'Truyen toa do tu OpenCV sang Dobot/uArm, hoan thien he thong pick-and-place tu dong theo camera',
+   10, '2 hours', 3);
 
 -- =========================
 -- O) EVENT_SESSIONS
