@@ -446,13 +446,46 @@ namespace STOMS.Service.Services.Implementations
             return _mapper.Map<IReadOnlyList<SessionBM>>(sessions);
         }
 
-        public async Task<SessionBM?> GetDetailsByIdAsync(long id)
+        public async Task<SessionBM?> GetDetailsByIdAsync(long id, long memberId, long? roleId)
         {
             if (id <= 0)
                 throw new ArgumentException("SessionId phải lớn hơn 0.");
 
-            var entity = await UnitOfWork.SessionRepository.GetByIdWithDetailsForAssignmentStaffAsync(id);
-            return _mapper.Map<SessionBM>(entity);
+            var isManagerOrPc =
+                roleId == (long)StaffRole.Manager ||
+                roleId == (long)StaffRole.ProgramCoordinator;
+
+            Session? entity;
+
+            if (isManagerOrPc)
+            {
+                //  Manager / PC → full data
+                entity = await UnitOfWork.SessionRepository.GetByIdWithFullDetailsAsync(id);
+            }
+            else
+            {
+                //  Staff → chỉ lấy data cần thiết
+                entity = await UnitOfWork.SessionRepository.GetByIdForStaffAsync(id, memberId);
+            }
+
+            if (entity == null)
+                return null;
+
+            var bm = _mapper.Map<SessionBM>(entity);
+
+            //  Staff vẫn cần filter thêm (phòng hờ mapping dư)
+            if (!isManagerOrPc)
+            {
+                bm.TaskReports = (bm.TaskReports ?? Array.Empty<TaskReportBM>())
+                    .Where(tr => tr.MemberId == memberId)
+                    .ToList();
+
+                bm.Contracts = (bm.Contracts ?? Array.Empty<ContractBM>())
+                    .Where(c => c.CreatedByMemberId == memberId)
+                    .ToList();
+            }
+
+            return bm;
         }
 
         public async Task CancelSessionsAsync(CancelSessionsBM request,long memberId)
