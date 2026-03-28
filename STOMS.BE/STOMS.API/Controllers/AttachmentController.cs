@@ -140,35 +140,39 @@ namespace STOMS.API.Controllers
             }
         }
 
-        // PUT: api/attachments/requests/{id} (replace full list)
+        // PUT: api/attachments/requests/{id} — đồng bộ danh sách:
+        // - keepAttachmentIds: các AttachmentId cần giữ (lấy từ DB/API; không cần upload lại file trên Cloudinary).
+        // - files: file mới upload thêm (có thể rỗng nếu chỉ xóa bớt hoặc xóa hết).
+        // Trường hợp chỉ bổ sung không xóa: dùng POST cùng route, hoặc PUT với keepAttachmentIds = toàn bộ Id hiện có.
         [HttpPut("requests/{id:long}")]
         [Authorize]
         [Consumes("multipart/form-data")]
-        public async Task<ActionResult<IReadOnlyList<AttachmentResponse>>> ReplaceAttachmentsForRequest(
+        public async Task<ActionResult<IReadOnlyList<AttachmentResponse>>> SyncAttachmentsForRequest(
             long id,
-            [FromForm] List<IFormFile> files)
+            [FromForm] List<long>? keepAttachmentIds,
+            [FromForm] List<IFormFile>? files)
         {
             var memberClaim = User.FindFirst("memberId")?.Value;
             if (string.IsNullOrEmpty(memberClaim) || !long.TryParse(memberClaim, out var memberId))
                 return Unauthorized("Token không chứa memberId hợp lệ.");
 
-            if (files == null || files.Count == 0)
-                return BadRequest("Danh sách file đính kèm không được để trống.");
-
             try
             {
                 var payload = new List<(System.IO.Stream Stream, string FileName, string ContentType, long Length)>();
-                foreach (var f in files)
+                if (files != null)
                 {
-                    if (f == null)
-                        continue;
-                    payload.Add((f.OpenReadStream(), f.FileName, f.ContentType ?? string.Empty, f.Length));
+                    foreach (var f in files)
+                    {
+                        if (f == null || f.Length <= 0)
+                            continue;
+                        payload.Add((f.OpenReadStream(), f.FileName, f.ContentType ?? string.Empty, f.Length));
+                    }
                 }
 
-                var results = new List<AttachmentBM>();
+                IReadOnlyList<AttachmentBM> results;
                 try
                 {
-                    results = (await _service.ReplaceForRequestAsync(id, memberId, payload)).ToList();
+                    results = await _service.SyncAttachmentsForRequestAsync(id, memberId, keepAttachmentIds, payload);
                 }
                 finally
                 {
