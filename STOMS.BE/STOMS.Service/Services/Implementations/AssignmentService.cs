@@ -564,6 +564,8 @@ namespace STOMS.Service.Services.Implementations
                     }
                 }
                 await UnitOfWork.SaveChangesAsync();
+                await transaction.CommitAsync();
+
             }
             catch
             {

@@ -107,7 +107,7 @@ namespace STOMS.Service.Services.Implementations
                 TasRequired = x.TasRequired ?? 0
             }).ToList();
 
-            await using var transaction = await UnitOfWork.DbContext.Database.BeginTransactionAsync();
+            await using var transaction = await UnitOfWork.BeginTransactionAsync();
 
             try
             {
