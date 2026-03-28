@@ -451,36 +451,25 @@ namespace STOMS.Service.Services.Implementations
             if (id <= 0)
                 throw new ArgumentException("SessionId phải lớn hơn 0.");
 
-            var isManagerOrPc =
-                roleId == (long)StaffRole.Manager ||
-                roleId == (long)StaffRole.ProgramCoordinator;
-
-            Session? entity;
-
-            if (isManagerOrPc)
-            {
-                //  Manager / PC → full data
-                entity = await UnitOfWork.SessionRepository.GetByIdWithFullDetailsAsync(id);
-            }
-            else
-            {
-                //  Staff → chỉ lấy data cần thiết
-                entity = await UnitOfWork.SessionRepository.GetByIdForStaffAsync(id, memberId);
-            }
+            var entity = await UnitOfWork.SessionRepository
+                .GetByIdWithFullDetailsAsync(id);
 
             if (entity == null)
                 return null;
 
             var bm = _mapper.Map<SessionBM>(entity);
 
-            //  Staff vẫn cần filter thêm (phòng hờ mapping dư)
+            var isManagerOrPc =
+                roleId == (long)StaffRole.Manager ||
+                roleId == (long)StaffRole.ProgramCoordinator;
+
             if (!isManagerOrPc)
             {
-                bm.TaskReports = (bm.TaskReports ?? Array.Empty<TaskReportBM>())
+                bm.TaskReports = (bm.TaskReports ?? Enumerable.Empty<TaskReportBM>())
                     .Where(tr => tr.MemberId == memberId)
                     .ToList();
 
-                bm.Contracts = (bm.Contracts ?? Array.Empty<ContractBM>())
+                bm.Contracts = (bm.Contracts ?? Enumerable.Empty<ContractBM>())
                     .Where(c => c.CreatedByMemberId == memberId)
                     .ToList();
             }
