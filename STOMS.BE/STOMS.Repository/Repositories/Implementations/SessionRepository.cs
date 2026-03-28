@@ -540,15 +540,7 @@ GetPagedWithDetailsAsync(
                 .ToListAsync(); // KHÔNG AsNoTracking
         }
 
-        public async Task<Session?> GetByIdForStaffAsync(long id, long memberId)
-        {
-            return await _dbContext.Sessions
-                .AsNoTracking()
-                .Include(s => s.TaskReports.Where(tr => tr.MemberId == memberId))
-                .Include(s => s.Contracts.Where(c => c.CreatedByMemberId == memberId))
-                .Include(s => s.Request)
-                .FirstOrDefaultAsync(s => s.SessionId == id);
-        }
+   
 
         public async Task<Session?> GetByIdWithFullDetailsAsync(long id)
         {
