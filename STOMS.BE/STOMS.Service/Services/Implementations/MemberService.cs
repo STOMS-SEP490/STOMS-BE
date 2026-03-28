@@ -255,7 +255,7 @@ namespace STOMS.Service.Services.Implementations
                 if (hasAvatarChanges)
                     return _mapper.Map<MemberBM>(existing);
 
-                throw new ArgumentException("Không có thay đổi nào để cập nhật");
+                return _mapper.Map<MemberBM>(existing);
             }
 
             await using var transaction = await UnitOfWork.BeginTransactionAsync();

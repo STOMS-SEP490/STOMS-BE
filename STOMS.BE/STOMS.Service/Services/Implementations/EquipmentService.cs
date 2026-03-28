@@ -285,7 +285,7 @@ namespace STOMS.Service.Services.Implementations
 
 
             if (!changes.Any())
-                throw new ArgumentException("Không có thay đổi nào để cập nhật");
+                return await GetByIdAsync(existing.EquipmentId);
             try
             {
                 // Map dữ liệu update
@@ -376,7 +376,7 @@ namespace STOMS.Service.Services.Implementations
             var oldStatus = (EquipmentStatus)existing.Status;
 
             if (oldStatus == newStatus)
-                throw new ArgumentException("Trạng thái không có thay đổi");
+                return await GetByIdAsync(existing.EquipmentId);
             var now = VietnamTimeHelper.Now();
             var cancelledCount = 0;
 

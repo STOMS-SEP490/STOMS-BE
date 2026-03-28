@@ -279,7 +279,7 @@ namespace STOMS.Service.Services.Implementations
                 oldEndAt != model.EndAt;
 
             if (!isChanged)
-                throw new ArgumentException("Không có thay đổi nào để cập nhật.");
+                return _mapper.Map<TaskReportBM>(entity);
 
             if (model.StartAt.HasValue && model.EndAt.HasValue)
             {

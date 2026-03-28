@@ -120,7 +120,7 @@ namespace STOMS.Service.Services.Implementations
             if (existing.CategoryName == model.CategoryName &&
                 existing.Description == model.Description)
             {
-                throw new ArgumentException("Không có thay đổi nào để cập nhật");
+                return await GetByIdAsync(id); 
             }
             await using var transaction = await UnitOfWork.BeginTransactionAsync();
 

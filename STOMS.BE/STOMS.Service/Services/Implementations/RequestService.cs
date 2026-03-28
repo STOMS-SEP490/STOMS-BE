@@ -623,21 +623,7 @@ namespace STOMS.Service.Services.Implementations
                 }
             }
 
-            var attachmentItems = model.Attachments?.ToList() ?? new List<AttachmentBM>();
-            foreach (var att in attachmentItems)
-            {
-                if (string.IsNullOrWhiteSpace(att.FileName))
-                    throw new ArgumentException("FileName của attachment không được để trống.");
-                if (string.IsNullOrWhiteSpace(att.FileUrl))
-                    throw new ArgumentException("FileUrl của attachment không được để trống.");
-                var uploaderMemberId = att.UploadedByMemberId > 0 ? att.UploadedByMemberId : model.ProgramCoordinatorId;
-                if (!uploaderMemberId.HasValue || uploaderMemberId <= 0)
-                    throw new ArgumentException("UploadedByMemberId hoặc ProgramCoordinatorId phải có giá trị cho attachment.");
-                var member = await UnitOfWork.MemberRepository
-                    .GetByIdAsync(uploaderMemberId.Value);
-                if (member == null)
-                    throw new ArgumentException($"Member với Id {uploaderMemberId} không tồn tại.");
-            }
+            // Attachment không cập nhật qua Update request — dùng API attachments (POST/PUT).
 
             // Cập nhật các trường Request (không đổi RequestCode)
             entity.ProgramCoordinatorId = model.ProgramCoordinatorId;
@@ -710,11 +696,6 @@ namespace STOMS.Service.Services.Implementations
                     UnitOfWork.SessionRepository.Delete(session);
                 }
 
-                foreach (var attachment in entity.Attachments?.ToList() ?? new List<Attachment>())
-                {
-                    UnitOfWork.AttachmentRepository.Delete(attachment);
-                }
-
                 foreach (var s in model.Sessions)
                 {
                     entity.Sessions.Add(new Session
@@ -733,21 +714,6 @@ namespace STOMS.Service.Services.Implementations
                         IsOnline = s.IsOnline,
                         BorrowingId = s.BorrowingId,
                         ReservationId = s.ReservationId
-                    });
-                }
-
-                foreach (var att in attachmentItems)
-                {
-                    var uploaderMemberId = att.UploadedByMemberId > 0
-                        ? att.UploadedByMemberId
-                        : model.ProgramCoordinatorId!.Value;
-                    await UnitOfWork.AttachmentRepository.AddAsync(new Attachment
-                    {
-                        RequestId = entity.RequestId,
-                        UploadedByMemberId = uploaderMemberId,
-                        FileName = att.FileName,
-                        FileUrl = att.FileUrl,
-                        UploadedAt = VietnamTimeHelper.Now()
                     });
                 }
 

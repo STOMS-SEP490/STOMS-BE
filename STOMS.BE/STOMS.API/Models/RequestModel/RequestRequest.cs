@@ -120,7 +120,8 @@ public class RequestCreateRequest
 
 
 /// <summary>
-/// Cấu trúc giống RequestCreateRequest. Update sẽ validate và thay thế toàn bộ Sessions, Attachments.
+/// Cấu trúc giống RequestCreateRequest. Update validate và thay thế toàn bộ Sessions.
+/// Đính kèm không cập nhật qua API này; dùng endpoint attachments theo requestId.
 /// </summary>
 public class RequestUpdateRequest
 {
