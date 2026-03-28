@@ -18,12 +18,14 @@ public class ExpenseService : CrudService<Expense, ExpenseBM>, IExpenseService
 {
     private readonly IMapper _mapper;
     private readonly IImageStorageService _imageStorageService;
+    private readonly INotificationService _notificationService;
 
-    public ExpenseService(IUnitOfWork unitOfWork, IMapper mapper, IImageStorageService imageStorageService)
+    public ExpenseService(IUnitOfWork unitOfWork, IMapper mapper, IImageStorageService imageStorageService, INotificationService notificationService)
         : base(unitOfWork, mapper)
     {
         _mapper = mapper;
         _imageStorageService = imageStorageService;
+        _notificationService = notificationService;
     }
 
     protected override IEntityRepository<Expense> GetRepository()
@@ -53,64 +55,189 @@ public class ExpenseService : CrudService<Expense, ExpenseBM>, IExpenseService
 
         var member = await UnitOfWork.MemberRepository.GetByIdWithDetailsAsync(approvedByMemberId);
         var actorName = member?.FullName ?? "Unknown";
+        await using var tran = await UnitOfWork.DbContext.Database.BeginTransactionAsync();
 
-        foreach (var id in distinctIds)
+        try
         {
-            var expense = await UnitOfWork.ExpenseRepository.GetByIdAsync(id, trackChanges: true);
-            if (expense == null)
-                throw new ArgumentException($"Expense với Id {id} không tồn tại.");
-
-            // Chỉ duyệt expense đang ở trạng thái Pending
-            if (expense.Status != (short)ExpenseStatus.Pending)
-                continue;
-
-            if (!expense.Amount.HasValue || expense.Amount.Value <= 0)
-                throw new ArgumentException($"Expense {id} có Amount không hợp lệ.");
-
-            var transaction = new Transaction
+            var notifyExpenseApproved = new List<(long memberId, string message)>();
+            decimal totalAmount = 0;
+            var contextMessages = new List<string>();
+            foreach (var id in distinctIds)
             {
-                WalletId = walletId,
-                Amount = expense.Amount.Value,
-                Transactiontype = (short)TransactionType.Expense,
-                Description = expense.Description ?? string.Empty,
-                TransactionDate = now,
-                CreatedBy = approvedByMemberId,
-                CreatedAt = now
-            };
+                var expense = await UnitOfWork.ExpenseRepository.GetByIdWithDetailsAsync(id);
+                if (expense == null)
+                    throw new ArgumentException($"Expense với Id {id} không tồn tại.");
 
-            await UnitOfWork.TransactionRepository.AddAsync(transaction);
+                // Chỉ duyệt expense đang ở trạng thái Pending
+                if (expense.Status != (short)ExpenseStatus.Pending)
+                    continue;
 
-            expense.Status = (short)ExpenseStatus.Approved;
-            expense.ApprovedByMemberId = approvedByMemberId;
-            expense.ApprovedAt = now;
-            expense.Transaction = transaction;
+                if (!expense.Amount.HasValue || expense.Amount.Value <= 0)
+                    throw new ArgumentException($"Expense {id} có Amount không hợp lệ.");
 
-            UnitOfWork.ExpenseRepository.Update(expense);
-            updated.Add(expense);
+                var transaction = new Transaction
+                {
+                    WalletId = walletId,
+                    Amount = expense.Amount.Value,
+                    Transactiontype = (short)TransactionType.Expense,
+                    Description = expense.Description ?? string.Empty,
+                    TransactionDate = now,
+                    CreatedBy = approvedByMemberId,
+                    CreatedAt = now
+                };
+
+                await UnitOfWork.TransactionRepository.AddAsync(transaction);
+
+                expense.Status = (short)ExpenseStatus.Approved;
+                expense.ApprovedByMemberId = approvedByMemberId;
+                expense.ApprovedAt = now;
+                expense.Transaction = transaction;
+
+                UnitOfWork.ExpenseRepository.Update(expense);
+                updated.Add(expense);
+                await UnitOfWork.SaveChangesAsync();
+
+                // ===== Audit log từng expense =====
+                await UnitOfWork.AuditLogRepository.AddAuditLogAsync(
+                    member.UserId,
+                    (short)AuditEntityType.Transaction,
+                    "CREATE_TRANSACTION",
+                    $"{actorName} đã duyệt chí phí expense (ID: {expense.ExpenseId}) " +
+                    $"→ tạo transaction (Amount: {expense.Amount}, WalletId: {walletId})",
+                    transaction.TransactionId
+                );
+
+                // ===== NOTIFICATION: Expense đã được duyệt =====
+                var creatorMemberId = expense.TaskReport?.MemberId;
+
+                if (creatorMemberId.HasValue && creatorMemberId.Value != approvedByMemberId)
+                {
+                    // build context giống bên "cần duyệt"
+                    var requestCode = expense.TaskReport?.Request?.RequestCode;
+                    var sessionNo = expense.TaskReport?.Session?.SessionNo;
+
+                    var contextParts = new List<string>();
+
+                    if (!string.IsNullOrWhiteSpace(requestCode))
+                        contextParts.Add($"Yêu Cầu: {requestCode}");
+
+                    if (sessionNo.HasValue)
+                        contextParts.Add($"Buổi #{sessionNo.Value}");
+
+                    var contextText = contextParts.Any()
+                        ? string.Join(" | ", contextParts)
+                        : null;
+
+                    var taskTitle = string.IsNullOrWhiteSpace(expense.TaskReport?.Title)
+                        ? $"TaskReport #{expense.TaskReport?.TaskReportId}"
+                        : expense.TaskReport.Title;
+
+                    notifyExpenseApproved.Add((
+                        creatorMemberId.Value,
+                        $"Quản lý {actorName} đã duyệt khoản chi {expense.Amount:N0} VNĐ " +
+                        $"cho \"{taskTitle}\"" +
+                        (contextText != null ? $" ({contextText})" : "") +
+                        $". Vui lòng vào xem chi tiết!"
+                    ));
+                }
+
+                // ===== cộng tổng tiền =====
+                totalAmount += expense.Amount.Value;
+
+                // ===== build context cho NOTI tổng =====
+                var creatorName = expense.TaskReport?.Member?.FullName ?? "Một thành viên";
+
+                var requestCode2 = expense.TaskReport?.Request?.RequestCode;
+                var sessionNo2 = expense.TaskReport?.Session?.SessionNo;
+
+                var contextParts2 = new List<string>();
+
+                if (!string.IsNullOrWhiteSpace(requestCode2))
+                    contextParts2.Add($"Yêu Cầu: {requestCode2}");
+
+                if (sessionNo2.HasValue)
+                    contextParts2.Add($"Buổi #{sessionNo2.Value}");
+
+                var contextText2 = contextParts2.Any()
+                    ? string.Join(" | ", contextParts2)
+                    : null;
+
+                var taskTitle2 = string.IsNullOrWhiteSpace(expense.TaskReport?.Title)
+                    ? $"TaskReport #{expense.TaskReport?.TaskReportId}"
+                    : expense.TaskReport.Title;
+
+                var contextMessage =
+                    $"{creatorName} đã tạo khoản chi {expense.Amount.Value:N0} VNĐ cho \"{taskTitle2}\"" +
+                    (contextText2 != null ? $" ({contextText2})" : "");
+
+                contextMessages.Add(contextMessage);
+            }
+
+            if (updated.Count == 0)
+                return Array.Empty<ExpenseBM>();
+
             await UnitOfWork.SaveChangesAsync();
 
-            // ===== Audit log từng expense =====
-            await UnitOfWork.AuditLogRepository.AddAuditLogAsync(
-                member.UserId,
-                (short)AuditEntityType.Transaction,
-                "CREATE_TRANSACTION",
-                $"{actorName} đã duyệt chí phí expense (ID: {expense.ExpenseId}) " +
-                $"→ tạo transaction (Amount: {expense.Amount}, WalletId: {walletId})",
-                transaction.TransactionId
-            );
+
+            // ===== NOTIFICATION: Tổng trừ quỹ =====
+            var managers = await UnitOfWork.MemberRepository
+                .GetMembersByRoleAsync((short)StaffRole.Manager);
+
+            var managerIds = managers
+                .Select(m => m.MemberId)
+                .Where(id => id != approvedByMemberId)
+                .ToList();
+
+            string finalMessage = null;
+
+            if (managerIds.Any() && totalAmount > 0)
+            {
+                var previewContexts = contextMessages.ToList();
+                var contextPreviewText = string.Join("; ", previewContexts);
+
+                finalMessage =
+                    $"Quỹ vừa bị trừ tổng cộng {totalAmount:N0} VNĐ từ việc duyệt {updated.Count} khoản chi. " +
+                    $"Chi tiết: {contextPreviewText}. " +
+                    $"Vui lòng vào xem chi tiết.";
+            }
+
+            await tran.CommitAsync();
+
+            // ===== gửi noti expense approved =====
+            foreach (var item in notifyExpenseApproved)
+            {
+                await _notificationService.SendPushToMembersAsync(
+                    memberIds: new List<long> { item.memberId },
+                    type: "TRANSACTION",
+                    title: "Khoản chi đã được duyệt",
+                    message: item.message
+                );
+            }
+
+            // ===== gửi noti trừ quỹ =====
+            if (managerIds.Any() && totalAmount > 0 && finalMessage != null)
+            {
+                await _notificationService.SendPushToMembersAsync(
+                    memberIds: managerIds,
+                    type: "TRANSACTION",
+                    title: "Phát sinh giao dịch trừ quỹ",
+                    message: finalMessage
+                );
+            }
+
+            return _mapper.Map<IReadOnlyList<ExpenseBM>>(updated);
+           
         }
-
-        if (updated.Count == 0)
-            return Array.Empty<ExpenseBM>();
-
-        await UnitOfWork.SaveChangesAsync();
-
-        return _mapper.Map<IReadOnlyList<ExpenseBM>>(updated);
+        catch
+        {
+            await tran.RollbackAsync();
+            throw;
+        }
     }
 
     public async Task<ExpenseBM> RejectExpenseAsync(
         long expenseId,
-        string reason)
+        string reason, long rejectMemberId)
     {
         if (expenseId <= 0)
             throw new ArgumentException("ExpenseId không hợp lệ.");
@@ -118,7 +245,11 @@ public class ExpenseService : CrudService<Expense, ExpenseBM>, IExpenseService
         if (string.IsNullOrWhiteSpace(reason))
             throw new ArgumentException("Lý do reject không được để trống.");
 
-        var expense = await UnitOfWork.ExpenseRepository.GetByIdAsync(expenseId, trackChanges: true);
+        // ===== Lấy người reject =====
+        var actor = await UnitOfWork.MemberRepository.GetByIdAsync(rejectMemberId);
+        var actorName = actor?.FullName ?? "Quản lý";
+
+        var expense = await UnitOfWork.ExpenseRepository.GetByIdWithDetailsAsync(expenseId);
         if (expense == null)
             throw new ArgumentException($"Expense với Id {expenseId} không tồn tại.");
 
@@ -131,6 +262,41 @@ public class ExpenseService : CrudService<Expense, ExpenseBM>, IExpenseService
         UnitOfWork.ExpenseRepository.Update(expense);
         await UnitOfWork.SaveChangesAsync();
 
+        // ===== BUILD NOTI =====
+        var creatorMemberId = expense.TaskReport?.MemberId;
+
+        if (creatorMemberId.HasValue && creatorMemberId.Value != rejectMemberId)
+        {
+            var requestCode = expense.TaskReport?.Request?.RequestCode;
+            var sessionNo = expense.TaskReport?.Session?.SessionNo;
+
+            var contextParts = new List<string>();
+
+            if (!string.IsNullOrWhiteSpace(requestCode))
+                contextParts.Add($"Yêu cầu: {requestCode}");
+
+            if (sessionNo.HasValue)
+                contextParts.Add($"Buổi #{sessionNo.Value}");
+
+            var contextText = contextParts.Any()
+                ? string.Join(" | ", contextParts)
+                : null;
+
+            var taskTitle = string.IsNullOrWhiteSpace(expense.TaskReport?.Title)
+                ? $"TaskReport #{expense.TaskReport?.TaskReportId}"
+                : expense.TaskReport.Title;
+
+            await _notificationService.SendPushToMembersAsync(
+                memberIds: new List<long> { creatorMemberId.Value },
+                type: "TRANSACTION",
+                title: "Khoản chi đã bị từ chối",
+                message:
+                    $"Quản lý {actorName} đã từ chối khoản chi {expense.Amount:N0} VNĐ " +
+                    $"cho \"{taskTitle}\"" +
+                    (contextText != null ? $" ({contextText})" : "") +
+                    $". Lý do: {expense.RejectReason}. Vui lòng kiểm tra và cập nhật lại nếu cần."
+            );
+        }
         return _mapper.Map<ExpenseBM>(expense);
     }
 
@@ -255,7 +421,7 @@ public class ExpenseService : CrudService<Expense, ExpenseBM>, IExpenseService
         if (string.IsNullOrWhiteSpace(description))
             throw new ArgumentException("Description không được để trống.");
 
-        var taskReport = await UnitOfWork.TaskReportRepository.GetByIdAsync(taskReportId, trackChanges: false);
+        var taskReport = await UnitOfWork.TaskReportRepository.GetByIdWithDetailsAsync(taskReportId);
         if (taskReport == null)
             throw new ArgumentException($"Task report với Id {taskReportId} không tồn tại.");
 
@@ -293,6 +459,51 @@ public class ExpenseService : CrudService<Expense, ExpenseBM>, IExpenseService
 
         await UnitOfWork.ExpenseRepository.AddAsync(expense);
         await UnitOfWork.SaveChangesAsync();
+
+        // ===== NOTIFICATION: Expense cần duyệt =====
+        var managers = await UnitOfWork.MemberRepository
+            .GetMembersByRoleAsync((short)StaffRole.Manager);
+
+        var managerIds = managers
+            .Select(m => m.MemberId)
+            .ToList();
+
+        if (managerIds.Any())
+        {
+            var member = taskReport.Member; // đã include rồi nên không cần query lại
+
+            // Task title
+            var taskTitle = string.IsNullOrWhiteSpace(taskReport.Title)
+                ? $"TaskReport #{taskReport.TaskReportId}"
+                : taskReport.Title;
+
+            // build context (request + session)
+            var requestCode = taskReport.Request?.RequestCode;
+            var sessionNo = taskReport.Session?.SessionNo;
+
+            var contextParts = new List<string>();
+
+            if (!string.IsNullOrWhiteSpace(requestCode))
+                contextParts.Add($"Yêu Cầu: {requestCode}");
+
+            if (sessionNo.HasValue)
+                contextParts.Add($"Buổi #{sessionNo.Value}");
+
+            var contextText = contextParts.Any()
+                ? string.Join(" | ", contextParts)
+                : null;
+
+            await _notificationService.SendPushToMembersAsync(
+                memberIds: managerIds,
+                type: "TRANSACTION",
+                title: "Khoản chi cần duyệt",
+               message:
+                    $"{member?.FullName ?? "Một thành viên"} đã tạo khoản chi {amount:N0} VNĐ " +
+                    $"cho \"{taskTitle}\"" +
+                    (contextText != null ? $" ({contextText})" : "") +
+                    $". Vui lòng hãy vào xem chi tiết và xử lý khoản chi."
+         );
+        }
 
         return _mapper.Map<ExpenseBM>(expense);
     }
@@ -386,6 +597,28 @@ public class ExpenseService : CrudService<Expense, ExpenseBM>, IExpenseService
             );
 
             await UnitOfWork.SaveChangesAsync();
+
+
+            // ===== NOTIFICATION: Manager tạo expense (auto approved) =====
+            var managers = await UnitOfWork.MemberRepository
+                .GetMembersByRoleAsync((short)StaffRole.Manager);
+
+            var managerIds = managers
+                .Select(m => m.MemberId)
+                .Where(id => id != memberId) // loại chính người tạo
+                .ToList();
+
+            if (managerIds.Any())
+            {
+                await _notificationService.SendPushToMembersAsync(
+                    memberIds: managerIds,
+                    type: "TRANSACTION",
+                    title: "Thông báo phát sinh khoản chi",
+                    message:
+                        $"Quản lý {actorName} đã thực hiện khoản chi {amount:N0} VNĐ từ quỹ \"{wallet.WalletName}\". " +
+                        $"Vui lòng kiểm tra thông tin chi tiết."
+                );
+            }
 
             await tran.CommitAsync();
             return _mapper.Map<ExpenseBM>(expense);

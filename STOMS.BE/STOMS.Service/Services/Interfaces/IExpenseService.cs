@@ -11,8 +11,8 @@ public interface IExpenseService : ICrudService<ExpenseBM>
         long approvedByMemberId);
 
     Task<ExpenseBM> RejectExpenseAsync(
-        long expenseId,
-        string reason);
+         long expenseId,
+         string reason, long rejectMemberId);
 
     Task<bool> DeletePendingExpenseForTaskReportOwnerAsync(
         long expenseId,

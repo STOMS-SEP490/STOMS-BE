@@ -273,7 +273,7 @@ public class ExpenseController : ControllerBase
         {
             var result = await _service.RejectExpenseAsync(
                 request.ExpenseId,
-                request.Reason);
+                request.Reason, memberId.Value);
 
             return Ok(_mapper.Map<ExpenseResponse>(result));
         }
