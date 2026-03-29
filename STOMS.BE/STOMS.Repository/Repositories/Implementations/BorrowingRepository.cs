@@ -32,7 +32,7 @@ namespace STOMS.Repository.Repositories.Implementations
                 .ThenInclude(x => x.Team)
             .Include(x => x.BorrowedByMember)
                 .ThenInclude(x => x.User)
-
+             .Include(x => x.EquipmentBorrowings)
             .Include(x => x.LentByMember)
                 .ThenInclude(x => x.Team)
             .Include(x => x.LentByMember)

@@ -1,4 +1,5 @@
 using AutoMapper;
+using CloudinaryDotNet.Core;
 using Microsoft.EntityFrameworkCore;
 using STOMS.Repository.Models;
 using STOMS.Repository.Repositories.Interfaces;
@@ -96,11 +97,19 @@ namespace STOMS.Service.Services.Implementations
                 {
                     EquipmentId = e.EquipmentId,
                     CategoryId = e.CategoryId,
+                    Category = e.Category == null ? null : new CategoryBM
+                    {
+                        CategoryId = e.Category.CategoryId,
+                        CategoryName = e.Category.CategoryName
+                    },
                     EquipmentName = e.EquipmentName,
                     EquipmentCode = e.EquipmentCode,
                     Status = (EquipmentStatus)e.Status,
                     ImgLink = e.ImgLink,
-                    CreatedAt = e.CreatedAt
+                    CreatedAt = e.CreatedAt,
+                    SponsoredBy = e.SponsoredBy,
+                    Description = e.Description,
+                    HandoverMinute = e.HandoverMinute,
                 })
                 .ToListAsync();
 
@@ -651,10 +660,18 @@ namespace STOMS.Service.Services.Implementations
                     CreatedByMember = x.CreatedByMember == null ? null : new MemberBM
                     {
                         MemberId = x.CreatedByMember.MemberId,
-                        FullName = x.CreatedByMember.FullName
+                        FullName = x.CreatedByMember.FullName,
+                        AvatarUrl = x.CreatedByMember.AvatarUrl,
+                        Phone = x.CreatedByMember.Phone,
+                        UserId = x.CreatedByMember.UserId,
+                        User = x.CreatedByMember.User == null ? null : new UserBM
+                        {
+                            Email = x.CreatedByMember.User.Email,
+                        }
                     },
                     // nếu muốn biết reservation này có equipment bị cancel hay không
                     IsTemporarilyCancelled = x.EquipmentReservations.Any(er => er.IsTemporarilyCancelled),
+                    TotalEquipments = x.EquipmentReservations.Count(),
                 })
                 .ToListAsync();
 

@@ -30,7 +30,7 @@ public class BackgroundJobService : IBackgroundJobService
         var now = VietnamTimeHelper.Now();
 
         // 0) AUTO CANCEL: Assigned nhưng tới giờ mà request chưa Published
-        var invalidSessions = await _unitOfWork.SessionRepository .GetSessionsForAutoProcessAsync(
+        var invalidSessions = await _unitOfWork.SessionRepository.GetSessionsForAutoProcessAsync(
         s => s.Status == (short)SessionStatus.Assigned &&
              s.StartAt <= now &&
              s.Request.Status != (short)RequestStatus.Published
@@ -66,8 +66,72 @@ public class BackgroundJobService : IBackgroundJobService
                 _unitOfWork.AttendanceRepository.DeleteRange(attendances);
             }
         }
-        if ( invalidSessions.Count > 0)
+        if (invalidSessions.Count > 0)
+        {
+            var managers = await _unitOfWork.MemberRepository.GetMembersByRoleAsync((short)StaffRole.Manager);
+
+            var managerIds = managers.Select(m => m.MemberId).ToList();
             await _unitOfWork.SaveChangesAsync();
+            var sessionsByRequest = invalidSessions.GroupBy(s => s.RequestId);
+            foreach (var group in sessionsByRequest)
+            {
+                var requestSessions = group.ToList();
+                var notifyIds = new HashSet<long>();
+
+                foreach (var session in requestSessions)
+                {
+                    // Program Coordinator
+                    if (session.Request?.ProgramCoordinatorId != null)
+                        notifyIds.Add(session.Request.ProgramCoordinatorId.Value);
+
+                    // Assignments
+                    if (session.Assignments != null)
+                    {
+                        foreach (var assignment in session.Assignments)
+                        {
+                            if (assignment.StaffMemberId.HasValue)
+                                notifyIds.Add(assignment.StaffMemberId.Value);
+
+                            if (assignment.AssignedByMemberId.HasValue)
+                                notifyIds.Add(assignment.AssignedByMemberId.Value);
+                        }
+                    }
+
+                    // Reservation owner
+                    if (session.Reservation?.CreatedByMemberId != null)
+                        notifyIds.Add(session.Reservation.CreatedByMemberId.Value);
+                }
+
+                // Managers
+                foreach (var managerId in managerIds)
+                    notifyIds.Add(managerId);
+
+                // ===== MESSAGE =====
+                var requestCode = requestSessions.FirstOrDefault()?.Request?.RequestCode ?? "N/A";
+
+                var sessionText = string.Join(", ",
+                     requestSessions
+                         .OrderBy(s => s.SessionNo)
+                         .Select(s => $"Buổi {s.SessionNo}")
+                 );
+
+                var message = requestSessions.Count == 1
+                    ? $"Buổi {requestSessions.First().SessionNo} (yêu cầu {requestCode}) đã bị hệ thống tự động huỷ do yêu cầu chưa sẵn sàng triển khai. Vui lòng kiểm tra lại công việc, lịch làm việc hoặc tài nguyên bạn đang phụ trách."
+                    : $"Các buổi {sessionText} (yêu cầu {requestCode}) đã bị hệ thống tự động huỷ do request chưa sẵn sàng triển khai.Vui lòng kiểm tra lại công việc, lịch làm việc hoặc tài nguyên bạn đang phụ trách.";
+
+                // ===== SEND =====
+                if (notifyIds.Any())
+                {
+                    await _notificationService.SendPushToMembersAsync(
+                        memberIds: notifyIds.ToList(),
+                        type: "SESSION",
+                        title: "Phiên bị huỷ tự động",
+                        message: message
+                    );
+                }
+            }
+        }
+
 
         // 1) ASSIGNED (6) → ONGOING (8) khi StartAt <= now
         var assignedSessions = await _unitOfWork.SessionRepository.GetAssignedSessionsToStartAsync(now);

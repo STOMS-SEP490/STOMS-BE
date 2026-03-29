@@ -4,6 +4,7 @@ using Microsoft.AspNetCore.Mvc;
 using STOMS.API.Models.RequestModel;
 using STOMS.API.Models.ResponseModel;
 using STOMS.Service.BussinessModel;
+using STOMS.Service.Common;
 using STOMS.Service.Services.Interfaces;
 
 namespace STOMS.API.Controllers
@@ -25,6 +26,8 @@ namespace STOMS.API.Controllers
 
         // GET: api/borrowings/filter
         [HttpGet("filter")]
+        [Authorize(Roles ="1,2,4,5,6")]
+
         public async Task<ActionResult<PagedResponse<BorrowingResponse>>> GetFilter([FromQuery] BorrowingFilterRequest request)
         {
             var filter = _mapper.Map<BorrowingBM>(request);
@@ -33,12 +36,19 @@ namespace STOMS.API.Controllers
                 filter,
                 request.PageNumber,
                 request.PageSize);
+            var result = _mapper.Map<PagedResponse<BorrowingResponse>>(paged);
 
-            return Ok(_mapper.Map<PagedResponse<BorrowingResponse>>(paged));
+            foreach (var item in result.Items)
+            {
+                item.BorrowingEquipmentDetail = null;
+            }
+
+            return Ok(result);
         }
 
         // GET: api/borrowings/1
         [HttpGet("{id:long}")]
+        [Authorize(Roles = "1,2,4,5,6")]
         public async Task<ActionResult<BorrowingResponse>> GetById(long id)
         {
             var item = await _service.GetByIdAsync(id, includeDetails: true);
@@ -68,7 +78,7 @@ namespace STOMS.API.Controllers
                 new { id = response.BorrowingId },
                 response);
         }
-
+        
         // PUT: api/borrowings/5/info
         //[HttpPut("{id:long}/info")]
         //public async Task<ActionResult<BorrowingResponse>> Update(
