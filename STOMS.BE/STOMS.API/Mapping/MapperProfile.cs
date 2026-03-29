@@ -69,7 +69,11 @@ namespace STOMS.API.Mapping
             CreateMap<BorrowingFilterRequest, BorrowingBM>().ReverseMap();
             CreateMap<BorrowingBM, BorrowingResponse>()
                 .ForMember(dest => dest.BorrowingEquipmentDetail,
-        opt => opt.MapFrom(src => src.EquipmentBorrowings));
+            opt => opt.MapFrom(src => src.EquipmentBorrowings))
+                .ForMember(dest => dest.TotalEquipments,
+               opt => opt.MapFrom(src => (src.EquipmentBorrowings != null
+                ? src.EquipmentBorrowings.Count
+                : 0)));
 
             // Category
             CreateMap<CategoryCreateRequest, CategoryBM>().ReverseMap();
@@ -408,6 +412,13 @@ namespace STOMS.API.Mapping
             CreateMap<ReservationBM, ReservationResponse>().ForMember(dest => dest.CreatedByUser, opt => opt.MapFrom(src => src.CreatedByMember))
                 .ForMember(dest => dest.EquipmentReservations, opt => opt.MapFrom(src => src.EquipmentReservations))
                 .ForMember(dest => dest.Sessions, opt => opt.MapFrom(src => src.Sessions))
+                .ForMember(dest => dest.TotalEquipments,
+                    opt => opt.MapFrom(src =>
+                        src.TotalEquipments > 0
+                            ? src.TotalEquipments
+                            : (src.EquipmentReservations != null
+                                ? src.EquipmentReservations.Count
+                                : 0)))
                 .ForMember(dest => dest.IsTemporarilyCancelled,
                             opt => opt.MapFrom(src => src.IsTemporarilyCancelled));
             CreateMap<ReservationBM, EquipmentReservationInfoResponse>()
@@ -535,7 +546,8 @@ namespace STOMS.API.Mapping
             CreateMap<MemberBM, MemberContractItemResponse>();
             CreateMap<MemberBM, MemberBorrowingResponse>()
              .ForMember(dest => dest.Email, opt => opt.MapFrom(src => src.User.Email));
-            CreateMap<MemberBM, CreateByUserReservationResponse>();
+            CreateMap<MemberBM, CreateByUserReservationResponse>()
+            .ForMember(dest => dest.Email, opt => opt.MapFrom(src => src.User.Email));
             CreateMap<EventSessionSkillBM, EventSessionSkillResponse>()
                 .ForMember(dest => dest.SkillName,
                     opt => opt.MapFrom(src => src.Skill.SkillName))

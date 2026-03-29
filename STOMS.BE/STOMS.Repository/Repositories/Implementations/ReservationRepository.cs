@@ -96,6 +96,7 @@ GetPagedWithDetailsAsync(
             return await _dbContext.Reservations
                    .AsNoTracking()
                    .Include(x => x.CreatedByMember)
+                          .ThenInclude(e => e.User)
                    .Include(x => x.EquipmentReservations)
                        .ThenInclude(er => er.Equipment)
                            .ThenInclude(e => e.Category)
@@ -114,6 +115,7 @@ GetPagedWithDetailsAsync(
             return _dbContext.Reservations
                 .AsNoTracking()
                 .Include(x => x.CreatedByMember)
+                      .ThenInclude(x => x.User)
                 .Include(x => x.EquipmentReservations)
                 .AsQueryable();
         }

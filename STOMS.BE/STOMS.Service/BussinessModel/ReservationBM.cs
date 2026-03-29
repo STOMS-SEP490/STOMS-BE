@@ -18,6 +18,7 @@ public class ReservationBM
     public DateTime? CreatedAt { get; set; }
 
     public MemberBM CreatedByMember { get; set; }
+    public int? TotalEquipments { get; set; }
 
     public IReadOnlyList<EquipmentReservationBM> EquipmentReservations { get; set; }
 
