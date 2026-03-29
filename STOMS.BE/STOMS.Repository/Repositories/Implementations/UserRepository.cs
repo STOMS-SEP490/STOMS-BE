@@ -97,10 +97,18 @@ namespace STOMS.Repository.Repositories.Implementations
 
             // ===== Paging =====
             var items = await query
-                .OrderByDescending(x => x.CreatedAt)
-                .Skip((pageNumber - 1) * pageSize)
-                .Take(pageSize)
-                .ToListAsync();
+            .OrderBy(x =>
+                x.RoleId == 1 ? 1 :   // Manager
+                x.RoleId == 3 ? 2 :   // PC
+                x.RoleId == 6 ? 3 :   // EquipMgr
+                x.RoleId == 2 ? 4 :   // TL
+                x.RoleId == 4 ? 5 :   // Teacher
+                x.RoleId == 5 ? 6 :   // TA
+                99)
+            .ThenByDescending(x => x.CreatedAt)
+            .Skip((pageNumber - 1) * pageSize)
+            .Take(pageSize)
+            .ToListAsync();
 
             return (items, total);
         }
