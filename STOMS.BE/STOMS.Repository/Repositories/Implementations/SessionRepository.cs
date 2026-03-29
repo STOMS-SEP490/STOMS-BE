@@ -511,7 +511,9 @@ GetPagedWithDetailsAsync(
         {
             return await _dbContext.Sessions
                 .Where(s => sessionIds.Contains(s.SessionId))
-                .Include(s => s.Assignments)
+                .Include(s => s.Assignments
+                    .Where(a => a.Status == 1
+                             || a.Status == 2 ))
                 .Include(s => s.Reservation)
                     .ThenInclude(r => r.EquipmentReservations)
                 .Include(s => s.Request)
@@ -522,7 +524,7 @@ GetPagedWithDetailsAsync(
         {
             return await _dbContext.Sessions
                 .Include(x => x.Request)
-                .Include(x => x.Assignments)
+                .Include(x => x.Assignments.Where(a => a.Status == 2))
                 .Include(x => x.Reservation)
                     .ThenInclude(r => r.EquipmentReservations)
                 .Where(predicate)
@@ -537,10 +539,12 @@ GetPagedWithDetailsAsync(
                     s.StartAt <= now &&
                     s.Request.Status == 5
                 )
+                .Include(x => x.Request)
+                .Include(x => x.Assignments.Where(a => a.Status == 2))
+                .Include(x => x.Attendances)
                 .ToListAsync(); // KHÔNG AsNoTracking
         }
 
-   
 
         public async Task<Session?> GetByIdWithFullDetailsAsync(long id)
         {
@@ -579,6 +583,29 @@ GetPagedWithDetailsAsync(
                         .ThenInclude(x => x.SubjectSkills)
                            .ThenInclude(x => x.Skill)
                 .FirstOrDefaultAsync(s => s.SessionId == id);
+        }
+        public async Task<List<Session>> GetOngoingSessionsToCompleteAsync(DateTime now)
+        {
+            return await _dbContext.Sessions
+                .Where(s =>
+                    s.Status == 8 &&
+                    s.EndAt <= now
+                )
+                .Include(x => x.Request)
+                .Include(x => x.Assignments.Where(a => a.Status == 2)) 
+                .Include(x => x.Attendances)
+                .ToListAsync(); // KHÔNG AsNoTracking
+        }
+        public async Task<IReadOnlyList<Session>> GetSessionsWithDetailsForTodayAsync(DateTime today)
+        {
+            var tomorrow = today.AddDays(1);
+
+            return await _dbContext.Sessions
+                .AsNoTracking()
+                .Include(s => s.Request)            // include Request
+                .Include(x => x.Assignments.Where(a => a.Status == 2))        // include Assignments
+                .Where(s => s.StartAt >= today && s.StartAt < tomorrow)
+                .ToListAsync();
         }
     }
 }

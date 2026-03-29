@@ -430,6 +430,11 @@ namespace STOMS.Service.Services.Implementations
                         // cancel assignments
                         foreach (var assignment in session.Assignments)
                         {
+                            // chỉ xử lý assignment còn hiệu lực
+                            if (assignment.Status != (short)AssignmentStatus.Pending &&
+                                assignment.Status != (short)AssignmentStatus.Approved)
+                                continue;
+
                             assignment.Status = (short)AssignmentStatus.Cancelled;
 
                             await UnitOfWork.AuditLogRepository.AddAuditLogAsync(

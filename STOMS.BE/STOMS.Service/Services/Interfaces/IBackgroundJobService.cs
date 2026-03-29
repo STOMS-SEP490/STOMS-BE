@@ -9,5 +9,6 @@ public interface IBackgroundJobService
     Task ProcessBorrowingStatusesAsync();
 
     Task SendDailyDueBorrowingReminderAsync();
+    Task NotifySessionsAndReservationsTodayAsync();
 }
 
