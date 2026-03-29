@@ -28,6 +28,33 @@ namespace STOMS.Service.Services.Implementations
         protected override IEntityRepository<TaskReport> GetRepository()
             => UnitOfWork.TaskReportRepository;
 
+        public override async Task<TaskReportBM> GetByIdAsync(long id, bool includeDetails = true)
+        {
+            var bm = await base.GetByIdAsync(id, includeDetails);
+            if (bm != null && includeDetails)
+                AttachApproverSummaryFromExpenses(bm);
+            return bm;
+        }
+
+        /// <summary>
+        /// Bảng task_reports không có approved_by; lấy từ expense: người duyệt của bản ghi có approved_at mới nhất.
+        /// </summary>
+        private static void AttachApproverSummaryFromExpenses(TaskReportBM bm)
+        {
+            if (bm.Expenses == null || bm.Expenses.Count == 0)
+                return;
+
+            var ordered = bm.Expenses
+                .Where(e => e.ApprovedByMember != null && e.ApprovedByMember.MemberId > 0)
+                .OrderByDescending(e => e.ApprovedAt ?? DateTime.MinValue)
+                .ToList();
+
+            if (ordered.Count == 0)
+                return;
+
+            bm.ApprovedByMember = ordered[0].ApprovedByMember;
+        }
+
         public async Task<TaskReportBM> SubmitTaskReportAsync(
             long memberId,
             long? requestId,

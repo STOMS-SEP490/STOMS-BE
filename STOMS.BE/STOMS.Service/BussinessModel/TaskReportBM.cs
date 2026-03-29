@@ -30,5 +30,8 @@ public class TaskReportBM
 
     public MemberBM Member { get; set; }
 
+    /// <summary>Người duyệt chi phí (tổng hợp từ danh sách expense khi có dữ liệu).</summary>
+    public MemberBM ApprovedByMember { get; set; }
+
     public IReadOnlyList<ExpenseBM> Expenses { get; set; }
 }

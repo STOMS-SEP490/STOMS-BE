@@ -188,6 +188,7 @@ namespace STOMS.Repository.Repositories.Implementations
         {
             return _dbContext.Equipment
                 .AsNoTracking()
+                  .Include(eb => eb.Category)
                 .AsQueryable();
         }
 

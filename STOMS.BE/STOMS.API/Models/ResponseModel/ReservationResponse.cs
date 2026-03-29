@@ -15,6 +15,7 @@ public class ReservationResponse
     public DateTime? EndAt { get; set; }
 
     public DateTime? CreatedAt { get; set; }
+    public int? TotalEquipments { get; set; }
 
     public CreateByUserReservationResponse CreatedByUser { get; set; }
 
@@ -29,6 +30,8 @@ public class CreateByUserReservationResponse
     public long UserId { get; set; }
 
     public string AvatarUrl { get; set; }
+
+    public string Email { get; set; }
 
     public string FullName { get; set; }
 

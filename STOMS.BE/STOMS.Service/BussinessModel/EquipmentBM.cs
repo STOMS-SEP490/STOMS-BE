@@ -13,6 +13,7 @@ public class EquipmentBM
     public string SponsoredBy { get; set; }
 
     public string EquipmentName { get; set; }
+    public string CategoryName { get; set; }
 
     public string EquipmentCode { get; set; }
 

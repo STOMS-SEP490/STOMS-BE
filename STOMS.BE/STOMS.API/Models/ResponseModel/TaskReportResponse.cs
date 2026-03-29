@@ -1,6 +1,18 @@
 
 namespace STOMS.API.Models.ResponseModel;
 
+/// <summary>Thông tin member cơ bản (ví dụ người duyệt chi phí).</summary>
+public class TaskReportMemberBasicResponse
+{
+    public long MemberId { get; set; }
+
+    public long UserId { get; set; }
+
+    public string AvatarUrl { get; set; }
+
+    public string FullName { get; set; }
+}
+
 public class TaskReportResponse
 {
     public long TaskReportId { get; set; }
@@ -20,6 +32,11 @@ public class TaskReportResponse
     public DateTime? EndAt { get; set; }
 
     public DateTime? CreatedAt { get; set; }
+
+    /// <summary>approved_by_member_id — tổng hợp từ expense gần nhất có người duyệt (theo approved_at).</summary>
+    public long? ApprovedByMemberId { get; set; }
+
+    public TaskReportMemberBasicResponse ApprovedByMember { get; set; }
 
     public SessionResponse Session { get; set; }
 

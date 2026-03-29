@@ -18,6 +18,7 @@ public class BorrowingResponse
     public DateTime? ReturnedDueDate { get; set; }
 
     public DateTime? CreatedAt { get; set; }
+    public int? TotalEquipments { get; set; }
 
     public MemberBorrowingResponse BorrowedByMember { get; set; }
 
