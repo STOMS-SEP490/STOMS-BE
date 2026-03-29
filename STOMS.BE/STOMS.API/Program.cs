@@ -269,4 +269,10 @@ RecurringJob.AddOrUpdate<IBackgroundJobService>(
     svc => svc.SendDailyDueBorrowingReminderAsync(),
     "0 12 * * *"); // 12:00 trưa mỗi ngày
 
+RecurringJob.AddOrUpdate<IBackgroundJobService>(
+    "sessions-and-reservations-daily",
+    svc => svc.NotifySessionsAndReservationsTodayAsync(),
+    "0 0 * * *"   // 0 phút, 0 giờ → 12:00 đêm mỗi ngày
+);
+
 app.Run();
