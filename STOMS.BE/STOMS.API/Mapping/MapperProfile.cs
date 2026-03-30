@@ -260,6 +260,7 @@ namespace STOMS.API.Mapping
             CreateMap<TeamUpdateRequest, TeamBM>().ReverseMap();
             CreateMap<TeamFilterRequest, TeamBM>().ReverseMap();
             CreateMap<TeamBM, TeamResponse>()
+                   .ForMember(dest => dest.TotalMembers, opt => opt.MapFrom(src => src.Members.Count))
                 .ForMember(dest => dest.LeaderMemberName, opt => opt.MapFrom(src => src.LeaderMember != null ? src.LeaderMember.FullName : null))
                 .ReverseMap()
                 .ForSourceMember(src => src.LeaderMemberName, opt => opt.DoNotValidate());
@@ -270,7 +271,9 @@ namespace STOMS.API.Mapping
             CreateMap<TeamTopicItemBM, TeamTopicItem>();
             // TeamBM -> TeamDetailResponse
             CreateMap<TeamBM, TeamDetailResponse>()
+                   .ForMember(dest => dest.TotalMembers,  opt => opt.MapFrom(src => src.Members.Count))
              .ForMember(dest => dest.Members, opt => opt.MapFrom(src => src.Members.ToList()))
+             .ForMember(dest => dest.LeaderMemberName, opt => opt.MapFrom(src => src.LeaderMember != null ? src.LeaderMember.FullName : null))
              .ForMember(dest => dest.Topics, opt => opt.MapFrom(src => src.TeamTopics.Select(tt => new TeamTopicItem
              {
                  TopicId = tt.TopicId,
