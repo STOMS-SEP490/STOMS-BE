@@ -80,7 +80,7 @@ namespace STOMS.Service.Services.Implementations
             foreach (var memberId in memberIds.Distinct())
             {
                 var member = await UnitOfWork.MemberRepository
-                    .GetByIdAsync(memberId, trackChanges: true);
+                    .GetByIdAsync(memberId);
 
                 if (member == null)
                     throw new ArgumentException($"Thành viên {memberId} không tồn tại.");
@@ -88,6 +88,11 @@ namespace STOMS.Service.Services.Implementations
                 // thuộc team khác → chặn
                 //if (member.TeamId != null && member.TeamId != teamId)
                 //    throw new ArgumentException($"Thành viên {member.FullName} {member.MemberId} đã thuộc team khác.");
+
+                //  CHẶN ROLE KHÔNG HỢP LỆ
+                if (member.User.RoleId != (short)StaffRole.Teacher && member.User.UserId != (short)StaffRole.Teacher)
+                    throw new ArgumentException($"Chỉ được thêm Teacher hoặc TA. Member {member.FullName} không hợp lệ.");
+
 
                 //  thuộc chính team này → bỏ qua
                 if (member.TeamId == teamId)
@@ -106,39 +111,42 @@ namespace STOMS.Service.Services.Implementations
                 addedMembersLog.Add($"{member.FullName} (ID: {member.MemberId})");
             }
 
-            // ===== AUDIT LOG =====
-            var membersText = string.Join(", ", addedMembersLog);
-
-            await UnitOfWork.AuditLogRepository.AddAuditLogAsync(
-                actor.UserId,
-                (short)AuditEntityType.Team,
-                "ADD_TEAM_MEMBERS",
-                $"{actorName} đã thêm các thành viên [{membersText}] vào team {team.TeamName}(Id: {teamId})",
-                teamId
-            );
-
-            await UnitOfWork.SaveChangesAsync();
-
-            // ===== SEND NOTIFICATIONS =====
-
-            // 1) Gửi notification tới các member vừa được thêm
-            var addedMemberIds = members.Select(m => m.MemberId).ToList();
-            await _notificationService.SendPushToMembersAsync(
-                memberIds: addedMemberIds,
-                type: "TEAM",
-                title: "Bạn đã được thêm vào nhóm",
-                message: $"{actorName} đã thêm bạn vào nhóm '{team.TeamName}' (ID: {team.TeamId}). Hãy vào kiểm tra thông tin nhóm bạn!"
-            );
-
-            // 2) Gửi notification tới Team Leader hiện tại (nếu có)
-            if (team.LeaderMemberId.HasValue)
+            if (members.Any())
             {
-                await _notificationService.SendPushToMembersAsync(
-                    memberIds: new List<long> { team.LeaderMemberId.Value },
-                    type: "TEAM",
-                    title: "Nhóm của bạn có thành viên mới",
-                    message: $"{actorName} đã thêm thành viên mới vào nhóm '{team.TeamName}' (ID: {team.TeamId}) mà bạn đang quản lý. Hãy vào kiểm tra thông tin nhóm bạn!"
+                // ===== AUDIT LOG =====
+                var membersText = string.Join(", ", addedMembersLog);
+
+                await UnitOfWork.AuditLogRepository.AddAuditLogAsync(
+                    actor.UserId,
+                    (short)AuditEntityType.Team,
+                    "ADD_TEAM_MEMBERS",
+                    $"{actorName} đã thêm các thành viên [{membersText}] vào team {team.TeamName}(Id: {teamId})",
+                    teamId
                 );
+
+                await UnitOfWork.SaveChangesAsync();
+
+                // ===== SEND NOTIFICATIONS =====
+
+                // 1) Gửi notification tới các member vừa được thêm
+                var addedMemberIds = members.Select(m => m.MemberId).ToList();
+                await _notificationService.SendPushToMembersAsync(
+                    memberIds: addedMemberIds,
+                    type: "TEAM",
+                    title: "Bạn đã được thêm vào nhóm",
+                    message: $"{actorName} đã thêm bạn vào nhóm '{team.TeamName}' (ID: {team.TeamId}). Hãy vào kiểm tra thông tin nhóm bạn!"
+                );
+
+                // 2) Gửi notification tới Team Leader hiện tại (nếu có)
+                if (team.LeaderMemberId.HasValue)
+                {
+                    await _notificationService.SendPushToMembersAsync(
+                        memberIds: new List<long> { team.LeaderMemberId.Value },
+                        type: "TEAM",
+                        title: "Nhóm của bạn có thành viên mới",
+                        message: $"{actorName} đã thêm thành viên mới vào nhóm '{team.TeamName}' (ID: {team.TeamId}) mà bạn đang quản lý. Hãy vào kiểm tra thông tin nhóm bạn!"
+                    );
+                }
             }
         }
 

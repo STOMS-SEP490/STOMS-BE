@@ -137,6 +137,14 @@ namespace STOMS.Service.Services.Implementations
         /// Sinh RequestCode dạng YC-{S|C|E}-{refCode}-{6 số ngẫu nhiên}.
         /// Dùng random + kiểm tra trùng (AnyAsync), tránh COUNT(*) để tăng tốc.
         /// </summary>
+        /// <summary>
+        /// Generate RequestCode in format: {S|C|E}-{refCode}-{6-digit random}.
+        /// Uses random + uniqueness check (AnyAsync) to avoid COUNT(*) for performance.
+        /// 
+        /// S = Subject
+        /// C = Course
+        /// E = Event
+        /// </summary>
         private async Task<string> GenerateRequestCodeAsync(RequestBM model)
         {
             string typePrefix;
@@ -156,13 +164,20 @@ namespace STOMS.Service.Services.Implementations
                     .GetByIdAsync(model.CourseId.Value);
                 refCode = course?.CourseCode ?? model.CourseId.ToString();
             }
-            else
+            else if (model.EventId.HasValue)
             {
                 typePrefix = "E";
-                refCode = "TBD";
+                var course = await UnitOfWork.EventRepository
+                    .GetByIdAsync(model.EventId.Value);
+                refCode = course?.EventCode ?? model.EventId.ToString();
+            }
+            else
+            {
+                typePrefix = "N/A";
+                refCode = "N/A";
             }
 
-            var prefix = $"YC-{typePrefix}-{refCode}-";
+            var prefix = $"{typePrefix}-{refCode}-";
             const int maxRetries = 5;
 
             for (var i = 0; i < maxRetries; i++)
