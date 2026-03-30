@@ -1,4 +1,5 @@
 using AutoMapper;
+using CloudinaryDotNet;
 using Microsoft.EntityFrameworkCore;
 using STOMS.Repository.Models;
 using STOMS.Repository.Repositories.Interfaces;
@@ -18,11 +19,13 @@ namespace STOMS.Service.Services.Implementations
     public class TaskReportService : CrudService<TaskReport, TaskReportBM>, ITaskReportService
     {
         private readonly IMapper _mapper;
+        private readonly INotificationService _notificationService;
 
-        public TaskReportService(IUnitOfWork unitOfWork, IMapper mapper)
+        public TaskReportService(IUnitOfWork unitOfWork, IMapper mapper, INotificationService notificationService)
             : base(unitOfWork, mapper)
         {
             _mapper = mapper;
+            _notificationService = notificationService;
         }
 
         protected override IEntityRepository<TaskReport> GetRepository()
@@ -191,7 +194,57 @@ namespace STOMS.Service.Services.Implementations
 
                 await UnitOfWork.SaveChangesAsync();
                 await transaction.CommitAsync();
+
                 var created = await UnitOfWork.TaskReportRepository.GetByIdWithDetailsAsync(taskReport.TaskReportId);
+
+                try
+                {
+                    var expenseCount = expenses?.Count ?? 0;
+
+                    if (expenseCount > 0)
+                    {
+                        var managers = await UnitOfWork.MemberRepository
+                            .GetMembersByRoleAsync((short)StaffRole.Manager);
+
+                        var managerIds = managers
+                            .Select(m => m.MemberId)
+                            .ToList();
+
+                        if (managerIds.Any())
+                        {
+                            var requestCode = created.Request?.RequestCode;
+                            var sessionNo = created.Session?.SessionNo;
+
+                            var contextParts = new List<string>();
+
+                            if (!string.IsNullOrWhiteSpace(requestCode))
+                                contextParts.Add($"Yêu Cầu: {requestCode}");
+
+                            if (sessionNo.HasValue)
+                                contextParts.Add($"Buổi #{sessionNo.Value}");
+
+                            var contextText = contextParts.Any()
+                                ? string.Join(" | ", contextParts)
+                                : null;
+
+                            var totalAmount = expenses.Sum(e => e.Amount);
+
+                            await _notificationService.SendPushToMembersAsync(
+                                memberIds: managerIds,
+                                type: "TRANSACTION",
+                                title: "Khoản chi cần duyệt",
+                                message:
+                                    $"{actorName} đã tạo {expenseCount} khoản chi ({totalAmount:N0} VNĐ) " +
+                                    $"trong task report \"{taskReport.Title}\"" +
+                                    (contextText != null ? $" ({contextText})" : "") +
+                                    ". Vui lòng vào xem chi tiết và xử lý."
+                            );
+                        }
+                    }
+                }
+                catch (Exception ex)
+                {
+                }
                 return _mapper.Map<TaskReportBM>(created);
             }
             catch

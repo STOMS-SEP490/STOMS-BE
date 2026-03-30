@@ -1,7 +1,7 @@
 -- =========================================================
 --  STOMS - Sample Data Insert Script (v6)
---  Ngày hiện tại: 24/03/2026
---  Phạm vi thời gian: ±2 tuần (10/03/2026 ~ 07/04/2026)
+--  Ngày hiện tại: 29/03/2026
+--  Phạm vi thời gian: ±2 tuần (15/03/2026 ~ 12/04/2026)
 --
 --  REQUEST CASES:
 --  REQ-001 (id=1): COMPLETED   — 3 sessions COMPLETED, task_report, expense
@@ -9,7 +9,7 @@
 --  REQ-003 (id=3): PUBLISHED   — 3 sessions ASSIGNED, session 3 có 2 team
 --  REQ-004 (id=4): ASSIGNING   — session 1 Assigning, session 2 AssignmentRejected
 --  REQ-005 (id=5): APPROVED    — sessions Approved, TL chưa phân công
---  REQ-006 (id=6): ASSIGNING   — 1 session ONGOING (đang diễn ra hôm nay 24/03)
+--  REQ-006 (id=6): ASSIGNING   — 1 session ONGOING (đang diễn ra hôm nay 01/04)
 --  REQ-007 (id=7): PENDING     — Bị Reject Lần 1+2 → PC sửa → Pending lại
 --  REQ-008 (id=8): PENDING     — Vừa tạo, chưa duyệt
 --  REQ-009 (id=9): COMPLETED   — Mix: 2 sessions COMPLETED + 1 session CANCELLED
@@ -408,18 +408,18 @@ INSERT INTO equipment (category_id, sponsored_by, equipment_name, equipment_code
 -- =========================================================
 -- Q) REQUESTS
 -- =========================================================
--- Ngày hiện tại: 24/03/2026 (thứ Ba)
+-- Ngày hiện tại: 29/03/2026 (thứ Ba)
 --
--- REQ-001 (id=1): COMPLETED   | PC1 | CRS-DRONE-BAS  | 3 sessions, all COMPLETED        | 10-14/03
--- REQ-002 (id=2): CANCELLED   | PC2 | CRS-ARM-BAS    | Manager cancel sau Published      | sessions 17-20/03
--- REQ-003 (id=3): PUBLISHED   | PC1 | CRS-DRONE-ADV  | 3 sessions ASSIGNED              | 26-31/03
+-- REQ-001 (id=1): COMPLETED   | PC1 | CRS-DRONE-BAS  | 3 sessions, all COMPLETED        | 10-19/03
+-- REQ-002 (id=2): CANCELLED   | PC2 | CRS-ARM-BAS    | Manager cancel sau Published      | sessions 17-25/03
+-- REQ-003 (id=3): PUBLISHED   | PC1 | CRS-DRONE-ADV  | 3 sessions ASSIGNED              | 26-05/04
 --   └─ session 3 (id=8): 2 TEAM cùng phụ trách
--- REQ-004 (id=4): ASSIGNING   | PC2 | CRS-ARM-ADV    | s1=ASSIGNING, s2=ASSIGN_REJECTED | 27-30/03
--- REQ-005 (id=5): APPROVED    | PC1 | CRS-ARM-BAS    | Sessions APPROVED, TL chưa phân  | 28/03-01/04
--- REQ-006 (id=6): ASSIGNING   | PC2 | CRS-DRONE-BAS  | session 1 ONGOING hôm nay 24/03  | 24-28/03
+-- REQ-004 (id=4): ASSIGNING   | PC2 | CRS-ARM-ADV    | s1=ASSIGNING, s2=ASSIGN_REJECTED | 27-04/04
+-- REQ-005 (id=5): APPROVED    | PC1 | CRS-ARM-BAS    | Sessions APPROVED, TL chưa phân  | 02/04-01/04
+-- REQ-006 (id=6): ASSIGNING   | PC2 | CRS-DRONE-BAS  | session 1 ONGOING hôm nay 01/04  | 29/03-02/04
 -- REQ-007 (id=7): PENDING     | PC1 | CRS-STEM-CAMP  | Reject Lần 1+2, PC sửa → Pending | sessions 07-09/04
 -- REQ-008 (id=8): PENDING     | PC2 | EVT-DRONECON   | Vừa tạo, chưa duyệt              | 15/04
--- REQ-009 (id=9): COMPLETED   | PC1 | CRS-DRONE-ADV  | 2 COMPLETED + 1 CANCELLED        | 10-14/03
+-- REQ-009 (id=9): COMPLETED   | PC1 | CRS-DRONE-ADV  | 2 COMPLETED + 1 CANCELLED        | 10-19/03
 -- =========================================================
 INSERT INTO requests (
   program_coordinator_id, subject_id, course_id, event_id,
@@ -429,77 +429,77 @@ INSERT INTO requests (
   created_at, updated_at
 ) VALUES
   -- REQ-001: COMPLETED
-  (4, NULL, 1, NULL, '2026-03-13', 3,
+  (4, NULL, 1, NULL, '2026-03-18', 3,
    'REQ-2026-001','Drone Co Ban - THPT Le Quy Don','THPT Le Quy Don Q3',
    'Hoc sinh lop 10-11, chua co kinh nghiem fly drone.',
    NULL, 6,
-   '2026-03-08 09:00:00', 1,
-   '2026-03-06 10:00:00', '2026-03-17 11:00:00'),
+   '2026-03-13 09:00:00', 1,
+   '2026-03-11 10:00:00', '2026-03-22 11:00:00'),
 
   -- REQ-002: CANCELLED
-  (5, NULL, 3, NULL, '2026-03-20', 2,
+  (5, NULL, 3, NULL, '2026-03-25', 2,
    'REQ-2026-002','ArmBot Co Ban - THPT Tran Dai Nghia','THPT Tran Dai Nghia',
    'Lop chuyen ly, muon hoc robot arm va kinematics.',
    'Manager huy do truong yeu cau doi lich sang thang 4.', 7,
-   '2026-03-13 10:00:00', 1,
-   '2026-03-11 09:00:00', '2026-03-22 15:00:00'),
+   '2026-03-18 10:00:00', 1,
+   '2026-03-16 09:00:00', '2026-03-27 15:00:00'),
 
   -- REQ-003: PUBLISHED (status=5)
-  (4, NULL, 2, NULL, '2026-03-29', 3,
+  (4, NULL, 2, NULL, '2026-04-03', 3,
    'REQ-2026-003','Drone Lap Trinh - THPT Nguyen Thi Minh Khai','THPT Nguyen Thi Minh Khai',
    'Hoc sinh chuyen Toan-Tin, da biet Python co ban.',
    NULL, 5,
-   '2026-03-20 09:00:00', 1,
-   '2026-03-17 14:00:00', '2026-03-25 10:00:00'),
+   '2026-03-25 09:00:00', 1,
+   '2026-03-22 14:00:00', '2026-03-30 10:00:00'),
 
   -- REQ-004: ASSIGNING (status=4)
-  (5, NULL, 4, NULL, '2026-03-30', 2,
+  (5, NULL, 4, NULL, '2026-04-04', 2,
    'REQ-2026-004','ArmBot Nang Cao - THPT Gia Dinh','THPT Gia Dinh',
    'Hoc sinh da hoc khoa co ban, muon len ROS va CV.',
    NULL, 4,
-   '2026-03-22 14:00:00', 1,
-   '2026-03-20 10:00:00', '2026-03-26 10:00:00'),
+   '2026-03-27 14:00:00', 1,
+   '2026-03-25 10:00:00', '2026-03-31 10:00:00'),
 
   -- REQ-005: APPROVED (status=3) - sessions approved, chờ TL phân công
-  (4, NULL, 3, NULL, '2026-03-31', 2,
+  (4, NULL, 3, NULL, '2026-04-05', 2,
    'REQ-2026-005','ArmBot Co Ban - THCS Nguyen Du','THCS Nguyen Du',
    'Hoc sinh THCS, lan dau trai nghiem robot arm.',
    NULL, 3,
-   '2026-03-25 09:00:00', 1,
-   '2026-03-23 11:00:00', '2026-03-25 09:05:00'),
+   '2026-03-30 09:00:00', 1,
+   '2026-03-28 11:00:00', '2026-03-30 09:05:00'),
 
-  -- REQ-006: ASSIGNING (status=4) - session 1 đang ONGOING hôm nay 24/03
-  (5, NULL, 1, NULL, '2026-03-27', 2,
+  -- REQ-006: ASSIGNING (status=4) - session 1 đang ONGOING hôm nay 01/04
+  (5, NULL, 1, NULL, '2026-04-01', 2,
    'REQ-2026-006','Drone Co Ban - THPT Binh Thanh','THPT Binh Thanh',
    'Hoc sinh lop 10, can san thuc hanh drone trong nha.',
    NULL, 4,
-   '2026-03-21 09:00:00', 1,
-   '2026-03-19 14:00:00', '2026-03-27 08:05:00'),
+   '2026-03-26 09:00:00', 1,
+   '2026-03-24 14:00:00', '2026-04-01 08:05:00'),
 
   -- REQ-007: PENDING - bị Reject Lần 1+2, PC sửa → Pending
-  (4, NULL, 5, NULL, '2026-04-10', 3,
+  (4, NULL, 5, NULL, '2026-04-15', 3,
    'REQ-2026-007','STEM Summer Camp 2026','Truong Quoc Te BIS',
-   '40 hoc sinh, 5 ngay trai nghiem drone + robot arm. Da chinh sua lan 2: giam TA con 3 nguoi, doi lich sang 07/04.',
-   E'Lần 1: Thoi gian to chuc trung voi lich noi bo FSTEM ngay 31/03/2026. Vui long doi sang tuan sau.\nLần 2: So luong TA yeu cau (5 nguoi) vuot qua kha nang cung ung hien tai. Vui long giam xuong con 3 nguoi.',
+   '40 hoc sinh, 5 ngay trai nghiem drone + robot arm. Da chinh sua lan 2: giam TA con 3 nguoi, doi lich sang 12/04.',
+   E'Lần 1: Thoi gian to chuc trung voi lich noi bo FSTEM ngay 05/04/2026. Vui long doi sang tuan sau.\nLần 2: So luong TA yeu cau (5 nguoi) vuot qua kha nang cung ung hien tai. Vui long giam xuong con 3 nguoi.',
    1,
    NULL, NULL,
-   '2026-03-08 09:00:00', '2026-03-27 09:00:00'),
+   '2026-03-13 09:00:00', '2026-04-01 09:00:00'),
 
   -- REQ-008: PENDING - vừa tạo hôm nay
-  (5, NULL, NULL, 1, '2026-04-18', 1,
+  (5, NULL, NULL, 1, '2026-04-23', 1,
    'REQ-2026-008','Drone Racing & Show 2026','FSTEM Internal Event',
    'To chuc thi drone racing noi bo thang 4/2026. Du kien 20 doi tham gia.',
    NULL, 1,
    NULL, NULL,
-   '2026-03-27 08:30:00', '2026-03-27 08:30:00'),
+   '2026-04-01 08:30:00', '2026-04-01 08:30:00'),
 
   -- REQ-009: COMPLETED - 2 sessions COMPLETED + 1 session CANCELLED
-  (4, NULL, 2, NULL, '2026-03-13', 3,
+  (4, NULL, 2, NULL, '2026-03-18', 3,
    'REQ-2026-009','Drone SDK - THPT Phan Dang Luu','THPT Phan Dang Luu',
    'Lop chuyen tin, da co nen Python. Session 3 bi huy do truong co su kien.',
    NULL, 6,
-   '2026-03-08 14:00:00', 1,
-   '2026-03-06 14:00:00', '2026-03-20 16:00:00');
+   '2026-03-13 14:00:00', 1,
+   '2026-03-11 14:00:00', '2026-03-25 16:00:00');
 
 -- =========================================================
 -- R) SESSIONS
@@ -522,120 +522,120 @@ INSERT INTO sessions (
   teachers_required, tas_required,
   location, is_online, created_at, updated_at
 ) VALUES
-  -- === REQ-001: 3 sessions COMPLETED (10/03, 12/03, 14/03) ===
-  (1,1,'2026-03-13 08:00:00','2026-03-13 10:00:00',
+  -- === REQ-001: 3 sessions COMPLETED (15/03, 17/03, 19/03) ===
+  (1,1,'2026-03-18 08:00:00','2026-03-18 10:00:00',
    'Buoi khai giang, gioi thieu drone va quy dinh bay',9,
    1,NULL,1,1,'THPT Le Quy Don - Phong STEM 101',false,
-   '2026-03-08 09:00:00','2026-03-13 10:05:00'),
+   '2026-03-13 09:00:00','2026-03-18 10:05:00'),
 
-  (1,2,'2026-03-15 08:00:00','2026-03-15 10:00:00',
+  (1,2,'2026-03-20 08:00:00','2026-03-20 10:00:00',
    'Nhan biet linh kien, thao lap drone',9,
    2,NULL,1,1,'THPT Le Quy Don - Phong STEM 101',false,
-   '2026-03-08 09:00:00','2026-03-15 10:05:00'),
+   '2026-03-13 09:00:00','2026-03-20 10:05:00'),
 
-  (1,3,'2026-03-17 08:00:00','2026-03-17 10:00:00',
+  (1,3,'2026-03-22 08:00:00','2026-03-22 10:00:00',
    'Preflight check, bay an toan indoor',9,
    3,NULL,1,1,'THPT Le Quy Don - San the duc',false,
-   '2026-03-08 09:00:00','2026-03-17 10:05:00'),
+   '2026-03-13 09:00:00','2026-03-22 10:05:00'),
 
-  -- === REQ-002: 2 sessions CANCELLED (đã Assigned trước khi cancel 19/03) ===
-  (2,1,'2026-03-20 08:00:00','2026-03-20 10:00:00',
+  -- === REQ-002: 2 sessions CANCELLED (đã Assigned trước khi cancel 29/03) ===
+  (2,1,'2026-03-25 08:00:00','2026-03-25 10:00:00',
    'Gioi thieu canh tay robot, DOF',7,
    9,NULL,1,1,'THPT Tran Dai Nghia - Phong Ly thuyet',false,
-   '2026-03-11 09:00:00','2026-03-22 15:00:00'),
+   '2026-03-16 09:00:00','2026-03-27 15:00:00'),
 
-  (2,2,'2026-03-23 08:00:00','2026-03-23 10:00:00',
+  (2,2,'2026-03-28 08:00:00','2026-03-28 10:00:00',
    'Thao lap Dobot, nhan biet bo phan',7,
    10,NULL,1,1,'THPT Tran Dai Nghia - Phong Ly thuyet',false,
-   '2026-03-11 09:00:00','2026-03-22 15:00:00'),
+   '2026-03-16 09:00:00','2026-03-27 15:00:00'),
 
-  -- === REQ-003: 3 sessions ASSIGNED (26/03, 28/03, 31/03) ===
-  (3,1,'2026-03-29 13:30:00','2026-03-29 15:30:00',
+  -- === REQ-003: 3 sessions ASSIGNED (31/03, 02/04, 05/04) ===
+  (3,1,'2026-04-03 13:30:00','2026-04-03 15:30:00',
    'Ket noi Tello SDK, lenh co ban Python',6,
    6,NULL,1,1,'THPT Nguyen Thi Minh Khai - Lab 203',false,
-   '2026-03-17 14:00:00','2026-03-25 10:00:00'),
+   '2026-03-22 14:00:00','2026-03-30 10:00:00'),
 
-  (3,2,'2026-03-31 13:30:00','2026-03-31 15:30:00',
+  (3,2,'2026-04-05 13:30:00','2026-04-05 15:30:00',
    'Bay theo toa do, lap trinh vong lap',6,
    7,NULL,1,1,'THPT Nguyen Thi Minh Khai - Lab 203',false,
-   '2026-03-17 14:00:00','2026-03-25 10:00:00'),
+   '2026-03-22 14:00:00','2026-03-30 10:00:00'),
 
   -- session_id=8: 2 TEAM (Drone 1T+1TA, ArmBot 1T+1TA)
-  (3,3,'2026-04-03 13:30:00','2026-04-03 15:30:00',
+  (3,3,'2026-04-08 13:30:00','2026-04-08 15:30:00',
    'Du an drone tu dong - bai cuoi khoa, 2 team ho tro',6,
    8,NULL,2,2,'THPT Nguyen Thi Minh Khai - Lab 203',false,
-   '2026-03-17 14:00:00','2026-03-25 10:00:00'),
+   '2026-03-22 14:00:00','2026-03-30 10:00:00'),
 
   -- === REQ-004: s1=ASSIGNING, s2=ASSIGNMENT_REJECTED ===
-  (4,1,'2026-03-30 08:00:00','2026-03-30 10:00:00',
+  (4,1,'2026-04-04 08:00:00','2026-04-04 10:00:00',
    'Dobot pick-and-place Python SDK',4,
    11,NULL,1,1,'THPT Gia Dinh - Phong Thuc hanh',false,
-   '2026-03-20 10:00:00','2026-03-26 10:00:00'),
+   '2026-03-25 10:00:00','2026-03-31 10:00:00'),
 
-  (4,2,'2026-04-02 08:00:00','2026-04-02 10:00:00',
+  (4,2,'2026-04-07 08:00:00','2026-04-07 10:00:00',
    'ROS nodes, topic pub/sub cho arm robot',5,
    14,NULL,1,1,'THPT Gia Dinh - Phong Thuc hanh',false,
-   '2026-03-20 10:00:00','2026-03-26 10:00:00'),
+   '2026-03-25 10:00:00','2026-03-31 10:00:00'),
 
   -- === REQ-005: 2 sessions APPROVED (chưa phân công) ===
-  (5,1,'2026-03-31 08:00:00','2026-03-31 10:00:00',
+  (5,1,'2026-04-05 08:00:00','2026-04-05 10:00:00',
    'Gioi thieu canh tay robot, cac loai khop',2,
    9,NULL,1,1,'THCS Nguyen Du - Phong Khoa hoc',false,
-   '2026-03-23 11:00:00','2026-03-25 09:05:00'),
+   '2026-03-28 11:00:00','2026-03-30 09:05:00'),
 
-  (5,2,'2026-04-04 08:00:00','2026-04-04 10:00:00',
+  (5,2,'2026-04-09 08:00:00','2026-04-09 10:00:00',
    'Thao lap Dobot Magician, teaching mode',2,
    11,NULL,1,1,'THCS Nguyen Du - Phong Khoa hoc',false,
-   '2026-03-23 11:00:00','2026-03-25 09:05:00'),
+   '2026-03-28 11:00:00','2026-03-30 09:05:00'),
 
-  -- === REQ-006: s1=ONGOING (hôm nay 24/03), s2=ASSIGNED ===
-  (6,1,'2026-03-27 08:00:00','2026-03-27 10:00:00',
+  -- === REQ-006: s1=ONGOING (hôm nay 01/04), s2=ASSIGNED ===
+  (6,1,'2026-04-01 08:00:00','2026-04-01 10:00:00',
    'Buoi khai giang Drone CB tai Binh Thanh - dang dien ra',8,
    1,NULL,1,1,'THPT Binh Thanh - Phong Tin hoc 101',false,
-   '2026-03-19 14:00:00','2026-03-27 08:05:00'),
+   '2026-03-24 14:00:00','2026-04-01 08:05:00'),
 
-  (6,2,'2026-03-30 08:00:00','2026-03-30 10:00:00',
+  (6,2,'2026-04-04 08:00:00','2026-04-04 10:00:00',
    'Nhan biet linh kien drone, thao lap thu',6,
    2,NULL,1,1,'THPT Binh Thanh - Phong Tin hoc 101',false,
-   '2026-03-19 14:00:00','2026-03-25 10:00:00'),
+   '2026-03-24 14:00:00','2026-03-30 10:00:00'),
 
   -- === REQ-007: 3 sessions PENDING (request bị reject → pending lại) ===
-  (7,1,'2026-04-10 08:00:00','2026-04-10 10:00:00',
+  (7,1,'2026-04-15 08:00:00','2026-04-15 10:00:00',
    'Drone CB + ArmBot intro cho STEM Camp',1,
    1,NULL,1,3,'Truong Quoc Te BIS - Hall A',false,
-   '2026-03-08 09:00:00','2026-03-27 09:00:00'),
+   '2026-03-13 09:00:00','2026-04-01 09:00:00'),
 
-  (7,2,'2026-04-11 08:00:00','2026-04-11 10:00:00',
+  (7,2,'2026-04-16 08:00:00','2026-04-16 10:00:00',
    'Lap trinh Tello SDK co ban',1,
    6,NULL,1,3,'Truong Quoc Te BIS - Lab 1',false,
-   '2026-03-08 09:00:00','2026-03-27 09:00:00'),
+   '2026-03-13 09:00:00','2026-04-01 09:00:00'),
 
-  (7,3,'2026-04-12 08:00:00','2026-04-12 10:00:00',
+  (7,3,'2026-04-17 08:00:00','2026-04-17 10:00:00',
    'Robot Arm pick-and-place demo',1,
    11,NULL,1,3,'Truong Quoc Te BIS - Lab 2',false,
-   '2026-03-08 09:00:00','2026-03-27 09:00:00'),
+   '2026-03-13 09:00:00','2026-04-01 09:00:00'),
 
   -- === REQ-008: 1 session PENDING (vừa tạo) ===
-  (8,1,'2026-04-18 07:00:00','2026-04-18 18:00:00',
+  (8,1,'2026-04-23 07:00:00','2026-04-23 18:00:00',
    'Thi drone racing & show ca ngay',1,
    NULL,1,2,2,'FSTEM HQ - San ngoai troi',false,
-   '2026-03-27 08:30:00','2026-03-27 08:30:00'),
+   '2026-04-01 08:30:00','2026-04-01 08:30:00'),
 
   -- === REQ-009: s1=COMPLETED, s2=COMPLETED, s3=CANCELLED ===
-  (9,1,'2026-03-13 13:30:00','2026-03-13 15:30:00',
+  (9,1,'2026-03-18 13:30:00','2026-03-18 15:30:00',
    'Ket noi Tello SDK, lenh co ban',9,
    6,NULL,1,1,'THPT Phan Dang Luu - Lab STEM',false,
-   '2026-03-08 14:00:00','2026-03-13 15:35:00'),
+   '2026-03-13 14:00:00','2026-03-18 15:35:00'),
 
-  (9,2,'2026-03-15 13:30:00','2026-03-15 15:30:00',
+  (9,2,'2026-03-20 13:30:00','2026-03-20 15:30:00',
    'Bay theo toa do, lap trinh vong lap',9,
    7,NULL,1,1,'THPT Phan Dang Luu - Lab STEM',false,
-   '2026-03-08 14:00:00','2026-03-15 15:35:00'),
+   '2026-03-13 14:00:00','2026-03-20 15:35:00'),
 
-  (9,3,'2026-03-20 13:30:00','2026-03-20 15:30:00',
+  (9,3,'2026-03-25 13:30:00','2026-03-25 15:30:00',
    'Du an cuoi khoa bi huy do truong to chuc su kien rieng',7,
    8,NULL,1,1,'THPT Phan Dang Luu - Lab STEM',false,
-   '2026-03-08 14:00:00','2026-03-19 10:00:00');
+   '2026-03-13 14:00:00','2026-03-24 10:00:00');
 
 -- =========================================================
 -- S) TEAM_SESSIONS
@@ -666,16 +666,16 @@ INSERT INTO team_sessions (team_id, session_id, teachers_required, tas_required)
 --  7=REQ006-S13 (ONGOING), 8=REQ006-S14
 --  9=REQ009-S19, 10=REQ009-S20
 INSERT INTO reservations (created_by_member_id, start_at, end_at, created_at) VALUES
-  (1,'2026-03-13 07:30:00','2026-03-13 10:30:00','2026-03-08 09:30:00'),   -- id=1
-  (1,'2026-03-15 07:30:00','2026-03-15 10:30:00','2026-03-08 09:35:00'),   -- id=2
-  (1,'2026-03-17 07:30:00','2026-03-17 10:30:00','2026-03-08 09:40:00'),   -- id=3
-  (1,'2026-03-29 13:00:00','2026-03-29 16:00:00','2026-03-20 09:30:00'),   -- id=4
-  (1,'2026-03-31 13:00:00','2026-03-31 16:00:00','2026-03-20 09:35:00'),   -- id=5
-  (1,'2026-04-03 13:00:00','2026-04-03 16:00:00','2026-03-20 09:40:00'),   -- id=6
-  (1,'2026-03-27 07:30:00','2026-03-27 10:30:00','2026-03-21 09:30:00'),   -- id=7 (ONGOING)
-  (1,'2026-03-30 07:30:00','2026-03-30 10:30:00','2026-03-21 09:35:00'),   -- id=8
-  (1,'2026-03-13 13:00:00','2026-03-13 16:00:00','2026-03-08 14:30:00'),   -- id=9
-  (1,'2026-03-15 13:00:00','2026-03-15 16:00:00','2026-03-08 14:35:00');   -- id=10
+  (1,'2026-03-18 07:30:00','2026-03-18 10:30:00','2026-03-13 09:30:00'),   -- id=1
+  (1,'2026-03-20 07:30:00','2026-03-20 10:30:00','2026-03-13 09:35:00'),   -- id=2
+  (1,'2026-03-22 07:30:00','2026-03-22 10:30:00','2026-03-13 09:40:00'),   -- id=3
+  (1,'2026-04-03 13:00:00','2026-04-03 16:00:00','2026-03-25 09:30:00'),   -- id=4
+  (1,'2026-04-05 13:00:00','2026-04-05 16:00:00','2026-03-25 09:35:00'),   -- id=5
+  (1,'2026-04-08 13:00:00','2026-04-08 16:00:00','2026-03-25 09:40:00'),   -- id=6
+  (1,'2026-04-01 07:30:00','2026-04-01 10:30:00','2026-03-26 09:30:00'),   -- id=7 (ONGOING)
+  (1,'2026-04-04 07:30:00','2026-04-04 10:30:00','2026-03-26 09:35:00'),   -- id=8
+  (1,'2026-03-18 13:00:00','2026-03-18 16:00:00','2026-03-13 14:30:00'),   -- id=9
+  (1,'2026-03-20 13:00:00','2026-03-20 16:00:00','2026-03-13 14:35:00');   -- id=10
 
 INSERT INTO equipment_reservations (reservation_id, equipment_id, is_temporarily_cancelled) VALUES
   (1,1,false),(1,2,false),
@@ -739,52 +739,52 @@ INSERT INTO assignments (
   approved_by_member_id, approved_at, reason
 ) VALUES
   -- REQ-001 S1 (session_id=1)
-  (1, 8,  'teacher', 2, 6, '2026-03-08 10:00:00', 1, '2026-03-09 09:00:00', NULL),
-  (1, 16, 'ta',      2, 6, '2026-03-08 10:05:00', 1, '2026-03-09 09:05:00', NULL),
+  (1, 8,  'teacher', 2, 6, '2026-03-13 10:00:00', 1, '2026-03-14 09:00:00', NULL),
+  (1, 16, 'ta',      2, 6, '2026-03-13 10:05:00', 1, '2026-03-14 09:05:00', NULL),
 
   -- REQ-001 S2 (session_id=2)
-  (2, 8,  'teacher', 2, 6, '2026-03-08 10:00:00', 1, '2026-03-09 09:00:00', NULL),
-  (2, 16, 'ta',      2, 6, '2026-03-08 10:05:00', 1, '2026-03-09 09:05:00', NULL),
+  (2, 8,  'teacher', 2, 6, '2026-03-13 10:00:00', 1, '2026-03-14 09:00:00', NULL),
+  (2, 16, 'ta',      2, 6, '2026-03-13 10:05:00', 1, '2026-03-14 09:05:00', NULL),
 
   -- REQ-001 S3 (session_id=3)
-  (3, 8,  'teacher', 2, 6, '2026-03-08 10:00:00', 1, '2026-03-09 09:00:00', NULL),
-  (3, 16, 'ta',      2, 6, '2026-03-08 10:05:00', 1, '2026-03-09 09:05:00', NULL),
+  (3, 8,  'teacher', 2, 6, '2026-03-13 10:00:00', 1, '2026-03-14 09:00:00', NULL),
+  (3, 16, 'ta',      2, 6, '2026-03-13 10:05:00', 1, '2026-03-14 09:05:00', NULL),
 
   -- REQ-002 S1 (session_id=4) - CANCELLED session, assignment vẫn APPROVED
-  (4, 12, 'teacher', 2, 7, '2026-03-14 09:00:00', 1, '2026-03-15 09:00:00', NULL),
-  (4, 21, 'ta',      2, 7, '2026-03-14 09:05:00', 1, '2026-03-15 09:05:00', NULL),
+  (4, 12, 'teacher', 2, 7, '2026-03-19 09:00:00', 1, '2026-03-20 09:00:00', NULL),
+  (4, 21, 'ta',      2, 7, '2026-03-19 09:05:00', 1, '2026-03-20 09:05:00', NULL),
 
   -- REQ-002 S2 (session_id=5) - CANCELLED session
-  (5, 12, 'teacher', 2, 7, '2026-03-14 09:00:00', 1, '2026-03-15 09:00:00', NULL),
-  (5, 21, 'ta',      2, 7, '2026-03-14 09:05:00', 1, '2026-03-15 09:05:00', NULL),
+  (5, 12, 'teacher', 2, 7, '2026-03-19 09:00:00', 1, '2026-03-20 09:00:00', NULL),
+  (5, 21, 'ta',      2, 7, '2026-03-19 09:05:00', 1, '2026-03-20 09:05:00', NULL),
 
   -- REQ-003 S6 (session_id=6) - ASSIGNED
-  (6, 8,  'teacher', 2, 6, '2026-03-21 10:00:00', 1, '2026-03-22 09:00:00', NULL),
-  (6, 16, 'ta',      2, 6, '2026-03-21 10:05:00', 1, '2026-03-22 09:05:00', NULL),
+  (6, 8,  'teacher', 2, 6, '2026-03-26 10:00:00', 1, '2026-03-27 09:00:00', NULL),
+  (6, 16, 'ta',      2, 6, '2026-03-26 10:05:00', 1, '2026-03-27 09:05:00', NULL),
 
   -- REQ-003 S7 (session_id=7) - ASSIGNED
-  (7, 9,  'teacher', 2, 6, '2026-03-21 10:00:00', 1, '2026-03-22 09:00:00', NULL),
-  (7, 17, 'ta',      2, 6, '2026-03-21 10:05:00', 1, '2026-03-22 09:05:00', NULL),
+  (7, 9,  'teacher', 2, 6, '2026-03-26 10:00:00', 1, '2026-03-27 09:00:00', NULL),
+  (7, 17, 'ta',      2, 6, '2026-03-26 10:05:00', 1, '2026-03-27 09:05:00', NULL),
 
   -- REQ-003 S8 (session_id=8) - ASSIGNED, 2 team
-  (8, 10, 'teacher', 2, 6, '2026-03-21 10:00:00', 1, '2026-03-22 09:00:00', NULL),
-  (8, 18, 'ta',      2, 6, '2026-03-21 10:05:00', 1, '2026-03-22 09:05:00', NULL),
-  (8, 13, 'teacher', 2, 7, '2026-03-21 11:00:00', 1, '2026-03-22 09:10:00', NULL),
-  (8, 22, 'ta',      2, 7, '2026-03-21 11:05:00', 1, '2026-03-22 09:15:00', NULL),
+  (8, 10, 'teacher', 2, 6, '2026-03-26 10:00:00', 1, '2026-03-27 09:00:00', NULL),
+  (8, 18, 'ta',      2, 6, '2026-03-26 10:05:00', 1, '2026-03-27 09:05:00', NULL),
+  (8, 13, 'teacher', 2, 7, '2026-03-26 11:00:00', 1, '2026-03-27 09:10:00', NULL),
+  (8, 22, 'ta',      2, 7, '2026-03-26 11:05:00', 1, '2026-03-27 09:15:00', NULL),
 
   -- REQ-004 S9 (session_id=9) - ASSIGNING: TL phân, manager chưa duyệt → PENDING
-  (9, 14, 'teacher', 1, 7, '2026-03-24 10:00:00', NULL, NULL, NULL),
-  (9, 23, 'ta',      1, 7, '2026-03-24 10:05:00', NULL, NULL, NULL),
+  (9, 14, 'teacher', 1, 7, '2026-03-29 10:00:00', NULL, NULL, NULL),
+  (9, 23, 'ta',      1, 7, '2026-03-29 10:05:00', NULL, NULL, NULL),
 
   -- REQ-004 S10 (session_id=10) - ASSIGNMENT_REJECTED
   -- TA cũ Tran Van Son(24): REJECTED
-  (10, 24, 'ta',     3, 7, '2026-03-24 10:05:00', 1, '2026-03-25 09:00:00',
-   'Lần 1: TA Tran Van Son lich bi xung dot voi session REQ-003 ngay 30/03/2026. Vui long chon TA khac.'),
+  (10, 24, 'ta',     3, 7, '2026-03-29 10:05:00', 1, '2026-03-30 09:00:00',
+   'Lần 1: TA Tran Van Son lich bi xung dot voi session REQ-003 ngay 04/04/2026. Vui long chon TA khac.'),
   -- Teacher Cao Thi Diem(15): PENDING (TL đang phân lại sau khi session bị AssignmentRejected)
-  (10, 15, 'teacher', 1, 7, '2026-03-26 09:00:00', NULL, NULL, NULL),
+  (10, 15, 'teacher', 1, 7, '2026-03-31 09:00:00', NULL, NULL, NULL),
   -- TA mới Vo Thi Tam(25): PENDING (TL đổi sau khi TA cũ bị reject)
-  (10, 25, 'ta',      1, 7, '2026-03-26 09:10:00', NULL, NULL,
-   'Lần 1: TA Tran Van Son lich bi xung dot voi session REQ-003 ngay 30/03/2026. Vui long chon TA khac.'),
+  (10, 25, 'ta',      1, 7, '2026-03-31 09:10:00', NULL, NULL,
+   'Lần 1: TA Tran Van Son lich bi xung dot voi session REQ-003 ngay 04/04/2026. Vui long chon TA khac.'),
 
   -- REQ-005 S11 (session_id=11) - APPROVED: hệ thống tạo assignment PENDING, TL chưa phân
   (11, NULL, 'teacher', 1, 7, NULL, NULL, NULL, NULL),
@@ -795,26 +795,26 @@ INSERT INTO assignments (
   (12, NULL, 'ta',      1, 7, NULL, NULL, NULL, NULL),
 
   -- REQ-006 S13 (session_id=13) - ONGOING
-  (13, 8,  'teacher', 2, 6, '2026-03-21 10:00:00', 1, '2026-03-22 09:00:00', NULL),
-  (13, 16, 'ta',      2, 6, '2026-03-21 10:05:00', 1, '2026-03-22 09:05:00', NULL),
+  (13, 8,  'teacher', 2, 6, '2026-03-26 10:00:00', 1, '2026-03-27 09:00:00', NULL),
+  (13, 16, 'ta',      2, 6, '2026-03-26 10:05:00', 1, '2026-03-27 09:05:00', NULL),
 
   -- REQ-006 S14 (session_id=14) - ASSIGNED
-  (14, 9,  'teacher', 2, 6, '2026-03-21 10:00:00', 1, '2026-03-22 09:00:00', NULL),
-  (14, 19, 'ta',      2, 6, '2026-03-21 10:05:00', 1, '2026-03-22 09:05:00', NULL),
+  (14, 9,  'teacher', 2, 6, '2026-03-26 10:00:00', 1, '2026-03-27 09:00:00', NULL),
+  (14, 19, 'ta',      2, 6, '2026-03-26 10:05:00', 1, '2026-03-27 09:05:00', NULL),
 
   -- REQ-009 S19 (session_id=19) - COMPLETED
-  (19, 10, 'teacher', 2, 6, '2026-03-08 15:00:00', 1, '2026-03-09 09:00:00', NULL),
-  (19, 18, 'ta',      2, 6, '2026-03-08 15:05:00', 1, '2026-03-09 09:05:00', NULL),
+  (19, 10, 'teacher', 2, 6, '2026-03-13 15:00:00', 1, '2026-03-14 09:00:00', NULL),
+  (19, 18, 'ta',      2, 6, '2026-03-13 15:05:00', 1, '2026-03-14 09:05:00', NULL),
 
   -- REQ-009 S20 (session_id=20) - COMPLETED
-  (20, 10, 'teacher', 2, 6, '2026-03-08 15:00:00', 1, '2026-03-09 09:00:00', NULL),
-  (20, 18, 'ta',      2, 6, '2026-03-08 15:05:00', 1, '2026-03-09 09:05:00', NULL),
+  (20, 10, 'teacher', 2, 6, '2026-03-13 15:00:00', 1, '2026-03-14 09:00:00', NULL),
+  (20, 18, 'ta',      2, 6, '2026-03-13 15:05:00', 1, '2026-03-14 09:05:00', NULL),
 
   -- REQ-009 S21 (session_id=21) - CANCELLED: assignment cũng CANCELLED
-  (21, 10, 'teacher', 4, 6, '2026-03-08 15:00:00', NULL, NULL,
-   'Huỷ: Session bi huy do truong to chuc su kien noi bo ngay 17/03/2026.'),
-  (21, 18, 'ta',      4, 6, '2026-03-08 15:05:00', NULL, NULL,
-   'Huỷ: Session bi huy do truong to chuc su kien noi bo ngay 17/03/2026.');
+  (21, 10, 'teacher', 4, 6, '2026-03-13 15:00:00', NULL, NULL,
+   'Huỷ: Session bi huy do truong to chuc su kien noi bo ngay 22/03/2026.'),
+  (21, 18, 'ta',      4, 6, '2026-03-13 15:05:00', NULL, NULL,
+   'Huỷ: Session bi huy do truong to chuc su kien noi bo ngay 22/03/2026.');
 
 -- =========================================================
 -- V) ATTENDANCE
@@ -823,14 +823,14 @@ INSERT INTO assignments (
 -- =========================================================
 INSERT INTO attendance (member_id, session_id, checkin_at, checkout_at, attendance_by_member_id, note) VALUES
   -- REQ-001 S1 COMPLETED
-  (8,  1, '2026-03-13 07:55:00','2026-03-13 10:05:00', 6, 'Dung gio'),
-  (16, 1, '2026-03-13 07:58:00','2026-03-13 10:02:00', 6, 'Dung gio'),
+  (8,  1, '2026-03-18 07:55:00','2026-03-18 10:05:00', 6, 'Dung gio'),
+  (16, 1, '2026-03-18 07:58:00','2026-03-18 10:02:00', 6, 'Dung gio'),
   -- REQ-001 S2 COMPLETED
-  (8,  2, '2026-03-15 08:00:00','2026-03-15 10:00:00', 6, NULL),
-  (16, 2, '2026-03-15 08:10:00','2026-03-15 10:00:00', 6, 'Tre 10 phut'),
+  (8,  2, '2026-03-20 08:00:00','2026-03-20 10:00:00', 6, NULL),
+  (16, 2, '2026-03-20 08:10:00','2026-03-20 10:00:00', 6, 'Tre 10 phut'),
   -- REQ-001 S3 COMPLETED
-  (8,  3, '2026-03-17 07:57:00','2026-03-17 10:03:00', 6, NULL),
-  (16, 3, '2026-03-17 08:00:00','2026-03-17 10:00:00', 6, NULL),
+  (8,  3, '2026-03-22 07:57:00','2026-03-22 10:03:00', 6, NULL),
+  (16, 3, '2026-03-22 08:00:00','2026-03-22 10:00:00', 6, NULL),
 
   -- REQ-002 CANCELLED: attendance tạo, không có checkin (cancel trước khi bắt đầu)
   (12, 4, NULL, NULL, 7, 'Session bi huy truoc khi dien ra'),
@@ -849,19 +849,19 @@ INSERT INTO attendance (member_id, session_id, checkin_at, checkout_at, attendan
   (22, 8, NULL, NULL, 7, NULL),
 
   -- REQ-006 S13: ONGOING - đã checkin, chưa checkout (buổi đang diễn ra)
-  (8,  13, '2026-03-27 07:58:00', NULL, 6, 'Dung gio'),
-  (16, 13, '2026-03-27 08:00:00', NULL, 6, NULL),
+  (8,  13, '2026-04-01 07:58:00', NULL, 6, 'Dung gio'),
+  (16, 13, '2026-04-01 08:00:00', NULL, 6, NULL),
 
   -- REQ-006 S14: ASSIGNED (chưa diễn ra)
   (9,  14, NULL, NULL, 6, NULL),
   (19, 14, NULL, NULL, 6, NULL),
 
   -- REQ-009 S19 COMPLETED
-  (10, 19, '2026-03-13 13:28:00','2026-03-13 15:33:00', 6, NULL),
-  (18, 19, '2026-03-13 13:30:00','2026-03-13 15:30:00', 6, NULL),
+  (10, 19, '2026-03-18 13:28:00','2026-03-18 15:33:00', 6, NULL),
+  (18, 19, '2026-03-18 13:30:00','2026-03-18 15:30:00', 6, NULL),
   -- REQ-009 S20 COMPLETED
-  (10, 20, '2026-03-15 13:29:00','2026-03-15 15:32:00', 6, NULL),
-  (18, 20, '2026-03-15 13:30:00','2026-03-15 15:30:00', 6, NULL);
+  (10, 20, '2026-03-20 13:29:00','2026-03-20 15:32:00', 6, NULL),
+  (18, 20, '2026-03-20 13:30:00','2026-03-20 15:30:00', 6, NULL);
   -- REQ-009 S21 CANCELLED: không tạo attendance (session bị cancel trước khi approved)
 
 -- =========================================================
@@ -878,32 +878,32 @@ INSERT INTO borrowings (
 ) VALUES
   (3,'Muon Tello EDU #3 cho thuc hanh khoa Drone CB REQ-001',
    'Da tra dung han, tinh trang tot',
-   8, 2, '2026-03-16 17:00:00','2026-03-13 07:00:00'),
+   8, 2, '2026-03-21 17:00:00','2026-03-18 07:00:00'),
 
   (1,'Muon Dobot Magician #3 cho su kien Robot Arm Challenge',
-   'GV Trinh Van Nam muon cho demo, han tra 28/03',
-   12, 2, '2026-03-31 17:00:00','2026-03-22 09:00:00'),
+   'GV Trinh Van Nam muon cho demo, han tra 02/04',
+   12, 2, '2026-04-05 17:00:00','2026-03-27 09:00:00'),
 
   (4,'Muon Raspberry Pi #2 cho du an Computer Vision drone REQ-009',
-   'Qua han 12 ngay. Nguoi muon bao mat thiet bi ngay 24/03.',
-   10, 3, '2026-03-15 17:00:00','2026-03-13 13:00:00'),
+   'Qua han 12 ngay. Nguoi muon bao mat thiet bi ngay 29/03.',
+   10, 3, '2026-03-20 17:00:00','2026-03-18 13:00:00'),
 
   (3,'Muon uArm Swift Pro #2 cho bu khoa ArmBot CB',
    'Da tra nhung thiet bi bi hu trong qua trinh su dung.',
-   12, 2, '2026-03-25 17:00:00','2026-03-20 09:00:00');
+   12, 2, '2026-03-30 17:00:00','2026-03-25 09:00:00');
 
 INSERT INTO equipment_borrowings (
   borrowing_id, equipment_id, status,
   checkout_at, checkin_at, received_by_member_id
 ) VALUES
   -- BOR-001: Tello#3 RETURNED
-  (1, 3,  2, '2026-03-13 07:00:00','2026-03-16 16:30:00', 2),
+  (1, 3,  2, '2026-03-18 07:00:00','2026-03-21 16:30:00', 2),
   -- BOR-002: Dobot#3 BORROWED
-  (2, 10, 1, '2026-03-22 09:00:00', NULL, NULL),
+  (2, 10, 1, '2026-03-27 09:00:00', NULL, NULL),
   -- BOR-003: RPi#2 LOST
-  (3, 14, 4, '2026-03-13 13:00:00', NULL, NULL),
+  (3, 14, 4, '2026-03-18 13:00:00', NULL, NULL),
   -- BOR-004: uArm#2 DAMAGED (trả về nhưng bị hỏng)
-  (4, 12, 3, '2026-03-20 09:00:00','2026-03-24 10:00:00', 2);
+  (4, 12, 3, '2026-03-25 09:00:00','2026-03-29 10:00:00', 2);
 
 -- =========================================================
 -- X) WALLETS
@@ -924,31 +924,31 @@ INSERT INTO task_reports (member_id, request_id, session_id, title, description,
   -- REQ-001 S1: Teacher(8) + TA(16)
   (8,  1, 1, 'Bao cao Drone CB S1 - Le Quy Don',
    'Hoc sinh hung thu, nam duoc ly thuyet bay va quy dinh UAV',
-   '2026-03-13 08:00:00','2026-03-13 10:00:00','2026-03-13 11:00:00'),
+   '2026-03-18 08:00:00','2026-03-18 10:00:00','2026-03-18 11:00:00'),
 
   (16, 1, 1, 'Bao cao TA - Drone CB S1 - Le Quy Don',
    'Ho tro hoc sinh thao lap drone, giai thich cac linh kien',
-   '2026-03-13 08:00:00','2026-03-13 10:00:00','2026-03-13 11:30:00'),
+   '2026-03-18 08:00:00','2026-03-18 10:00:00','2026-03-18 11:30:00'),
 
   -- REQ-001 S2: Teacher(8)
   (8,  1, 2, 'Bao cao Drone CB S2 - Le Quy Don',
    'Hoc sinh thao lap thanh thao, 1 ban lam gay canh quat - da xu ly',
-   '2026-03-15 08:00:00','2026-03-15 10:00:00','2026-03-15 11:00:00'),
+   '2026-03-20 08:00:00','2026-03-20 10:00:00','2026-03-20 11:00:00'),
 
   -- REQ-001 S3: Teacher(8)
   (8,  1, 3, 'Bao cao Drone CB S3 - Le Quy Don',
    'Tat ca hoc sinh thuc hien takeoff/landing thanh cong',
-   '2026-03-17 08:00:00','2026-03-17 10:00:00','2026-03-17 11:00:00'),
+   '2026-03-22 08:00:00','2026-03-22 10:00:00','2026-03-22 11:00:00'),
 
   -- REQ-009 S19: Teacher(10)
   (10, 9, 19,'Bao cao Drone SDK S1 - Phan Dang Luu',
    'Hoc sinh ket noi Tello SDK thanh cong, thuc hien lenh co ban',
-   '2026-03-13 13:30:00','2026-03-13 15:30:00','2026-03-13 16:00:00'),
+   '2026-03-18 13:30:00','2026-03-18 15:30:00','2026-03-18 16:00:00'),
 
   -- REQ-009 S20: Teacher(10)
   (10, 9, 20,'Bao cao Drone SDK S2 - Phan Dang Luu',
    'Hoc sinh lap trinh bay hinh vuong/tam giac thanh cong',
-   '2026-03-15 13:30:00','2026-03-15 15:30:00','2026-03-15 16:00:00');
+   '2026-03-20 13:30:00','2026-03-20 15:30:00','2026-03-20 16:00:00');
 
 -- task_report_id: 1,2,3,4,5,6
 
@@ -957,18 +957,18 @@ INSERT INTO task_reports (member_id, request_id, session_id, title, description,
 -- =========================================================
 INSERT INTO transactions (wallet_id, amount, transactiontype, description, transaction_date, created_by) VALUES
   -- EXPENSE (type=1)
-  (3, 150000, 1,'Van chuyen thiet bi drone den THPT Le Quy Don - S1', '2026-03-14 09:00:00', 8),   -- tx=1
-  (3,  80000, 1,'Mua nuoc uong cho team buoi day S1 tai Le Quy Don',   '2026-03-14 09:05:00', 8),   -- tx=2
-  (3, 120000, 1,'In tai lieu handout cho hoc sinh buoi Drone CB S1',   '2026-03-14 09:10:00', 16),  -- tx=3
-  (3, 150000, 1,'Van chuyen thiet bi drone den THPT Le Quy Don - S3', '2026-03-18 09:00:00', 8),   -- tx=4
-  (3, 800000, 1,'Mua canh quat thay the cho DJI Tello bi hong sau S2','2026-03-16 14:00:00', 6),   -- tx=5
-  (3, 200000, 1,'Van chuyen thiet bi drone den THPT Phan Dang Luu S1','2026-03-14 10:00:00', 10),  -- tx=6
-  (3, 100000, 1,'Mua nuoc uong cho team buoi day S1 Phan Dang Luu',   '2026-03-14 10:05:00', 18),  -- tx=7
+  (3, 150000, 1,'Van chuyen thiet bi drone den THPT Le Quy Don - S1', '2026-03-19 09:00:00', 8),   -- tx=1
+  (3,  80000, 1,'Mua nuoc uong cho team buoi day S1 tai Le Quy Don',   '2026-03-19 09:05:00', 8),   -- tx=2
+  (3, 120000, 1,'In tai lieu handout cho hoc sinh buoi Drone CB S1',   '2026-03-19 09:10:00', 16),  -- tx=3
+  (3, 150000, 1,'Van chuyen thiet bi drone den THPT Le Quy Don - S3', '2026-03-23 09:00:00', 8),   -- tx=4
+  (3, 800000, 1,'Mua canh quat thay the cho DJI Tello bi hong sau S2','2026-03-21 14:00:00', 6),   -- tx=5
+  (3, 200000, 1,'Van chuyen thiet bi drone den THPT Phan Dang Luu S1','2026-03-19 10:00:00', 10),  -- tx=6
+  (3, 100000, 1,'Mua nuoc uong cho team buoi day S1 Phan Dang Luu',   '2026-03-19 10:05:00', 18),  -- tx=7
   -- CONTRIBUTION (type=2)
-  (2, 200000, 2,'Dong gop quy thang 3/2026 - Vu Hoang Long',  '2026-03-04 08:00:00', 8),   -- tx=8
-  (2, 200000, 2,'Dong gop quy thang 3/2026 - Dang Thi Mai',   '2026-03-04 09:00:00', 9),   -- tx=9
-  (2, 200000, 2,'Dong gop quy thang 3/2026 - Trinh Van Nam',  '2026-03-04 09:30:00', 12),  -- tx=10
-  (2, 200000, 2,'Dong gop quy thang 3/2026 - Hoang Thi Yen',  '2026-03-04 10:00:00', 13);  -- tx=11
+  (2, 200000, 2,'Dong gop quy thang 3/2026 - Vu Hoang Long',  '2026-03-09 08:00:00', 8),   -- tx=8
+  (2, 200000, 2,'Dong gop quy thang 3/2026 - Dang Thi Mai',   '2026-03-09 09:00:00', 9),   -- tx=9
+  (2, 200000, 2,'Dong gop quy thang 3/2026 - Trinh Van Nam',  '2026-03-09 09:30:00', 12),  -- tx=10
+  (2, 200000, 2,'Dong gop quy thang 3/2026 - Hoang Thi Yen',  '2026-03-09 10:00:00', 13);  -- tx=11
 
 INSERT INTO expenses (
   task_report_id, transaction_id, amount, description,
@@ -976,65 +976,65 @@ INSERT INTO expenses (
 ) VALUES
   -- task_report 1 (Teacher=8, REQ001 S1): 2 APPROVED
   (1, 1, 150000,'Van chuyen thiet bi drone den THPT Le Quy Don S1',
-   1,'2026-03-14 09:00:00',NULL, 2,'2026-03-13 11:00:00'),
+   1,'2026-03-19 09:00:00',NULL, 2,'2026-03-18 11:00:00'),
   (1, 2,  80000,'Mua nuoc uong cho team buoi day S1',
-   1,'2026-03-14 09:05:00',NULL, 2,'2026-03-13 11:05:00'),
+   1,'2026-03-19 09:05:00',NULL, 2,'2026-03-18 11:05:00'),
 
   -- task_report 2 (TA=16, REQ001 S1): 1 APPROVED
   (2, 3, 120000,'In tai lieu handout cho hoc sinh buoi Drone CB S1',
-   1,'2026-03-14 09:10:00',NULL, 2,'2026-03-13 11:30:00'),
+   1,'2026-03-19 09:10:00',NULL, 2,'2026-03-18 11:30:00'),
 
   -- task_report 3 (Teacher=8, REQ001 S2): 1 REJECTED + 1 PENDING (nộp lại)
   (3, NULL, 90000,'Mua bang dinh de dan so do drone len bang',
-   1,'2026-03-16 10:00:00',
+   1,'2026-03-21 10:00:00',
    'Khoan chi nay can kem hoa don hop le, vui long bo sung',
-   3,'2026-03-15 11:00:00'),
+   3,'2026-03-20 11:00:00'),
   (3, NULL, 90000,'Mua bang dinh de dan so do drone len bang (bo sung hoa don)',
-   NULL, NULL, NULL, 1,'2026-03-17 09:00:00'),
+   NULL, NULL, NULL, 1,'2026-03-22 09:00:00'),
 
   -- task_report 4 (Teacher=8, REQ001 S3): 1 APPROVED
   (4, 4, 150000,'Van chuyen thiet bi drone den THPT Le Quy Don S3',
-   1,'2026-03-18 09:00:00',NULL, 2,'2026-03-17 11:00:00'),
+   1,'2026-03-23 09:00:00',NULL, 2,'2026-03-22 11:00:00'),
 
   -- Không gắn task_report: TL Drone(6) mua canh quat → APPROVED
   (NULL, 5, 800000,'Mua canh quat thay the cho DJI Tello bi hong sau S2',
-   1,'2026-03-16 14:00:00',NULL, 2,'2026-03-15 14:00:00'),
+   1,'2026-03-21 14:00:00',NULL, 2,'2026-03-20 14:00:00'),
 
   -- task_report 5 (Teacher=10, REQ009 S19): 1 APPROVED
   (5, 6, 200000,'Van chuyen thiet bi drone den THPT Phan Dang Luu S1',
-   1,'2026-03-14 10:00:00',NULL, 2,'2026-03-13 16:00:00'),
+   1,'2026-03-19 10:00:00',NULL, 2,'2026-03-18 16:00:00'),
 
   -- task_report 6 (Teacher=10, REQ009 S20): 1 APPROVED + 1 PENDING
   (6, 7, 100000,'Mua nuoc uong cho team buoi day S2 Phan Dang Luu',
-   1,'2026-03-16 10:00:00',NULL, 2,'2026-03-15 16:00:00'),
+   1,'2026-03-21 10:00:00',NULL, 2,'2026-03-20 16:00:00'),
   (6, NULL, 250000,'Mua them day cap USB va bo sac cho thiet bi',
-   NULL, NULL, NULL, 1,'2026-03-15 16:30:00'),
+   NULL, NULL, NULL, 1,'2026-03-20 16:30:00'),
 
   -- Không gắn task_report: TA Dinh Thi Bich(17) PENDING
   (NULL, NULL, 500000,'In tai lieu 40 bo cho toan khoa Drone CB + Drone SDK',
-   NULL, NULL, NULL, 1,'2026-03-18 10:00:00');
+   NULL, NULL, NULL, 1,'2026-03-23 10:00:00');
 
 INSERT INTO contributions (member_id, transaction_id, amount, description, payment_img, created_at) VALUES
-  (8,  8,  200000,'Dong gop quy thang 3/2026', NULL,'2026-03-04 08:00:00'),
-  (9,  9,  200000,'Dong gop quy thang 3/2026', NULL,'2026-03-04 09:00:00'),
-  (12, 10, 200000,'Dong gop quy thang 3/2026', NULL,'2026-03-04 09:30:00'),
-  (13, 11, 200000,'Dong gop quy thang 3/2026', NULL,'2026-03-04 10:00:00');
+  (8,  8,  200000,'Dong gop quy thang 3/2026', NULL,'2026-03-09 08:00:00'),
+  (9,  9,  200000,'Dong gop quy thang 3/2026', NULL,'2026-03-09 09:00:00'),
+  (12, 10, 200000,'Dong gop quy thang 3/2026', NULL,'2026-03-09 09:30:00'),
+  (13, 11, 200000,'Dong gop quy thang 3/2026', NULL,'2026-03-09 10:00:00');
 
 -- =========================================================
 -- AA) CONTRACTS
 -- =========================================================
 INSERT INTO contracts (created_by_member_id, session_id, amount, contract_code, is_paid, created_at, updated_at) VALUES
   -- REQ-001 COMPLETED
-  (6, 1, 3000000,'CTR-2026-001-S1', true, '2026-03-08 10:00:00','2026-03-13 11:00:00'),
-  (6, 2, 3000000,'CTR-2026-001-S2', true, '2026-03-08 10:00:00','2026-03-15 11:00:00'),
-  (6, 3, 3000000,'CTR-2026-001-S3', true, '2026-03-08 10:00:00','2026-03-17 11:00:00'),
+  (6, 1, 3000000,'CTR-2026-001-S1', true, '2026-03-13 10:00:00','2026-03-18 11:00:00'),
+  (6, 2, 3000000,'CTR-2026-001-S2', true, '2026-03-13 10:00:00','2026-03-20 11:00:00'),
+  (6, 3, 3000000,'CTR-2026-001-S3', true, '2026-03-13 10:00:00','2026-03-22 11:00:00'),
   -- REQ-003 PUBLISHED (chưa paid)
-  (6, 6, 3500000,'CTR-2026-003-S1', false,'2026-03-20 10:00:00','2026-03-20 10:00:00'),
-  (6, 7, 3500000,'CTR-2026-003-S2', false,'2026-03-20 10:00:00','2026-03-20 10:00:00'),
-  (6, 8, 3500000,'CTR-2026-003-S3', false,'2026-03-20 10:00:00','2026-03-20 10:00:00'),
+  (6, 6, 3500000,'CTR-2026-003-S1', false,'2026-03-25 10:00:00','2026-03-25 10:00:00'),
+  (6, 7, 3500000,'CTR-2026-003-S2', false,'2026-03-25 10:00:00','2026-03-25 10:00:00'),
+  (6, 8, 3500000,'CTR-2026-003-S3', false,'2026-03-25 10:00:00','2026-03-25 10:00:00'),
   -- REQ-009 COMPLETED
-  (6,19, 3000000,'CTR-2026-009-S1', true, '2026-03-08 15:00:00','2026-03-13 16:00:00'),
-  (6,20, 3000000,'CTR-2026-009-S2', true, '2026-03-08 15:00:00','2026-03-15 16:00:00');
+  (6,19, 3000000,'CTR-2026-009-S1', true, '2026-03-13 15:00:00','2026-03-18 16:00:00'),
+  (6,20, 3000000,'CTR-2026-009-S2', true, '2026-03-13 15:00:00','2026-03-20 16:00:00');
 
 -- =========================================================
 -- AB) NOTIFICATIONS
@@ -1043,91 +1043,91 @@ INSERT INTO notifications (member_id, type, title, message, created_at, read_at)
   -- REQ-001
   (4,'REQUEST','Yeu cau REQ-001 da duoc tao',
    'REQ-2026-001 Drone Co Ban - THPT Le Quy Don da gui, dang cho phe duyet.',
-   '2026-03-06 10:05:00','2026-03-06 10:10:00'),
+   '2026-03-11 10:05:00','2026-03-11 10:10:00'),
   (6,'REQUEST','REQ-001 duoc phe duyet - can phan cong',
    'REQ-2026-001 Drone CB da duoc phe duyet. Vui long phan cong GV va TA cho 3 buoi.',
-   '2026-03-08 09:05:00','2026-03-08 09:30:00'),
+   '2026-03-13 09:05:00','2026-03-13 09:30:00'),
   (8,'ASSIGNMENT','Ban duoc phan cong day buoi hoc',
-   'TL Le Anh Khoa phan cong ban day 3 buoi Drone CB tai THPT Le Quy Don (10-14/03/2026).',
-   '2026-03-08 10:05:00','2026-03-08 10:30:00'),
+   'TL Le Anh Khoa phan cong ban day 3 buoi Drone CB tai THPT Le Quy Don (10-19/03/2026).',
+   '2026-03-13 10:05:00','2026-03-13 10:30:00'),
   (8,'ASSIGNMENT','Phan cong duoc Manager phe duyet',
    'Manager da phe duyet phan cong day 3 buoi Drone CB - THPT Le Quy Don.',
-   '2026-03-09 09:05:00','2026-03-09 09:30:00'),
+   '2026-03-14 09:05:00','2026-03-14 09:30:00'),
 
   -- REQ-002 CANCELLED
   (5,'REQUEST','REQ-002 bi Manager huy',
    'Manager da huy REQ-2026-002 ArmBot CB - THPT Tran Dai Nghia. Ly do: truong doi lich sang thang 4.',
-   '2026-03-22 15:05:00','2026-03-22 15:30:00'),
+   '2026-03-27 15:05:00','2026-03-27 15:30:00'),
   (12,'SESSION','Cac session bi huy - REQ-002',
-   'Cac buoi hoc ArmBot CB tai THPT Tran Dai Nghia (17 & 20/03) bi huy do Request bi Manager huy.',
-   '2026-03-22 15:05:00','2026-03-22 16:00:00'),
+   'Cac buoi hoc ArmBot CB tai THPT Tran Dai Nghia (17 & 25/03) bi huy do Request bi Manager huy.',
+   '2026-03-27 15:05:00','2026-03-27 16:00:00'),
 
   -- REQ-003 PUBLISHED
   (4,'REQUEST','REQ-003 da duoc phe duyet',
    'REQ-2026-003 Drone Lap Trinh - THPT NTMK da duoc phe duyet. Dang trong qua trinh phan cong.',
-   '2026-03-20 09:05:00','2026-03-20 09:30:00'),
+   '2026-03-25 09:05:00','2026-03-25 09:30:00'),
   (6,'REQUEST','REQ-003 - tat ca assignment da duoc duyet, chuyen sang Published',
    'REQ-2026-003 tat ca session da co trang thai Assigned. Request da chuyen sang Published.',
-   '2026-03-25 10:05:00','2026-03-25 10:30:00'),
+   '2026-03-30 10:05:00','2026-03-30 10:30:00'),
 
   -- REQ-004 ASSIGNING - assignment rejected
   (7,'ASSIGNMENT','Assignment REQ-004 S10 bi Manager tu choi',
    'Manager tu choi assignment TA Tran Van Son buoi 2 REQ-004. Ly do: lich xung dot. Vui long phan cong lai.',
-   '2026-03-25 09:05:00','2026-03-25 09:30:00'),
+   '2026-03-30 09:05:00','2026-03-30 09:30:00'),
 
   -- REQ-005 APPROVED
   (5,'REQUEST','REQ-005 da duoc phe duyet, cho phan cong',
    'REQ-2026-005 ArmBot CB - THCS Nguyen Du da duoc Manager phe duyet. Can phan cong GV va TA.',
-   '2026-03-25 09:05:00','2026-03-25 09:30:00'),
+   '2026-03-30 09:05:00','2026-03-30 09:30:00'),
   (7,'REQUEST','REQ-005 can phan cong GV va TA',
    'REQ-2026-005 co 2 session can duoc phan cong. Vui long phan cong thanh vien team.',
-   '2026-03-25 09:10:00',NULL),
+   '2026-03-30 09:10:00',NULL),
 
   -- REQ-006 ONGOING
   (8,'SESSION','Buoi hoc dang dien ra - REQ-006 S1',
-   'Buoi 1 Drone CB tai THPT Binh Thanh dang dien ra (24/03/2026 08:00-10:00). Nho diem danh dung gio.',
-   '2026-03-27 07:55:00','2026-03-27 07:58:00'),
+   'Buoi 1 Drone CB tai THPT Binh Thanh dang dien ra (29/03/2026 08:00-10:00). Nho diem danh dung gio.',
+   '2026-04-01 07:55:00','2026-04-01 07:58:00'),
 
   -- REQ-007 PENDING (rejected 2 lần)
   (4,'REQUEST','REQ-007 bi Manager tu choi lan 1',
-   'Manager tu choi REQ-2026-007 STEM Summer Camp lan 1. Ly do: trung lich noi bo ngay 31/03.',
-   '2026-03-13 10:00:00','2026-03-13 10:30:00'),
+   'Manager tu choi REQ-2026-007 STEM Summer Camp lan 1. Ly do: trung lich noi bo ngay 05/04.',
+   '2026-03-18 10:00:00','2026-03-18 10:30:00'),
   (4,'REQUEST','REQ-007 bi Manager tu choi lan 2',
    'Manager tu choi REQ-2026-007 lan 2. Ly do: so luong TA (5) vuot kha nang cung ung, giam con 3.',
-   '2026-03-20 14:00:00','2026-03-20 14:30:00'),
+   '2026-03-25 14:00:00','2026-03-25 14:30:00'),
   (1,'REQUEST','REQ-007 da duoc chinh sua, cho duyet lai',
    'PC Nguyen Thi Hoa da chinh sua REQ-2026-007 STEM Summer Camp va nop lai. Vui long xem xet.',
-   '2026-03-27 09:05:00',NULL),
+   '2026-04-01 09:05:00',NULL),
 
   -- REQ-009 COMPLETED (session 3 cancelled)
   (10,'SESSION','Session 3 REQ-009 bi huy',
-   'Session 3 Drone SDK tai THPT Phan Dang Luu (17/03) bi huy do truong co su kien noi bo.',
-   '2026-03-19 10:05:00','2026-03-19 10:30:00'),
+   'Session 3 Drone SDK tai THPT Phan Dang Luu (22/03) bi huy do truong co su kien noi bo.',
+   '2026-03-24 10:05:00','2026-03-24 10:30:00'),
   (4,'REQUEST','REQ-009 da hoan thanh',
    'REQ-2026-009 Drone SDK - THPT Phan Dang Luu da hoan thanh (2/3 session completed, 1 cancelled).',
-   '2026-03-15 16:00:00','2026-03-16 09:00:00'),
+   '2026-03-20 16:00:00','2026-03-21 09:00:00'),
 
   -- Borrowings
   (8,'BORROWING','Phieu muon thiet bi tao thanh cong',
-   'Phieu muon: DJI Tello EDU #3 (EQ-TELLO-003). Nguoi cho muon: Tran Quoc Bao. Han tra: 13/03/2026.',
-   '2026-03-13 07:05:00','2026-03-13 07:30:00'),
+   'Phieu muon: DJI Tello EDU #3 (EQ-TELLO-003). Nguoi cho muon: Tran Quoc Bao. Han tra: 18/03/2026.',
+   '2026-03-18 07:05:00','2026-03-18 07:30:00'),
   (10,'BORROWING','Nhac nho: RPi #2 qua han tra va bi bao mat',
    'Raspberry Pi 4B #2 (EQ-RPI-002) da qua han tra 12 ngay va duoc bao la mat. Vui long lien he ngay.',
-   '2026-03-27 08:00:00',NULL),
+   '2026-04-01 08:00:00',NULL),
   (12,'BORROWING','uArm Swift Pro #2 bi bao hong sau khi tra',
    'uArm Swift Pro #2 (EQ-UARM-002) da duoc ghi nhan la bi hu sau khi GV Trinh Van Nam tra lai.',
-   '2026-03-24 10:05:00','2026-03-24 11:00:00'),
+   '2026-03-29 10:05:00','2026-03-29 11:00:00'),
 
   -- Expenses
   (8,'TRANSACTION','Cac khoan chi S1 REQ-001 duoc Manager duyet',
    'Manager phe duyet 2 khoan chi Drone CB S1: van chuyen 150k, nuoc 80k.',
-   '2026-03-14 09:15:00','2026-03-14 09:45:00'),
+   '2026-03-19 09:15:00','2026-03-19 09:45:00'),
   (8,'TRANSACTION','Khoan chi mua bang dinh bi tu choi',
    'Manager tu choi Expense 90k - Mua bang dinh. Ly do: can kem hoa don hop le.',
-   '2026-03-16 10:05:00','2026-03-16 10:30:00'),
+   '2026-03-21 10:05:00','2026-03-21 10:30:00'),
   (8,'TRANSACTION','Contribution quy thang 3/2026',
    'Ban da dong gop 200.000 VND vao Quy Dong Gop Member thang 3/2026.',
-   '2026-03-04 08:05:00','2026-03-04 08:30:00');
+   '2026-03-09 08:05:00','2026-03-09 08:30:00');
 
 -- =========================================================
 -- AC) AUDIT LOGS
@@ -1142,106 +1142,106 @@ INSERT INTO audit_logs (user_id, action, entity_type, entity_id, description, cr
   -- ===== entity_type=1: ASSIGNMENT =====
   (6,'ASSIGN_MEMBER',1,1,
    'Team Leader Le Anh Khoa đã phân công Vu Hoang Long (MemberId: 8) dạy buổi 1 - REQ-2026-001',
-   '2026-03-08 10:00:00'),
+   '2026-03-13 10:00:00'),
   (6,'ASSIGN_MEMBER',1,2,
    'Team Leader Le Anh Khoa đã phân công Phan Van An (MemberId: 16) dạy buổi 1 - REQ-2026-001',
-   '2026-03-08 10:05:00'),
+   '2026-03-13 10:05:00'),
   (6,'ASSIGN_MEMBER',1,11,
    'Team Leader Le Anh Khoa đã phân công Vu Hoang Long (MemberId: 8) dạy buổi 1 - REQ-2026-003',
-   '2026-03-21 10:00:00'),
+   '2026-03-26 10:00:00'),
   (7,'ASSIGN_MEMBER',1,15,
    'Team Leader Pham Thi Ngoc đã phân công Hoang Thi Yen (MemberId: 13) dạy buổi 3 - REQ-2026-003',
-   '2026-03-21 11:00:00'),
+   '2026-03-26 11:00:00'),
   (7,'ASSIGN_MEMBER',1,19,
    'Team Leader Pham Thi Ngoc đã phân công Ly Minh Tuan (MemberId: 14) dạy buổi 1 - REQ-2026-004',
-   '2026-03-24 10:00:00'),
+   '2026-03-29 10:00:00'),
   (7,'ASSIGN_MEMBER',1,21,
    'Team Leader Pham Thi Ngoc đã phân công Tran Van Son (MemberId: 24) dạy buổi 2 - REQ-2026-004',
-   '2026-03-24 10:05:00'),
+   '2026-03-29 10:05:00'),
   (7,'ASSIGN_MEMBER',1,23,
    'Team Leader Pham Thi Ngoc đã phân công Cao Thi Diem (MemberId: 15) dạy buổi 2 - REQ-2026-004 (sau reject)',
-   '2026-03-26 09:00:00'),
+   '2026-03-31 09:00:00'),
   (7,'ASSIGN_MEMBER',1,24,
    'Team Leader Pham Thi Ngoc đã phân công Vo Thi Tam (MemberId: 25) dạy buổi 2 - REQ-2026-004 (sau reject)',
-   '2026-03-26 09:10:00'),
+   '2026-03-31 09:10:00'),
   (6,'ASSIGN_MEMBER',1,31,
    'Team Leader Le Anh Khoa đã phân công Vu Hoang Long (MemberId: 8) dạy buổi 1 - REQ-2026-006',
-   '2026-03-21 10:00:00'),
+   '2026-03-26 10:00:00'),
   (1,'APPROVE_ASSIGNMENT',1,1,
    'Manager Nguyen Van Minh đã phê duyệt phân công Vu Hoang Long (MemberId: 8) dạy buổi 1 - REQ-2026-001',
-   '2026-03-09 09:00:00'),
+   '2026-03-14 09:00:00'),
   (1,'APPROVE_ASSIGNMENT',1,11,
    'Manager Nguyen Van Minh đã phê duyệt phân công Vu Hoang Long (MemberId: 8) dạy buổi 1 - REQ-2026-003',
-   '2026-03-22 09:00:00'),
+   '2026-03-27 09:00:00'),
   (1,'APPROVE_ASSIGNMENT',1,15,
    'Manager Nguyen Van Minh đã phê duyệt phân công Hoang Thi Yen (MemberId: 13) dạy buổi 3 - REQ-2026-003',
-   '2026-03-22 09:10:00'),
+   '2026-03-27 09:10:00'),
   (1,'REJECT_ASSIGNMENT',1,21,
    'Manager Nguyen Van Minh đã từ chối phân công lần 1 cho Tran Van Son (MemberId: 24) dạy buổi 2 - REQ-2026-004. Lý do: Lịch bị xung đột.',
-   '2026-03-25 09:00:00'),
+   '2026-03-30 09:00:00'),
 
   -- ===== entity_type=2: ATTENDANCE =====
   (6,'CHECK_IN',2,1,
    'Le Anh Khoa đã check-in 2 thành viên (MemberId: 8, 16) tại buổi 1 - REQ-2026-001',
-   '2026-03-13 07:58:00'),
+   '2026-03-18 07:58:00'),
   (6,'CHECK_OUT',2,1,
    'Le Anh Khoa đã check-out 2 thành viên (MemberId: 8, 16) tại buổi 1 - REQ-2026-001',
-   '2026-03-13 10:05:00'),
+   '2026-03-18 10:05:00'),
   (6,'CHECK_IN',2,2,
    'Le Anh Khoa đã check-in 2 thành viên (MemberId: 8, 16) tại buổi 2 - REQ-2026-001',
-   '2026-03-15 08:02:00'),
+   '2026-03-20 08:02:00'),
   (6,'CHECK_OUT',2,2,
    'Le Anh Khoa đã check-out 2 thành viên (MemberId: 8, 16) tại buổi 2 - REQ-2026-001',
-   '2026-03-15 10:01:00'),
+   '2026-03-20 10:01:00'),
   (6,'CHECK_IN',2,3,
    'Le Anh Khoa đã check-in 2 thành viên (MemberId: 8, 16) tại buổi 3 - REQ-2026-001',
-   '2026-03-17 07:59:00'),
+   '2026-03-22 07:59:00'),
   (6,'CHECK_OUT',2,3,
    'Le Anh Khoa đã check-out 2 thành viên (MemberId: 8, 16) tại buổi 3 - REQ-2026-001',
-   '2026-03-17 10:03:00'),
+   '2026-03-22 10:03:00'),
   (6,'CHECK_IN',2,13,
    'Le Anh Khoa đã check-in 2 thành viên (MemberId: 8, 16) tại buổi 1 - REQ-2026-006',
-   '2026-03-27 07:59:00'),
+   '2026-04-01 07:59:00'),
   (8,'DELEGATE_ATTENDANCE',2,3,
    'Vu Hoang Long đã uỷ quyền điểm danh cho Phan Van An (MemberId: 16) tại buổi 3 - REQ-2026-001',
-   '2026-03-17 07:50:00'),
+   '2026-03-22 07:50:00'),
 
   -- ===== entity_type=3: AUTH SESSION =====
   (1,'LOGIN',3,1,
    'Người dùng manager@fpt.edu.vn đã đăng nhập từ thiết bị MacBook Pro (macOS)',
-   '2026-03-27 08:00:00'),
+   '2026-04-01 08:00:00'),
   (6,'LOGIN',3,2,
    'Người dùng tl.drone@fpt.edu.vn đã đăng nhập từ thiết bị iPhone 15 (iOS)',
-   '2026-03-27 07:50:00'),
+   '2026-04-01 07:50:00'),
   (4,'LOGOUT',3,3,
    'Người dùng pc1@fpt.edu.vn đã đăng xuất khỏi thiết bị Chrome Windows (web)',
-   '2026-03-26 18:00:00'),
+   '2026-03-31 18:00:00'),
 
   -- ===== entity_type=4: BORROWING =====
   (2,'CREATE_BORROWING',4,1,
-   'Vu Hoang Long đã mượn 1 thiết bị từ Tran Quoc Bao (MemberId: 2) từ 10/03/2026 đến 13/03/2026. Thiết bị: EQ-TELLO-003. Session: REQ-2026-001',
-   '2026-03-13 07:00:00'),
+   'Vu Hoang Long đã mượn 1 thiết bị từ Tran Quoc Bao (MemberId: 2) từ 15/03/2026 đến 18/03/2026. Thiết bị: EQ-TELLO-003. Session: REQ-2026-001',
+   '2026-03-18 07:00:00'),
   (2,'CREATE_BORROWING',4,2,
-   'Trinh Van Nam đã mượn 1 thiết bị từ Tran Quoc Bao (MemberId: 2) từ 19/03/2026 đến 28/03/2026. Thiết bị: EQ-DOBOT-003. Session: REQ-2026-002',
-   '2026-03-22 09:00:00'),
+   'Trinh Van Nam đã mượn 1 thiết bị từ Tran Quoc Bao (MemberId: 2) từ 29/03/2026 đến 07/04/2026. Thiết bị: EQ-DOBOT-003. Session: REQ-2026-002',
+   '2026-03-27 09:00:00'),
   (3,'CREATE_BORROWING',4,3,
-   'Bui Van Hung đã mượn 1 thiết bị từ Nguyen Lan Anh (MemberId: 3) từ 10/03/2026 đến 12/03/2026. Thiết bị: EQ-RPI-002. Session: REQ-2026-009',
-   '2026-03-13 13:00:00'),
+   'Bui Van Hung đã mượn 1 thiết bị từ Nguyen Lan Anh (MemberId: 3) từ 15/03/2026 đến 17/03/2026. Thiết bị: EQ-RPI-002. Session: REQ-2026-009',
+   '2026-03-18 13:00:00'),
   (2,'CREATE_BORROWING',4,4,
-   'Trinh Van Nam đã mượn 1 thiết bị từ Tran Quoc Bao (MemberId: 2) từ 17/03/2026 đến 22/03/2026. Thiết bị: EQ-UARM-002. Session: REQ-2026-002',
-   '2026-03-20 09:00:00'),
+   'Trinh Van Nam đã mượn 1 thiết bị từ Tran Quoc Bao (MemberId: 2) từ 27/03/2026 đến 01/04/2026. Thiết bị: EQ-UARM-002. Session: REQ-2026-002',
+   '2026-03-25 09:00:00'),
   (2,'ADD_EQUIPMENT_TO_BORROWING',4,1,
    'Tran Quoc Bao đã thêm thiết bị vào phiếu mượn (BorrowingId: 1). Thiết bị: EQ-TELLO-003 (Id: 3).',
-   '2026-03-13 07:02:00'),
+   '2026-03-18 07:02:00'),
   (2,'UPDATE_EQUIPMENT_BORROWING',4,1,
    'Tran Quoc Bao đã cập nhật trạng thái thiết bị trong phiếu mượn (BorrowingId: 1). Chi tiết: {EBId: 1 → Returned}.',
-   '2026-03-16 16:30:00'),
+   '2026-03-21 16:30:00'),
   (3,'UPDATE_EQUIPMENT_BORROWING',4,3,
    'Nguyen Lan Anh đã cập nhật trạng thái thiết bị trong phiếu mượn (BorrowingId: 3). Chi tiết: {EBId: 3 → Lost}.',
-   '2026-03-27 08:05:00'),
+   '2026-04-01 08:05:00'),
   (2,'UPDATE_EQUIPMENT_BORROWING',4,4,
    'Tran Quoc Bao đã cập nhật trạng thái thiết bị trong phiếu mượn (BorrowingId: 4). Chi tiết: {EBId: 4 → Damaged}.',
-   '2026-03-24 10:00:00'),
+   '2026-03-29 10:00:00'),
 
   -- ===== entity_type=5: CATEGORY =====
   (1,'CREATE_CATEGORY',5,1,'Nguyen Van Minh đã tạo category "Drone & UAV" (ID: 1).','2026-01-10 09:00:00'),
@@ -1280,24 +1280,24 @@ INSERT INTO audit_logs (user_id, action, entity_type, entity_id, description, cr
    '2026-02-10 09:00:00'),
   (3,'UPDATE_EQUIPMENT_STATUS',7,14,
    'Nguyen Lan Anh đã cập nhật trạng thái thiết bị "Raspberry Pi 4B 8GB #2" (ID: 14). Trạng thái: Borrowed → Lost. (Hệ thống đã tạm huỷ 0 lịch đặt trong tương lai).',
-   '2026-03-27 08:10:00'),
+   '2026-04-01 08:10:00'),
   (2,'UPDATE_EQUIPMENT_STATUS',7,12,
    'Tran Quoc Bao đã cập nhật trạng thái thiết bị "uArm Swift Pro #2" (ID: 12). Trạng thái: Borrowed → Damaged. (Hệ thống đã tạm huỷ 0 lịch đặt trong tương lai).',
-   '2026-03-24 10:05:00'),
+   '2026-03-29 10:05:00'),
 
   -- ===== entity_type=8: RESERVATION =====
   (1,'CREATE_RESERVATION',8,1,
-   'Nguyen Van Minh đã tạo lịch đặt thiết bị (ReservationId: 1) từ 10/03 07:30 đến 10:30. Thiết bị: EQ-TELLO-001, EQ-TELLO-002. Session: Buổi 1 - REQ-2026-001.',
-   '2026-03-08 09:30:00'),
+   'Nguyen Van Minh đã tạo lịch đặt thiết bị (ReservationId: 1) từ 15/03 07:30 đến 10:30. Thiết bị: EQ-TELLO-001, EQ-TELLO-002. Session: Buổi 1 - REQ-2026-001.',
+   '2026-03-13 09:30:00'),
   (1,'CREATE_RESERVATION',8,4,
-   'Nguyen Van Minh đã tạo lịch đặt thiết bị (ReservationId: 4) từ 26/03 13:00 đến 16:00. Thiết bị: EQ-TELLO-001, EQ-TELLO-002. Session: Buổi 1 - REQ-2026-003.',
-   '2026-03-20 09:30:00'),
+   'Nguyen Van Minh đã tạo lịch đặt thiết bị (ReservationId: 4) từ 31/03 13:00 đến 16:00. Thiết bị: EQ-TELLO-001, EQ-TELLO-002. Session: Buổi 1 - REQ-2026-003.',
+   '2026-03-25 09:30:00'),
   (1,'CREATE_RESERVATION',8,7,
-   'Nguyen Van Minh đã tạo lịch đặt thiết bị (ReservationId: 7) từ 24/03 07:30 đến 10:30. Thiết bị: EQ-TELLO-003, EQ-TELLO-004. Session: Buổi 1 - REQ-2026-006.',
-   '2026-03-21 09:30:00'),
+   'Nguyen Van Minh đã tạo lịch đặt thiết bị (ReservationId: 7) từ 29/03 07:30 đến 10:30. Thiết bị: EQ-TELLO-003, EQ-TELLO-004. Session: Buổi 1 - REQ-2026-006.',
+   '2026-03-26 09:30:00'),
   (1,'UPDATE_RESERVATION',8,1,
    'Nguyen Van Minh đã cập nhật lịch đặt (ReservationId: 1). Thay đổi: Thời gian: 07:00-10:00 → 07:30-10:30.',
-   '2026-03-08 09:35:00'),
+   '2026-03-13 09:35:00'),
 
   -- ===== entity_type=9: EVENT =====
   (1,'CREATE_EVENT',9,1,
@@ -1323,19 +1323,19 @@ INSERT INTO audit_logs (user_id, action, entity_type, entity_id, description, cr
    '2026-01-15 09:10:00'),
   (5,'FORGOT_PASSWORD',10,5,
    'Yêu cầu OTP reset mật khẩu cho email ''pc2@fpt.edu.vn''.',
-   '2026-03-23 08:00:00'),
+   '2026-03-28 08:00:00'),
   (5,'RESET_PASSWORD',10,5,
    'User ''pc2@fpt.edu.vn'' đã reset mật khẩu thành công.',
-   '2026-03-23 08:05:00'),
+   '2026-03-28 08:05:00'),
   (8,'CHANGE_PASSWORD',10,8,
    'User ''teacher.drone1@fpt.edu.vn'' đã tự đổi mật khẩu.',
-   '2026-03-04 14:00:00'),
+   '2026-03-09 14:00:00'),
   (1,'ACTIVATE_USER',10,16,
    'Nguyen Van Minh đã kích hoạt tài khoản ''ta.drone1@fpt.edu.vn''.',
    '2026-01-16 09:30:00'),
   (1,'DEACTIVATE_USER',10,20,
    'Nguyen Van Minh đã vô hiệu hóa tài khoản ''ta.drone5@fpt.edu.vn''.',
-   '2026-03-04 11:00:00'),
+   '2026-03-09 11:00:00'),
   (1,'ASSIGN_ROLE',10,20,
    'Quản lý ''manager@fpt.edu.vn'' đã gán vai trò cho User ''ta.drone5@fpt.edu.vn'' từ ''ta'' → ''teacher''.',
    '2026-01-20 10:00:00'),
@@ -1343,89 +1343,89 @@ INSERT INTO audit_logs (user_id, action, entity_type, entity_id, description, cr
   -- ===== entity_type=11: MEMBER =====
   (8,'UPDATE_MEMBER',11,8,
    'teacher.drone1@fpt.edu.vn đã cập nhật thông tin cá nhân. Thay đổi: {Số điện thoại: "0901111005" → "0909111005"}.',
-   '2026-03-04 14:05:00'),
+   '2026-03-09 14:05:00'),
   (7,'UPDATE_MEMBER',11,7,
    'tl.armbot@fpt.edu.vn đã cập nhật thông tin cá nhân. Thay đổi: {Mã ngân hàng: "TCB" → "VCB"; Tên ngân hàng: "Techcombank" → "Vietcombank"}.',
-   '2026-03-08 09:00:00'),
+   '2026-03-13 09:00:00'),
 
   -- ===== entity_type=12: REQUEST =====
   (4,'CREATE_REQUEST',12,1,
    'PC Nguyen Thi Hoa đã tạo yêu cầu REQ-2026-001 "Drone Co Ban - THPT Le Quy Don" cho khóa CRS-DRONE-BAS. Số buổi: 3.',
-   '2026-03-06 10:00:00'),
+   '2026-03-11 10:00:00'),
   (5,'CREATE_REQUEST',12,2,
    'PC Tran Minh Duc đã tạo yêu cầu REQ-2026-002 "ArmBot Co Ban - THPT Tran Dai Nghia" cho khóa CRS-ARM-BAS. Số buổi: 2.',
-   '2026-03-11 09:00:00'),
+   '2026-03-16 09:00:00'),
   (4,'CREATE_REQUEST',12,3,
    'PC Nguyen Thi Hoa đã tạo yêu cầu REQ-2026-003 "Drone Lap Trinh - THPT NTMK" cho khóa CRS-DRONE-ADV. Số buổi: 3.',
-   '2026-03-17 14:00:00'),
+   '2026-03-22 14:00:00'),
   (5,'CREATE_REQUEST',12,4,
    'PC Tran Minh Duc đã tạo yêu cầu REQ-2026-004 "ArmBot Nang Cao - THPT Gia Dinh" cho khóa CRS-ARM-ADV. Số buổi: 2.',
-   '2026-03-20 10:00:00'),
+   '2026-03-25 10:00:00'),
   (4,'CREATE_REQUEST',12,5,
    'PC Nguyen Thi Hoa đã tạo yêu cầu REQ-2026-005 "ArmBot Co Ban - THCS Nguyen Du" cho khóa CRS-ARM-BAS. Số buổi: 2.',
-   '2026-03-23 11:00:00'),
+   '2026-03-28 11:00:00'),
   (5,'CREATE_REQUEST',12,6,
    'PC Tran Minh Duc đã tạo yêu cầu REQ-2026-006 "Drone Co Ban - THPT Binh Thanh" cho khóa CRS-DRONE-BAS. Số buổi: 2.',
-   '2026-03-19 14:00:00'),
+   '2026-03-24 14:00:00'),
   (4,'CREATE_REQUEST',12,7,
    'PC Nguyen Thi Hoa đã tạo yêu cầu REQ-2026-007 "STEM Summer Camp 2026" cho khóa CRS-STEM-CAMP. Số buổi: 3.',
-   '2026-03-08 09:00:00'),
+   '2026-03-13 09:00:00'),
   (5,'CREATE_REQUEST',12,8,
    'PC Tran Minh Duc đã tạo yêu cầu REQ-2026-008 "Drone Racing & Show 2026" cho sự kiện EVT-DRONECON-2026. Số buổi: 1.',
-   '2026-03-27 08:30:00'),
+   '2026-04-01 08:30:00'),
   (4,'CREATE_REQUEST',12,9,
    'PC Nguyen Thi Hoa đã tạo yêu cầu REQ-2026-009 "Drone SDK - THPT Phan Dang Luu" cho khóa CRS-DRONE-ADV. Số buổi: 3.',
-   '2026-03-06 14:00:00'),
+   '2026-03-11 14:00:00'),
   (4,'UPDATE_REQUEST',12,7,
-   'PC Nguyen Thi Hoa đã cập nhật yêu cầu REQ-2026-007. Thay đổi: {TA yêu cầu: 5 → 3; Ngày bắt đầu: 31/03 → 07/04; Ghi chú: bổ sung sau phản hồi Manager lần 2}.',
-   '2026-03-27 09:00:00'),
+   'PC Nguyen Thi Hoa đã cập nhật yêu cầu REQ-2026-007. Thay đổi: {TA yêu cầu: 5 → 3; Ngày bắt đầu: 05/04 → 12/04; Ghi chú: bổ sung sau phản hồi Manager lần 2}.',
+   '2026-04-01 09:00:00'),
   (1,'REJECT_REQUEST',12,7,
-   'Manager Nguyen Van Minh đã từ chối yêu cầu REQ-2026-007 lần 1. Lý do: Thời gian tổ chức trùng lịch nội bộ FSTEM ngày 31/03/2026.',
-   '2026-03-13 10:00:00'),
+   'Manager Nguyen Van Minh đã từ chối yêu cầu REQ-2026-007 lần 1. Lý do: Thời gian tổ chức trùng lịch nội bộ FSTEM ngày 05/04/2026.',
+   '2026-03-18 10:00:00'),
   (1,'REJECT_REQUEST',12,7,
    'Manager Nguyen Van Minh đã từ chối yêu cầu REQ-2026-007 lần 2. Lý do: Số lượng TA yêu cầu (5) vượt khả năng cung ứng, vui lòng giảm xuống 3.',
-   '2026-03-20 14:00:00'),
+   '2026-03-25 14:00:00'),
   (1,'APPROVE_REQUEST',12,1,
    'Manager Nguyen Van Minh đã phê duyệt yêu cầu REQ-2026-001. Đã tạo 3 session và 3 reservation.',
-   '2026-03-08 09:00:00'),
+   '2026-03-13 09:00:00'),
   (1,'APPROVE_REQUEST',12,2,
    'Manager Nguyen Van Minh đã phê duyệt yêu cầu REQ-2026-002. Đã tạo 2 session.',
-   '2026-03-13 10:00:00'),
+   '2026-03-18 10:00:00'),
   (1,'APPROVE_REQUEST',12,3,
    'Manager Nguyen Van Minh đã phê duyệt yêu cầu REQ-2026-003. Đã tạo 3 session và 3 reservation.',
-   '2026-03-20 09:00:00'),
+   '2026-03-25 09:00:00'),
   (1,'APPROVE_REQUEST',12,4,
    'Manager Nguyen Van Minh đã phê duyệt yêu cầu REQ-2026-004. Đã tạo 2 session.',
-   '2026-03-22 14:00:00'),
+   '2026-03-27 14:00:00'),
   (1,'APPROVE_REQUEST',12,5,
    'Manager Nguyen Van Minh đã phê duyệt yêu cầu REQ-2026-005. Đã tạo 2 session.',
-   '2026-03-25 09:00:00'),
+   '2026-03-30 09:00:00'),
   (1,'APPROVE_REQUEST',12,6,
    'Manager Nguyen Van Minh đã phê duyệt yêu cầu REQ-2026-006. Đã tạo 2 session và 2 reservation.',
-   '2026-03-21 09:00:00'),
+   '2026-03-26 09:00:00'),
   (1,'APPROVE_REQUEST',12,9,
    'Manager Nguyen Van Minh đã phê duyệt yêu cầu REQ-2026-009. Đã tạo 3 session.',
-   '2026-03-08 14:00:00'),
+   '2026-03-13 14:00:00'),
   (1,'CANCEL_REQUEST',12,2,
    'Manager Nguyen Van Minh đã hủy yêu cầu REQ-2026-002. Lý do: Trường yêu cầu đổi lịch sang tháng 4. Đã hủy 2 session (Assigned → Cancelled).',
-   '2026-03-22 15:00:00'),
+   '2026-03-27 15:00:00'),
 
   -- ===== entity_type=13: SESSION =====
   (5,'UPDATE_SESSION',13,6,
    'PC Tran Minh Duc đã cập nhật thông tin buổi học (SessionId: 6). Thay đổi: {Địa điểm: "NTMK - Lab 201" → "NTMK - Lab 203"}.',
-   '2026-03-18 14:00:00'),
+   '2026-03-23 14:00:00'),
   (5,'UPDATE_SESSION',13,9,
    'PC Tran Minh Duc đã cập nhật thông tin buổi học (SessionId: 9). Thay đổi: {Ghi chú: "" → "Dobot pick-and-place Python SDK"}.',
-   '2026-03-21 10:00:00'),
+   '2026-03-26 10:00:00'),
   (1,'CANCEL_SESSION',13,4,
    'Manager Nguyen Van Minh đã hủy buổi học (SessionId: 4) - Buổi 1 REQ-2026-002 do Request bị hủy.',
-   '2026-03-22 15:01:00'),
+   '2026-03-27 15:01:00'),
   (1,'CANCEL_SESSION',13,5,
    'Manager Nguyen Van Minh đã hủy buổi học (SessionId: 5) - Buổi 2 REQ-2026-002 do Request bị hủy.',
-   '2026-03-22 15:02:00'),
+   '2026-03-27 15:02:00'),
   (1,'CANCEL_SESSION',13,21,
    'Manager Nguyen Van Minh đã hủy buổi học (SessionId: 21) - Buổi 3 REQ-2026-009 do trường tổ chức sự kiện nội bộ.',
-   '2026-03-19 10:00:00'),
+   '2026-03-24 10:00:00'),
 
   -- ===== entity_type=14: SKILL =====
   (1,'CREATE_SKILL',14,1,'Nguyen Van Minh đã tạo kỹ năng "Lap trinh Python" (ID: 1).','2026-01-10 09:00:00'),
@@ -1462,28 +1462,28 @@ INSERT INTO audit_logs (user_id, action, entity_type, entity_id, description, cr
   -- ===== entity_type=17: TASK_REPORT =====
   (8,'CREATE_TASK_REPORT',17,1,
    'Vu Hoang Long đã tạo task report "Bao cao Drone CB S1 - Le Quy Don" (ID: 1) với 2 expense.',
-   '2026-03-13 11:00:00'),
+   '2026-03-18 11:00:00'),
   (16,'CREATE_TASK_REPORT',17,2,
    'Phan Van An đã tạo task report "Bao cao TA - Drone CB S1 - Le Quy Don" (ID: 2) với 1 expense.',
-   '2026-03-13 11:30:00'),
+   '2026-03-18 11:30:00'),
   (8,'CREATE_TASK_REPORT',17,3,
    'Vu Hoang Long đã tạo task report "Bao cao Drone CB S2 - Le Quy Don" (ID: 3) với 1 expense.',
-   '2026-03-15 11:00:00'),
+   '2026-03-20 11:00:00'),
   (8,'CREATE_TASK_REPORT',17,4,
    'Vu Hoang Long đã tạo task report "Bao cao Drone CB S3 - Le Quy Don" (ID: 4) với 1 expense.',
-   '2026-03-17 11:00:00'),
+   '2026-03-22 11:00:00'),
   (10,'CREATE_TASK_REPORT',17,5,
    'Bui Van Hung đã tạo task report "Bao cao Drone SDK S1 - Phan Dang Luu" (ID: 5) với 1 expense.',
-   '2026-03-13 16:00:00'),
+   '2026-03-18 16:00:00'),
   (10,'CREATE_TASK_REPORT',17,6,
    'Bui Van Hung đã tạo task report "Bao cao Drone SDK S2 - Phan Dang Luu" (ID: 6) với 2 expense.',
-   '2026-03-15 16:00:00'),
+   '2026-03-20 16:00:00'),
   (8,'UPDATE_TASK_REPORT',17,3,
    'Vu Hoang Long đã cập nhật task report (ID: 3). Thay đổi: {Expense mua bang dinh: bổ sung hóa đơn và nộp lại}.',
-   '2026-03-17 09:00:00'),
+   '2026-03-22 09:00:00'),
   (8,'DELETE_TASK_REPORT',17,99,
    'Vu Hoang Long đã xóa task report (ID: 99) cùng 0 expense.',
-   '2026-03-13 10:30:00'),
+   '2026-03-18 10:30:00'),
 
   -- ===== entity_type=18: TEAM =====
   (1,'CREATE_TEAM',18,1,
@@ -1516,19 +1516,19 @@ INSERT INTO audit_logs (user_id, action, entity_type, entity_id, description, cr
   -- ===== entity_type=20: TRANSACTION =====
   (1,'CREATE_TRANSACTION',20,1,
    'Nguyen Van Minh đã tạo transaction (ID: 1) - Chi phí: 150.000 VND cho "Van chuyen thiet bi S1". Wallet: Quy Team Drone & UAV.',
-   '2026-03-14 09:00:00'),
+   '2026-03-19 09:00:00'),
   (8,'CREATE_TRANSACTION',20,8,
    'Vu Hoang Long đã tạo transaction (ID: 8) - Đóng góp: 200.000 VND vào Quy Dong Gop Member tháng 3/2026.',
-   '2026-03-04 08:00:00'),
+   '2026-03-09 08:00:00'),
   (1,'UPDATE_TRANSACTION',20,5,
    'Nguyen Van Minh đã cập nhật transaction (ID: 5). Thay đổi: {Mô tả: "Mua canh quat" → "Mua canh quat thay the cho DJI Tello bi hong sau S2"}.',
-   '2026-03-16 14:05:00'),
+   '2026-03-21 14:05:00'),
   (1,'APPROVE_TRANSACTION',20,1,
    'Nguyen Van Minh đã phê duyệt transaction (ID: 1) - Expense 150.000 VND van chuyen S1. Wallet Quy Team Drone cập nhật.',
-   '2026-03-14 09:01:00'),
+   '2026-03-19 09:01:00'),
   (1,'REJECT_TRANSACTION',20,4,
    'Nguyen Van Minh đã từ chối transaction liên quan đến Expense mua bang dinh 90.000 VND. Lý do: thiếu hóa đơn hợp lệ.',
-   '2026-03-16 10:00:00');
+   '2026-03-21 10:00:00');
 
    -- =========================================================
 --  PATCH: Thêm Team 3 & Team 4
@@ -1688,14 +1688,14 @@ INSERT INTO requests (
   approved_at, approved_by_member_id,
   created_at, updated_at
 ) VALUES
-  (4, NULL, NULL, NULL, '2026-04-04', 1,
+  (4, NULL, NULL, NULL, '2026-04-09', 1,
    'REQ-2026-010',
    'AI & Embedded STEM - THPT Nguyen Huu Tho',
    'THPT Nguyen Huu Tho Q7',
    'Buoi demo ket hop Computer Vision va lap trinh nhung cho hoc sinh lop 11-12.',
    NULL, 5,
-   '2026-03-25 14:00:00', 1,
-   '2026-03-23 10:00:00', '2026-03-27 11:00:00');
+   '2026-03-30 14:00:00', 1,
+   '2026-03-28 10:00:00', '2026-04-01 11:00:00');
 
 -- SESSION REQ-010 (session_id=22)
 INSERT INTO sessions (
@@ -1704,16 +1704,16 @@ INSERT INTO sessions (
   teachers_required, tas_required,
   location, is_online, created_at, updated_at
 ) VALUES
-  (10, 1, '2026-04-04 08:00:00', '2026-04-04 11:00:00',
+  (10, 1, '2026-04-09 08:00:00', '2026-04-09 11:00:00',
    'Demo: nhan dien vat the bang CV + dieu khien mach nhung theo ket qua nhan dien. 2 team cung tham gia.',
    6,
    NULL, NULL, 2, 2,
    'THPT Nguyen Huu Tho - Phong STEM', false,
-   '2026-03-23 10:00:00', '2026-03-27 11:00:00');
+   '2026-03-28 10:00:00', '2026-04-01 11:00:00');
 
 -- RESERVATION cho session 22
 INSERT INTO reservations (created_by_member_id, start_at, end_at, created_at) VALUES
-  (1, '2026-04-04 07:30:00', '2026-04-04 11:30:00', '2026-03-25 14:30:00');  -- id=11
+  (1, '2026-04-09 07:30:00', '2026-04-09 11:30:00', '2026-03-30 14:30:00');  -- id=11
 
 -- Equipment reservation: TV#1 + RPi#1 + Arduino#1 (không trùng lịch)
 INSERT INTO equipment_reservations (reservation_id, equipment_id, is_temporarily_cancelled) VALUES
@@ -1737,10 +1737,10 @@ INSERT INTO assignments (
   assigned_by_member_id, assigned_at,
   approved_by_member_id, approved_at, reason
 ) VALUES
-  (22, 27, 'teacher', 2, 26, '2026-03-26 09:00:00', 1, '2026-03-27 09:00:00', NULL),
-  (22, 29, 'ta',      2, 26, '2026-03-26 09:05:00', 1, '2026-03-27 09:05:00', NULL),
-  (22, 32, 'teacher', 2, 31, '2026-03-26 10:00:00', 1, '2026-03-27 09:10:00', NULL),
-  (22, 34, 'ta',      2, 31, '2026-03-26 10:05:00', 1, '2026-03-27 09:15:00', NULL);
+  (22, 27, 'teacher', 2, 26, '2026-03-31 09:00:00', 1, '2026-04-01 09:00:00', NULL),
+  (22, 29, 'ta',      2, 26, '2026-03-31 09:05:00', 1, '2026-04-01 09:05:00', NULL),
+  (22, 32, 'teacher', 2, 31, '2026-03-31 10:00:00', 1, '2026-04-01 09:10:00', NULL),
+  (22, 34, 'ta',      2, 31, '2026-03-31 10:05:00', 1, '2026-04-01 09:15:00', NULL);
 
 -- ATTENDANCE session 22 (ASSIGNED, chưa diễn ra → checkin null)
 INSERT INTO attendance (member_id, session_id, checkin_at, checkout_at, attendance_by_member_id, note) VALUES
@@ -1751,7 +1751,7 @@ INSERT INTO attendance (member_id, session_id, checkin_at, checkout_at, attendan
 
 -- CONTRACT cho session 22
 INSERT INTO contracts (created_by_member_id, session_id, amount, contract_code, is_paid, created_at, updated_at) VALUES
-  (26, 22, 5000000, 'CTR-2026-010-S1', false, '2026-03-25 15:00:00', '2026-03-25 15:00:00');
+  (26, 22, 5000000, 'CTR-2026-010-S1', false, '2026-03-30 15:00:00', '2026-03-30 15:00:00');
 
 -- =========================================================
 -- 7) NOTIFICATIONS cho team mới & REQ-010
@@ -1759,31 +1759,31 @@ INSERT INTO contracts (created_by_member_id, session_id, amount, contract_code, 
 INSERT INTO notifications (member_id, type, title, message, created_at, read_at) VALUES
   (4,  'REQUEST',    'REQ-010 da duoc phe duyet',
    'REQ-2026-010 AI & Embedded STEM - THPT Nguyen Huu Tho da duoc phe duyet. 1 session can phan cong 2 team.',
-   '2026-03-25 14:05:00', '2026-03-25 14:30:00'),
+   '2026-03-30 14:05:00', '2026-03-30 14:30:00'),
   (26, 'REQUEST',    'REQ-010 can phan cong - Team AI & CV',
    'REQ-2026-010 da duoc phe duyet. Team AI & CV can cung cap 1 Teacher + 1 TA cho session ngay 01/04/2026.',
-   '2026-03-25 14:10:00', '2026-03-25 15:00:00'),
+   '2026-03-30 14:10:00', '2026-03-30 15:00:00'),
   (31, 'REQUEST',    'REQ-010 can phan cong - Team Embedded',
    'REQ-2026-010 da duoc phe duyet. Team Embedded can cung cap 1 Teacher + 1 TA cho session ngay 01/04/2026.',
-   '2026-03-25 14:10:00', '2026-03-25 15:30:00'),
+   '2026-03-30 14:10:00', '2026-03-30 15:30:00'),
   (27, 'ASSIGNMENT', 'Ban duoc phan cong day buoi hoc',
    'TL Nguyen Hoang Bach phan cong ban day buoi REQ-2026-010 tai THPT Nguyen Huu Tho ngay 01/04/2026.',
-   '2026-03-26 09:05:00', '2026-03-26 09:30:00'),
+   '2026-03-31 09:05:00', '2026-03-31 09:30:00'),
   (29, 'ASSIGNMENT', 'Ban duoc phan cong lam TA',
    'TL Nguyen Hoang Bach phan cong ban lam TA buoi REQ-2026-010 tai THPT Nguyen Huu Tho ngay 01/04/2026.',
-   '2026-03-26 09:10:00', '2026-03-26 10:00:00'),
+   '2026-03-31 09:10:00', '2026-03-31 10:00:00'),
   (32, 'ASSIGNMENT', 'Ban duoc phan cong day buoi hoc',
    'TL Tran Duc Hieu phan cong ban day buoi REQ-2026-010 tai THPT Nguyen Huu Tho ngay 01/04/2026.',
-   '2026-03-26 10:05:00', '2026-03-26 10:30:00'),
+   '2026-03-31 10:05:00', '2026-03-31 10:30:00'),
   (34, 'ASSIGNMENT', 'Ban duoc phan cong lam TA',
    'TL Tran Duc Hieu phan cong ban lam TA buoi REQ-2026-010 tai THPT Nguyen Huu Tho ngay 01/04/2026.',
-   '2026-03-26 10:10:00', '2026-03-26 11:00:00'),
+   '2026-03-31 10:10:00', '2026-03-31 11:00:00'),
   (27, 'ASSIGNMENT', 'Phan cong duoc Manager phe duyet',
    'Manager da phe duyet phan cong cua ban cho REQ-2026-010 session 01/04/2026.',
-   '2026-03-27 09:05:00', '2026-03-27 09:30:00'),
+   '2026-04-01 09:05:00', '2026-04-01 09:30:00'),
   (32, 'ASSIGNMENT', 'Phan cong duoc Manager phe duyet',
    'Manager da phe duyet phan cong cua ban cho REQ-2026-010 session 01/04/2026.',
-   '2026-03-27 09:15:00', '2026-03-27 10:00:00');
+   '2026-04-01 09:15:00', '2026-04-01 10:00:00');
 
 -- =========================================================
 -- 8) AUDIT LOGS cho team mới & REQ-010
@@ -1792,60 +1792,60 @@ INSERT INTO audit_logs (user_id, action, entity_type, entity_id, description, cr
   -- Tạo team
   (1, 'CREATE_TEAM', 18, 3,
    'Nguyen Van Minh đã tạo team (ID: 3, Name: ''Team AI & Computer Vision'', LeaderName: Nguyen Hoang Bach (Id: 26)).',
-   '2026-03-23 08:00:00'),
+   '2026-03-28 08:00:00'),
   (1, 'CREATE_TEAM', 18, 4,
    'Nguyen Van Minh đã tạo team (ID: 4, Name: ''Team Electronics & Embedded'', LeaderName: Tran Duc Hieu (Id: 31)).',
-   '2026-03-23 08:15:00'),
+   '2026-03-28 08:15:00'),
   -- Tạo user cho TL mới
   (1, 'CREATE_USER', 10, 26,
    'Nguyen Van Minh đã tạo user ''tl.ai@fpt.edu.vn'' với roleId 2. MemberInfo: Nguyen Hoang Bach - Team AI & Computer Vision.',
-   '2026-03-23 08:05:00'),
+   '2026-03-28 08:05:00'),
   (1, 'CREATE_USER', 10, 31,
    'Nguyen Van Minh đã tạo user ''tl.embedded@fpt.edu.vn'' với roleId 2. MemberInfo: Tran Duc Hieu - Team Electronics & Embedded.',
-   '2026-03-23 08:20:00'),
+   '2026-03-28 08:20:00'),
   -- REQ-010
   (4, 'CREATE_REQUEST', 12, 10,
    'PC Nguyen Thi Hoa đã tạo yêu cầu REQ-2026-010 "AI & Embedded STEM - THPT Nguyen Huu Tho". Số buổi: 1.',
-   '2026-03-23 10:00:00'),
+   '2026-03-28 10:00:00'),
   (1, 'APPROVE_REQUEST', 12, 10,
    'Manager Nguyen Van Minh đã phê duyệt yêu cầu REQ-2026-010. Đã tạo 1 session, phân 2 team (Team AI + Team Embedded).',
-   '2026-03-25 14:00:00'),
+   '2026-03-30 14:00:00'),
   -- Reservation
   (1, 'CREATE_RESERVATION', 8, 11,
    'Nguyen Van Minh đã tạo lịch đặt thiết bị (ReservationId: 11) từ 01/04/2026 07:30 đến 11:30. Thiết bị: EQ-RPI-001, EQ-ARD-001, EQ-TV-001. Session: Buổi 1 - REQ-2026-010.',
-   '2026-03-25 14:30:00'),
+   '2026-03-30 14:30:00'),
   -- Assignments Team 3
   (26, 'ASSIGN_MEMBER', 1, 36,
    'Team Leader Nguyen Hoang Bach đã phân công Le Thi Thu Hang (MemberId: 27) dạy buổi 1 - REQ-2026-010',
-   '2026-03-26 09:00:00'),
+   '2026-03-31 09:00:00'),
   (26, 'ASSIGN_MEMBER', 1, 37,
    'Team Leader Nguyen Hoang Bach đã phân công Pham Thi Lan Anh (MemberId: 29) dạy buổi 1 - REQ-2026-010',
-   '2026-03-26 09:05:00'),
+   '2026-03-31 09:05:00'),
   -- Assignments Team 4
   (31, 'ASSIGN_MEMBER', 1, 38,
    'Team Leader Tran Duc Hieu đã phân công Nguyen Thi Kim Chi (MemberId: 32) dạy buổi 1 - REQ-2026-010',
-   '2026-03-26 10:00:00'),
+   '2026-03-31 10:00:00'),
   (31, 'ASSIGN_MEMBER', 1, 39,
    'Team Leader Tran Duc Hieu đã phân công Do Thi Quynh (MemberId: 34) dạy buổi 1 - REQ-2026-010',
-   '2026-03-26 10:05:00'),
+   '2026-03-31 10:05:00'),
   -- Manager duyệt
   (1, 'APPROVE_ASSIGNMENT', 1, 36,
    'Manager Nguyen Van Minh đã phê duyệt phân công Le Thi Thu Hang (MemberId: 27) dạy buổi 1 - REQ-2026-010',
-   '2026-03-27 09:00:00'),
+   '2026-04-01 09:00:00'),
   (1, 'APPROVE_ASSIGNMENT', 1, 37,
    'Manager Nguyen Van Minh đã phê duyệt phân công Pham Thi Lan Anh (MemberId: 29) dạy buổi 1 - REQ-2026-010',
-   '2026-03-27 09:05:00'),
+   '2026-04-01 09:05:00'),
   (1, 'APPROVE_ASSIGNMENT', 1, 38,
    'Manager Nguyen Van Minh đã phê duyệt phân công Nguyen Thi Kim Chi (MemberId: 32) dạy buổi 1 - REQ-2026-010',
-   '2026-03-27 09:10:00'),
+   '2026-04-01 09:10:00'),
   (1, 'APPROVE_ASSIGNMENT', 1, 39,
    'Manager Nguyen Van Minh đã phê duyệt phân công Do Thi Quynh (MemberId: 34) dạy buổi 1 - REQ-2026-010',
-   '2026-03-27 09:15:00');
+   '2026-04-01 09:15:00');
 
 -- =========================================================
 -- Z) REFRESH MEDIA URLS + SHIFTED TIMELINE TO CURRENT WINDOW
 -- Ghi chú:
--- - Toàn bộ mốc ngày trong file đã được dời +3 ngày để bám sát ngày hiện tại 27/03/2026
+-- - Toàn bộ mốc ngày trong file đã được dời +3 ngày để bám sát ngày hiện tại 01/04/2026
 
 UPDATE members
 SET avatar_url = CASE ((member_id - 1) % 4)
@@ -1871,14 +1871,14 @@ WHERE payment_img IS NULL;
 
 -- Đồng bộ note mô tả đang diễn ra hôm nay cho session ONGOING
 UPDATE sessions
-SET notes = REPLACE(notes, '24/03', '27/03')
+SET notes = REPLACE(notes, '29/03', '01/04')
 WHERE status = 8;
 
 -- Đồng bộ một số reason/note văn bản phổ biến sau khi dời lịch +3 ngày
 UPDATE requests
-SET reason = REPLACE(reason, '31/03/2026', '03/04/2026')
+SET reason = REPLACE(reason, '05/04/2026', '08/04/2026')
 WHERE reason IS NOT NULL;
 
 UPDATE requests
-SET note = REPLACE(note, '07/04', '10/04')
+SET note = REPLACE(note, '12/04', '15/04')
 WHERE request_code = 'REQ-2026-007';

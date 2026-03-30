@@ -293,7 +293,7 @@ namespace STOMS.Service.Services.Implementations
             }
         }
 
-        public async Task<BorrowingBM> UpdateEquipmentBorrowingsAsync(long borrowingId, EquipmentBorrowingUpdateBM request, long userId)
+        public async Task<BorrowingBM>  UpdateEquipmentBorrowingsAsync(long borrowingId, EquipmentBorrowingUpdateBM request, long userId)
         {
             var now = VietnamTimeHelper.Now();
 

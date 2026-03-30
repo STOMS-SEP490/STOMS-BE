@@ -494,14 +494,14 @@ public class ExpenseService : CrudService<Expense, ExpenseBM>, IExpenseService
                 : null;
 
             await _notificationService.SendPushToMembersAsync(
-                memberIds: managerIds,
-                type: "TRANSACTION",
-                title: "Khoản chi cần duyệt",
-               message:
-                    $"{member?.FullName ?? "Một thành viên"} đã tạo khoản chi {amount:N0} VNĐ " +
-                    $"cho \"{taskTitle}\"" +
-                    (contextText != null ? $" ({contextText})" : "") +
-                    $". Vui lòng hãy vào xem chi tiết và xử lý khoản chi."
+                 memberIds: managerIds,
+                 type: "TRANSACTION",
+                 title: "Khoản chi cần duyệt",
+                 message:
+                     $"{member?.FullName ?? "Một thành viên"} đã tạo khoản chi {amount:N0} VNĐ " +
+                     $"cho \"{taskTitle}\"" +
+                     (contextText != null ? $" ({contextText})" : "") +
+                     ". Vui lòng vào xem chi tiết và xử lý."
          );
         }
 

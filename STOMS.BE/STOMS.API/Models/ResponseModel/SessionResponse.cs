@@ -47,9 +47,55 @@ public class SessionResponse
     public IReadOnlyList<TaskReportResponse> TaskReports { get; set; } 
 
     public IReadOnlyList<TeamSessionResponse> TeamSessions { get; set; }
-
+    public EventSessionLiteResponse EventSession { get; set; }
     public IReadOnlyList<EventSessionSkillResponse> EventSessionSkill { get; set; }
+    public SubjectSessionLiteResponse SubjectSession { get; set; }
+
 
     public IReadOnlyList<SubjectSkillResponse> SubjectSkill { get; set; }
 
+}
+
+public class SubjectSessionLiteResponse
+{
+    public long SubjectSessionId { get; set; }
+
+    public string Title { get; set; }
+
+    public string Description { get; set; }
+
+    public long? SubjectId { get; set; }
+
+    public TimeSpan? Duration { get; set; }
+
+    public int? SessionNo { get; set; }
+
+    // chỉ lấy topic
+    public string TopicName { get; set; }
+}
+
+public class EventSessionLiteResponse
+{
+    public long EventSessionId { get; set; }
+
+    public string Title { get; set; }
+
+    public string Description { get; set; }
+
+    public long? EventId { get; set; }
+
+    public TimeSpan? Duration { get; set; }
+
+    public int? SessionNo { get; set; }
+
+    //  chỉ lấy danh sách topic name
+    public IReadOnlyList<EventSessionTopicLiteResponse> Topics { get; set; }
+}
+public class EventSessionTopicLiteResponse
+{
+    public long TopicId { get; set; }
+
+    public string TopicName { get; set; }
+
+    public bool IsActive { get; set; }
 }

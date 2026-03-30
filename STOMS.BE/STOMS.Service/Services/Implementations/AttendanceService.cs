@@ -14,11 +14,13 @@ namespace STOMS.Service.Services.Implementations
     public class AttendanceService : CrudService<Attendance, AttendanceBM>, IAttendanceService
     {
         private readonly IMapper _mapper;
+        private readonly INotificationService _notificationService;
 
-        public AttendanceService(IUnitOfWork unitOfWork, IMapper mapper)
+        public AttendanceService(IUnitOfWork unitOfWork, IMapper mapper, INotificationService notificationService)
             : base(unitOfWork, mapper)
         {
             _mapper = mapper;
+            _notificationService = notificationService;
         }
 
         protected override IEntityRepository<Attendance> GetRepository()
@@ -68,6 +70,9 @@ namespace STOMS.Service.Services.Implementations
             var actingMember = await UnitOfWork.MemberRepository.GetByIdAsync(actingMemberId);
             var delegateMember = await UnitOfWork.MemberRepository.GetByIdAsync(delegateToMemberId);
 
+            if (actingMember == null || delegateMember == null)
+                throw new ArgumentException("Không tìm thấy thông tin member");
+
             await UnitOfWork.AuditLogRepository.AddAuditLogAsync(
                 actingMember.UserId,
                 (short)AuditEntityType.Attendance,
@@ -76,6 +81,38 @@ namespace STOMS.Service.Services.Implementations
                 sessionId
             );
             await UnitOfWork.SaveChangesAsync();
+
+            // Nếu uỷ quyền cho chính mình → bỏ qua notification
+            if (actingMemberId != delegateToMemberId)
+            {
+                try
+                {
+                    var message = $"Bạn đã được uỷ quyền điểm danh cho buổi {session.SessionNo}" +
+                                  (session.Request != null ? $" - {session.Request.RequestCode}" : "") +
+                                  $". Người uỷ quyền: {actingMember.FullName}. Vui lòng thực hiện điểm danh đúng thời gian.";
+
+                    // Notify người được uỷ quyền
+                    await _notificationService.SendPushToMembersAsync(
+                        memberIds: new List<long> { delegateToMemberId },
+                        type: "ATTENDANCE",
+                        title: "Được uỷ quyền điểm danh",
+                        message: message
+                    );
+
+                    // Notify người uỷ quyền
+                    await _notificationService.SendPushToMembersAsync(
+                        memberIds: new List<long> { actingMemberId },
+                        type: "ATTENDANCE",
+                        title: "Đã uỷ quyền điểm danh",
+                        message: $"Bạn đã uỷ quyền điểm danh cho {delegateMember.FullName} tại buổi {session.SessionNo}" +
+                                 (session.Request != null ? $" - {session.Request.RequestCode}" : "") + "."
+                    );
+                }
+                catch (Exception ex)
+                {
+                   
+                }
+            }
         }
 
         public async Task<(IReadOnlyList<AttendanceBM> CheckedIn, IReadOnlyList<long> SkippedMemberIds)> CheckInBatchAsync(
