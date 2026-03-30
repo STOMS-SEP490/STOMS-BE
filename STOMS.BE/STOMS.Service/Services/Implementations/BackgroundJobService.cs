@@ -219,8 +219,8 @@ public class BackgroundJobService : IBackgroundJobService
                 {
                     await _notificationService.SendPushToMembersAsync(
                         notifyPrepare.ToList(),
-                        "Phiên đang triển khai",
                         "SESSION",
+                        "Phiên đang triển khai",
                         prepareMessage
                     );
                 }
@@ -229,8 +229,8 @@ public class BackgroundJobService : IBackgroundJobService
                 {
                     await _notificationService.SendPushToMembersAsync(
                         notifyAttendance.ToList(),
-                        "Phiên đang triển khai",
                         "SESSION",
+                        "Phiên đang triển khai",
                         attendanceMessage
                     );
                 }
