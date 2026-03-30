@@ -244,7 +244,12 @@ namespace STOMS.API.Mapping
             CreateMap<SubjectSessionUpdateRequest, SubjectSessionBM>().ReverseMap();
             CreateMap<SubjectSessionFilterRequest, SubjectSessionBM>().ReverseMap();
             CreateMap<SubjectSessionBM, SubjectSessionResponse>().ReverseMap();
-
+            CreateMap<SubjectSessionBM, SubjectSessionLiteResponse>()
+                 .ForMember(dest => dest.TopicName,
+                     opt => opt.MapFrom(src =>
+                         src.Subject != null && src.Subject.Topic != null
+                             ? src.Subject.Topic.TopicName
+                             : null));
             // Subject Skill
             CreateMap<SubjectSkillCreateRequest, SubjectSkillBM>().ReverseMap();
             CreateMap<SubjectSkillFilterRequest, SubjectSkillBM>().ReverseMap();
@@ -328,7 +333,23 @@ namespace STOMS.API.Mapping
                         opt => opt.MapFrom(src =>
                             src.SubjectSession != null && src.SubjectSession.Subject != null
                                 ? src.SubjectSession.Subject.SubjectSkills
-                                : new List<SubjectSkillBM>()));
+                                                : new List<SubjectSkillBM>()))
+                    // SubjectSession (lite) 
+                    .ForMember(dest => dest.SubjectSession,
+                        opt => opt.MapFrom(src => src.SubjectSession))
+                    // Event (lite)
+                    .ForMember(dest => dest.EventSession,
+                        opt => opt.MapFrom(src => src.EventSession));
+
+            CreateMap<EventSessionTopicBM, EventSessionTopicLiteResponse>()
+    .ForMember(dest => dest.TopicName,
+        opt => opt.MapFrom(src => src.Topic.TopicName));
+
+            CreateMap<EventSessionBM, EventSessionLiteResponse>()
+                .ForMember(dest => dest.Topics,
+                    opt => opt.MapFrom(src =>
+                        src.EventSessionTopics ?? Enumerable.Empty<EventSessionTopicBM>()));
+
             CreateMap<UserBM, UserEmailOnlyResponse>()
                 .ForMember(dest => dest.Email, opt => opt.MapFrom(src => src.Email ?? string.Empty));
             CreateMap<MemberSkillBM, MemberSkillLiteResponse>()

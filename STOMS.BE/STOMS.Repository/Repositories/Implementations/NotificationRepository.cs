@@ -81,10 +81,11 @@ GetPagedWithDetailsAsync(
 
             // ===== Paging + Sort mới nhất =====
             var items = await query
-                .OrderByDescending(x => x.CreatedAt)
-                .Skip((pageNumber - 1) * pageSize)
-                .Take(pageSize)
-                .ToListAsync();
+            .OrderBy(x => x.ReadAt.HasValue)          // false (chưa đọc) lên trước
+            .ThenByDescending(x => x.CreatedAt)       // mới nhất trước
+            .Skip((pageNumber - 1) * pageSize)
+            .Take(pageSize)
+            .ToListAsync();
 
             return (items, total);
         }

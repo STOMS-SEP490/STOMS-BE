@@ -575,6 +575,12 @@ GetPagedWithDetailsAsync(
                     .ThenInclude(x => x.EventSessionSkills)
                         // Skill
                         .ThenInclude(x => x.Skill)
+                // EventSessions
+                .Include(x => x.EventSession)
+                    // EventSessionsSkill
+                    .ThenInclude(x => x.EventSessionTopics)
+                        // Skill
+                        .ThenInclude(x => x.Topic)
                 //SubjectSkill
                 .Include(x => x.SubjectSession)
                     // subjectSkill
@@ -582,6 +588,9 @@ GetPagedWithDetailsAsync(
                         // Skill
                         .ThenInclude(x => x.SubjectSkills)
                            .ThenInclude(x => x.Skill)
+                .Include(x => x.SubjectSession)
+                    .ThenInclude(ss => ss.Subject)
+                        .ThenInclude(s => s.Topic)
                 .FirstOrDefaultAsync(s => s.SessionId == id);
         }
         public async Task<List<Session>> GetOngoingSessionsToCompleteAsync(DateTime now)
