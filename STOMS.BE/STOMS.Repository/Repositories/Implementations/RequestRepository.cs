@@ -354,6 +354,7 @@ namespace STOMS.Repository.Repositories.Implementations
                 .Include(x => x.Attachments)
                 .Include(x => x.Sessions)
                     .ThenInclude(s => s.TeamSessions)
+                        .ThenInclude(ts => ts.Team)
                 .Include(x => x.TaskReports)
                 .AsNoTracking()
                 .FirstOrDefaultAsync(x => x.RequestId == id);
