@@ -94,7 +94,7 @@ namespace STOMS.API.Controllers
 
         // POST: /api/attendance/delegations
         [HttpPost("/api/attendances/delegations")]
-        [Authorize]
+        [Authorize(Roles = "2")]
         public async Task<IActionResult> DelegateAttendance(AttendanceDelegateRequest request)
         {
             if (request == null)
