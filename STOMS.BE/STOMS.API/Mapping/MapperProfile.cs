@@ -73,7 +73,9 @@ namespace STOMS.API.Mapping
                 .ForMember(dest => dest.TotalEquipments,
                opt => opt.MapFrom(src => (src.EquipmentBorrowings != null
                 ? src.EquipmentBorrowings.Count
-                : 0)));
+                : 0)))
+                .ForMember(dest => dest.Session,
+            opt => opt.MapFrom(src => src.Sessions));
 
             // Category
             CreateMap<CategoryCreateRequest, CategoryBM>().ReverseMap();
