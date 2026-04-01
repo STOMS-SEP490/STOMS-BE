@@ -1,6 +1,3 @@
-
-using STOMS.Repository.Models;
-
 namespace STOMS.API.Models.ResponseModel;
 
 public class RequestResponse
@@ -44,5 +41,17 @@ public class RequestResponse
     public IReadOnlyList<SessionResponse> Sessions { get; set; }
 
     public IReadOnlyList<TaskReportResponse> TaskReports { get; set; }
+
+    /// <summary>Khi CourseId có giá trị: thông tin khóa học (chỉ bảng Course).</summary>
+    public RequestCourseInfoResponse? Course { get; set; }
+
+    /// <summary>Khi SubjectId có giá trị: thông tin môn học (chỉ bảng Subject).</summary>
+    public RequestSubjectInfoResponse? Subject { get; set; }
+
+    /// <summary>Khi EventId có giá trị: thông tin sự kiện (chỉ bảng Event).</summary>
+    public RequestEventInfoResponse? Event { get; set; }
+
+    /// <summary>Khi ProgramCoordinatorId có giá trị: thông tin cơ bản của Member (PC).</summary>
+    public RequestProgramCoordinatorResponse? ProgramCoordinator { get; set; }
 
 }

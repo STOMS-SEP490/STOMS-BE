@@ -351,6 +351,11 @@ namespace STOMS.Repository.Repositories.Implementations
         public override async Task<Request> GetByIdWithDetailsAsync(long id)
         {
             return await _dbContext.Requests
+                .Include(x => x.ProgramCoordinator)
+                    .ThenInclude(m => m.User)
+                .Include(x => x.Course)
+                .Include(x => x.Subject)
+                .Include(x => x.Event)
                 .Include(x => x.Attachments)
                 .Include(x => x.Sessions)
                     .ThenInclude(s => s.TeamSessions)
