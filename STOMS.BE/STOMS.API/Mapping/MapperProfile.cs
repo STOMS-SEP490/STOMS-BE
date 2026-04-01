@@ -428,7 +428,13 @@ namespace STOMS.API.Mapping
                 .ForMember(dest => dest.SessionsRequired, opt => opt.MapFrom(src => src.Sessions.Count))
                 .ForMember(dest => dest.RequestCode, opt => opt.Ignore());
             CreateMap<RequestFilterRequest, RequestFilterBM>().ReverseMap();
-            CreateMap<RequestBM, RequestResponse>().ReverseMap();
+            CreateMap<CourseBM, RequestCourseInfoResponse>();
+            CreateMap<SubjectBM, RequestSubjectInfoResponse>();
+            CreateMap<EventBM, RequestEventInfoResponse>();
+            CreateMap<MemberBM, RequestProgramCoordinatorResponse>()
+                .ForMember(dest => dest.Email,
+                    opt => opt.MapFrom(src => src.User != null ? src.User.Email : null));
+            CreateMap<RequestBM, RequestResponse>();
             CreateMap<RequestBM, RequestContractItemResponse>();
 
             // Reservation
