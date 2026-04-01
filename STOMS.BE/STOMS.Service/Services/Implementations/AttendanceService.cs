@@ -30,11 +30,11 @@ namespace STOMS.Service.Services.Implementations
         {
             if (sessionId <= 0)
                 throw new ArgumentException("SessionId không hợp lệ");
+
             if (delegateToMemberId <= 0)
                 throw new ArgumentException("Member được uỷ quyền không hợp lệ");
 
             var session = await UnitOfWork.SessionRepository.GetByIdAsync(sessionId);
-
             if (session == null)
                 throw new ArgumentException("Session không tồn tại");
 
@@ -42,76 +42,160 @@ namespace STOMS.Service.Services.Implementations
             if (now >= session.EndAt)
                 throw new ArgumentException("Chỉ được uỷ quyền trước khi phiên kết thúc");
 
-            var hasActingAsCurrent = await UnitOfWork.AttendanceRepository.CountAsync(a =>
-                a.SessionId == sessionId &&
-                a.AttendanceByMemberId == actingMemberId) > 0;
-
-            if (!hasActingAsCurrent)
-                throw new ArgumentException("Bạn không phải là người đang điểm danh cho session này");
-
-            var delegateAttendanceExists = await UnitOfWork.AttendanceRepository.CountAsync(a =>
-                a.SessionId == sessionId &&
-                a.MemberId == delegateToMemberId) > 0;
-
-            if (!delegateAttendanceExists)
-                throw new ArgumentException("Người được uỷ quyền không có mặt trong session này");
-
-            var attendancesToUpdate = await UnitOfWork.AttendanceRepository.GetAllAsync(
-                predicate: a => a.SessionId == sessionId && a.AttendanceByMemberId == actingMemberId);
-
-            if (!attendancesToUpdate.Any())
-                throw new ArgumentException("Không tìm thấy bản ghi điểm danh để uỷ quyền");
-
-            foreach (var att in attendancesToUpdate)
-            {
-                att.AttendanceByMemberId = delegateToMemberId;
-                UnitOfWork.AttendanceRepository.Update(att);
-            }
             var actingMember = await UnitOfWork.MemberRepository.GetByIdAsync(actingMemberId);
-            var delegateMember = await UnitOfWork.MemberRepository.GetByIdAsync(delegateToMemberId);
+            if (actingMember == null)
+                throw new ArgumentException("Không tìm thấy leader");   
 
-            if (actingMember == null || delegateMember == null)
-                throw new ArgumentException("Không tìm thấy thông tin member");
+            if (actingMember.User.RoleId != (short)StaffRole.TeamLeader)
+                throw new ArgumentException("Chỉ Team Leader mới có quyền uỷ quyền");
 
-            await UnitOfWork.AuditLogRepository.AddAuditLogAsync(
-                actingMember.UserId,
-                (short)AuditEntityType.Attendance,
-                "DELEGATE_ATTENDANCE",
-                $"Member {actingMember.FullName} đã uỷ quyền điểm danh cho {delegateMember.FullName} (MemberId: {delegateToMemberId}) tại buổi {session.SessionNo} - {session.Request?.RequestCode}",
-                sessionId
-            );
-            await UnitOfWork.SaveChangesAsync();
+            if (!actingMember.TeamId.HasValue)
+                throw new ArgumentException("Leader chưa thuộc team");
 
-            // Nếu uỷ quyền cho chính mình → bỏ qua notification
-            if (actingMemberId != delegateToMemberId)
+            long teamId = actingMember.TeamId.Value;
+
+            var attendances = await UnitOfWork.AttendanceRepository
+                .GetAttendancesBySessionAndTeamAsync(sessionId, teamId);
+
+            if (!attendances.Any())
+                throw new ArgumentException("Không có attendance của team trong session");
+
+            string requestCode = session.Request?.RequestCode ?? "";
+            string sessionText = $"buổi {session.SessionNo}" +
+                                 (string.IsNullOrEmpty(requestCode) ? "" : $" - {requestCode}");
+
+            // Lấy danh sách người đang giữ quyền trước đó
+            var previousDelegates = attendances
+             .Where(a => a.AttendanceByMemberId.HasValue)
+             .Select(a => a.AttendanceByMemberId!.Value)
+             .Distinct()
+             .ToList();
+
+            // CHẶN SPAM
+            bool noChange = attendances.All(a => a.AttendanceByMemberId == delegateToMemberId);
+            if (noChange)
+                return;
+
+            
+            // CASE 2: RECLAIM
+            if (actingMemberId == delegateToMemberId)
             {
+                foreach (var att in attendances)
+                {
+                    att.AttendanceByMemberId = actingMemberId;
+                }
+
+
+                // AUDIT
+                await UnitOfWork.AuditLogRepository.AddAuditLogAsync(
+                    actingMember.UserId,
+                    (short)AuditEntityType.Attendance,
+                    "DELEGATE_ATTENDANCE",
+                    $"Nhóm trưởng {actingMember.FullName} đã thu hồi quyền điểm danh tại {sessionText}",
+                    sessionId
+                );
+                await UnitOfWork.SaveChangesAsync();
                 try
                 {
-                    var message = $"Bạn đã được uỷ quyền điểm danh cho buổi {session.SessionNo}" +
-                                  (session.Request != null ? $" - {session.Request.RequestCode}" : "") +
-                                  $". Người uỷ quyền: {actingMember.FullName}. Vui lòng thực hiện điểm danh đúng thời gian.";
-
-                    // Notify người được uỷ quyền
+                    // NOTI cho leader
                     await _notificationService.SendPushToMembersAsync(
-                        memberIds: new List<long> { delegateToMemberId },
-                        type: "ATTENDANCE",
-                        title: "Được uỷ quyền điểm danh",
-                        message: message
+                        new List<long> { actingMemberId },
+                        "ATTENDANCE",
+                        "Đã lấy lại quyền điểm danh",
+                        $"Bạn đã lấy lại quyền điểm danh tại buổi {session.SessionNo}" +
+                        $"{(string.IsNullOrEmpty(requestCode) ? "" : $" - {requestCode}")}."
                     );
 
-                    // Notify người uỷ quyền
-                    await _notificationService.SendPushToMembersAsync(
-                        memberIds: new List<long> { actingMemberId },
-                        type: "ATTENDANCE",
-                        title: "Đã uỷ quyền điểm danh",
-                        message: $"Bạn đã uỷ quyền điểm danh cho {delegateMember.FullName} tại buổi {session.SessionNo}" +
-                                 (session.Request != null ? $" - {session.Request.RequestCode}" : "") + "."
-                    );
+                    // NOTI cho người bị thu hồi (trừ chính leader)
+                    var affectedMembers = previousDelegates
+                      .Where(id => id != delegateToMemberId)
+                      .Distinct()
+                      .ToList();
+
+                    if (affectedMembers.Any())
+                    {
+                        await _notificationService.SendPushToMembersAsync(
+                            affectedMembers,
+                            "ATTENDANCE",
+                            "Bị thu hồi quyền điểm danh",
+                            $"Quyền điểm danh của bạn tại buổi {session.SessionNo}" +
+                            $"{(string.IsNullOrEmpty(requestCode) ? "" : $" - {requestCode}")} " +
+                            $"đã bị thu hồi bởi {actingMember.FullName}."
+                        );
+                    }
                 }
-                catch (Exception ex)
+                catch { }
+            }
+            else
+            {
+                // 🟢 CASE 1: DELEGATE
+
+                var delegateMember = await UnitOfWork.MemberRepository.GetByIdAsync(delegateToMemberId);
+                if (delegateMember == null)
+                    throw new ArgumentException("Member được uỷ quyền không tồn tại");
+
+                if (delegateMember.TeamId != actingMember.TeamId)
+                    throw new ArgumentException("Member không cùng team với leader");
+
+
+                var hasAttendance = attendances.Any(a => a.MemberId == delegateToMemberId);
+
+                if (!hasAttendance)
+                    throw new ArgumentException("Member không tham gia session");
+
+                foreach (var att in attendances)
                 {
-                   
+                    att.AttendanceByMemberId = delegateToMemberId;
                 }
+
+
+                //  AUDIT
+                await UnitOfWork.AuditLogRepository.AddAuditLogAsync(
+                    actingMember.UserId,
+                    (short)AuditEntityType.Attendance,
+                    "DELEGATE_ATTENDANCE",
+                    $"Team Leader {actingMember.FullName} đã uỷ quyền điểm danh cho {delegateMember.FullName} tại {sessionText}",
+                    sessionId
+                );
+                await UnitOfWork.SaveChangesAsync();
+                try
+                {
+                    //  NOTI người được uỷ quyền
+                    await _notificationService.SendPushToMembersAsync(
+                        new List<long> { delegateToMemberId },
+                        "ATTENDANCE",
+                        "Được uỷ quyền điểm danh",
+                        $"Bạn đã được ủy quyền điểm danh cho buổi {session.SessionNo}" +
+                        $"{(string.IsNullOrEmpty(requestCode) ? "" : $" - {requestCode}")}. " +
+                        $"Người ủy quyền: {actingMember.FullName}. Vui lòng thực hiện điểm danh đúng thời gian."
+                    );
+
+                    // NOTI leader
+                    await _notificationService.SendPushToMembersAsync(
+                        new List<long> { actingMemberId },
+                        "ATTENDANCE",
+                        "Đã uỷ quyền điểm danh",
+                        $"Bạn đã ủy quyền điểm danh cho {delegateMember.FullName} tại buổi {session.SessionNo}" +
+                        $"{(string.IsNullOrEmpty(requestCode) ? "" : $" - {requestCode}")}."
+                    );
+
+                    // NOTI người bị mất quyền (trừ delegate mới)
+                    var affectedMembers = previousDelegates
+                        .Where(id => id != delegateToMemberId)
+                        .Distinct()
+                        .ToList();
+
+                    if (affectedMembers.Any())
+                    {
+                        await _notificationService.SendPushToMembersAsync(
+                            affectedMembers,
+                            "ATTENDANCE",
+                            "Bị thay đổi quyền điểm danh",
+                            $"Quyền điểm danh của bạn tại {sessionText} đã được chuyển sang {delegateMember.FullName}."
+                        );
+                    }
+                }
+                catch { }
             }
         }
 

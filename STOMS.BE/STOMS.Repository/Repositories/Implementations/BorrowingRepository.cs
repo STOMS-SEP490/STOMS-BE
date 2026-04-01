@@ -130,12 +130,21 @@ namespace STOMS.Repository.Repositories.Implementations
 
                 .Include(x => x.EquipmentBorrowings)
                     .ThenInclude(x => x.Equipment)
-                                        .ThenInclude(x => x.Category)
+                       .ThenInclude(x => x.Category)
 
 
                 .Include(x => x.EquipmentBorrowings)
                     .ThenInclude(x => x.ReceivedByMember)
                         .ThenInclude(x => x.Team)
+
+                .Include(x => x.Sessions)
+                 .ThenInclude(x => x.SubjectSession)
+                    .ThenInclude(ss => ss.Subject)
+                        .ThenInclude(s => s.Topic)
+                .Include(x => x.Sessions)
+                      .ThenInclude(x => x.EventSession)
+                          .ThenInclude(x => x.EventSessionTopics)
+                              .ThenInclude(x => x.Topic)
 
                 .FirstOrDefaultAsync(x => x.BorrowingId == id);
         }

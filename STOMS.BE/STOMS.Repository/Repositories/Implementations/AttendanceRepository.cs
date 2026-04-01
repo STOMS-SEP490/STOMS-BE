@@ -155,5 +155,12 @@ namespace STOMS.Repository.Repositories.Implementations
         {
             _dbContext.Attendances.RemoveRange(attendances);
         }
+
+        public async Task<List<Attendance>> GetAttendancesBySessionAndTeamAsync(long sessionId, long teamId)
+        {
+            return await _dbContext.Attendances
+                .Where(a => a.SessionId == sessionId && a.Member.TeamId == teamId)
+                .ToListAsync();
+        }
     }
 }

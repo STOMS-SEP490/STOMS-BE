@@ -26,6 +26,8 @@ public class BorrowingResponse
 
     public IReadOnlyList<BorrowingEquipmentItemResponse> BorrowingEquipmentDetail { get; set; }
 
+    public List<SessionResponse> Session { get; set; }
+
 }
 
 public class MemberBorrowingResponse

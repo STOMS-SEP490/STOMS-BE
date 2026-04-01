@@ -18,5 +18,7 @@ namespace STOMS.Repository.Repositories.Interfaces
         Task<List<Attendance>> GetBySessionIdAsync(long sessionId);
 
         void DeleteRange(IEnumerable<Attendance> attendances);
+
+        Task<List<Attendance>> GetAttendancesBySessionAndTeamAsync(long sessionId, long teamId);
     }
 }
