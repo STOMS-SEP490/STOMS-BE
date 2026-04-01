@@ -38,7 +38,9 @@ namespace STOMS.Service.Services.Implementations
             var now = VietnamTimeHelper.Now();
             var assignmentRepo = UnitOfWork.AssignmentRepository;
             var updatedList = new List<Assignment>();
-            bool isReAssignment = false;
+            bool shouldNotifyReAssignmentDone = false;
+           bool shouldNotifyManager = false;
+            bool hasUpdatedAssignment = false;
             // Xác định sessionId chung từ danh sách assignment; đảm bảo tất cả assignment thuộc cùng một session
             long? commonSessionId = null;
             IReadOnlyList<long> assignmentIds = items
@@ -70,6 +72,7 @@ namespace STOMS.Service.Services.Implementations
 
             var allowedStatuses = new[]
             {
+                (short)SessionStatus.Assigned,
                 (short)SessionStatus.Approved,
                 (short)SessionStatus.Assigning,
                 (short)SessionStatus.AssignmentRejected
@@ -131,14 +134,14 @@ namespace STOMS.Service.Services.Implementations
                 var isChanged = assignment.StaffMemberId != item.StaffMemberId;
 
 
-                if (!isChanged)
+                if (!isChanged && assignment.Status == (short)AssignmentStatus.Pending)
                 {
                     continue; // Không update, không log, không noti
                 }
-                if (assignment.StaffMemberId.HasValue && isChanged)
-                {
-                    isReAssignment = true;
-                }
+
+
+                
+                hasUpdatedAssignment = true;
 
                 assignment.StaffMemberId = item.StaffMemberId;
                 assignment.AssignedAt = now;
@@ -158,7 +161,8 @@ namespace STOMS.Service.Services.Implementations
             }
 
             await UnitOfWork.SaveChangesAsync();
-
+            allAssignments = await assignmentRepo.GetBySessionIdAsync(sessionId);
+            shouldNotifyManager = hasUpdatedAssignment   && session.Status == (short)SessionStatus.Approved;
             // Sau khi lưu, cập nhật status của session theo rule hiện tại
             var sessionEntity = await UnitOfWork.SessionRepository.GetByIdAsync(sessionId, trackChanges: true);
             if (sessionEntity != null)
@@ -197,6 +201,7 @@ namespace STOMS.Service.Services.Implementations
 
                         }
                     }
+                    shouldNotifyManager = true;
                 }
 
                 // Nếu session đang ở trạng thái ASSIGNMENT_REJECTED (5)
@@ -208,6 +213,8 @@ namespace STOMS.Service.Services.Implementations
                     sessionEntity.UpdatedAt = now;
                     UnitOfWork.SessionRepository.Update(sessionEntity);
                     await UnitOfWork.SaveChangesAsync();
+                    shouldNotifyReAssignmentDone = true; 
+
                 }
             }
 
@@ -220,7 +227,7 @@ namespace STOMS.Service.Services.Implementations
             {
 
                 // ===== CASE 1: RE-ASSIGN → gửi luôn =====
-                if (isReAssignment)
+                if (shouldNotifyReAssignmentDone || shouldNotifyManager)
                 {
                     await _notificationService.SendPushToMembersAsync(
                         managerIds,
@@ -229,7 +236,7 @@ namespace STOMS.Service.Services.Implementations
                         $"Buổi {session.SessionNo} - {session.Request.RequestCode} vừa được cập nhật phân công. Bạn hãy vào phê duyệt nhé!"
                     );
                 }
-                else if (isNotifyAssignmentComplete)
+                if (isNotifyAssignmentComplete)
                 {
                     await _notificationService.SendPushToMembersAsync(
                         managerIds,
