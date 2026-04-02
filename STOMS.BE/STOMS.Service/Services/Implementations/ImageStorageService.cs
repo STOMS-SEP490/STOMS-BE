@@ -155,7 +155,11 @@ public class ImageStorageService : IImageStorageService
         if (uploadResult.Error != null)
             throw new ArgumentException($"Upload thất bại: {uploadResult.Error.Message}");
 
-        var url = uploadResult.SecureUrl?.ToString();
+        var url = _cloudinary.Api.Url
+            .ResourceType("raw")
+            .Type("upload")
+            .Secure(true)
+            .BuildUrl(uploadResult.PublicId);
         if (string.IsNullOrWhiteSpace(url))
             throw new ArgumentException("Upload thất bại: không nhận được URL.");
 

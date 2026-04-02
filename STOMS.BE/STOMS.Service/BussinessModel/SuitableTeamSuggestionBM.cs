@@ -18,4 +18,6 @@ public class SuitableTeamSuggestionBM
     public int AvailableTaCount { get; set; }
     public int MatchingSkillTeacherCount { get; set; }
     public int MatchingSkillTaCount { get; set; }
+    public List<TeamTopicItemBM> Topics { get; set; }
+
 }

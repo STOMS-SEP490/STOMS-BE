@@ -225,7 +225,13 @@ namespace STOMS.Service.Services.Implementations
 
             if (managerIds.Any())
             {
+                string sessionType = session.SubjectSessionId.HasValue
+                ? "Buổi học"
+                : session.EventSessionId.HasValue
+                    ? "Buổi sự kiện"
+                    : "Buổi";
 
+                string sessionText = $"{sessionType} thứ {session.SessionNo} của yêu cầu {session.Request.RequestCode}";
                 // ===== CASE 1: RE-ASSIGN → gửi luôn =====
                 if (shouldNotifyReAssignmentDone || shouldNotifyManager)
                 {
@@ -233,7 +239,7 @@ namespace STOMS.Service.Services.Implementations
                         managerIds,
                         "ASSIGNMENT",
                         "Phân công đã được cập nhật",
-                        $"Buổi {session.SessionNo} - {session.Request.RequestCode} vừa được cập nhật phân công. Bạn hãy vào phê duyệt nhé!"
+                         $"{sessionText} vừa được cập nhật phân công. Bạn hãy vào phê duyệt nhé!"
                     );
                 }
                 if (isNotifyAssignmentComplete)
@@ -242,7 +248,7 @@ namespace STOMS.Service.Services.Implementations
                         managerIds,
                         "ASSIGNMENT",
                         "Hoàn tất phân công",
-                        $"Tất cả buổi của yêu cầu {session.Request.RequestCode} đã được phân công. Bạn hãy vào phê duyệt nhé!"
+                        $"Tất cả các {sessionType.ToLower()} trong yêu cầu {session.Request.RequestCode} đã được phân công. Bạn hãy vào phê duyệt nhé!"
                     );
 
                 }
@@ -382,12 +388,22 @@ namespace STOMS.Service.Services.Implementations
                     if (assignment.StaffMemberId.HasValue &&
                         requestStatus == (short)RequestStatus.Published)
                     {
+                        string requestCode = assignment.Session?.Request?.RequestCode ?? "N/A";
+
+                        string sessionType = assignment.Session?.SubjectSessionId.HasValue == true
+                            ? "buổi học"
+                            : assignment.Session?.EventSessionId.HasValue == true
+                                ? "buổi sự kiện"
+                                : "buổi";
+
+                        string sessionText = $"{sessionType} thứ {assignment.Session.SessionNo} của yêu cầu {requestCode}";
+
                         await _notificationService.SendPushToMembersAsync(
                             memberIds: new List<long> { assignment.StaffMemberId.Value },
                             type: "ASSIGNMENT",
                             title: "Bạn có lịch dạy mới",
                             message:
-                                $"Bạn được phân công dạy buổi {assignment.Session.SessionNo} - {assignment.Session.Request.RequestCode}. Vui lòng kiểm tra lịch và báo bận trước 2 ngày diễn ra!."
+                                $"Bạn đã được phân công {sessionText}. Vui lòng kiểm tra lịch và báo bận trước 2 ngày diễn ra!."
                         );
                     }
 
@@ -478,24 +494,37 @@ namespace STOMS.Service.Services.Implementations
                             {
                                 var notifyIds = new HashSet<long>();
 
-                                if (request?.ProgramCoordinator != null)
+                                if (request?.ProgramCoordinatorId != null)
                                     notifyIds.Add(request.ProgramCoordinatorId.Value);
+
+                                // xác định loại buổi
+                                string sessionType = sessionEntity.SubjectSessionId.HasValue
+                                    ? "Buổi học"
+                                    : sessionEntity.EventSessionId.HasValue
+                                        ? "Buổi sự kiện"
+                                        : "Buổi";
+
+                                // title
+                                string title = $"{sessionType} đã hoàn tất phân công";
+
+                                // message
+                                string message =
+                                    $"{sessionType} thứ {sessionEntity.SessionNo} (yêu cầu {request?.RequestCode ?? "N/A"}) đã hoàn tất phân công giảng viên. " +
+                                    $"Vui lòng kiểm tra thông tin.";
 
                                 if (notifyIds.Any())
                                 {
                                     await _notificationService.SendPushToMembersAsync(
                                         memberIds: notifyIds.ToList(),
                                         type: "SESSION",
-                                        title: "Buổi học đã hoàn tất phân công",
-                                        message:
-                                            $"Buổi {sessionEntity.SessionNo} - {request?.RequestCode} - " +
-                                            $"đã được duyệt đầy đủ giảng viên. Vui lòng kiểm tra thông tin."
+                                        title: title,
+                                        message: message
                                     );
                                 }
                             }
-                            catch (Exception ex)
+                            catch
                             {
-                                // log nếu cần
+                                throw;
                             }
 
 
@@ -545,8 +574,8 @@ namespace STOMS.Service.Services.Implementations
                                             await _notificationService.SendPushToMembersAsync(
                                                 memberIds: staffIds,
                                                 type: "ASSIGNMENT",
-                                                title: "Bạn có lịch dạy mới",
-                                                message: $"Bạn đã có lịch dạy từ yêu cầu {request.RequestCode}. Vui lòng kiểm tra lịch và báo bận trước 2 ngày diễn ra!."
+                                                title: "Bạn có lịch phân công mới",
+                                                message: $"Bạn có lịch phân công mới từ yêu cầu {request.RequestCode}. Vui lòng kiểm tra và báo bận trước 2 ngày diễn ra!"
                                             );
                                         }
 
@@ -652,11 +681,21 @@ namespace STOMS.Service.Services.Implementations
             // Gửi notification cho người đã assign
             if (assignment.AssignedByMemberId.HasValue)
             {
+                string requestCode = assignment.Session?.Request?.RequestCode ?? "N/A";
+
+                string sessionType = assignment.Session?.SubjectSessionId.HasValue == true
+                    ? "buổi học"
+                    : assignment.Session?.EventSessionId.HasValue == true
+                        ? "buổi sự kiện"
+                        : "buổi";
+
+                string sessionText = $"{sessionType} thứ {assignment.Session.SessionNo} của yêu cầu {requestCode}";
+
                 await _notificationService.SendPushToMembersAsync(
                     memberIds: new List<long> { assignment.AssignedByMemberId.Value },
                     type: "ASSIGNMENT",
                     title: "Phân công bị từ chối",
-                    message: $"Phân công lần {nextIndex} của {assignment.StaffMember.FullName} cho buổi {assignment.Session.SessionNo} - {assignment.Session.Request.RequestCode} đã bị từ chối bởi Quản lý {manager.FullName}. Lý do: {trimmedReason}"
+                    message: $"Phân công lần {nextIndex} của {assignment.StaffMember.FullName} cho {sessionText} đã bị từ chối bởi Quản lý {manager.FullName}. Lý do: {trimmedReason}"
                     );
             }
 
@@ -755,11 +794,22 @@ namespace STOMS.Service.Services.Implementations
                 await transaction.CommitAsync();
 
                 // Noti
+                string requestCode = session.Request?.RequestCode ?? "N/A";
+
+                string sessionType = session.SubjectSessionId.HasValue
+                    ? "buổi học"
+                    : session.EventSessionId.HasValue
+                        ? "buổi sự kiện"
+                        : "buổi";
+
+                string sessionText = $"{sessionType} thứ {session.SessionNo} của yêu cầu {requestCode}";
+
                 await _notificationService.SendPushToMembersAsync(
                     memberIds: new List<long> { assignment.AssignedByMemberId.Value },
                     type: "ASSIGNMENT",
                     title: "Nhân sự báo bận",
-                    message: $"Nhân sự {staff.FullName} đã báo bận cho buổi {session.SessionNo} - {session.Request.RequestCode}. Lý do: {reason.Trim()}. Vui lòng kiểm tra thông tin và thay thế nhân sự khác!"
+                    message:
+                        $"Nhân sự {staff.FullName} đã báo bận cho {sessionText}. Lý do: {reason.Trim()}. Vui lòng kiểm tra và sắp xếp nhân sự thay thế."
                 );
 
                 return _mapper.Map<AssignmentBM>(assignment);

@@ -15,4 +15,6 @@ public class SuitableTeamSuggestionResponse
     public int AvailableTaCount { get; set; }
     public int MatchingSkillTeacherCount { get; set; }
     public int MatchingSkillTaCount { get; set; }
+    public List<TeamTopicItem> Topics { get; set; }
+
 }

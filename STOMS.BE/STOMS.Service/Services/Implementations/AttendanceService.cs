@@ -44,7 +44,7 @@ namespace STOMS.Service.Services.Implementations
 
             var actingMember = await UnitOfWork.MemberRepository.GetByIdAsync(actingMemberId);
             if (actingMember == null)
-                throw new ArgumentException("Không tìm thấy leader");   
+                throw new ArgumentException("Không tìm thấy leader");
 
             if (actingMember.User.RoleId != (short)StaffRole.TeamLeader)
                 throw new ArgumentException("Chỉ Team Leader mới có quyền uỷ quyền");
@@ -61,8 +61,14 @@ namespace STOMS.Service.Services.Implementations
                 throw new ArgumentException("Không có attendance của team trong session");
 
             string requestCode = session.Request?.RequestCode ?? "";
-            string sessionText = $"buổi {session.SessionNo}" +
-                                 (string.IsNullOrEmpty(requestCode) ? "" : $" - {requestCode}");
+            string sessionType = session.SubjectSessionId.HasValue
+                     ? "Buổi học"
+                     : session.EventSessionId.HasValue
+                         ? "Buổi sự kiện"
+                         : "Buổi";
+
+            string sessionText = $"{sessionType.ToLower()} thứ {session.SessionNo}" +
+                                 (string.IsNullOrEmpty(requestCode) ? "" : $" (yêu cầu {requestCode})");
 
             // Lấy danh sách người đang giữ quyền trước đó
             var previousDelegates = attendances
@@ -76,7 +82,7 @@ namespace STOMS.Service.Services.Implementations
             if (noChange)
                 return;
 
-            
+
             // CASE 2: RECLAIM
             if (actingMemberId == delegateToMemberId)
             {
@@ -102,15 +108,14 @@ namespace STOMS.Service.Services.Implementations
                         new List<long> { actingMemberId },
                         "ATTENDANCE",
                         "Đã lấy lại quyền điểm danh",
-                        $"Bạn đã lấy lại quyền điểm danh tại buổi {session.SessionNo}" +
-                        $"{(string.IsNullOrEmpty(requestCode) ? "" : $" - {requestCode}")}."
+                        $"Bạn đã lấy lại quyền điểm danh tại {sessionText}."
                     );
 
                     // NOTI cho người bị thu hồi (trừ chính leader)
                     var affectedMembers = previousDelegates
-                      .Where(id => id != delegateToMemberId)
-                      .Distinct()
-                      .ToList();
+                        .Where(id => id != delegateToMemberId)
+                        .Distinct()
+                        .ToList();
 
                     if (affectedMembers.Any())
                     {
@@ -118,9 +123,7 @@ namespace STOMS.Service.Services.Implementations
                             affectedMembers,
                             "ATTENDANCE",
                             "Bị thu hồi quyền điểm danh",
-                            $"Quyền điểm danh của bạn tại buổi {session.SessionNo}" +
-                            $"{(string.IsNullOrEmpty(requestCode) ? "" : $" - {requestCode}")} " +
-                            $"đã bị thu hồi bởi {actingMember.FullName}."
+                            $"Quyền điểm danh của bạn tại {sessionText} đã bị thu hồi bởi {actingMember.FullName}."
                         );
                     }
                 }
@@ -160,13 +163,12 @@ namespace STOMS.Service.Services.Implementations
                 await UnitOfWork.SaveChangesAsync();
                 try
                 {
-                    //  NOTI người được uỷ quyền
+                    // NOTI người được uỷ quyền
                     await _notificationService.SendPushToMembersAsync(
                         new List<long> { delegateToMemberId },
                         "ATTENDANCE",
                         "Được uỷ quyền điểm danh",
-                        $"Bạn đã được ủy quyền điểm danh cho buổi {session.SessionNo}" +
-                        $"{(string.IsNullOrEmpty(requestCode) ? "" : $" - {requestCode}")}. " +
+                        $"Bạn đã được ủy quyền điểm danh cho {sessionText}. " +
                         $"Người ủy quyền: {actingMember.FullName}. Vui lòng thực hiện điểm danh đúng thời gian."
                     );
 
@@ -175,8 +177,7 @@ namespace STOMS.Service.Services.Implementations
                         new List<long> { actingMemberId },
                         "ATTENDANCE",
                         "Đã uỷ quyền điểm danh",
-                        $"Bạn đã ủy quyền điểm danh cho {delegateMember.FullName} tại buổi {session.SessionNo}" +
-                        $"{(string.IsNullOrEmpty(requestCode) ? "" : $" - {requestCode}")}."
+                        $"Bạn đã ủy quyền điểm danh cho {delegateMember.FullName} tại {sessionText}."
                     );
 
                     // NOTI người bị mất quyền (trừ delegate mới)
@@ -220,18 +221,6 @@ namespace STOMS.Service.Services.Implementations
 
             var requestedMemberIds = items.Where(x => x.MemberId > 0).Select(x => x.MemberId).Distinct().ToHashSet();
 
-            // Member trong session do mình phụ trách nhưng không nằm trong request → coi như trốn về, set CheckinAt = null
-            var attendancesUnderActing = await UnitOfWork.AttendanceRepository.GetAllAsync(
-                predicate: a => a.SessionId == sessionId && a.AttendanceByMemberId == actingMemberId);
-            foreach (var att in attendancesUnderActing)
-            {
-                if (!requestedMemberIds.Contains(att.MemberId) && att.CheckinAt.HasValue)
-                {
-                    att.CheckinAt = null;
-                    UnitOfWork.AttendanceRepository.Update(att);
-                }
-            }
-
             if (items.Count == 0)
             {
                 await UnitOfWork.SaveChangesAsync();
@@ -244,6 +233,27 @@ namespace STOMS.Service.Services.Implementations
                 .Select(a => a.MemberId)
                 .Distinct()
                 .ToList();
+            bool changed = false;
+            // Member trong session do mình phụ trách nhưng không nằm trong request → coi như trốn về, set CheckinAt = null
+            var attendancesUnderActing = allAttendances.Where(a => a.AttendanceByMemberId == actingMemberId).ToList();
+            foreach (var att in attendancesUnderActing)
+            {
+                if (!requestedMemberIds.Contains(att.MemberId) && att.CheckinAt.HasValue)
+                {
+                    att.CheckinAt = null;
+                    changed = true;
+                    if (att.CheckoutAt.HasValue)
+                    {
+                        att.CheckoutAt = null;
+                        changed = true;
+                    }
+                }
+                if (changed)
+                {
+                    UnitOfWork.AttendanceRepository.Update(att);
+                }
+            }
+           
             var notInSession = requestedMemberIds.Where(id => !sessionMemberIds.Contains(id)).ToList();
             if (notInSession.Any())
                 throw new ArgumentException(
@@ -330,6 +340,21 @@ namespace STOMS.Service.Services.Implementations
             var now = VietnamTimeHelper.Now();
             var checkedOut = new List<AttendanceBM>();
             var notCheckedInMemberIds = new List<long>();
+
+            // Lấy những attendance thuộc phạm vi bạn phụ trách
+            var attendancesUnderActing = allAttendances
+                .Where(a => a.AttendanceByMemberId == actingMemberId)
+                .ToList();
+
+            // Đồng bộ checkout: ai không còn trong request nhưng đã checkout → reset
+            foreach (var att in attendancesUnderActing)
+            {
+                if (!requestedMemberIds.Contains(att.MemberId) && att.CheckoutAt.HasValue)
+                {
+                    att.CheckoutAt = null;
+                    UnitOfWork.AttendanceRepository.Update(att);
+                }
+            }
 
             foreach (var (memberId, note) in items)
             {

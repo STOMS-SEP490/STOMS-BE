@@ -546,7 +546,9 @@ namespace STOMS.API.Mapping
             CreateMap<MemberConflictSessionBM, MemberConflictSessionResponse>().ReverseMap();
             CreateMap<MemberSuggestionItemBM, MemberSuggestionItemResponse>().ReverseMap();
             CreateMap<SuggestedStaffBM, SuggestedStaffResponse>().ReverseMap();
-            CreateMap<SuitableTeamSuggestionBM, SuitableTeamSuggestionResponse>().ReverseMap();
+            CreateMap<SuitableTeamSuggestionBM, SuitableTeamSuggestionResponse>()
+                .ForMember(dest => dest.Topics,  opt => opt.MapFrom(src => src.Topics))
+                .ReverseMap();
             CreateMap<MemberBM, Member>()
                 .ForMember(dest => dest.MemberId, opt => opt.Ignore())
                 .ForMember(dest => dest.UserId, opt => opt.Ignore())
