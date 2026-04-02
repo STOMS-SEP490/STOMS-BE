@@ -309,8 +309,18 @@ namespace STOMS.Service.Services.Implementations
                 var sessionInfo = sessions.Any()
                     ? string.Join(", ",
                         sessions.Select(s =>
-                            $"Buổi {s.SessionNo} - ({(s.Request != null ? s.Request.RequestCode : "N / A")})"))
-                    : "Không có buổi";
+                        {
+                            string requestCode = s.Request?.RequestCode ?? "N/A";
+
+                            string sessionType = s.SubjectSessionId.HasValue
+                                ? "buổi học"
+                                : s.EventSessionId.HasValue
+                                    ? "buổi sự kiện"
+                                    : "buổi";
+
+                            return $"{sessionType} thứ {s.SessionNo} (yêu cầu {requestCode})";
+                        }))
+                    : "không có buổi";
 
                 await UnitOfWork.AuditLogRepository.AddAuditLogAsync(
                     lentMemberExists.UserId,

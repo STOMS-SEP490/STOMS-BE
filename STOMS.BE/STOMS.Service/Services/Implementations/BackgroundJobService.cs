@@ -106,18 +106,35 @@ public class BackgroundJobService : IBackgroundJobService
                 foreach (var managerId in managerIds)
                     notifyIds.Add(managerId);
 
-                // ===== MESSAGE =====
-                var requestCode = requestSessions.FirstOrDefault()?.Request?.RequestCode ?? "N/A";
+                // ===== BUILD MESSAGE =====
+                var firstSession = requestSessions.FirstOrDefault();
 
-                var sessionText = string.Join(", ",
-                     requestSessions
-                         .OrderBy(s => s.SessionNo)
-                         .Select(s => $"Buổi {s.SessionNo}")
-                 );
+                var requestCode = firstSession?.Request?.RequestCode ?? "N/A";
 
+                string sessionType = firstSession?.SubjectSessionId.HasValue == true
+                    ? "Buổi học"
+                    : firstSession?.EventSessionId.HasValue == true
+                        ? "Buổi sự kiện"
+                        : "Buổi";
+
+                // list session
+                var sessionNumbers = requestSessions
+                    .OrderBy(s => s.SessionNo)
+                    .Select(s => $"thứ {s.SessionNo}");
+
+                var sessionText = string.Join(", ", sessionNumbers);
+
+                // message
                 var message = requestSessions.Count == 1
-                    ? $"Buổi {requestSessions.First().SessionNo} (yêu cầu {requestCode}) đã bị hệ thống tự động huỷ do yêu cầu chưa sẵn sàng triển khai. Vui lòng kiểm tra lại công việc, lịch làm việc hoặc tài nguyên bạn đang phụ trách."
-                    : $"Các buổi {sessionText} (yêu cầu {requestCode}) đã bị hệ thống tự động huỷ do request chưa sẵn sàng triển khai.Vui lòng kiểm tra lại công việc, lịch làm việc hoặc tài nguyên bạn đang phụ trách.";
+                    ? $"{sessionType} thứ {firstSession.SessionNo} (yêu cầu {requestCode}) đã bị hệ thống tự động huỷ do yêu cầu chưa sẵn sàng triển khai. " +
+                      $"Vui lòng kiểm tra lại công việc, lịch làm việc hoặc tài nguyên bạn đang phụ trách."
+                    : $"Các {sessionType.ToLower()} {sessionText} (yêu cầu {requestCode}) đã bị hệ thống tự động huỷ do yêu cầu chưa sẵn sàng triển khai. " +
+                      $"Vui lòng kiểm tra lại công việc, lịch làm việc hoặc tài nguyên bạn đang phụ trách.";
+
+                // ===== TITLE =====
+                string title = requestSessions.Count == 1
+                    ? $"{sessionType} bị huỷ tự động"
+                    : $"Các {sessionType.ToLower()} bị huỷ tự động";
 
                 // ===== SEND =====
                 if (notifyIds.Any())
@@ -125,7 +142,7 @@ public class BackgroundJobService : IBackgroundJobService
                     await _notificationService.SendPushToMembersAsync(
                         memberIds: notifyIds.ToList(),
                         type: "SESSION",
-                        title: "Phiên bị huỷ tự động",
+                        title: title,
                         message: message
                     );
                 }
@@ -195,14 +212,24 @@ public class BackgroundJobService : IBackgroundJobService
                 // ===== MESSAGE =====
                 var requestCode = session.Request?.RequestCode ?? "N/A";
 
+                // xác định loại buổi
+                string sessionType = session.SubjectSessionId.HasValue
+                    ? "Buổi học"
+                    : session.EventSessionId.HasValue
+                        ? "Buổi sự kiện"
+                        : "Buổi";
+
+                // format nội dung message
                 var normalMessage =
-                    $"Buổi {session.SessionNo} (yêu cầu {requestCode}) đã bắt đầu triển khai.";
+                    $"{sessionType} thứ {session.SessionNo} (yêu cầu {requestCode}) đã bắt đầu triển khai.";
 
                 var prepareMessage =
-                    $"Buổi {session.SessionNo} (yêu cầu {requestCode}) đã bắt đầu. Vui lòng chuẩn bị triển khai.";
+                    $"{sessionType} thứ {session.SessionNo} (yêu cầu {requestCode}) đã bắt đầu. " +
+                    $"Vui lòng chuẩn bị triển khai.";
 
                 var attendanceMessage =
-                    $"Buổi {session.SessionNo} (yêu cầu {requestCode}) đã bắt đầu. Bạn là người điểm danh, vui lòng thực hiện điểm danh.";
+                    $"{sessionType} thứ {session.SessionNo} (yêu cầu {requestCode}) đã bắt đầu. " +
+                    $"Bạn là người điểm danh, vui lòng thực hiện điểm danh.";
 
                 // ===== SEND =====
                 if (notifyNormal.Any())
@@ -210,7 +237,7 @@ public class BackgroundJobService : IBackgroundJobService
                     await _notificationService.SendPushToMembersAsync(
                         notifyNormal.ToList(),
                         "SESSION",
-                        "Phiên đang triển khai",
+                        $"{sessionType} đang triển khai",
                         normalMessage
                     );
                 }
@@ -220,7 +247,7 @@ public class BackgroundJobService : IBackgroundJobService
                     await _notificationService.SendPushToMembersAsync(
                         notifyPrepare.ToList(),
                         "SESSION",
-                        "Phiên đang triển khai",
+                        $"{sessionType} đang triển khai",
                         prepareMessage
                     );
                 }
@@ -230,7 +257,7 @@ public class BackgroundJobService : IBackgroundJobService
                     await _notificationService.SendPushToMembersAsync(
                         notifyAttendance.ToList(),
                         "SESSION",
-                        "Phiên đang triển khai",
+                        $"{sessionType} đang triển khai",
                         attendanceMessage
                     );
                 }
@@ -296,14 +323,25 @@ public class BackgroundJobService : IBackgroundJobService
                 // ===== MESSAGE =====
                 var requestCode = session.Request?.RequestCode ?? "N/A";
 
+                // xác định loại buổi
+                string sessionType = session.SubjectSessionId.HasValue
+                    ? "Buổi học"
+                    : session.EventSessionId.HasValue
+                        ? "Buổi sự kiện"
+                        : "Buổi";
+
+                // format nội dung message
                 var normalMessage =
-                    $"Buổi {session.SessionNo} (yêu cầu {requestCode}) đã kết thúc.";
+                    $"{sessionType} thứ {session.SessionNo} (yêu cầu {requestCode}) đã kết thúc.";
 
                 var prepareMessage =
-                    $"Buổi {session.SessionNo} (yêu cầu {requestCode}) đã kết thúc. Vui lòng ghi nhận hợp đồng, và hoàn thành báo cáo công việc!";
+                    $"{sessionType} thứ {session.SessionNo} (yêu cầu {requestCode}) đã kết thúc. " +
+                    $"Vui lòng ghi nhận hợp đồng và hoàn thành báo cáo công việc!";
 
                 var attendanceMessage =
-                    $"Buổi {session.SessionNo} (yêu cầu {requestCode}) đã kết thúc. Vui lòng ghi nhận hợp đồng, và hoàn thành báo cáo công việc. Bạn là người điểm danh, vui lòng kết thúc điểm danh cho mọi người.";
+                    $"{sessionType} thứ {session.SessionNo} (yêu cầu {requestCode}) đã kết thúc. " +
+                    $"Vui lòng ghi nhận hợp đồng và hoàn thành báo cáo công việc. " +
+                    $"Bạn là người điểm danh, vui lòng kết thúc điểm danh cho mọi người.";
 
                 // ===== SEND =====
                 if (notifyNormal.Any())
@@ -311,7 +349,7 @@ public class BackgroundJobService : IBackgroundJobService
                     await _notificationService.SendPushToMembersAsync(
                         notifyNormal.ToList(),
                         "SESSION",
-                        "Phiên đã kết thúc",
+                        $"{sessionType} đã kết thúc",
                         normalMessage
                     );
                 }
@@ -321,7 +359,7 @@ public class BackgroundJobService : IBackgroundJobService
                     await _notificationService.SendPushToMembersAsync(
                         notifyPrepare.ToList(),
                         "SESSION",
-                        "Phiên đã kết thúc",
+                        $"{sessionType} đã kết thúc",
                         prepareMessage
                     );
                 }
@@ -331,7 +369,7 @@ public class BackgroundJobService : IBackgroundJobService
                     await _notificationService.SendPushToMembersAsync(
                         notifyAttendance.ToList(),
                         "SESSION",
-                        "Phiên đã kết thúc",
+                        $"{sessionType} đã kết thúc",
                         attendanceMessage
                     );
                 }
@@ -384,7 +422,7 @@ public class BackgroundJobService : IBackgroundJobService
                     notifyIds.Add(item.ProgramCoordinatorId.Value);
 
                 var message =
-                    $"Yêu cầu {item.RequestCode ?? "N/A"} đã hoàn thành. Tất cả các buổi đã kết thúc hoặc bị huỷ. Vui lòng hãy vào kiểm tra thông tin!";
+                    $"Yêu cầu {item.RequestCode ?? "N/A"} đã hoàn thành. Vui lòng hãy vào kiểm tra thông tin!";
 
                 if (notifyIds.Any())
                 {
@@ -557,15 +595,25 @@ public class BackgroundJobService : IBackgroundJobService
             }
 
             var requestCode = session.Request?.RequestCode ?? "N/A";
-            var sessionMessage =
-                $"Buổi {session.SessionNo} (yêu cầu {requestCode}) sẽ diễn ra hôm nay. Vui lòng chuẩn bị và kiểm tra lịch làm việc.";
+            // xác định loại buổi
+            string sessionType = session.SubjectSessionId.HasValue
+                ? "Buổi học"
+                : session.EventSessionId.HasValue
+                    ? "Buổi sự kiện"
+                    : "Buổi";
 
+            // format message
+            var sessionMessage =
+                $"{sessionType} thứ {session.SessionNo} (yêu cầu {requestCode}) sẽ diễn ra hôm nay. " +
+                $"Vui lòng chuẩn bị và kiểm tra lịch làm việc.";
+
+            // ===== SEND =====
             if (notifyIds.Any())
             {
                 await _notificationService.SendPushToMembersAsync(
                     notifyIds.ToList(),
                     "SESSION",
-                    "Phiên diễn ra hôm nay",
+                    $"{sessionType} diễn ra hôm nay",
                     sessionMessage
                 );
             }

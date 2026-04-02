@@ -253,21 +253,30 @@ namespace STOMS.Service.Services.Implementations
                 {
 
                     var sessionInfo = sessions.Any()
-                        ? string.Join("; ",
-                            sessions
-                                .GroupBy(s => s.Request?.RequestCode ?? "N/A")
-                                .Select(g =>
-                                {
-                                    var sessionNos = g.Select(s => s.SessionNo).ToList();
-                                    var preview = sessionNos.Take(2);
+                         ? string.Join("; ",
+                             sessions
+                                 .GroupBy(s => s.Request?.RequestCode ?? "N/A")
+                                 .Select(g =>
+                                 {
+                                     var sessionNos = g.Select(s => s.SessionNo).ToList();
+                                     var preview = sessionNos.Take(2);
 
-                                    var sessionText = string.Join(", ", preview)
-                                        + (sessionNos.Count > 2 ? ", ..." : "");
+                                     var sessionText = string.Join(", ", preview)
+                                         + (sessionNos.Count > 2 ? ", ..." : "");
 
-                                    return $"Buổi {sessionText} của {g.Key}";
-                                })
-                        )
-                        : "không có buổi cụ thể";
+                                     // Lấy type dựa trên phần tử đầu tiên trong group
+                                     var first = g.First();
+
+                                     string sessionType = first.SubjectSessionId.HasValue
+                                         ? "buổi học"
+                                         : first.EventSessionId.HasValue
+                                             ? "buổi sự kiện"
+                                             : "buổi";
+
+                                     return $"{sessionType} {sessionText} của yêu cầu {g.Key}";
+                                 })
+                         )
+                         : "không có buổi cụ thể";
 
                     await _notificationService.SendPushToMembersAsync(
                         memberIds: new List<long> { borrowing.BorrowedByMemberId },
@@ -534,21 +543,30 @@ namespace STOMS.Service.Services.Implementations
                         var sessions = borrowing.Sessions?.ToList() ?? new List<Session>();
 
                         var sessionInfo = sessions.Any()
-                            ? string.Join("; ",
-                                sessions
-                                    .GroupBy(s => s.Request?.RequestCode ?? "N/A")
-                                    .Select(g =>
-                                    {
-                                        var sessionNos = g.Select(s => s.SessionNo).ToList();
-                                        var preview = sessionNos.Take(2);
+                             ? string.Join("; ",
+                                 sessions
+                                     .GroupBy(s => s.Request?.RequestCode ?? "N/A")
+                                     .Select(g =>
+                                     {
+                                         var sessionNos = g.Select(s => s.SessionNo).ToList();
+                                         var preview = sessionNos.Take(2);
 
-                                        var sessionText = string.Join(", ", preview)
-                                            + (sessionNos.Count > 2 ? ", ..." : "");
+                                         var sessionText = string.Join(", ", preview)
+                                             + (sessionNos.Count > 2 ? ", ..." : "");
 
-                                        return $"Buổi {sessionText} của {g.Key}";
-                                    })
-                            )
-                            : "không có buổi cụ thể";
+                                         // Lấy type dựa trên phần tử đầu tiên trong group
+                                         var first = g.First();
+
+                                         string sessionType = first.SubjectSessionId.HasValue
+                                             ? "buổi học"
+                                             : first.EventSessionId.HasValue
+                                                 ? "buổi sự kiện"
+                                                 : "buổi";
+
+                                         return $"{sessionType} {sessionText} của yêu cầu {g.Key}";
+                                     })
+                             )
+                             : "không có buổi cụ thể";
 
                         var isPartial = borrowing.Status == (short)BorrowingStatus.PartialReturned;
 
