@@ -552,12 +552,18 @@ namespace STOMS.Service.Services.Implementations
                 // ===== SEND NOTIFICATION =====
                 if (notifyIds.Any())
                 {
+                    string sessionTypePlural = request.SubjectId.HasValue
+                   ? "buổi học"
+                   : request.EventId.HasValue
+                       ? "buổi sự kiện"
+                       : "buổi";
+
                     await _notificationService.SendPushToMembersAsync(
                         memberIds: notifyIds.ToList(),
                         type: "REQUEST",
                         title: "Yêu cầu đã bị huỷ",
                         message: $"Yêu cầu {request.RequestCode} đã bị huỷ bởi {actorName}. " +
-                                 $"Tất cả các buổi chưa diễn ra, phân công nhân sự và lịch đặt thiết bị liên quan đã được huỷ. Vui lòng kiểm tra lại các nhiệm vụ, lịch làm việc hoặc tài nguyên bạn phụ trách!"
+                                 $"Toàn bộ các {sessionTypePlural} chưa diễn ra, phân công nhân sự và lịch đặt thiết bị liên quan đã được huỷ. Vui lòng kiểm tra lại các nhiệm vụ, lịch làm việc hoặc tài nguyên bạn phụ trách!"
                     );
                 }
 
@@ -903,6 +909,12 @@ namespace STOMS.Service.Services.Implementations
 
                 // ===== NOTIFICATION =====
 
+                string sessionTypePlural = entity.SubjectId.HasValue
+                ? "buổi học"
+                : entity.EventId.HasValue
+                    ? "buổi sự kiện"
+                    : "buổi";
+
                 // PC
                 if (entity.ProgramCoordinatorId.HasValue)
                 {
@@ -910,7 +922,7 @@ namespace STOMS.Service.Services.Implementations
                         memberIds: new List<long> { entity.ProgramCoordinatorId.Value },
                         type: "REQUEST",
                         title: "Yêu cầu đã được duyệt",
-                        message: $"Yêu cầu {entity.RequestCode} đã được duyệt. Các buổi đã sẵn sàng để phân công."
+                        message: $"Yêu cầu {entity.RequestCode} đã được duyệt. Các {sessionTypePlural} đã sẵn sàng để phân công."
                     );
                 }
 
@@ -921,7 +933,7 @@ namespace STOMS.Service.Services.Implementations
                         memberIds: leaderIds,
                         type: "REQUEST",
                         title: "Có phân công mới",
-                        message: $"Bạn đã được phân công quản lý các buổi của yêu cầu {entity.RequestCode}. Hãy tiến hành phân công nhân sự."
+                        message: $"Bạn được giao quản lý các {sessionTypePlural} của yêu cầu {entity.RequestCode}. Vui lòng tiến hành phân công nhân sự."
                     );
                 }
                 await transaction.CommitAsync();

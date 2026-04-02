@@ -131,7 +131,15 @@ namespace STOMS.Service.Services.Implementations
                     AvailableTeacherCount = availableTeacherCount,
                     AvailableTaCount = availableTaCount,
                     MatchingSkillTeacherCount = matchingSkillTeacherCount,
-                    MatchingSkillTaCount = matchingSkillTaCount
+                    MatchingSkillTaCount = matchingSkillTaCount,
+                    Topics = team.TeamTopics?
+                            .Select(t => new TeamTopicItemBM
+                            {
+                                TopicId = t.TopicId,
+                                TopicName = t.Topic.TopicName,
+                                IsActive = t.Topic.IsActive
+                            })
+                            .ToList() ?? new List<TeamTopicItemBM>()
                 });
             }
 
@@ -653,25 +661,36 @@ namespace STOMS.Service.Services.Implementations
 
                 // Loại bỏ người hủy session
                 notifyIds.Remove(memberId);
-
                 // ===== BUILD MESSAGE =====
-                var requestCode = sessions.FirstOrDefault()?.Request?.RequestCode ?? "N/A";
+                var firstSession = sessions.FirstOrDefault();
+
+                var requestCode = firstSession?.Request?.RequestCode ?? "N/A";
+
+                string sessionType = firstSession?.SubjectSessionId.HasValue == true
+                    ? "Buổi học"
+                    : firstSession?.EventSessionId.HasValue == true
+                        ? "Buổi sự kiện"
+                        : "Buổi";
 
                 // format danh sách session
                 var sessionInfos = sessions
-                    .Select(s => $"Buổi {s.SessionNo}")
+                    .Select(s => $"{sessionType} thứ {s.SessionNo}")
                     .ToList();
 
                 var sessionText = string.Join(", ", sessionInfos);
 
                 // phân biệt 1 hay nhiều session
                 var message = sessions.Count == 1
-                      ? $"Buổi {sessions.First().SessionNo} (yêu cầu {requestCode}) đã bị huỷ bởi {actorName}. " +
-                        $"Các phân công và lịch liên quan đã được cập nhật. " +
-                        $"Vui lòng kiểm tra lại công việc, lịch làm việc hoặc tài nguyên bạn đang phụ trách."
-                      : $"Các buổi {sessionText} (yêu cầu {requestCode}) đã bị huỷ bởi {actorName}. " +
-                        $"Các phân công và lịch liên quan đã được cập nhật. " +
-                        $"Vui lòng kiểm tra lại công việc, lịch làm việc hoặc tài nguyên bạn đang phụ trách.";
+                    ? $"{sessionType} thứ {firstSession.SessionNo} (yêu cầu {requestCode}) đã bị huỷ bởi {actorName}. " +
+                      $"Các phân công và lịch liên quan đã được cập nhật. " +
+                      $"Vui lòng kiểm tra lại công việc, lịch làm việc hoặc tài nguyên bạn đang phụ trách."
+                    : $"Các {sessionType.ToLower()} {string.Join(", ", sessions.Select(s => $"thứ {s.SessionNo}"))} (yêu cầu {requestCode}) đã bị huỷ bởi {actorName}. " +
+                      $"Các phân công và lịch liên quan đã được cập nhật. " +
+                      $"Vui lòng kiểm tra lại công việc, lịch làm việc hoặc tài nguyên bạn đang phụ trách.";
+
+                string title = sessions.Count == 1
+                ? $"{sessionType} đã bị huỷ"
+                : $"Các {sessionType.ToLower()} đã bị huỷ";
 
                 // ===== SEND NOTIFICATION =====
                 if (notifyIds.Any())
@@ -679,7 +698,7 @@ namespace STOMS.Service.Services.Implementations
                     await _notificationService.SendPushToMembersAsync(
                         memberIds: notifyIds.ToList(),
                         type: "SESSION",
-                        title: "Phiên đã bị huỷ",
+                        title: title,
                         message: message
                     );
                 }

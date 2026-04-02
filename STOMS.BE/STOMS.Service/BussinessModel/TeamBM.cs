@@ -67,4 +67,6 @@ public class TeamTopicItemBM
     public long TopicId { get; set; }
 
     public string TopicName { get; set; }
+    public bool IsActive { get; set; }
+
 }
