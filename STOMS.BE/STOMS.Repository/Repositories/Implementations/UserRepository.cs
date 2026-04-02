@@ -28,6 +28,7 @@ namespace STOMS.Repository.Repositories.Implementations
         {
             // GetFilter không trả chi tiết Role, UserDevices, UserSkills, Member (chỉ dữ liệu user)
             var query = _dbContext.Users
+                .Include(x => x.Member)
                 .AsNoTracking()
                 .AsQueryable();
 

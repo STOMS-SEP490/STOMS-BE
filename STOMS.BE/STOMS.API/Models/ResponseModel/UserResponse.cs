@@ -8,6 +8,7 @@ public class UserResponse
     public long UserId { get; set; }
 
     public string Email { get; set; }
+    public string AvatarUrl { get; set; }
 
     public bool IsActive { get; set; }
 

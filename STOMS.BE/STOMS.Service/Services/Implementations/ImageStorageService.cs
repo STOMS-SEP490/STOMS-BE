@@ -142,28 +142,47 @@ public class ImageStorageService : IImageStorageService
         if (contentLength > MaxRequestAttachmentSizeBytes)
             throw new ArgumentException("Kích thước file đính kèm tối đa 20 MB.");
 
+        var extension = Path.GetExtension(fileName).ToLower();
+        bool isPreviewable = contentType == "application/pdf";
+        string publicId = $"request_{requestId}_m{uploadedByMemberId}_{Guid.NewGuid():N}";
+
         // Attachment có thể là nhiều loại file, không giới hạn như ảnh.
         // Nếu muốn giới hạn loại file sau này, hãy bổ sung whitelist contentType tại đây.
-        var uploadParams = new RawUploadParams
+        if (isPreviewable)
         {
-            File = new FileDescription(fileName, fileStream),
-            Folder = "requests/attachments",
-            PublicId = $"request_{requestId}_m{uploadedByMemberId}_{Guid.NewGuid():N}"
-        };
+            var uploadParams = new ImageUploadParams
+            {
+                File = new FileDescription(fileName, fileStream),
+                Folder = "requests/attachments",
+                PublicId = publicId
+            };
 
-        var uploadResult = await _cloudinary.UploadAsync(uploadParams);
-        if (uploadResult.Error != null)
-            throw new ArgumentException($"Upload thất bại: {uploadResult.Error.Message}");
+            var result = await _cloudinary.UploadAsync(uploadParams);
 
-        var url = _cloudinary.Api.Url
-            .ResourceType("raw")
-            .Type("upload")
-            .Secure(true)
-            .BuildUrl(uploadResult.PublicId);
-        if (string.IsNullOrWhiteSpace(url))
-            throw new ArgumentException("Upload thất bại: không nhận được URL.");
+            if (result.Error != null)
+                throw new ArgumentException($"Upload thất bại: {result.Error.Message}");
 
-        return url;
+            return result.SecureUrl
+                .ToString()
+                .Replace("/upload/", "/upload/fl_attachment/");
+        }
+        else
+        {
+            // File khác → dùng RawUploadParams
+            var uploadParams = new RawUploadParams
+            {
+                File = new FileDescription(fileName, fileStream),
+                Folder = "requests/attachments",
+                PublicId = publicId
+            };
+
+            var result = await _cloudinary.UploadAsync(uploadParams);
+
+            if (result.Error != null)
+                throw new ArgumentException($"Upload thất bại: {result.Error.Message}");
+
+            return result.SecureUrl.ToString();
+        }
     }
 
     private async Task<string> UploadImageInternalAsync(
