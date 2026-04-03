@@ -320,6 +320,9 @@ namespace STOMS.API.Mapping
             CreateMap<SkillUpdateRequest, SkillBM>().ReverseMap();
             CreateMap<SkillFilterRequest, SkillBM>().ReverseMap();
             CreateMap<SkillBM, SkillResponse>().ReverseMap();
+            CreateMap<SkillRelatedMemberBM, SkillRelatedMemberResponse>();
+            CreateMap<SkillRelatedSubjectBM, SkillRelatedSubjectResponse>();
+            CreateMap<SkillRelatedEventBM, SkillRelatedEventResponse>();
 
             // Session
             CreateMap<SessionCreateRequest, SessionBM>().ReverseMap();
