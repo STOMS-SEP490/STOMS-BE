@@ -153,6 +153,8 @@ GetPagedWithDetailsAsync(
                         .ThenInclude(m => m.User)
                 // Attendances
                 .Include(x => x.Attendances)
+                // Request
+                .Include(x => x.Request)
                 // Contracts
                 .Include(x => x.Contracts)
                 // TaskReports
@@ -556,6 +558,8 @@ GetPagedWithDetailsAsync(
                         .ThenInclude(m => m.User)
                 // Attendances
                 .Include(x => x.Attendances)
+                // Request
+                .Include(x => x.Request)
                 // Contracts
                 .Include(x => x.Contracts)
                 .ThenInclude(a => a.CreatedByMember)

@@ -16,13 +16,15 @@ namespace STOMS.API.Controllers
     {
         private readonly ITeamService _service;
         private readonly IMapper _mapper;
-
+        private readonly IMemberService _memberService;
         public TeamController(
             ITeamService service,
-            IMapper mapper)
+            IMapper mapper,
+            IMemberService memberService)
         {
             _service = service;
             _mapper = mapper;
+            _memberService = memberService;
         }
 
         // GET: api/teams/filter
@@ -42,11 +44,32 @@ namespace STOMS.API.Controllers
 
         // GET: api/teams/1
         [HttpGet("{id:long}")]
-        [Authorize]
+        [Authorize(Roles = "1")]
         public async Task<ActionResult<TeamDetailResponse>> GetById(long id)
         {
 
             var item = await _service.GetByIdAsync(id, includeDetails: true);
+
+            if (item == null)
+                return NotFound();
+
+            return Ok(_mapper.Map<TeamDetailResponse>(item));
+        }
+
+        // GET: api/teams/my-team
+        [HttpGet("my-team")]
+        [Authorize(Roles = "4,5")]
+        public async Task<ActionResult<TeamDetailResponse>> GetMyTeamByToken()
+        {
+            var memberId = GetMemberIdFromClaims();
+            if (memberId == null)
+                return Unauthorized();
+            var member = await _memberService.GetByIdAsync(memberId.Value);
+            if (member == null)
+                return Unauthorized("Không tìm thấy thông tin member từ token.");
+            if (member.TeamId == null)
+                return NotFound();
+            var item = await _service.GetByIdAsync(member.TeamId, includeDetails: true);
 
             if (item == null)
                 return NotFound();
