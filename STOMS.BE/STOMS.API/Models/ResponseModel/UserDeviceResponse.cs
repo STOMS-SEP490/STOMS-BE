@@ -7,7 +7,7 @@ public class UserDeviceResponse
 
     public long UserId { get; set; }
 
-    public Guid DeviceUid { get; set; }
+    //public Guid DeviceUid { get; set; }
 
     public string Platform { get; set; }
 
@@ -15,7 +15,7 @@ public class UserDeviceResponse
 
     public DateTime? LastSeenAt { get; set; }
 
-    public string FcmToken { get; set; }
+    //public string FcmToken { get; set; }
 
     public bool IsActive { get; set; }
 

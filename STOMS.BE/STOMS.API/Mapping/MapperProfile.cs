@@ -602,6 +602,7 @@ namespace STOMS.API.Mapping
             CreateMap<UserFilterRequest, UserBM>().ReverseMap();
             CreateMap<UserBulkItemRequest, UserBulkItemBM>();
             CreateMap<UserBM, UserResponse>()
+                .ForMember(dest => dest.MemberId, opt => opt.MapFrom(src => src.Member.MemberId))
                 .ForMember(dest => dest.AvatarUrl, opt => opt.MapFrom(src => src.Member.AvatarUrl))
                 .ForMember(dest => dest.Member, opt => opt.Ignore())
                 .ReverseMap();
