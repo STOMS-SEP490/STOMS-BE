@@ -28,6 +28,7 @@ namespace STOMS.Repository.Repositories.Implementations
         {
             // GetFilter không trả chi tiết Role, UserDevices, UserSkills, Member (chỉ dữ liệu user)
             var query = _dbContext.Users
+                .Include(x => x.Member)
                 .AsNoTracking()
                 .AsQueryable();
 
@@ -127,6 +128,15 @@ namespace STOMS.Repository.Repositories.Implementations
                 .FirstOrDefaultAsync(u => u.Email.ToLower() == normalized);
         }
 
+        public override async Task<User> GetByIdWithDetailsAsync(long id)
+        {
+            // Include để trả về transactions của ví + member tạo transaction (created_by).
+            return await _dbContext.Users
+                .AsNoTracking()
+                .Include(w => w.Member)
+                .Include(w => w.UserDevices)
+                .FirstOrDefaultAsync(w => w.UserId == id);
+        }
         public async Task<bool> IsEmailExistsAsync(string email, long? excludeUserId = null)
         {
             if (string.IsNullOrWhiteSpace(email))

@@ -4,12 +4,12 @@ using STOMS.Repository.Repositories.Interfaces;
 using STOMS.Repository.UnitOfWork;
 using STOMS.Service.BussinessModel;
 using STOMS.Service.Common;
+using STOMS.Service.Services.Common;
 using STOMS.Service.Services.Helpers;
 using STOMS.Service.Services.Interfaces;
 using System;
 using System.Collections.Generic;
 using System.Linq;
-using System.Text;
 using System.Threading.Tasks;
 
 namespace STOMS.Service.Services.Implementations
@@ -26,6 +26,91 @@ namespace STOMS.Service.Services.Implementations
 
         protected override IEntityRepository<Skill> GetRepository()
             => UnitOfWork.SkillRepository;
+
+        public override async Task<SkillBM> GetByIdAsync(long id, bool includeDetails = true)
+        {
+            if (!includeDetails)
+                return await base.GetByIdAsync(id, false);
+
+            var entity = await UnitOfWork.SkillRepository.GetByIdWithDetailsAsync(id);
+            if (entity == null)
+                return default;
+
+            var bm = _mapper.Map<SkillBM>(entity);
+            PopulateActiveSkillRelations(bm, entity);
+            return bm;
+        }
+
+        public override async Task<PagedResult<SkillBM>> GetPagedFilteredAsync(
+            SkillBM filter,
+            int pageNumber,
+            int pageSize)
+        {
+            var repositoryFilter = _mapper.Map<Skill>(filter);
+            var isActiveFilter = filter.IsActive;
+
+            var (entities, total) = await UnitOfWork.SkillRepository.GetPagedWithDetailsAsync(
+                repositoryFilter,
+                isActiveFilter,
+                pageNumber,
+                pageSize);
+
+            var items = _mapper.Map<IReadOnlyList<SkillBM>>(entities);
+            var totalPages = (int)Math.Ceiling((double)total / pageSize);
+
+            return new PagedResult<SkillBM>
+            {
+                PageNumber = pageNumber,
+                PageSize = pageSize,
+                TotalItems = total,
+                TotalPages = totalPages,
+                Items = items
+            };
+        }
+
+        private static void PopulateActiveSkillRelations(SkillBM bm, Skill entity)
+        {
+            bm.MembersWithSkill = entity.MemberSkills
+                .Where(ms => ms.IsActive && ms.Member != null)
+                .Select(ms => new SkillRelatedMemberBM
+                {
+                    MemberId = ms.Member.MemberId,
+                    FullName = ms.Member.FullName ?? string.Empty,
+                    AvatarUrl = ms.Member.AvatarUrl ?? string.Empty,
+                    Email = ms.Member.User?.Email ?? string.Empty,
+                    RoleName = ms.Member.User?.Role?.RoleName ?? string.Empty
+                })
+                .OrderBy(m => m.FullName)
+                .ToList();
+
+            bm.SubjectsRequiringSkill = entity.SubjectSkills
+                .Where(ss => ss.IsActive && ss.Subject != null && ss.Subject.IsActive)
+                .Select(ss => new SkillRelatedSubjectBM
+                {
+                    SubjectId = ss.Subject.SubjectId,
+                    SubjectCode = ss.Subject.SubjectCode ?? string.Empty,
+                    SubjectName = ss.Subject.SubjectName ?? string.Empty
+                })
+                .OrderBy(s => s.SubjectCode)
+                .ToList();
+
+            bm.EventsRequiringSkill = entity.EventSessionSkills
+                .Where(ess => ess.IsActive
+                    && ess.EventSession != null
+                    && ess.EventSession.Event != null
+                    && ess.EventSession.Event.IsActive)
+                .Select(ess => ess.EventSession.Event)
+                .GroupBy(e => e.EventId)
+                .Select(g => g.First())
+                .Select(e => new SkillRelatedEventBM
+                {
+                    EventId = e.EventId,
+                    EventCode = e.EventCode ?? string.Empty,
+                    EventName = e.EventName ?? string.Empty
+                })
+                .OrderBy(e => e.EventCode)
+                .ToList();
+        }
 
         public override async Task<SkillBM> CreateAsync(SkillBM model)
         {

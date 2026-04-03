@@ -108,7 +108,10 @@ namespace STOMS.Service.Services.Helpers
             CreateMap<Reservation, ReservationBM>().ReverseMap();
             CreateMap<Role, RoleBM>().ReverseMap();
             CreateMap<Session, SessionBM>().ReverseMap();
-            CreateMap<Skill, SkillBM>();
+            CreateMap<Skill, SkillBM>()
+                .ForMember(dest => dest.MembersWithSkill, opt => opt.Ignore())
+                .ForMember(dest => dest.SubjectsRequiringSkill, opt => opt.Ignore())
+                .ForMember(dest => dest.EventsRequiringSkill, opt => opt.Ignore());
             CreateMap<SkillBM, Skill>()
                 .ForMember(dest => dest.SkillId, opt => opt.Ignore())
                 // Preserve DB-created timestamp on update (requests don't send it)

@@ -14,7 +14,12 @@ public class SkillBM
 
     public DateTime? CreatedAt { get; set; }
 
-    public  IReadOnlyList<EventSessionSkillBM> EventSessionSkills { get; set; }
+    /// <summary>Thành viên đang gắn skill (MemberSkill.IsActive = true).</summary>
+    public IReadOnlyList<SkillRelatedMemberBM> MembersWithSkill { get; set; }
 
-    public  IReadOnlyList<SubjectSkillBM> SubjectSkills { get; set; } 
+    /// <summary>Môn học cần skill (SubjectSkill + Subject đều active).</summary>
+    public IReadOnlyList<SkillRelatedSubjectBM> SubjectsRequiringSkill { get; set; }
+
+    /// <summary>Sự kiện có session cần skill (EventSessionSkill + Event active).</summary>
+    public IReadOnlyList<SkillRelatedEventBM> EventsRequiringSkill { get; set; }
 }

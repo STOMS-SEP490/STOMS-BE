@@ -320,6 +320,9 @@ namespace STOMS.API.Mapping
             CreateMap<SkillUpdateRequest, SkillBM>().ReverseMap();
             CreateMap<SkillFilterRequest, SkillBM>().ReverseMap();
             CreateMap<SkillBM, SkillResponse>().ReverseMap();
+            CreateMap<SkillRelatedMemberBM, SkillRelatedMemberResponse>();
+            CreateMap<SkillRelatedSubjectBM, SkillRelatedSubjectResponse>();
+            CreateMap<SkillRelatedEventBM, SkillRelatedEventResponse>();
 
             // Session
             CreateMap<SessionCreateRequest, SessionBM>().ReverseMap();
@@ -601,7 +604,11 @@ namespace STOMS.API.Mapping
                 .ForMember(dest => dest.LockedAt, opt => opt.Ignore());
             CreateMap<UserFilterRequest, UserBM>().ReverseMap();
             CreateMap<UserBulkItemRequest, UserBulkItemBM>();
-            CreateMap<UserBM, UserResponse>().ReverseMap();
+            CreateMap<UserBM, UserResponse>()
+                .ForMember(dest => dest.MemberId, opt => opt.MapFrom(src => src.Member.MemberId))
+                .ForMember(dest => dest.AvatarUrl, opt => opt.MapFrom(src => src.Member.AvatarUrl))
+                .ForMember(dest => dest.Member, opt => opt.Ignore())
+                .ReverseMap();
             // Khi Map(userBM, existing) trong UpdateAsync: không ghi đè khóa chính và mật khẩu (PUT user chỉ Email, Role, IsActive)
             CreateMap<UserBM, User>()
                 .ForMember(dest => dest.UserId, opt => opt.Ignore())

@@ -1,4 +1,4 @@
-﻿
+
 
 namespace STOMS.API.Models.RequestModel;
 
@@ -11,6 +11,9 @@ public class SkillFilterRequest
     public string? Description { get; set; }
 
     public DateTime? CreatedAt { get; set; }
+
+    /// <summary>Lọc theo trạng thái kích hoạt của skill; bỏ qua khi null.</summary>
+    public bool? IsActive { get; set; }
     
     public int PageNumber { get; set; } = 1;
     public int PageSize { get; set; } = 10;
