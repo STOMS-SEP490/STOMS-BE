@@ -279,7 +279,9 @@ namespace STOMS.API.Mapping
              .ForMember(dest => dest.Topics, opt => opt.MapFrom(src => src.TeamTopics.Select(tt => new TeamTopicItem
              {
                  TopicId = tt.TopicId,
-                 TopicName = tt.Topic.TopicName
+                 TopicName = tt.Topic.TopicName,
+                 IsActive = tt.IsActive,
+                 CreatedAt = tt.CreatedAt,
              })));
             CreateMap<MemberBM, TeamMemberItem>()
      .ForMember(dest => dest.Email, opt => opt.MapFrom(src => src.User.Email))
@@ -347,7 +349,10 @@ namespace STOMS.API.Mapping
                         opt => opt.MapFrom(src => src.SubjectSession))
                     // Event (lite)
                     .ForMember(dest => dest.EventSession,
-                        opt => opt.MapFrom(src => src.EventSession));
+                        opt => opt.MapFrom(src => src.EventSession))
+                    // Request (lite)
+                    .ForMember(dest => dest.Request,
+                        opt => opt.MapFrom(src => src.Request));
 
             CreateMap<EventSessionTopicBM, EventSessionTopicLiteResponse>()
     .ForMember(dest => dest.TopicName,
@@ -573,6 +578,7 @@ namespace STOMS.API.Mapping
             CreateMap<MemberTeachingScheduleBMResponse, MemberTeachingScheduleResponse>();
             CreateMap<RequestScheduleBM, RequestScheduleItem>();
             CreateMap<MemberScheduleBM, MemberScheduleItem>();
+            CreateMap<RequestBM, RequestScheduleItem>();
 
             // MemberSkill
             CreateMap<MemberSkillFilterRequest, MemberSkillBM>()

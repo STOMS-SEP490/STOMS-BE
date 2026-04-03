@@ -130,7 +130,6 @@ namespace STOMS.Repository.Repositories.Implementations
 
         public override async Task<User> GetByIdWithDetailsAsync(long id)
         {
-            // Include để trả về transactions của ví + member tạo transaction (created_by).
             return await _dbContext.Users
                 .AsNoTracking()
                 .Include(w => w.Member)
