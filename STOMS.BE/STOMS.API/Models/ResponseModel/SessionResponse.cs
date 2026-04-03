@@ -50,8 +50,7 @@ public class SessionResponse
     public EventSessionLiteResponse EventSession { get; set; }
     public IReadOnlyList<EventSessionSkillResponse> EventSessionSkill { get; set; }
     public SubjectSessionLiteResponse SubjectSession { get; set; }
-
-
+    public RequestScheduleItem Request { get; set; }
     public IReadOnlyList<SubjectSkillResponse> SubjectSkill { get; set; }
 
 }

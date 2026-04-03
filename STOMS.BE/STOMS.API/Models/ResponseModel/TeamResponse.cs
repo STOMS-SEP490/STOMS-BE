@@ -79,6 +79,7 @@ public class TeamTopicItem
 
     public string TopicName { get; set; }
     public bool IsActive { get; set; }
+    public DateTime? CreatedAt { get; set; }
 
 }
 
