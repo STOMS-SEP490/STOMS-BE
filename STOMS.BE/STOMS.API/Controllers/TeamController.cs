@@ -58,7 +58,7 @@ namespace STOMS.API.Controllers
 
         // GET: api/teams/my-team
         [HttpGet("my-team")]
-        [Authorize(Roles = "4,5")]
+        [Authorize(Roles = "2,4,5")]
         public async Task<ActionResult<TeamDetailResponse>> GetMyTeamByToken()
         {
             var memberId = GetMemberIdFromClaims();

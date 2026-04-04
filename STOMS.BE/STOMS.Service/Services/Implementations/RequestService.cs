@@ -398,7 +398,10 @@ namespace STOMS.Service.Services.Implementations
                 return null;
 
             var now = VietnamTimeHelper.Now();
-
+            var hasStartedSession = request.Sessions.Any(s =>
+                s.Status == (short)SessionStatus.Ongoing ||
+                s.Status == (short)SessionStatus.Completed
+            );
             if (request.Status != (short)RequestStatus.Assigning &&  request.Status != (short)RequestStatus.Published && request.Status != (short)RequestStatus.Approved)
             {
                 throw new ArgumentException("Chỉ có thể huỷ request khi đang ở trạng thái Assigning hoặc Published.");
@@ -410,7 +413,7 @@ namespace STOMS.Service.Services.Implementations
             var actorName = member?.FullName ?? "Unknown";
            
             try
-            {
+            {   
                 var sessionsToCancel = request.Sessions
                     .Where(s => s.StartAt > now)
                     .ToList();
@@ -490,23 +493,38 @@ namespace STOMS.Service.Services.Implementations
                 }
 
                 // cancel request
-                request.Status = (short)RequestStatus.Cancelled;
-                request.Reason = reason;
-                request.UpdatedAt = now;
+                if (hasStartedSession)
+                {
+                    request.Status = (short)RequestStatus.Completed;
 
+                }
+                else
+                {
+                    request.Status = (short)RequestStatus.Cancelled;
+                   
+                }
+                request.UpdatedAt = now;
+                request.Reason = reason;
                 await UnitOfWork.SaveChangesAsync();
 
                 // log request
+                var action = request.Status == (short)RequestStatus.Completed
+                  ? "COMPLETE_REQUEST"
+                  : "CANCEL_REQUEST";
+
+                var description = request.Status == (short)RequestStatus.Completed
+                    ? $"{actorName} đã hoàn thành yêu cầu \"{request.RequestCode}\" (Id: {request.RequestId}) do yêu cầu đã bị hủy"
+                    : $"{actorName} đã hủy yêu cầu \"{request.RequestCode}\" (Id: {request.RequestId}) và toàn bộ buổi chưa diễn ra";
+
                 await UnitOfWork.AuditLogRepository.AddAuditLogAsync(
                     member.UserId,
                     (short)AuditEntityType.Request,
-                    "CANCEL_REQUEST",
-                    $"{actorName} đã cancel request \"{request.RequestCode}\" và toàn bộ session chưa diễn ra",
+                    action,
+                    description,
                     request.RequestId
                 );
                 await UnitOfWork.SaveChangesAsync();
 
-                await transaction.CommitAsync();
 
                 var notifyIds = new HashSet<long>();
 
@@ -547,25 +565,44 @@ namespace STOMS.Service.Services.Implementations
                 }
 
                 // Loại bỏ người thực hiện cancel
-                notifyIds.Remove(memberId);
+                //notifyIds.Remove(memberId);
 
                 // ===== SEND NOTIFICATION =====
                 if (notifyIds.Any())
                 {
+                    string title;
+                    string message;
+
                     string sessionTypePlural = request.SubjectId.HasValue
-                   ? "buổi học"
-                   : request.EventId.HasValue
-                       ? "buổi sự kiện"
-                       : "buổi";
+                        ? "buổi học"
+                        : request.EventId.HasValue
+                            ? "buổi sự kiện"
+                            : "buổi";
+
+                    if (request.Status == (short)RequestStatus.Cancelled)
+                    {
+                        title = "Yêu cầu đã bị huỷ";
+
+                        message = $"Yêu cầu {request.RequestCode} đã bị huỷ bởi {actorName}. " +
+                                  $"Toàn bộ các {sessionTypePlural} chưa diễn ra, phân công nhân sự và lịch đặt thiết bị liên quan đã được huỷ. " +
+                                  $"Vui lòng kiểm tra lại các nhiệm vụ, lịch làm việc hoặc tài nguyên bạn phụ trách!";
+                    }
+                    else // Completed
+                    {
+                        title = "Yêu cầu đã hoàn thành";
+
+                        message = $"Yêu cầu {request.RequestCode} đã hoàn thành. " +
+                                  $"Các buổi còn lại đã được huỷ. Vui lòng kiểm tra lại thông tin!";
+                    }
 
                     await _notificationService.SendPushToMembersAsync(
                         memberIds: notifyIds.ToList(),
                         type: "REQUEST",
-                        title: "Yêu cầu đã bị huỷ",
-                        message: $"Yêu cầu {request.RequestCode} đã bị huỷ bởi {actorName}. " +
-                                 $"Toàn bộ các {sessionTypePlural} chưa diễn ra, phân công nhân sự và lịch đặt thiết bị liên quan đã được huỷ. Vui lòng kiểm tra lại các nhiệm vụ, lịch làm việc hoặc tài nguyên bạn phụ trách!"
+                        title: title,
+                        message: message
                     );
                 }
+                await transaction.CommitAsync();
 
                 return _mapper.Map<RequestBM>(request);
             }
