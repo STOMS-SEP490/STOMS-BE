@@ -485,7 +485,7 @@ namespace STOMS.Service.Services.Implementations
             return bm;
         }
 
-        public async Task CancelSessionsAsync(CancelSessionsBM request,long memberId)
+        public async Task CancelSessionsAsync(CancelSessionsBM request, long memberId)
         {
             if (request.SessionIds == null || !request.SessionIds.Any())
                 throw new ArgumentException("SessionIds không được rỗng");
@@ -568,9 +568,10 @@ namespace STOMS.Service.Services.Implementations
                     }
 
                 }
-                await UnitOfWork.SaveChangesAsync(); 
+                await UnitOfWork.SaveChangesAsync();
                 var now = VietnamTimeHelper.Now();
-
+                var managers = await UnitOfWork.MemberRepository
+                  .GetMembersByRoleAsync((short)StaffRole.Manager);
                 // lấy tất cả request bị ảnh hưởng
                 var affectedRequests = sessions
                     .Select(s => s.RequestId)
@@ -585,21 +586,26 @@ namespace STOMS.Service.Services.Implementations
                     if (requestEntity == null) continue;
 
                     var futureSessions = requestEntity.Sessions
-                        .Where(x => x.StartAt > now)
-                        .ToList();
+                    .Where(x => x.StartAt > now && x.Status != (short)SessionStatus.Cancelled)
+                    .ToList();
+
+                    var hasStartedSession = requestEntity.Sessions.Any(s =>
+                         s.Status == (short)SessionStatus.Ongoing ||
+                         s.Status == (short)SessionStatus.Completed
+                    );
 
                     if (!futureSessions.Any())
-                        continue;
-
-                    if (futureSessions.All(x => x.Status == (short)SessionStatus.Cancelled))
                     {
-                        requestEntity.Status = (short)RequestStatus.Cancelled;
-                        cancelledRequestIds.Add(requestEntity.RequestId); // lưu lại request bị hủy
+                        requestEntity.Status = hasStartedSession
+                            ? (short)RequestStatus.Completed
+                            : (short)RequestStatus.Cancelled;
 
+                        cancelledRequestIds.Add(requestEntity.RequestId);
                     }
                 }
 
                 await UnitOfWork.SaveChangesAsync();
+
 
                 // 2. Log request nếu bị cancel toàn bộ
                 foreach (var requestId in cancelledRequestIds.Distinct())
@@ -609,16 +615,21 @@ namespace STOMS.Service.Services.Implementations
 
                     if (req == null) continue;
 
+                     var action = req.Status == (short)RequestStatus.Completed
+                     ? "COMPLETE_REQUEST"
+                     : "CANCEL_REQUEST";
+
                     await UnitOfWork.AuditLogRepository.AddAuditLogAsync(
                         member.UserId,
                         (short)AuditEntityType.Request,
-                        "CANCEL_REQUEST",
-                        $"{actorName} đã cancel request \"{req.RequestCode}\" (Id: {req.RequestId}) do tất cả session còn lại đã bị huỷ",
+                        action,
+                        req.Status == (short)RequestStatus.Completed
+                            ? $"{actorName} đã hoàn thành yêu cầu \"{req.RequestCode}\" (Id: {req.RequestId}) do tất cả buổi còn lại đã bị huỷ"
+                            : $"{actorName} đã hủy yêu cầu \"{req.RequestCode}\" (Id: {req.RequestId}) do tất cả buổi còn lại đã bị huỷ",
                         req.RequestId
                     );
-                }
+                }   
                 await UnitOfWork.SaveChangesAsync();
-                await transaction.CommitAsync();
 
 
                 var notifyIds = new HashSet<long>();
@@ -651,8 +662,7 @@ namespace STOMS.Service.Services.Implementations
                 }
 
                 // 4. Managers
-                var managers = await UnitOfWork.MemberRepository
-                    .GetMembersByRoleAsync((short)StaffRole.Manager);
+
 
                 foreach (var manager in managers)
                 {
@@ -702,6 +712,63 @@ namespace STOMS.Service.Services.Implementations
                         message: message
                     );
                 }
+                var requestNotifyIds = new HashSet<long>();
+                foreach (var requestId in cancelledRequestIds.Distinct())
+                {
+                    var req = await UnitOfWork.RequestRepository.GetByIdAsync(requestId);
+                    if (req == null) continue;
+
+                    // reset list cho từng request (tránh bị dồn)
+                    requestNotifyIds.Clear();
+
+                    // 1. Program Coordinator
+                    if (req.ProgramCoordinatorId.HasValue)
+                        requestNotifyIds.Add(req.ProgramCoordinatorId.Value);
+
+                    // 2. Managers
+                    foreach (var manager in managers)
+                    {
+                        requestNotifyIds.Add(manager.MemberId);
+                    }
+
+                    // remove actor
+                    //requestNotifyIds.Remove(memberId);
+
+                    if (!requestNotifyIds.Any()) continue;
+
+                    // ===== BUILD MESSAGE THEO STATUS =====
+                    string titleRequest;
+                    string messageRequest;
+                    if (req.Status == (short)RequestStatus.Cancelled)
+                    {
+                        titleRequest = "Yêu cầu đã bị huỷ";
+
+                        messageRequest = $"Yêu cầu {req.RequestCode} đã bị huỷ bởi {actorName}. " +
+                                  $"Toàn bộ các buổi chưa diễn ra, phân công nhân sự và lịch đặt thiết bị liên quan đã được huỷ. " +
+                                  $"Vui lòng kiểm tra lại các nhiệm vụ, lịch làm việc hoặc tài nguyên bạn phụ trách!";
+                    }
+                    else if (req.Status == (short)RequestStatus.Completed)
+                    {
+                        titleRequest = "Yêu cầu đã hoàn thành";
+
+                        messageRequest = $"Yêu cầu {req.RequestCode} đã hoàn thành. " +
+                                  $"Vui lòng hãy vào kiểm tra thông tin!";
+                    }
+                    else
+                    {
+                        continue; // không gửi nếu không phải 2 trạng thái này
+                    }
+
+                    // ===== SEND =====
+                    await _notificationService.SendPushToMembersAsync(
+                        memberIds: requestNotifyIds.ToList(),
+                        type: "REQUEST",
+                        title: titleRequest,
+                        message: messageRequest
+                    );
+                }
+                await transaction.CommitAsync();
+
             }
             catch
             {
@@ -778,22 +845,22 @@ namespace STOMS.Service.Services.Implementations
             // Map SessionBM filter-only fields → SessionExtrasFilter (Repository DTO)
             var repoFilter = new SessionExtrasFilter
             {
-                SessionId        = filter.SessionId > 0 ? filter.SessionId : (long?)null,
-                RequestId        = filter.RequestId > 0 ? filter.RequestId : (long?)null,
-                SessionNo        = filter.SessionNo > 0 ? filter.SessionNo : (int?)null,
-                Statuses         = filter.FilterStatuses?.Select(s => (short)s).ToList(),
+                SessionId = filter.SessionId > 0 ? filter.SessionId : (long?)null,
+                RequestId = filter.RequestId > 0 ? filter.RequestId : (long?)null,
+                SessionNo = filter.SessionNo > 0 ? filter.SessionNo : (int?)null,
+                Statuses = filter.FilterStatuses?.Select(s => (short)s).ToList(),
                 SubjectSessionId = filter.SubjectSessionId,
-                EventSessionId   = filter.EventSessionId,
-                BorrowingId      = filter.BorrowingId,
-                ReservationId    = filter.ReservationId,
-                Location         = filter.Location,
-                IsOnline         = filter.IsOnline,
-                TeamId           = filter.FilterTeamId,
-                MemberId         = filter.FilterMemberId,
-                HasContract      = filter.FilterHasContract,
+                EventSessionId = filter.EventSessionId,
+                BorrowingId = filter.BorrowingId,
+                ReservationId = filter.ReservationId,
+                Location = filter.Location,
+                IsOnline = filter.IsOnline,
+                TeamId = filter.FilterTeamId,
+                MemberId = filter.FilterMemberId,
+                HasContract = filter.FilterHasContract,
                 ContractMemberId = filter.FilterContractMemberId,
-                StartAt          = filter.StartAt > DateTime.MinValue ? filter.StartAt : (DateTime?)null,
-                EndAt            = filter.EndAt > DateTime.MinValue ? filter.EndAt : (DateTime?)null,
+                StartAt = filter.StartAt > DateTime.MinValue ? filter.StartAt : (DateTime?)null,
+                EndAt = filter.EndAt > DateTime.MinValue ? filter.EndAt : (DateTime?)null,
             };
 
             var (entities, total) = await UnitOfWork.SessionRepository
