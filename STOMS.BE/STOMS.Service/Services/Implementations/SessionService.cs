@@ -732,7 +732,7 @@ namespace STOMS.Service.Services.Implementations
                     }
 
                     // remove actor
-                    requestNotifyIds.Remove(memberId);
+                    //requestNotifyIds.Remove(memberId);
 
                     if (!requestNotifyIds.Any()) continue;
 

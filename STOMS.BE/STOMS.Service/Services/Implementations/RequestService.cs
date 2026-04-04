@@ -568,7 +568,7 @@ namespace STOMS.Service.Services.Implementations
                 }
 
                 // Loại bỏ người thực hiện cancel
-                notifyIds.Remove(memberId);
+                //notifyIds.Remove(memberId);
 
                 // ===== SEND NOTIFICATION =====
                 if (notifyIds.Any())
