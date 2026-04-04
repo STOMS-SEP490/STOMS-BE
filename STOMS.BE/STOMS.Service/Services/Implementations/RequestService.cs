@@ -496,17 +496,15 @@ namespace STOMS.Service.Services.Implementations
                 if (hasStartedSession)
                 {
                     request.Status = (short)RequestStatus.Completed;
-                    request.UpdatedAt = now;
-                    request.Reason = reason;
 
                 }
                 else
                 {
                     request.Status = (short)RequestStatus.Cancelled;
-                    request.UpdatedAt = now;
-                    request.Reason = reason;
-
+                   
                 }
+                request.UpdatedAt = now;
+                request.Reason = reason;
                 await UnitOfWork.SaveChangesAsync();
 
                 // log request
@@ -527,7 +525,6 @@ namespace STOMS.Service.Services.Implementations
                 );
                 await UnitOfWork.SaveChangesAsync();
 
-                await transaction.CommitAsync();
 
                 var notifyIds = new HashSet<long>();
 
@@ -573,20 +570,39 @@ namespace STOMS.Service.Services.Implementations
                 // ===== SEND NOTIFICATION =====
                 if (notifyIds.Any())
                 {
+                    string title;
+                    string message;
+
                     string sessionTypePlural = request.SubjectId.HasValue
-                   ? "buổi học"
-                   : request.EventId.HasValue
-                       ? "buổi sự kiện"
-                       : "buổi";
+                        ? "buổi học"
+                        : request.EventId.HasValue
+                            ? "buổi sự kiện"
+                            : "buổi";
+
+                    if (request.Status == (short)RequestStatus.Cancelled)
+                    {
+                        title = "Yêu cầu đã bị huỷ";
+
+                        message = $"Yêu cầu {request.RequestCode} đã bị huỷ bởi {actorName}. " +
+                                  $"Toàn bộ các {sessionTypePlural} chưa diễn ra, phân công nhân sự và lịch đặt thiết bị liên quan đã được huỷ. " +
+                                  $"Vui lòng kiểm tra lại các nhiệm vụ, lịch làm việc hoặc tài nguyên bạn phụ trách!";
+                    }
+                    else // Completed
+                    {
+                        title = "Yêu cầu đã hoàn thành";
+
+                        message = $"Yêu cầu {request.RequestCode} đã hoàn thành. " +
+                                  $"Các buổi còn lại đã được huỷ. Vui lòng kiểm tra lại thông tin!";
+                    }
 
                     await _notificationService.SendPushToMembersAsync(
                         memberIds: notifyIds.ToList(),
                         type: "REQUEST",
-                        title: "Yêu cầu đã bị huỷ",
-                        message: $"Yêu cầu {request.RequestCode} đã bị huỷ bởi {actorName}. " +
-                                 $"Toàn bộ các {sessionTypePlural} chưa diễn ra, phân công nhân sự và lịch đặt thiết bị liên quan đã được huỷ. Vui lòng kiểm tra lại các nhiệm vụ, lịch làm việc hoặc tài nguyên bạn phụ trách!"
+                        title: title,
+                        message: message
                     );
                 }
+                await transaction.CommitAsync();
 
                 return _mapper.Map<RequestBM>(request);
             }
