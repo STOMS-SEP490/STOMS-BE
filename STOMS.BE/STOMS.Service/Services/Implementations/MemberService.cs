@@ -91,53 +91,70 @@ namespace STOMS.Service.Services.Implementations
             await UnitOfWork.SaveChangesAsync();
             return await GetByIdAsync(memberId, includeDetails: true);
         }
-    
 
-    public async Task<PagedResult<MemberTeachingScheduleBMResponse>> GetMemberTeachingScheduleAsync(long memberId, MemberTeachingScheduleBM request)
+
+        public async Task<PagedResult<MemberTeachingScheduleBMResponse>> GetMemberTeachingScheduleAsync(long memberId, MemberTeachingScheduleBM request)
         {
 
             var member = await UnitOfWork.MemberRepository.GetByIdAsync(memberId);
 
             if (member == null)
                 throw new ArgumentException("MemberId không tồn tại");
+            var statusList = request.Status?
+                 .Select(s =>
+                 {
+                     var value = s?.Trim();
 
+                     if (Enum.TryParse<SessionStatus>(value, true, out var status))
+                         return (short)status;
+
+                     return (short?)null;
+                 })
+                 .Where(s => s.HasValue)
+                 .Select(s => s!.Value)
+                 .ToList();
+
+            if (request.Status != null && request.Status.Any() && statusList.Count != request.Status.Count)
+            {
+                throw new ArgumentException("Có status không hợp lệ");
+            }
             var (sessions, totalItems) = await UnitOfWork.MemberRepository
             .GetMemberTeachingScheduleAsync(
                 memberId,
                 request.FromDate,
                 request.ToDate,
                 request.Keyword,
-                request.Status.HasValue ? (short)request.Status.Value : (short?)null,
+                statusList,
                 request.PageNumber,
                 request.PageSize);
 
             var items = sessions.Select(s => new MemberTeachingScheduleBMResponse
             {
-                        SessionId = s.SessionId,
-                        SessionNo = s.SessionNo,
-                        SessionTitle =
+                SessionId = s.SessionId,
+                SessionNo = s.SessionNo,
+                SessionTitle =
                  s.SubjectSession?.Title
                  ?? s.EventSession?.Title
                  ?? string.Empty,
 
-                        StartAt = s.StartAt,
-                        EndAt = s.EndAt,
-                        Location = s.Location,
-                        IsOnline = s.IsOnline,
-                        Notes = s.Notes,
-                        Status = (SessionStatus)s.Status,
+                StartAt = s.StartAt,
+                EndAt = s.EndAt,
+                Location = s.Location,
+                IsOnline = s.IsOnline,
+                Notes = s.Notes,
+                Status = (SessionStatus)s.Status,
 
-                        Request = s.Request == null ? null : new RequestScheduleBM
-                        {
-                            RequestId = s.Request.RequestId,
-                            RequestCode = s.Request.RequestCode,
-                            RequestName = s.Request.RequestName,
-                            StartDate = s.Request.StartDate,
-                            Note = s.Request.Note,
-                            Status = (RequestStatus)s.Request.Status
-                        },
+                Request = s.Request == null ? null : new RequestScheduleBM
+                {
+                    RequestId = s.Request.RequestId,
+                    RequestCode = s.Request.RequestCode,
+                    RequestName = s.Request.RequestName,
+                    StartDate = s.Request.StartDate,
+                    Note = s.Request.Note,
+                    Status = (RequestStatus)s.Request.Status
+                },
 
-                        Members = s.Assignments?
+                Members = s.Assignments?
                 .Where(a => a.Status == (short)AssignmentStatus.Approved && a.StaffMember != null)
                 .Select(a => new MemberScheduleBM
                 {

@@ -10,6 +10,7 @@ public class SubjectResponse
     public string SubjectCode { get; set; }
 
     public string SubjectName { get; set; }
+    public TimeSpan Duration { get; set; }
 
     public bool IsActive { get; set; }
 
@@ -32,5 +33,7 @@ public class SubjectResponse
     public IReadOnlyList<SubjectSessionResponse> SubjectSessions { get; set; }
 
     public IReadOnlyList<SubjectSkillResponse> SubjectSkills { get; set; }
+
+    public IReadOnlyList<RequestScheduleItem> Requests { get; set; }
 
 }

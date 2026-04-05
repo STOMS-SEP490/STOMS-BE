@@ -15,13 +15,13 @@ namespace STOMS.Repository.Repositories.Interfaces
         Task<IReadOnlyList<Member>> GetTeamMembersWithSkillsAsync(long teamId, long roleId);
 
         Task<(List<Session> Sessions, int TotalItems)> GetMemberTeachingScheduleAsync(
-            long memberId,
-            DateTime? fromDate,
-            DateTime? toDate,
-            string? keyword,
-            short? status,
-            int pageNumber,
-            int pageSize);
+                 long memberId,
+                 DateTime? fromDate,
+                 DateTime? toDate,
+                 string? keyword,
+                 List<short>? statuses,
+                 int pageNumber,
+                 int pageSize);
 
         Task<bool> IsPhoneDuplicateAsync(long memberId, string phone);
         Task<bool> IsCinDuplicateAsync(long memberId, string cin);

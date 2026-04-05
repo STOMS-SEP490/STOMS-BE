@@ -565,5 +565,46 @@ namespace STOMS.Service.Services.Implementations
 
             return _mapper.Map<TeamBM>(team);
         }
+
+        public async Task<TeamBM?> GetTeamsByTokenAsync(long id, List<string>? roles)
+        {
+            var team = await UnitOfWork.TeamRepository.GetByIdWithDetailsAsync(id);
+
+            if (team == null)
+                return null;
+
+            if (roles == null || !roles.Any())
+                return _mapper.Map<TeamBM>(team);
+
+            var roleEnums = new List<long>();
+            var invalidRoles = new List<string>();
+
+            foreach (var r in roles)
+            {
+                if (!Enum.TryParse<StaffRole>(r, true, out var role))
+                {
+                    invalidRoles.Add(r);
+                }
+                else
+                {
+                    roleEnums.Add((long)role);
+                }
+            }
+
+            //  Có role không hợp lệ → throw message rõ ràng
+            if (invalidRoles.Any())
+            {
+                throw new ArgumentException($"Role không hợp lệ: {string.Join(", ", invalidRoles)}");
+            }
+
+            var filteredMembers = team.Members
+                .Where(m => m.User != null && roleEnums.Contains(m.User.RoleId))
+                .ToList();
+
+            var teamBM = _mapper.Map<TeamBM>(team);
+            teamBM.Members = _mapper.Map<List<MemberBM>>(filteredMembers);
+
+            return teamBM;
+        }
     }
 }

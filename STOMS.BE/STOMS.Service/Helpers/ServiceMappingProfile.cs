@@ -37,7 +37,7 @@ namespace STOMS.Service.Services.Helpers
             CreateMap<EquipmentBorrowing, EquipmentBorrowingBM>().ReverseMap();
             CreateMap<EquipmentReservation, EquipmentReservationBM>().ReverseMap();
             CreateMap<Event, EventBM>().ReverseMap();
-
+            CreateMap<TeamTopic, TeamTopicBM>();
             // EventSession: khi update (PUT) chỉ cho sửa Title/Description,
             // không được phép map đè key (EventSessionId) hay FK (EventId).
             CreateMap<EventSession, EventSessionBM>();

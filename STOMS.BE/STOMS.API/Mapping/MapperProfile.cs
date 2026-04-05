@@ -104,7 +104,8 @@ namespace STOMS.API.Mapping
             CreateMap<CourseCreateRequest, CourseBM>().ReverseMap();
             CreateMap<CourseUpdateRequest, CourseBM>().ReverseMap();
             CreateMap<CourseFilterRequest, CourseBM>().ReverseMap();
-            CreateMap<CourseBM, CourseResponse>().ReverseMap();
+            CreateMap<CourseBM, CourseResponse>()
+                .ForMember(dest => dest.Requests, opt => opt.MapFrom(src => src.Requests));
             CreateMap<CourseSubjectItemRequest, CourseSubjectBM>()
                 .ForMember(dest => dest.CourseId, opt => opt.Ignore())
                 .ForMember(dest => dest.Course, opt => opt.Ignore())
@@ -239,7 +240,7 @@ namespace STOMS.API.Mapping
             CreateMap<SubjectFilterRequest, SubjectBM>().ReverseMap();
             CreateMap<SubjectBM, SubjectResponse>()
                 .ForMember(dest => dest.TopicName, opt => opt.MapFrom(src => src.Topic != null ? src.Topic.TopicName : null))
-                .ReverseMap();
+                .ForMember(dest => dest.Requests, opt => opt.MapFrom(src => src.Requests));
 
             // Subject Session
             CreateMap<SubjectSessionCreateRequest, SubjectSessionBM>().ReverseMap();
@@ -273,21 +274,17 @@ namespace STOMS.API.Mapping
             CreateMap<TeamTopicItemBM, TeamTopicItem>();
             // TeamBM -> TeamDetailResponse
             CreateMap<TeamBM, TeamDetailResponse>()
-                   .ForMember(dest => dest.TotalMembers,  opt => opt.MapFrom(src => src.Members.Count))
+                   .ForMember(dest => dest.TotalMembers, opt => opt.MapFrom(src => src.Members.Count))
              .ForMember(dest => dest.Members, opt => opt.MapFrom(src => src.Members.ToList()))
              .ForMember(dest => dest.LeaderMemberName, opt => opt.MapFrom(src => src.LeaderMember != null ? src.LeaderMember.FullName : null))
-             .ForMember(dest => dest.Topics, opt => opt.MapFrom(src => src.TeamTopics.Select(tt => new TeamTopicItem
-             {
-                 TopicId = tt.TopicId,
-                 TopicName = tt.Topic.TopicName,
-                 IsActive = tt.IsActive,
-                 CreatedAt = tt.CreatedAt,
-             })));
+             .ForMember(dest => dest.Topics, opt => opt.MapFrom(src => src.TeamTopics));
+            CreateMap<TeamTopicBM, TeamTopicItem>()
+            .ForMember(dest => dest.TopicName,
+                opt => opt.MapFrom(src => src.Topic.TopicName));
             CreateMap<MemberBM, TeamMemberItem>()
      .ForMember(dest => dest.Email, opt => opt.MapFrom(src => src.User.Email))
      .ForMember(dest => dest.RoleId, opt => opt.MapFrom(src => src.User.RoleId))
      .ForMember(dest => dest.Skills, opt => opt.MapFrom(src => src.MemberSkills));
-
             CreateMap<MemberSkillBM, MemberSkillItem>()
     .ForMember(dest => dest.SkillId, opt => opt.MapFrom(src => src.Skill.SkillId))
     .ForMember(dest => dest.SkillName, opt => opt.MapFrom(src => src.Skill.SkillName))
@@ -555,7 +552,7 @@ namespace STOMS.API.Mapping
             CreateMap<MemberSuggestionItemBM, MemberSuggestionItemResponse>().ReverseMap();
             CreateMap<SuggestedStaffBM, SuggestedStaffResponse>().ReverseMap();
             CreateMap<SuitableTeamSuggestionBM, SuitableTeamSuggestionResponse>()
-                .ForMember(dest => dest.Topics,  opt => opt.MapFrom(src => src.Topics))
+                .ForMember(dest => dest.Topics, opt => opt.MapFrom(src => src.Topics))
                 .ReverseMap();
             CreateMap<MemberBM, Member>()
                 .ForMember(dest => dest.MemberId, opt => opt.Ignore())

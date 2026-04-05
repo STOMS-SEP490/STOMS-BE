@@ -22,5 +22,5 @@ public class CourseResponse
     public DateTime? UpdatedAt { get; set; }
 
     public  IReadOnlyList<CourseSubjectResponse> CourseSubjects { get; set; }
-    public IReadOnlyList<RequestResponse> Requests { get; set; }
+    public IReadOnlyList<RequestScheduleItem> Requests { get; set; }
 }

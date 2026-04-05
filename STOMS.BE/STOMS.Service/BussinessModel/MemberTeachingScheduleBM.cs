@@ -14,7 +14,7 @@ namespace STOMS.Service.BussinessModel
         public DateTime? ToDate { get; set; }
 
         public string? Keyword { get; set; }
-        public SessionStatus? Status { get; set; }
+        public List<string>? Status { get; set; }
         public int PageNumber { get; set; }
 
         public int PageSize { get; set; }

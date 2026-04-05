@@ -50,3 +50,9 @@ public class TeamMemberRemoveRequest
 {
     public IReadOnlyList<long> MemberIds { get; set; } = Array.Empty<long>();
 }
+public class RoleListFilterRequest
+{
+
+    public List<string>? Roles { get; set; }
+
+}
