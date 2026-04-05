@@ -25,6 +25,7 @@ namespace STOMS.API.Controllers
 
         // GET: api/courses/filter
         [HttpGet("filter")]
+        [Authorize]
         public async Task<ActionResult<PagedResponse<CourseResponse>>> GetFilter([FromQuery] CourseFilterRequest request)
         {
             var filter = _mapper.Map<CourseBM>(request);
@@ -37,20 +38,24 @@ namespace STOMS.API.Controllers
             var response = _mapper.Map<PagedResponse<CourseResponse>>(paged);
             if (response?.Items != null)
                 foreach (var item in response.Items)
+                {
                     item.CourseSubjects = null;
+                    item.Requests = null;
+                }
             return Ok(response);
         }
 
         // GET: api/courses/1
         [HttpGet("{id:long}")]
+        [Authorize]
         public async Task<ActionResult<CourseResponse>> GetById(long id)
         {
             var item = await _service.GetByIdAsync(id, includeDetails: true);
 
             if (item == null)
                 return NotFound();
-
-            return Ok(_mapper.Map<CourseResponse>(item));
+            var response = _mapper.Map<CourseResponse>(item);
+            return Ok(response);
         }
 
         // POST: api/courses
@@ -76,17 +81,17 @@ namespace STOMS.API.Controllers
         [Authorize(Roles = "1")]
         public async Task<ActionResult<CourseResponse>> Deactivate(long id)
         {
-            
-                var userId = GetUserIdFromClaims();
-                if (userId == null)
-                    return Unauthorized();
-                var updated = await _service.DeactivateAsync(id,userId.Value);
 
-                if (updated == null)
-                    return NotFound();
+            var userId = GetUserIdFromClaims();
+            if (userId == null)
+                return Unauthorized();
+            var updated = await _service.DeactivateAsync(id, userId.Value);
 
-                return Ok(_mapper.Map<CourseResponse>(updated));
-            
+            if (updated == null)
+                return NotFound();
+
+            return Ok(_mapper.Map<CourseResponse>(updated));
+
         }
 
         // PUT: api/courses/5/activate
@@ -112,21 +117,21 @@ namespace STOMS.API.Controllers
             long id,
             CourseUpdateRequest request)
         {
-            
-                var userId = GetUserIdFromClaims();
-                if (userId == null)
-                    return Unauthorized();
 
-                var updated = await _service.UpdateAsync(
-                    id,
-                    _mapper.Map<CourseBM>(request),userId.Value);
+            var userId = GetUserIdFromClaims();
+            if (userId == null)
+                return Unauthorized();
 
-                if (updated == null)
-                    return NotFound();
+            var updated = await _service.UpdateAsync(
+                id,
+                _mapper.Map<CourseBM>(request), userId.Value);
 
-                return Ok(_mapper.Map<CourseResponse>(updated));
-           
-           
+            if (updated == null)
+                return NotFound();
+
+            return Ok(_mapper.Map<CourseResponse>(updated));
+
+
         }
 
         // DELETE: api/courses/5
@@ -137,7 +142,7 @@ namespace STOMS.API.Controllers
             var userId = GetUserIdFromClaims();
             if (userId == null)
                 return Unauthorized();
-            var ok = await _service.DeleteAsync(id,userId.Value);
+            var ok = await _service.DeleteAsync(id, userId.Value);
 
             if (!ok)
                 return NotFound();

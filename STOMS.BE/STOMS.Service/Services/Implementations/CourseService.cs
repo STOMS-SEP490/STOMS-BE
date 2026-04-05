@@ -5,6 +5,7 @@ using STOMS.Repository.Repositories.Interfaces;
 using STOMS.Repository.UnitOfWork;
 using STOMS.Service.BussinessModel;
 using STOMS.Service.Common;
+using STOMS.Service.Services.Common;
 using STOMS.Service.Services.Helpers;
 using STOMS.Service.Services.Interfaces;
 using System;
@@ -339,6 +340,36 @@ namespace STOMS.Service.Services.Implementations
                 await transaction.RollbackAsync();
                 throw;
             }
+        }
+
+        public override async Task<PagedResult<CourseBM>> GetPagedFilteredAsync(
+          CourseBM filter,
+          int pageNumber,
+          int pageSize)
+        {
+            if (pageNumber <= 0) pageNumber = 1;
+            if (pageSize <= 0) pageSize = 10;
+
+            var isActiveFilter = filter.IsActive;
+            var repositoryFilter = _mapper.Map<Course>(filter);
+
+            var (entities, total) = await UnitOfWork.CourseRepository.GetPagedWithDetailsAsync(
+                repositoryFilter,
+                isActiveFilter,
+                pageNumber,
+                pageSize);
+
+            var items = _mapper.Map<IReadOnlyList<CourseBM>>(entities);
+            var totalPages = (int)Math.Ceiling((double)total / pageSize);
+
+            return new PagedResult<CourseBM>
+            {
+                PageNumber = pageNumber,
+                PageSize = pageSize,
+                TotalItems = total,
+                TotalPages = totalPages,
+                Items = items
+            };
         }
     }
 }

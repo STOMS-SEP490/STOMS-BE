@@ -13,5 +13,10 @@ namespace STOMS.Repository.Repositories.Interfaces
         Task<bool> ExistsByTopicIdAsync(long topicId);
         Task<int> DeactivateAllByTopicIdAsync(long topicId);
         Task<bool> IsSubjectCodeExistsAsync(string subjectCode, long? excludeId = null);
+        Task<(IReadOnlyList<Subject> Items, int Total)> GetPagedWithDetailsAsync(
+          Subject? filter,
+          bool? isActiveFilter,
+          int pageNumber,
+          int pageSize);
     }
 }

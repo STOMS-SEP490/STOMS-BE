@@ -28,6 +28,7 @@ namespace STOMS.API.Controllers
 
         // GET: api/members/filter
         [HttpGet("filter")]
+        [Authorize]
         public async Task<ActionResult<PagedResponse<MemberResponse>>> GetFilter([FromQuery] MemberFilterRequest request)
         {
             var filter = _mapper.Map<MemberBM>(request);
@@ -42,6 +43,8 @@ namespace STOMS.API.Controllers
 
         // GET: api/members/1
         [HttpGet("{id:long}")]
+        [Authorize]
+
         public async Task<ActionResult<MemberResponse>> GetById(long id)
         {
             var item = await _service.GetByIdAsync(id, includeDetails: true);
@@ -53,19 +56,19 @@ namespace STOMS.API.Controllers
         }
 
         // POST: api/members
-        [HttpPost]
-        public async Task<ActionResult<MemberResponse>> Create(MemberCreateRequest request)
-        {
-            var created = await _service.CreateAsync(
-                _mapper.Map<MemberBM>(request));
+        //[HttpPost]
+        //public async Task<ActionResult<MemberResponse>> Create(MemberCreateRequest request)
+        //{
+        //    var created = await _service.CreateAsync(
+        //        _mapper.Map<MemberBM>(request));
 
-            var response = _mapper.Map<MemberResponse>(created);
+        //    var response = _mapper.Map<MemberResponse>(created);
 
-            return CreatedAtAction(
-                nameof(GetById),
-                new { id = response.MemberId },
-                response);
-        }
+        //    return CreatedAtAction(
+        //        nameof(GetById),
+        //        new { id = response.MemberId },
+        //        response);
+        //}
 
         // PUT: api/members/5
         [Authorize]
@@ -110,26 +113,29 @@ namespace STOMS.API.Controllers
         }
 
         // DELETE: api/members/5
-        [HttpDelete("{id:long}")]
-        public async Task<IActionResult> Delete(long id)
-        {
-            var ok = await _service.DeleteAsync(id);
+        //[HttpDelete("{id:long}")]
+        //public async Task<IActionResult> Delete(long id)
+        //{
+        //    var ok = await _service.DeleteAsync(id);
 
-            if (!ok)
-                return NotFound();
+        //    if (!ok)
+        //        return NotFound();
 
-            return NoContent();
-        }
+        //    return NoContent();
+        //}
 
 
-        [HttpGet("{memberId:long}/teaching-schedule")]
+        [HttpGet("teaching-schedule")]
+        [Authorize]
         public async Task<ActionResult<PagedResponse<MemberTeachingScheduleResponse>>>GetMemberTeachingSchedule(
-            [FromRoute] long memberId,
             [FromQuery] MemberTeachingScheduleRequest request)
         {
+            var tokenMemberId = GetMemberIdFromClaims();
+            if (tokenMemberId == null)
+                return Unauthorized("Token không chứa thông tin member");
             var bm = _mapper.Map<MemberTeachingScheduleBM>(request);
 
-            var result = await _service.GetMemberTeachingScheduleAsync(memberId, bm);
+            var result = await _service.GetMemberTeachingScheduleAsync(tokenMemberId.Value, bm);
 
             var response = _mapper.Map<PagedResponse<MemberTeachingScheduleResponse>>(result);
 

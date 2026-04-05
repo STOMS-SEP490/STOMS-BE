@@ -25,6 +25,7 @@ namespace STOMS.Repository.Repositories.Implementations
                 .Include(x => x.CourseSubjects)
                     .ThenInclude(cs => cs.Subject)
                         .ThenInclude(s => s.SubjectSessions)
+                .Include(x => x.Requests)
                 .FirstOrDefaultAsync(x => x.CourseId == id);
         }
 
@@ -78,6 +79,72 @@ namespace STOMS.Repository.Repositories.Implementations
                         x.UpdatedAt.Value.Date ==
                         filter.UpdatedAt.Value.Date);
                 }
+            }
+
+            // Tổng record
+            var total = await query.CountAsync();
+
+            // Paging + sort mới nhất update
+            var items = await query
+                .OrderByDescending(x => x.UpdatedAt)
+                .Skip((pageNumber - 1) * pageSize)
+                .Take(pageSize)
+                .ToListAsync();
+
+            return (items, total);
+        }
+
+        public async Task<(IReadOnlyList<Course> Items, int Total)> GetPagedWithDetailsAsync(
+          Course? filter,
+          bool? isActiveFilter,
+          int pageNumber,
+          int pageSize)
+        {
+            var query = _dbContext.Courses
+                .AsNoTracking()
+                .Include(x => x.Requests)
+                .AsQueryable();
+
+            if (filter != null)
+            {
+                // Filter theo CourseId
+                if (filter.CourseId > 0)
+                {
+                    query = query.Where(x =>
+                        x.CourseId == filter.CourseId);
+                }
+
+                // Filter theo CourseCode
+                if (!string.IsNullOrWhiteSpace(filter.CourseCode))
+                {
+                    query = query.Where(x =>
+                        x.CourseCode.ToLower()
+                        .Contains(filter.CourseCode.ToLower()));
+                }
+
+                // Filter theo CourseName
+                if (!string.IsNullOrWhiteSpace(filter.CourseName))
+                {
+                    query = query.Where(x =>
+                        x.CourseName.ToLower()
+                        .Contains(filter.CourseName.ToLower()));
+                }
+
+               
+
+                // Filter theo UpdatedAt
+                if (filter.UpdatedAt.HasValue)
+                {
+                    query = query.Where(x =>
+                        x.UpdatedAt.HasValue &&
+                        x.UpdatedAt.Value.Date ==
+                        filter.UpdatedAt.Value.Date);
+                }
+            }
+            // Filter theo Status
+            if (isActiveFilter.HasValue)
+            {
+                query = query.Where(x => x.IsActive == isActiveFilter.Value);
             }
 
             // Tổng record

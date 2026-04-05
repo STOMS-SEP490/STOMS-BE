@@ -178,7 +178,7 @@ GetPagedWithDetailsAsync(
                  DateTime? fromDate,
                  DateTime? toDate,
                  string? keyword,
-                 short? status,
+                 List<short>? statuses,
                  int pageNumber,
                  int pageSize)
         {
@@ -217,8 +217,10 @@ GetPagedWithDetailsAsync(
                 query = query.Where(s => s.StartAt <= toDate.Value);
 
             // Filter Status
-            if (status.HasValue)
-                query = query.Where(s => s.Status == (short)status.Value);
+            if (statuses != null && statuses.Any())
+            {
+                query = query.Where(s => statuses.Contains(s.Status));
+            }
 
             // Filter Keyword
             if (!string.IsNullOrWhiteSpace(keyword))

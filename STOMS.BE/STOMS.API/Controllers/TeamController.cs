@@ -59,7 +59,7 @@ namespace STOMS.API.Controllers
         // GET: api/teams/my-team
         [HttpGet("my-team")]
         [Authorize(Roles = "2,4,5")]
-        public async Task<ActionResult<TeamDetailResponse>> GetMyTeamByToken()
+        public async Task<ActionResult<TeamDetailResponse>> GetMyTeamByToken([FromQuery] RoleListFilterRequest request)
         {
             var memberId = GetMemberIdFromClaims();
             if (memberId == null)
@@ -69,7 +69,7 @@ namespace STOMS.API.Controllers
                 return Unauthorized("Không tìm thấy thông tin member từ token.");
             if (member.TeamId == null)
                 return NotFound();
-            var item = await _service.GetByIdAsync(member.TeamId, includeDetails: true);
+            var item = await _service.GetTeamsByTokenAsync(member.TeamId, request.Roles);
 
             if (item == null)
                 return NotFound();
