@@ -25,6 +25,7 @@ namespace STOMS.API.Controllers
 
         // GET: api/subjects/filter
         [HttpGet("filter")]
+        [Authorize]
         public async Task<ActionResult<PagedResponse<SubjectResponse>>> GetFilter([FromQuery] SubjectFilterRequest request)
         {
             var filter = _mapper.Map<SubjectBM>(request);
@@ -37,12 +38,18 @@ namespace STOMS.API.Controllers
             var response = _mapper.Map<PagedResponse<SubjectResponse>>(paged);
             if (response.Items != null)
                 foreach (var item in response.Items)
+                {
                     item.SubjectSessions = null;
+                    item.CourseSubjects = null;
+                    item.Requests = null;
+
+                }
             return Ok(response);
         }
 
         // GET: api/subjects/1
         [HttpGet("{id:long}")]
+        [Authorize]
         public async Task<ActionResult<SubjectResponse>> GetById(long id)
         {
             var item = await _service.GetByIdAsync(id, includeDetails: true);

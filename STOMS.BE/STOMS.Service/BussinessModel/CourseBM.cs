@@ -11,7 +11,7 @@ public class CourseBM
 
     public string Description { get; set; }
 
-    public bool IsActive { get; set; }
+    public bool? IsActive { get; set; }
 
     public TimeSpan Duration { get; set; }
 
