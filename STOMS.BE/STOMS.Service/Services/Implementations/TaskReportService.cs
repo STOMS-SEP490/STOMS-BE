@@ -92,7 +92,9 @@ namespace STOMS.Service.Services.Implementations
             {
                 if (sessionId.HasValue && sessionId.Value > 0)
                 {
-                    var session = await UnitOfWork.SessionRepository.GetByIdAsync(sessionId.Value, trackChanges: false);
+                    // Chỉ dùng GetByIdAsync(sessionId) — overload 1 tham số của SessionRepository có Include(Request).
+                    // Gọi GetByIdAsync(id, trackChanges: false) sẽ rơi vào GenericRepository (không Include) → Request null → bỏ qua check 48h.
+                    var session = await UnitOfWork.SessionRepository.GetByIdAsync(sessionId.Value);
                     if (session == null)
                         throw new ArgumentException($"Session với Id {sessionId} không tồn tại.");
 
@@ -103,6 +105,13 @@ namespace STOMS.Service.Services.Implementations
                     var attended = await UnitOfWork.AttendanceRepository.HasCompletedAttendanceAsync(sessionId.Value, memberId);
                     if (!attended)
                         throw new ArgumentException("Bạn không tham gia session này nên không thể khai báo task.");
+
+                    // Cùng logic nhánh không session: load Request trực tiếp (không phụ thuộc navigation đã load hay chưa).
+                    var reqForWindow = await UnitOfWork.RequestRepository.GetByIdAsync(session.RequestId, trackChanges: false);
+                    if (reqForWindow == null)
+                        throw new ArgumentException($"Request với Id {session.RequestId} không tồn tại.");
+                    if (reqForWindow.Status == (short)RequestStatus.Completed && now - reqForWindow.UpdatedAt > TimeSpan.FromHours(48))
+                        throw new ArgumentException("Không thể khai báo task sau 48 giờ kể từ khi request hoàn thành.");
 
                     resolvedRequestId = session.RequestId;
                     resolvedSessionId = session.SessionId;
@@ -120,7 +129,9 @@ namespace STOMS.Service.Services.Implementations
                     var attendedAnyCompleted = await UnitOfWork.AttendanceRepository.HasAttendanceInCompletedSessionAsync(memberId, requestId.Value);
                     if (!attendedAnyCompleted)
                         throw new ArgumentException("Bạn chưa tham gia session Completed nào của request này nên không thể khai báo task.");
-
+                    // ===== CHECK REQUEST COMPLETED + 48h (cùng điều kiện nhánh có session) =====
+                    if (req.Status == (short)RequestStatus.Completed && now - req.UpdatedAt > TimeSpan.FromHours(48))
+                        throw new ArgumentException("Không thể khai báo task sau 48 giờ kể từ khi request hoàn thành.");
                     resolvedRequestId = requestId.Value;
                 }
 
@@ -328,11 +339,11 @@ namespace STOMS.Service.Services.Implementations
 
             // ===== CHECK CHÍNH CHỦ =====
             if (entity.MemberId != memberId)
-                throw new UnauthorizedAccessException("Bạn không có quyền sửa task report này.");
+                throw new UnauthorizedAccessException("Bạn không có quyền sửa công việc này.");
 
             // ===== CHECK REQUEST COMPLETED =====
-            if (entity.Request != null && entity.Request.Status == (short)RequestStatus.Completed)
-                throw new ArgumentException("Request đã hoàn thành, không thể chỉnh sửa.");
+            if (entity.Request != null && entity.Request.Status == (short)RequestStatus.Completed  && VietnamTimeHelper.Now() - entity.Request.UpdatedAt > TimeSpan.FromHours(48))
+                throw new ArgumentException("Không thể chỉnh sửa yêu cầu sau 48 giờ kể từ khi hoàn thành.");
 
             // ===== CHECK EXPENSE =====
             if (entity.Expenses != null && entity.Expenses.Any())
@@ -341,7 +352,7 @@ namespace STOMS.Service.Services.Implementations
                     .Any(e => e.Status == (short)(ExpenseStatus.Approved));
 
                 if (hasInvalidExpense)
-                    throw new ArgumentException("Chỉ được sửa khi tất cả expense đang ở trạng thái Pending hoặc Rejected.");
+                    throw new ArgumentException("Chỉ được sửa khi tất cả khoản chi đang ở trạng thái Đang chờ  hoặc Đã từ chối.");
             }
 
 

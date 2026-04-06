@@ -11,6 +11,7 @@ using STOMS.Repository.Models;
 using STOMS.Repository.Repositories.Interfaces;
 using STOMS.Repository.UnitOfWork;
 using STOMS.Service.BussinessModel;
+using STOMS.Service.Common;
 using STOMS.Service.Services.Helpers;
 using STOMS.Service.Services.Interfaces;
 using System;
@@ -220,11 +221,101 @@ namespace STOMS.Service.Services.Implementations
             }
         }
 
+        public async Task NotifyManagersSessionCannotBeAssignedAsync(
+            long sessionId,
+            string reason,
+            long teamLeaderMemberId)
+        {
+            if (sessionId <= 0)
+                throw new ArgumentException("SessionId không hợp lệ.");
+            if (teamLeaderMemberId <= 0)
+                throw new ArgumentException("TeamLeaderMemberId không hợp lệ.");
+            if (string.IsNullOrWhiteSpace(reason))
+                throw new ArgumentException("Reason không được để trống.");
+
+            var normalizedReason = reason.Trim();
+            if (normalizedReason.Length > 2000)
+                throw new ArgumentException("Reason vượt quá ký tự cho phép (tối đa 2000).");
+
+            var teamLeader = await UnitOfWork.MemberRepository.GetByIdAsync(teamLeaderMemberId);
+            if (teamLeader == null)
+                throw new ArgumentException("Team leader không tồn tại.");
+            if (teamLeader.User == null || teamLeader.User.RoleId != (short)StaffRole.TeamLeader)
+                throw new ArgumentException("Bạn không có quyền gửi thông báo này.");
+
+            var session = await UnitOfWork.SessionRepository.GetByIdAsync(sessionId);
+            if (session == null)
+                throw new ArgumentException($"Session với Id {sessionId} không tồn tại.");
+
+          
+            var allowedStatuses = new List<short>
+            {
+                (short)AssignmentStatus.Pending,
+                (short)AssignmentStatus.Rejected,
+                (short)AssignmentStatus.Cancelled
+            };
+
+            var hasAssignableAssignmentsByLeader = await UnitOfWork.AssignmentRepository
+                .ExistsBySessionAssignedByAndStatusesAsync(
+                    sessionId,
+                    teamLeaderMemberId,
+                    allowedStatuses);
+            if (!hasAssignableAssignmentsByLeader)
+            {
+                throw new ArgumentException(
+                    "Chỉ được gửi khi session có assignment trạng thái Pending/Rejected/Cancelled do chính team leader này phân công.");
+            }
+
+            var managers = await UnitOfWork.MemberRepository.GetMembersByRoleAsync((short)StaffRole.Manager);
+            var managerIds = managers
+                .Select(x => x.MemberId)
+                .Distinct()
+                .ToList();
+
+            if (!managerIds.Any())
+                throw new ArgumentException("Không tìm thấy manager để gửi thông báo.");
+
+            // Chống spam theo từng leader (mỗi leader chỉ được gửi 1 lần cho session này)
+            var spamType = BuildSessionCannotAssignType(sessionId, teamLeaderMemberId);
+            var alreadyNotified = await UnitOfWork.NotificationRepository
+                .ExistsByTypeAndMemberIdsAsync(spamType, managerIds);
+
+            if (alreadyNotified)
+                throw new InvalidOperationException("Session này đã được thông báo đến manager trước đó.");
+
+            var isEvent = session.Request?.EventId.HasValue == true;
+            var sessionKindTitle = isEvent ? "Buổi sự kiện" : "Buổi học";
+            var sessionKindLower = isEvent ? "buổi sự kiện" : "buổi học";
+
+            var leaderName = string.IsNullOrWhiteSpace(teamLeader.FullName)
+                ? $"MemberId {teamLeaderMemberId}"
+                : teamLeader.FullName.Trim();
+
+            var requestCode = string.IsNullOrWhiteSpace(session.Request?.RequestCode)
+                ? $"Id {session.RequestId}"
+                : session.Request.RequestCode;
+
+            var title = $"{sessionKindTitle} không thể phân công";
+            var message =
+                $"Nhóm trưởng {leaderName} thông báo {sessionKindLower} thứ {session.SessionNo} của request {requestCode} không thể phân công. " +
+                $"Lý do: {normalizedReason}";
+
+
+            await SendPushToMembersAsync(
+                memberIds: managerIds,
+                type: spamType,
+                title: title,
+                message: message);
+        }
+
         private static string SafeTokenPrefix(string token)
         {
             if (string.IsNullOrWhiteSpace(token)) return "";
             return token.Length <= 8 ? token : token.Substring(0, 8);
         }
+
+        private static string BuildSessionCannotAssignType(long sessionId, long teamLeaderMemberId)
+            => $"SESSION_CANNOT_ASSIGN:{sessionId}:LEADER:{teamLeaderMemberId}";
 
         private static async Task<string> GetFirebaseAccessTokenAsync(string serviceAccountPath)
         {

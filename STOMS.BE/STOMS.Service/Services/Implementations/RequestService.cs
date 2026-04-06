@@ -392,11 +392,16 @@ namespace STOMS.Service.Services.Implementations
         public async Task<RequestBM?> CancelAsync(long id, long memberId, string? reason = null)
         {
             var request = await UnitOfWork.RequestRepository
-                .GetByIdWithSessionsAsync(id); 
-
+                .GetByIdWithSessionsAsync(id);
+            if (id <= 0)
+                throw new ArgumentException("RequestId không hợp lệ");
             if (request == null)
-                return null;
+                throw new ArgumentException("Không tìm thấy request");
+           
 
+            if (memberId <= 0)
+                throw new ArgumentException("MemberId không hợp lệ");
+           
             var now = VietnamTimeHelper.Now();
             var hasStartedSession = request.Sessions.Any(s =>
                 s.Status == (short)SessionStatus.Ongoing ||
@@ -404,12 +409,15 @@ namespace STOMS.Service.Services.Implementations
             );
             if (request.Status != (short)RequestStatus.Assigning &&  request.Status != (short)RequestStatus.Published && request.Status != (short)RequestStatus.Approved)
             {
-                throw new ArgumentException("Chỉ có thể huỷ request khi đang ở trạng thái Assigning hoặc Published.");
+                throw new ArgumentException("Chỉ có thể huỷ request khi đang ở trạng thái Approved, Assigning, Published.");
             }
-
+            if (reason?.Length > 255)
+                throw new ArgumentException("Reason vượt quá ký tự cho phép");
             await using var transaction = await UnitOfWork.BeginTransactionAsync();
 
             var member = await UnitOfWork.MemberRepository.GetByIdWithDetailsAsync(memberId);
+            if (member == null)
+                throw new ArgumentException("Member không tồn tại");
             var actorName = member?.FullName ?? "Unknown";
            
             try

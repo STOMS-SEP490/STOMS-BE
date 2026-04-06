@@ -44,6 +44,13 @@ public class NotificationPushRequest
 
     public string Message { get; set; }
 }
+
+public class SessionCannotBeAssignedNotifyRequest
+{
+    public long SessionId { get; set; }
+    public string Reason { get; set; }
+}
+
 public class NotificationUpdateRequest
 {
     public DateTime? ReadAt { get; set; }

@@ -84,33 +84,70 @@ namespace STOMS.API.Controllers
             }
         }
 
-        // PUT: api/notifications/5
-        [HttpPut("{id:long}")]
-        public async Task<ActionResult<NotificationResponse>> Update(
-            long id,
-            NotificationUpdateRequest request)
+        // POST: api/notifications/session-cannot-be-assigned
+        // Team Leader gửi thông báo cho tất cả Manager khi một buổi không thể phân công.
+        [HttpPost("session-cannot-be-assigned")]
+        [Authorize(Roles = "2")]
+        public async Task<IActionResult> NotifyManagersSessionCannotBeAssigned(
+            SessionCannotBeAssignedNotifyRequest request)
         {
-            var updated = await _service.UpdateAsync(
-                id,
-                _mapper.Map<NotificationBM>(request));
+            if (request == null)
+                return BadRequest("Request không hợp lệ");
+            if (request.SessionId <= 0)
+                return BadRequest("SessionId không hợp lệ");
+            if (string.IsNullOrWhiteSpace(request.Reason))
+                return BadRequest("Reason không được để trống");
 
-            if (updated == null)
-                return NotFound();
+            var memberId = GetMemberIdFromClaims();
+            if (memberId == null)
+                return Unauthorized("Token không chứa thông tin member");
 
-            return Ok(_mapper.Map<NotificationResponse>(updated));
+            try
+            {
+                await _service.NotifyManagersSessionCannotBeAssignedAsync(
+                    request.SessionId,
+                    request.Reason,
+                    memberId.Value);
+
+                return NoContent();
+            }
+            catch (InvalidOperationException ex)
+            {
+                return Conflict(ex.Message);
+            }
+            catch (ArgumentException ex)
+            {
+                return BadRequest(ex.Message);
+            }
         }
+
+        // PUT: api/notifications/5
+        //[HttpPut("{id:long}")]
+        //public async Task<ActionResult<NotificationResponse>> Update(
+        //    long id,
+        //    NotificationUpdateRequest request)
+        //{
+        //    var updated = await _service.UpdateAsync(
+        //        id,
+        //        _mapper.Map<NotificationBM>(request));
+
+        //    if (updated == null)
+        //        return NotFound();
+
+        //    return Ok(_mapper.Map<NotificationResponse>(updated));
+        //}
 
         // DELETE: api/notifications/5
-        [HttpDelete("{id:long}")]
-        public async Task<IActionResult> Delete(long id)
-        {
-            var ok = await _service.DeleteAsync(id);
+        //[HttpDelete("{id:long}")]
+        //public async Task<IActionResult> Delete(long id)
+        //{
+        //    var ok = await _service.DeleteAsync(id);
 
-            if (!ok)
-                return NotFound();
+        //    if (!ok)
+        //        return NotFound();
 
-            return NoContent();
-        }
+        //    return NoContent();
+        //}
 
         // PUT: api/notifications/{id}/read - member đánh dấu đã đọc
         [HttpPut("{id:long}/read")]
