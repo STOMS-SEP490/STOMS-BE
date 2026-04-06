@@ -328,11 +328,11 @@ namespace STOMS.Service.Services.Implementations
 
             // ===== CHECK CHÍNH CHỦ =====
             if (entity.MemberId != memberId)
-                throw new UnauthorizedAccessException("Bạn không có quyền sửa task report này.");
+                throw new UnauthorizedAccessException("Bạn không có quyền sửa công việc này.");
 
             // ===== CHECK REQUEST COMPLETED =====
-            if (entity.Request != null && entity.Request.Status == (short)RequestStatus.Completed)
-                throw new ArgumentException("Request đã hoàn thành, không thể chỉnh sửa.");
+            if (entity.Request != null && entity.Request.Status == (short)RequestStatus.Completed  && entity.Request.UpdatedAt - VietnamTimeHelper.Now() < TimeSpan.FromHours(48))
+                throw new ArgumentException("Không thể chỉnh sửa yêu cầu sau 48 giờ kể từ khi hoàn thành.");
 
             // ===== CHECK EXPENSE =====
             if (entity.Expenses != null && entity.Expenses.Any())
@@ -341,7 +341,7 @@ namespace STOMS.Service.Services.Implementations
                     .Any(e => e.Status == (short)(ExpenseStatus.Approved));
 
                 if (hasInvalidExpense)
-                    throw new ArgumentException("Chỉ được sửa khi tất cả expense đang ở trạng thái Pending hoặc Rejected.");
+                    throw new ArgumentException("Chỉ được sửa khi tất cả khoản chi đang ở trạng thái Đang chờ  hoặc Đã từ chối.");
             }
 
 
