@@ -23,5 +23,10 @@ namespace STOMS.Service.Services.Interfaces
             string type,
             string title,
             string message);
+
+        Task NotifyManagersSessionCannotBeAssignedAsync(
+            long sessionId,
+            string reason,
+            long teamLeaderMemberId);
     }
 }
