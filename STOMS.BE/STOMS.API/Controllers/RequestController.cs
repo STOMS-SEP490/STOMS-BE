@@ -56,6 +56,7 @@ namespace STOMS.API.Controllers
 
         // GET: api/requests/{id}
         [HttpGet("{id:long}")]
+        [Authorize]
         public async Task<ActionResult<RequestResponse>> GetById(long id)
         {
             var item = await _service.GetByIdAsync(id, includeDetails: true);
@@ -133,7 +134,7 @@ namespace STOMS.API.Controllers
 
         // PUT: api/requests/{id}/approve
         [HttpPut("{id:long}/approve")]
-        [Authorize(Roles = "1,3")]
+        [Authorize(Roles = "1")]
         public async Task<ActionResult<RequestResponse>> Approve(long id)
         {
             var memberId = GetMemberIdFromClaims();
@@ -149,7 +150,7 @@ namespace STOMS.API.Controllers
 
         // PUT: api/requests/{id}/reject
         [HttpPut("{id:long}/reject")]
-        [Authorize(Roles = "1,3")]
+        [Authorize(Roles = "1")]
         public async Task<ActionResult<RequestResponse>> Reject(long id, [FromBody] RequestRejectRequest? body = null)
         {
             var memberId = GetMemberIdFromClaims();

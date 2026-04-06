@@ -119,5 +119,14 @@ GetPagedWithDetailsAsync(
                 .Include(x => x.EquipmentReservations)
                 .AsQueryable();
         }
+
+        public async Task<List<Reservation>> GetByIdsAsync(List<long> ids)
+        {
+            return await _dbContext.Reservations
+                .Where(x => ids.Contains(x.ReservationId))
+                .Include(x => x.EquipmentReservations)
+                .ThenInclude(er => er.Equipment)
+                .ToListAsync();
+        }
     }
 }

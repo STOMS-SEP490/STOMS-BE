@@ -511,7 +511,7 @@ namespace STOMS.Service.Services.Implementations
                 foreach (var session in sessions)
                 {
                     // check status hợp lệ
-                    if (session.Status != (short)SessionStatus.Assigning && session.Status != (short)SessionStatus.Assigned && session.Status != (short)SessionStatus.Approved)
+                    if (session.Status != (short)SessionStatus.Assigning && session.Status != (short)SessionStatus.Assigned && session.Status != (short)SessionStatus.Approved && session.Status != (short)SessionStatus.AssignmentRejected)
                         throw new ArgumentException($"Session {session.SessionId} không hợp lệ để cancel");
 
                     // check valid date
