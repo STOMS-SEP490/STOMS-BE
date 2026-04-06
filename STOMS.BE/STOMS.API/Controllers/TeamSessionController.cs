@@ -1,4 +1,5 @@
 using AutoMapper;
+using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using STOMS.API.Models.RequestModel;
 using STOMS.API.Models.ResponseModel;
@@ -24,6 +25,7 @@ namespace STOMS.API.Controllers
 
         // GET: api/team-sessions/filter
         [HttpGet("filter")]
+        [Authorize]
         public async Task<ActionResult<PagedResponse<TeamSessionResponse>>> GetFilter([FromQuery] TeamSessionFilterRequest request)
         {
             var filter = _mapper.Map<TeamSessionBM>(request);
@@ -37,34 +39,35 @@ namespace STOMS.API.Controllers
         }
 
         // GET: api/team-sessions/{teamId}/{sessionId}
-        [HttpGet("{teamId:long}/{sessionId:long}")]
-        public async Task<ActionResult<TeamSessionResponse>> GetById(long teamId, long sessionId)
-        {
-            var item = await _service.GetByKeyAsync(teamId, sessionId, includeDetails: true);
+        //[HttpGet("{teamId:long}/{sessionId:long}")]
+        //public async Task<ActionResult<TeamSessionResponse>> GetById(long teamId, long sessionId)
+        //{
+        //    var item = await _service.GetByKeyAsync(teamId, sessionId, includeDetails: true);
 
-            if (item == null)
-                return NotFound();
+        //    if (item == null)
+        //        return NotFound();
 
-            return Ok(_mapper.Map<TeamSessionResponse>(item));
-        }
+        //    return Ok(_mapper.Map<TeamSessionResponse>(item));
+        //}
 
         // POST: api/team-sessions
-        [HttpPost]
-        public async Task<ActionResult<TeamSessionResponse>> Create(TeamSessionCreateRequest request)
-        {
-            var created = await _service.CreateAsync(
-                _mapper.Map<TeamSessionBM>(request));
+        //[HttpPost]
+        //public async Task<ActionResult<TeamSessionResponse>> Create(TeamSessionCreateRequest request)
+        //{
+        //    var created = await _service.CreateAsync(
+        //        _mapper.Map<TeamSessionBM>(request));
 
-            var response = _mapper.Map<TeamSessionResponse>(created);
+        //    var response = _mapper.Map<TeamSessionResponse>(created);
 
-            return CreatedAtAction(
-                nameof(GetById),
-                new { teamId = response.TeamId, sessionId = response.SessionId },
-                response);
-        }
+        //    return CreatedAtAction(
+        //        nameof(GetById),
+        //        new { teamId = response.TeamId, sessionId = response.SessionId },
+        //        response);
+        //}
 
         // POST: api/team-sessions/bulk
         [HttpPost("bulk")]
+        [Authorize(Roles = "1")]
         public async Task<ActionResult<IReadOnlyList<TeamSessionResponse>>> BulkCreate(TeamSessionBulkCreateRequest request)
         {
             if (request.Items == null || request.Items.Count == 0)
@@ -94,6 +97,7 @@ namespace STOMS.API.Controllers
 
         // PUT: api/team-sessions/bulk
         [HttpPut("bulk")]
+        [Authorize(Roles = "1")]
         public async Task<ActionResult<IReadOnlyList<TeamSessionResponse>>> ReplaceForSession(TeamSessionBulkCreateRequest request)
         {
             if (request.Items == null || request.Items.Count == 0)
@@ -122,16 +126,16 @@ namespace STOMS.API.Controllers
         }
 
         // PUT: api/team-sessions/{teamId}/{sessionId}
-        [HttpPut("{teamId:long}/{sessionId:long}")]
-        public async Task<ActionResult<TeamSessionResponse>> Update(long teamId, long sessionId, TeamSessionUpdateRequest request)
-        {
-            var updated = await _service.UpdateAsync(teamId, sessionId, _mapper.Map<TeamSessionBM>(request));
+        //[HttpPut("{teamId:long}/{sessionId:long}")]
+        //public async Task<ActionResult<TeamSessionResponse>> Update(long teamId, long sessionId, TeamSessionUpdateRequest request)
+        //{
+        //    var updated = await _service.UpdateAsync(teamId, sessionId, _mapper.Map<TeamSessionBM>(request));
 
-            if (updated == null)
-                return NotFound();
+        //    if (updated == null)
+        //        return NotFound();
 
-            return Ok(_mapper.Map<TeamSessionResponse>(updated));
-        }
+        //    return Ok(_mapper.Map<TeamSessionResponse>(updated));
+        //}
 
         // DELETE: api/team-sessions/{teamId}/{sessionId}
         [HttpDelete("{teamId:long}/{sessionId:long}")]

@@ -44,6 +44,11 @@ public class CheckAvailabilityRequest
     public int PageSize { get; set; } = 10;
 }
 
+public class ReservationBulkCreateRequest
+{
+    public List<ReservationCreateRequest> Reservations { get; set; }
+}
+
 public class ReservationCreateRequest
 {
     public List<long> SessionIds { get; set; }
