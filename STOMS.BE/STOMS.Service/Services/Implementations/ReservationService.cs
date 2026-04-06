@@ -123,49 +123,120 @@ namespace STOMS.Service.Services.Implementations
             };
         }
 
-        public async Task<ReservationBM> CreateAsync(ReservationBM model,long userId)
+        public async Task<List<ReservationBM>> CreateAsync(List<ReservationBM> model,long userId)
         {
             var now = VietnamTimeHelper.Now();
 
             // 1. Validate Required
+            var errors = new List<string>();
 
-            if (!model.StartAt.HasValue)
-                throw new ArgumentException("StartAt là bắt buộc");
+            for (int i = 0; i < model.Count; i++)
+            {
+                var item = model[i];
 
-            if (!model.EndAt.HasValue)
-                throw new ArgumentException("EndAt là bắt buộc");
+                if (!item.StartAt.HasValue)
+                    errors.Add($"Reservation #{i + 1}: StartAt là bắt buộc");
 
-            if (model.StartAt.Value < now)
-                throw new ArgumentException("StartAt phải >= thời điểm hiện tại");
+                if (!item.EndAt.HasValue)
+                    errors.Add($"Reservation #{i + 1}: EndAt là bắt buộc");
 
-            if (model.EndAt.Value <= model.StartAt.Value)
-                throw new ArgumentException("EndAt phải > StartAt");
+                if (item.StartAt.HasValue && item.StartAt.Value < now)
+                    errors.Add($"Reservation #{i + 1}: StartAt phải >= hiện tại ({item.StartAt})");
 
-            if (model.EquipmentReservations == null || !model.EquipmentReservations.Any())
-                throw new ArgumentException("Phải có ít nhất 1 thiết bị");
+                if (item.StartAt.HasValue && item.EndAt.HasValue && item.EndAt.Value <= item.StartAt.Value)
+                    errors.Add($"Reservation #{i + 1}: EndAt phải > StartAt ({item.StartAt} -> {item.EndAt})");
 
-            var equipmentIds = model.EquipmentReservations
-                .Select(x => x.EquipmentId)
-                .ToList();
+                if (item.EquipmentReservations == null || !item.EquipmentReservations.Any())
+                    errors.Add($"Reservation #{i + 1}: Phải có ít nhất 1 thiết bị");
+
+                if (item.EquipmentReservations != null)
+                {
+                    var eqIds = item.EquipmentReservations.Select(x => x.EquipmentId).ToList();
+                    var duplicateEqIds = eqIds.GroupBy(x => x).Where(g => g.Count() > 1).Select(g => g.Key).ToList();
+
+                    if (duplicateEqIds.Any())
+                        errors.Add($"Reservation #{i + 1}: Thiết bị trùng trong reservation: {string.Join(", ", duplicateEqIds)}");
+                }
+            }
+
+            if (errors.Any())
+                throw new ArgumentException(string.Join("; ", errors));
+
+            var allEquipmentIds = model
+               .SelectMany(r => r.EquipmentReservations.Select(e => e.EquipmentId))
+               .Distinct()
+               .ToList();
+            var allSessionIds = model
+            .Where(r => r.SessionIds != null)
+            .SelectMany(r => r.SessionIds)
+            .Distinct()
+            .ToList();
 
             // 2.1 Check session nếu có truyền SessionId
 
-            List<Session> sessions = new();
+            var sessions = new List<Session>();
 
-            if (model.SessionIds != null && model.SessionIds.Any())
+            if (allSessionIds.Any())
             {
-                sessions = await UnitOfWork.SessionRepository.GetByIdsAsync(model.SessionIds);
+                sessions = await UnitOfWork.SessionRepository.GetByIdsAsync(allSessionIds);
 
-                if (sessions.Count != model.SessionIds.Count)
-                    throw new ArgumentException("Có session không tồn tại");
+                // Session không tồn tại
+                var foundIds = sessions.Select(s => s.SessionId).ToHashSet();
+                var missingIds = allSessionIds.Except(foundIds).ToList();
+                if (missingIds.Any())
+                    throw new ArgumentException($"Các SessionId không tồn tại: {string.Join(", ", missingIds)}");
+
+                // Session đã có reservation
+                var usedSessions = sessions.Where(s => s.ReservationId != null).ToList();
+                if (usedSessions.Any())
+                {
+                    var messages = usedSessions
+                        .Select(s => $"SessionId {s.SessionId} đã có ReservationId {s.ReservationId}");
+                    throw new ArgumentException($"Các session đã được gán: {string.Join("; ", messages)}");
+                }
             }
 
+            var duplicateSessionIds = model
+            .Where(r => r.SessionIds != null)
+            .SelectMany(r => r.SessionIds)
+            .GroupBy(x => x)
+            .Where(g => g.Count() > 1)
+            .Select(g => g.Key)
+            .ToList();
+
+            if (duplicateSessionIds.Any())
+                throw new ArgumentException($"Session bị trùng giữa các reservation: {string.Join(", ", duplicateSessionIds)}");
+
             // Không được trùng thiết bị
-            if (equipmentIds.Count != equipmentIds.Distinct().Count())
-                throw new ArgumentException("Danh sách thiết bị bị trùng");
+            var temp = new List<(int Index, long EquipmentId, DateTime Start, DateTime End)>();
 
+            for (int i = 0; i < model.Count; i++)
+            {
+                var r = model[i];
 
-            // 2. Check member tồn tại
+                foreach (var eq in r.EquipmentReservations)
+                {
+                    temp.Add((i, eq.EquipmentId, r.StartAt.Value, r.EndAt.Value));
+                }
+            }
+
+            var group = temp.GroupBy(x => x.EquipmentId);
+
+            foreach (var g in group)
+            {
+                var sorted = g.OrderBy(x => x.Start).ToList();
+
+                for (int i = 0; i < sorted.Count - 1; i++)
+                {
+                    if (sorted[i].End > sorted[i + 1].Start)
+                    {
+                        throw new ArgumentException(
+                            $"Conflict nội bộ giữa reservation {sorted[i].Index} và {sorted[i + 1].Index} (EquipmentId {g.Key})");
+                    }
+                }
+            }
+            var equipmentIds = allEquipmentIds;
+       // 2. Check member tồn tại
 
             var createdByMember = await UnitOfWork.MemberRepository.GetByUserIdAsync(userId);
 
@@ -176,13 +247,11 @@ namespace STOMS.Service.Services.Implementations
             // 3. Check thiết bị tồn tại
 
             var existingEquipmentIds = await UnitOfWork.EquipmentRepository.GetExistingEquipmentIdsAsync(equipmentIds);
-                
 
             var notFoundIds = equipmentIds.Except(existingEquipmentIds).ToList();
 
             if (notFoundIds.Any())
-                throw new ArgumentException(
-                    $"Thiết bị không tồn tại: {string.Join(", ", notFoundIds)}");
+                throw new ArgumentException($"Thiết bị không tồn tại: {string.Join(", ", notFoundIds)}");
 
 
             // 4. Check Equipment.Status = AVAILABLE || BORROWED
@@ -201,29 +270,62 @@ namespace STOMS.Service.Services.Implementations
 
             // 5. Check Borrowing overlap
 
-            var borrowingConflicts = await UnitOfWork.EquipmentBorrowingRepository.GetBorrowingConflictsAsync(equipmentIds, model.StartAt.Value, model.EndAt.Value);
-
-            if (borrowingConflicts.Any())
+            foreach (var item in model)
             {
-                var message = string.Join(", ",
-                    borrowingConflicts.Select(x =>
-                        $"{x.Equipment.EquipmentCode} - {x.Equipment.EquipmentName} (Id: {x.EquipmentId})"));
-                throw new ArgumentException($"Thiết bị đang được mượn trong khoảng thời gian {model.StartAt:dd/MM/yyyy HH:mm} - {model.EndAt:dd/MM/yyyy HH:mm}: {message}");
+                var itemEquipmentIds = item.EquipmentReservations
+                    .Select(e => e.EquipmentId)
+                    .ToList();
+
+                var borrowingConflicts = await UnitOfWork
+                    .EquipmentBorrowingRepository
+                    .GetBorrowingConflictsAsync(
+                        itemEquipmentIds,
+                        item.StartAt.Value,
+                        item.EndAt.Value
+                    );
+
+                if (borrowingConflicts.Any())
+                {
+                    var message = string.Join(", ",
+                        borrowingConflicts.Select(x =>
+                            $"{x.Equipment.EquipmentCode} - {x.Equipment.EquipmentName} (Id: {x.EquipmentId})"));
+
+                    throw new ArgumentException(
+                        $"Reservation ({item.StartAt:dd/MM/yyyy HH:mm} - {item.EndAt:dd/MM/yyyy HH:mm}) " +
+                        $"bị trùng thiết bị đang mượn: {message}");
+                }
             }
 
 
             // 6. Check Reservation overlap (active only)
 
-            var reservationConflicts = await UnitOfWork.EquipmentReservationRepository.GetReservationConflictsAsync(equipmentIds, model.StartAt.Value, model.EndAt.Value);
-
-            if (reservationConflicts.Any())
+            foreach (var item in model)
             {
-                var message = string.Join("; ",
-                    reservationConflicts.Select(x =>
-                        $"{x.Equipment.EquipmentCode} (Id: {x.EquipmentId}) - Reservation Id {x.ReservationId} ({x.Reservation.StartAt:dd/MM/yyyy HH:mm}-{x.Reservation.EndAt:dd/MM/yyyy HH:mm})"));
-                throw new ArgumentException($"Thiết bị đã có lịch đặt trùng thời gian {model.StartAt:dd/MM/yyyy HH:mm} - {model.EndAt:dd/MM/yyyy HH:mm}: {message}");
-            }
+                var itemEquipmentIds = item.EquipmentReservations
+                    .Select(e => e.EquipmentId)
+                    .ToList();
 
+                var reservationConflicts = await UnitOfWork
+                    .EquipmentReservationRepository
+                    .GetReservationConflictsAsync(
+                        itemEquipmentIds,
+                        item.StartAt.Value,
+                        item.EndAt.Value
+                    );
+
+                if (reservationConflicts.Any())
+                {
+                    var message = string.Join("; ",
+                        reservationConflicts.Select(x =>
+                            $"{x.Equipment.EquipmentCode} (Id: {x.EquipmentId}) - " +
+                            $"ReservationId {x.ReservationId} " +
+                            $"({x.Reservation.StartAt:dd/MM/yyyy HH:mm}-{x.Reservation.EndAt:dd/MM/yyyy HH:mm})"));
+
+                    throw new ArgumentException(
+                        $"Reservation ({item.StartAt:dd/MM/yyyy HH:mm} - {item.EndAt:dd/MM/yyyy HH:mm}) " +
+                        $"bị trùng lịch đặt: {message}");
+                }
+            }
 
             // 7. Transaction
 
@@ -232,71 +334,97 @@ namespace STOMS.Service.Services.Implementations
 
             try
             {
-                var entity = new Reservation
-                {
-                    CreatedByMemberId = createdByMember.MemberId,
-                    StartAt = model.StartAt,
-                    EndAt = model.EndAt,
-                    CreatedAt = now
-                };
+                var createdReservations = new List<Reservation>();
 
-                foreach (var item in model.EquipmentReservations)
+                foreach (var item in model)
                 {
-                    entity.EquipmentReservations.Add(new EquipmentReservation
+                    var entity = new Reservation
                     {
-                        EquipmentId = item.EquipmentId,
-                        IsTemporarilyCancelled = false,
+                        CreatedByMemberId = createdByMember.MemberId,
+                        StartAt = item.StartAt,
+                        EndAt = item.EndAt,
                         CreatedAt = now
-                    });
-                }
+                    };
 
-                await UnitOfWork.ReservationRepository.AddAsync(entity);
+                    foreach (var eq in item.EquipmentReservations)
+                    {
+                        entity.EquipmentReservations.Add(new EquipmentReservation
+                        {
+                            EquipmentId = eq.EquipmentId,
+                            IsTemporarilyCancelled = false,
+                            CreatedAt = now
+                        });
+                    }
+
+                    await UnitOfWork.ReservationRepository.AddAsync(entity);
+
+                    createdReservations.Add(entity);
+                }
 
                 await UnitOfWork.SaveChangesAsync();
 
                 // SESSION gán RESERVATION
-                foreach (var session in sessions)
+                var pairs = model.Zip(createdReservations, (m, r) => new { item = m, reservation = r });
+
+                foreach (var pair in pairs)
                 {
-                    session.ReservationId = entity.ReservationId;
-                    session.UpdatedAt = now;
+                    if (pair.item.SessionIds == null || !pair.item.SessionIds.Any())
+                        continue;
+
+                    var itemSessions = sessions
+                        .Where(s => pair.item.SessionIds.Contains(s.SessionId))
+                        .ToList();
+
+                    foreach (var session in itemSessions)
+                    {
+                        session.ReservationId = pair.reservation.ReservationId;
+                        session.UpdatedAt = now;
+                    }
                 }
 
 
                 // Actor
                 var actorName = createdByMember?.FullName ?? "Unknown";
+                // Audit từng reservation
+                var pairsReservation = model.Zip(createdReservations, (m, r) => new { item = m, reservation = r });
 
-                // Equipment codes
-                var equipments = await UnitOfWork.EquipmentRepository.GetByIdsAsync(equipmentIds);
+                foreach (var pair in pairsReservation)
+                {
+                    var equipmentInfos = pair.item.EquipmentReservations
+                        .Select(x => $"EquipmentId: {x.EquipmentId}");
 
+                    var sessionInfo = pair.item.SessionIds != null && pair.item.SessionIds.Any()
+    ? string.Join(", ", pair.item.SessionIds)
+    : "Không có session";
 
-                // Session info
-                var sessionInfo = sessions.Any()
-                    ? string.Join(", ", sessions.Select(s => s.SessionId))
-                    : "Không có buổi cụ thể" ;
-                var equipmentInfos = equipments.Select(x => $"{x.EquipmentCode} (Id: {x.EquipmentId})")
-                .ToList();
+                    var description =
+                        $"{actorName} đã tạo lịch đặt thiết bị (ReservationId: {pair.reservation.ReservationId}) " +
+                        $"từ {pair.reservation.StartAt:dd/MM/yyyy HH:mm} đến {pair.reservation.EndAt:dd/MM/yyyy HH:mm}. " +
+                        $"Thiết bị: {string.Join(", ", equipmentInfos)}. " +
+                        $"Session: {sessionInfo}.";
 
-                // Description
-                var description =
-                $"{actorName} đã tạo lịch đặt thiết bị (ReservationId: {entity.ReservationId}) " +
-                $"từ {entity.StartAt:dd/MM/yyyy HH:mm} đến {entity.EndAt:dd/MM/yyyy HH:mm}. " +
-                $"Thiết bị: {string.Join(", ", equipmentInfos)}. " +
-                $"Session: {sessionInfo}.";
+                    await UnitOfWork.AuditLogRepository.AddAuditLogAsync(
+                        userId,
+                        (short)AuditEntityType.Reservation,
+                        "CREATE_RESERVATION",
+                        description,
+                        pair.reservation.ReservationId
+                    );
+                }
 
-                // Audit
-                await UnitOfWork.AuditLogRepository.AddAuditLogAsync(
-                    userId,
-                    (short)AuditEntityType.Reservation,
-                    "CREATE_RESERVATION",
-                    description,
-                    entity.ReservationId
-                );
                 await UnitOfWork.SaveChangesAsync();
 
 
                 await transaction.CommitAsync();
 
-                return await GetByIdAsync(entity.ReservationId,true);
+
+                var ids = createdReservations
+                    .Select(x => x.ReservationId)
+                    .ToList();
+
+                var entities = await UnitOfWork.ReservationRepository.GetByIdsAsync(ids);
+
+                return _mapper.Map<List<ReservationBM>>(entities);
             }
             catch
             {

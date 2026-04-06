@@ -853,11 +853,14 @@ namespace STOMS.Service.Services.Implementations
 
         public async Task<RequestBM?> ApproveAsync(long id, long? approvedByMemberId = null)
         {
+            if (id <= 0)
+                throw new ArgumentException("RequestId không hợp lệ");
             var entity = await UnitOfWork.RequestRepository
                 .GetForApprovalAsync(id);
-
             if (entity == null)
-                return null;
+                throw new ArgumentException("Không tìm thấy request");
+            if (entity.Status != (short)RequestStatus.Pending)
+                throw new ArgumentException("Chỉ có thể duyệt yêu cầu đang ở trạng thái Pending.");
             var pcMemberId = entity.ProgramCoordinatorId;
             var sessionWithoutTeam = entity.Sessions?
                 .FirstOrDefault(s => s.TeamSessions == null || !s.TeamSessions.Any());
@@ -996,11 +999,13 @@ namespace STOMS.Service.Services.Implementations
             if (string.IsNullOrWhiteSpace(reason))
                 throw new ArgumentException("Lý do từ chối (reason) là bắt buộc.");
 
+            if (id <= 0)
+                throw new ArgumentException("RequestId không hợp lệ");
             var entity = await UnitOfWork.RequestRepository
                 .GetForRejectAsync(id);
 
             if (entity == null)
-                return null;
+                throw new ArgumentException("Không tìm thấy request");
 
             if (entity.Status != (short)RequestStatus.Pending)
                 throw new ArgumentException(
