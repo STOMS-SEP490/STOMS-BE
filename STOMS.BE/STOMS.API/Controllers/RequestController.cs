@@ -17,15 +17,18 @@ namespace STOMS.API.Controllers
     {
         private readonly IRequestService _service;
         private readonly IAttachmentService _attachmentService;
+        private readonly IMemberService _memberService;
         private readonly IMapper _mapper;
 
         public RequestController(
             IRequestService service,
             IAttachmentService attachmentService,
+            IMemberService memberService,
             IMapper mapper)
         {
             _service = service;
             _attachmentService = attachmentService;
+            _memberService = memberService;
             _mapper = mapper;
         }
 
@@ -35,6 +38,21 @@ namespace STOMS.API.Controllers
         public async Task<ActionResult<PagedResponse<RequestResponse>>> GetFilter([FromQuery] RequestFilterRequest request)
         {
             var filter = _mapper.Map<RequestFilterBM>(request);
+
+            // Nếu roleId thuộc nhóm (2,4,5) thì auto filter theo TeamId của member trong token
+            var roleId = GetRoleIdFromClaims();
+            if (roleId is 2 or 4 or 5)
+            {
+                var memberId = GetMemberIdFromClaims();
+                if (memberId == null)
+                    return Unauthorized();
+
+                var member = await _memberService.GetByIdAsync(memberId.Value, includeDetails: false);
+                if (member == null || member.TeamId <= 0)
+                    return Unauthorized();
+
+                filter.TeamId = member.TeamId;
+            }
 
             if (request.IsMissingTaskReportForSessionsByMember == true)
             {
@@ -111,6 +129,15 @@ namespace STOMS.API.Controllers
                 return null;
 
             return long.TryParse(memberClaim.Value, out var id) ? id : null;
+        }
+
+        private long? GetRoleIdFromClaims()
+        {
+            var claim = User.FindFirst("roleId");
+            if (claim == null)
+                return null;
+
+            return long.TryParse(claim.Value, out var id) ? id : null;
         }
 
 
