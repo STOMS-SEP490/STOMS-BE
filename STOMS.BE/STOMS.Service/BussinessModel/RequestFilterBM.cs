@@ -32,6 +32,12 @@ public class RequestFilterBM
     public bool? IsMissingTaskReportForSessionsByMember { get; set; }
 
     /// <summary>
+    /// Nếu true: chỉ lấy các request mà tồn tại ít nhất 1 session có assignment
+    /// đang Pending (status = 1) và StaffMemberId != null. (Cần duyệt phân công)
+    /// </summary>
+    public bool? IsAssignmentApprovalNeeded { get; set; }
+
+    /// <summary>
     /// MemberId lấy từ token (dùng cho điều kiện IsMissingTaskReportForSessionsByMember).
     /// </summary>
     public long? MissingTaskReportMemberId { get; set; }

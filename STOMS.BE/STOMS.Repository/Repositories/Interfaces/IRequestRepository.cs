@@ -39,6 +39,7 @@ namespace STOMS.Repository.Repositories.Interfaces
             long? teamId,
             bool? isMissingTaskReportForSessionsByMember,
             long? missingTaskReportMemberId,
+            bool? isAssignmentApprovalNeeded,
             DateOnly? startAt,
             DateOnly? endAt,
             int pageNumber,

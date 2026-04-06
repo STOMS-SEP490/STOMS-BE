@@ -70,6 +70,7 @@ namespace STOMS.Repository.Repositories.Implementations
                 null,
                 null,
                 null,
+                null,
                 pageNumber,
                 pageSize);
         }
@@ -83,6 +84,7 @@ namespace STOMS.Repository.Repositories.Implementations
             long? teamId,
             bool? isMissingTaskReportForSessionsByMember,
             long? missingTaskReportMemberId,
+            bool? isAssignmentApprovalNeeded,
             DateOnly? startAt,
             DateOnly? endAt,
             int pageNumber,
@@ -286,6 +288,23 @@ namespace STOMS.Repository.Repositories.Implementations
                         && (!teamId.HasValue || teamId.Value <= 0 || s.TeamSessions.Any(ts => ts.TeamId == teamId.Value))
                         // missing task report for this member
                         && !s.TaskReports.Any(tr => tr.MemberId == memberId)
+                    )
+                );
+            }
+
+            // ===== Assignment approval needed (pending + has staff member) =====
+            // Lấy request mà có ít nhất 1 session có assignment Pending (1) và đã gán StaffMemberId.
+            if (isAssignmentApprovalNeeded == true)
+            {
+                const short pendingAssignmentStatus = 1;
+
+                query = query.Where(r =>
+                    r.Sessions.Any(s =>
+                        // respect sessionStatuses if provided
+                        (sessionStatuses == null || sessionStatuses.Count == 0 || sessionStatuses.Contains(s.Status))
+                        // respect teamId constraint if provided
+                        && (!teamId.HasValue || teamId.Value <= 0 || s.TeamSessions.Any(ts => ts.TeamId == teamId.Value))
+                        && s.Assignments.Any(a => a.Status == pendingAssignmentStatus && a.StaffMemberId != null)
                     )
                 );
             }
