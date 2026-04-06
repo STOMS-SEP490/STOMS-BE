@@ -26,5 +26,11 @@ namespace STOMS.Repository.Repositories.Interfaces
             long currentSessionId,
             DateTime? currentStartAt,
             DateTime? currentEndAt);
+
+
+        Task<bool> ExistsBySessionAssignedByAndStatusesAsync(
+            long sessionId,
+            long assignedByMemberId,
+            IReadOnlyList<short> statuses);
     }
 }

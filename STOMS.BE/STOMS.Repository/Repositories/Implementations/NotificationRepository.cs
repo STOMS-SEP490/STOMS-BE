@@ -90,5 +90,15 @@ GetPagedWithDetailsAsync(
             return (items, total);
         }
 
+        public async Task<bool> ExistsByTypeAndMemberIdsAsync(string type, IReadOnlyList<long> memberIds)
+        {
+            if (string.IsNullOrWhiteSpace(type) || memberIds == null || memberIds.Count == 0)
+                return false;
+
+            return await _dbContext.Notifications
+                .AsNoTracking()
+                .AnyAsync(n => n.Type == type && memberIds.Contains(n.MemberId));
+        }
+
     }
 }

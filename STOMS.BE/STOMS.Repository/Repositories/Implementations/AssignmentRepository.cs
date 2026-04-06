@@ -178,5 +178,22 @@ namespace STOMS.Repository.Repositories.Implementations
                 .OrderBy(a => a.AssignmentId)
                 .FirstOrDefaultAsync();
         }
+
+
+        public async Task<bool> ExistsBySessionAssignedByAndStatusesAsync(
+            long sessionId,
+            long assignedByMemberId,
+            IReadOnlyList<short> statuses)
+        {
+            if (statuses == null || statuses.Count == 0)
+                return false;
+
+            return await _dbContext.Assignments
+                .AsNoTracking()
+                .AnyAsync(a =>
+                    a.SessionId == sessionId &&
+                    a.AssignedByMemberId == assignedByMemberId &&
+                    statuses.Contains(a.Status));
+        }
     }
 }
