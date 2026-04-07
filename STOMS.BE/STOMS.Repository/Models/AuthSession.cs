@@ -11,7 +11,7 @@ public partial class AuthSession
 
     public long UserId { get; set; }
 
-    public Guid UserDeviceUid { get; set; }
+    public long UserDeviceId { get; set; }
 
     public string RefreshTokenHash { get; set; }
 
@@ -27,5 +27,5 @@ public partial class AuthSession
 
     public virtual User User { get; set; }
 
-    public virtual UserDevice UserDeviceU { get; set; }
+    public virtual UserDevice UserDevice { get; set; }
 }

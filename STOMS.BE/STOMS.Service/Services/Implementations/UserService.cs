@@ -1,0 +1,448 @@
+using AutoMapper;
+using Microsoft.EntityFrameworkCore;
+using Microsoft.EntityFrameworkCore.Metadata.Internal;
+using STOMS.Repository.Models;
+using STOMS.Repository.Repositories.Implementations;
+using STOMS.Repository.Repositories.Interfaces;
+using STOMS.Repository.UnitOfWork;
+using STOMS.Service.BussinessModel;
+using STOMS.Service.Common;
+using STOMS.Service.Services.Common;
+using STOMS.Service.Services.Helpers;
+using STOMS.Service.Services.Interfaces;
+using System;
+using System.Collections.Generic;
+using System.ComponentModel.DataAnnotations;
+using System.Linq;
+using System.Threading.Tasks;
+
+namespace STOMS.Service.Services.Implementations
+{
+    public class UserService : CrudService<User, UserBM>, IUserService
+    {
+        /// <summary>Hash của mật khẩu mặc định "stoms123" (BCrypt).</summary>
+        private static readonly string DefaultPasswordHash = BCrypt.Net.BCrypt.HashPassword("stoms123");
+
+        private static readonly EmailAddressAttribute EmailValidator = new EmailAddressAttribute();
+
+        private readonly IMapper _mapper;
+        private readonly INotificationService _notificationService;
+
+
+        public UserService(IUnitOfWork unitOfWork, IMapper mapper, INotificationService notificationService)
+            : base(unitOfWork, mapper)
+        {
+            _mapper = mapper;
+            _notificationService = notificationService;
+        }
+
+        protected override IEntityRepository<User> GetRepository()
+            => UnitOfWork.UserRepository;
+
+        public override async Task<UserBM> CreateAsync(UserBM model)
+        {
+            if (model == null)
+                throw new ArgumentException("Dữ liệu user không hợp lệ");
+            var email = model.Email?.Trim();
+            if (string.IsNullOrWhiteSpace(email))
+                throw new ArgumentException("Email không được rỗng");
+            if (!EmailValidator.IsValid(email))
+                throw new ArgumentException($"Email không đúng định dạng: {email}");
+            return await base.CreateAsync(model);
+        }
+
+        public override async Task<PagedResult<UserBM>> GetPagedFilteredAsync(UserBM filter, int pageNumber, int pageSize)
+        {
+            var repositoryFilter = _mapper.Map<User>(filter);
+            var (entities, total) = await UnitOfWork.UserRepository.GetPagedWithDetailsAsync(repositoryFilter, pageNumber, pageSize, filter.IsActive);
+            var items = _mapper.Map<IReadOnlyList<UserBM>>(entities);
+            var totalPages = (int)Math.Ceiling((double)total / pageSize);
+            return new PagedResult<UserBM>
+            {
+                PageNumber = pageNumber,
+                PageSize = pageSize,
+                TotalItems = total,
+                TotalPages = totalPages,
+                Items = items
+            };
+        }
+
+        /// <summary>
+        /// Cập nhật user. Nếu đổi RoleId:
+        /// - Nếu đổi từ Trưởng nhóm (2) sang role khác: gỡ LeaderMemberId của team hiện tại (về null).
+        /// - Bất kỳ khi nào RoleId thay đổi: set Member.TeamId = null để gỡ member khỏi team hiện tại.
+        /// </summary>
+        public override async Task<UserBM> UpdateAsync(long id, UserBM model)
+        {
+            if (model == null)
+                throw new ArgumentException("Dữ liệu user không hợp lệ");
+
+            var repo = GetRepository();
+            var existing = await repo.GetByIdAsync(id, trackChanges: true);
+            if (existing == null)
+            {
+                return default;
+            }
+
+            var oldRoleId = existing.RoleId;
+            var newRoleId = model.RoleId;
+
+            // Lấy member + team hiện tại của user
+            var member = await UnitOfWork.DbContext.Members
+                .Include(m => m.Team)
+                .FirstOrDefaultAsync(m => m.UserId == id);
+
+            var roleChanged = oldRoleId != newRoleId;
+
+            if (member != null && roleChanged)
+            {
+                // Nếu trước đó là Trưởng nhóm (2) mà đổi sang role khác
+                if (oldRoleId == 2 && newRoleId != 2 && member.Team != null)
+                {
+                    if (member.Team.LeaderMemberId == member.MemberId)
+                    {
+                        member.Team.LeaderMemberId = null;
+                        UnitOfWork.TeamRepository.Update(member.Team);
+                    }
+                }
+
+                // Dù đổi sang role nào khác cũng gỡ member khỏi team hiện tại
+                if (member.TeamId != null)
+                {
+                    member.TeamId = null;
+                    UnitOfWork.MemberRepository.Update(member);
+                }
+            }
+
+            _mapper.Map(model, existing);
+            repo.Update(existing);
+
+            await UnitOfWork.SaveChangesAsync();
+            return _mapper.Map<UserBM>(existing);
+        }
+
+        public async Task<IReadOnlyList<UserBM>> CreateBulkAsync(long roleId, IReadOnlyList<UserBulkItemBM> items, long userId)
+        {
+            if (items == null || items.Count == 0)
+                return Array.Empty<UserBM>();
+
+            var roleExists = await UnitOfWork.RoleRepository.GetByIdAsync(roleId) != null;
+            if (!roleExists)
+                throw new ArgumentException("RoleId không tồn tại");
+            var memberCreate = await UnitOfWork.UserRepository.GetByIdAsync(userId);
+            if (memberCreate == null)
+                throw new ArgumentException("Người dùng không tồn tại.");
+
+            await using var transaction = await UnitOfWork.BeginTransactionAsync();
+            try
+            {
+                var userEntities = new List<(User user, UserBulkItemBM item)>();
+                foreach (var item in items)
+                {
+                    var trimmed = item.Email?.Trim();
+                    if (string.IsNullOrWhiteSpace(trimmed))
+                        throw new ArgumentException("Email không được rỗng");
+                    if (!EmailValidator.IsValid(trimmed))
+                        throw new ArgumentException($"Email không đúng định dạng: {trimmed}");
+
+                    var exists = await UnitOfWork.UserRepository.IsEmailExistsAsync(trimmed);
+                    if (exists)
+                        throw new ArgumentException($"Email đã tồn tại: {trimmed}");
+
+                    var userEntity = new User
+                    {
+                        Email = trimmed,
+                        PasswordHash = DefaultPasswordHash,
+                        IsActive = true,
+                        RoleId = roleId,
+                        CreatedAt = VietnamTimeHelper.Now()
+                    };
+                    await UnitOfWork.UserRepository.AddAsync(userEntity);
+                    userEntities.Add((userEntity, item));
+                }
+
+                await UnitOfWork.SaveChangesAsync();
+                // ===== AUDIT LOG CREATE USER =====
+                foreach (var (user, item) in userEntities)
+                {
+                    var hasMember = HasMemberInfo(item);
+
+                    var description = $"{memberCreate.Email} đã tạo user '{user.Email}' với roleId {roleId}. " +
+                    (hasMember ? $"Có thông tin member tên: {item.FullName}, TeamId: {item.TeamId}." : "Không có thông tin member.");
+
+                    await UnitOfWork.AuditLogRepository.AddAuditLogAsync(
+                        userId,
+                        (short)AuditEntityType.User,
+                        "CREATE_USER",
+                        description,
+                        user.UserId
+                    );
+                }
+
+                foreach (var (user, item) in userEntities)
+                {
+                    if (!HasMemberInfo(item))
+                        continue;
+                    var member = new Member
+                    {
+                        UserId = user.UserId,
+                        TeamId = item.TeamId,
+                        FullName = item.FullName ?? "",
+                        Phone = item.Phone ?? "",
+                        Address = item.Address ?? "",
+                        AvatarUrl = item.AvatarUrl,
+                        Cin = item.Cin ?? "",
+                        BankCode = item.BankCode ?? "",
+                        BankName = item.BankName ?? "",
+                        TaxNumber = item.TaxNumber ?? "",
+                        CreatedAt = VietnamTimeHelper.Now()
+                    };
+                    if (!string.IsNullOrWhiteSpace(item.Phone))
+                    {
+                        var phone = item.Phone.Trim();
+
+                        var phoneExists = await UnitOfWork.MemberRepository
+                            .IsPhoneDuplicateAsync(0, phone); // 0 vì chưa có memberId
+
+                        if (phoneExists)
+                            throw new ArgumentException($"Số điện thoại đã tồn tại: {phone}");
+                    }
+
+                    if (!string.IsNullOrWhiteSpace(item.Cin))
+                    {
+                        var cin = item.Cin.Trim();
+
+                        var cinExists = await UnitOfWork.MemberRepository
+                            .IsCinDuplicateAsync(0, cin);
+
+                        if (cinExists)
+                            throw new ArgumentException($"CCCD/CMND đã tồn tại: {cin}");
+                    }
+                    await UnitOfWork.MemberRepository.AddAsync(member);
+                }
+
+                await UnitOfWork.SaveChangesAsync();
+                await transaction.CommitAsync();
+
+                var result = new List<UserBM>();
+                foreach (var (user, _) in userEntities)
+                {
+                    var withDetails = await GetByIdAsync(user.UserId, includeDetails: true);
+                    if (withDetails != null)
+                        result.Add(withDetails);
+                }
+                return result;
+            }
+            catch
+            {
+                try { await transaction.RollbackAsync(); } catch { /* bỏ qua */ }
+                throw;
+            }
+        }
+
+        private static bool HasMemberInfo(UserBulkItemBM item)
+        {
+            return !string.IsNullOrWhiteSpace(item.FullName)
+                || !string.IsNullOrWhiteSpace(item.Phone)
+                || !string.IsNullOrWhiteSpace(item.Address)
+                || item.TeamId.HasValue
+                || !string.IsNullOrWhiteSpace(item.AvatarUrl)
+                || !string.IsNullOrWhiteSpace(item.Cin)
+                || !string.IsNullOrWhiteSpace(item.BankCode)
+                || !string.IsNullOrWhiteSpace(item.BankName)
+                || !string.IsNullOrWhiteSpace(item.TaxNumber);
+        }
+
+        public async Task<UserBM?> SetActiveAsync(long userId, bool isActive, long actorUserId)
+        {
+            // Không thể cập nhật chính mình
+            if (userId == actorUserId)
+                throw new ArgumentException("Bạn không thể thay đổi trạng thái của chính mình.");
+
+            var entity = await UnitOfWork.UserRepository.GetByIdAsync(userId, trackChanges: true);
+            if (entity == null)
+                return null;
+
+            // Nếu trạng thái đã đúng rồi thì không làm gì
+            if (entity.IsActive == isActive)
+                return _mapper.Map<UserBM>(entity);
+
+
+            entity.IsActive = isActive;
+            UnitOfWork.UserRepository.Update(entity);
+
+            // ===== Audit log =====
+            var actor = await UnitOfWork.UserRepository.GetByIdAsync(actorUserId);
+            var action = isActive ? "ACTIVATE_USER" : "DEACTIVATE_USER";
+            var statusText = isActive ? "kích hoạt" : "vô hiệu hóa";
+            var description = $"{actor.Email} đã {statusText} tài khoản {entity.Email}.";
+
+            await UnitOfWork.AuditLogRepository.AddAuditLogAsync(
+                userId: actorUserId,
+                entityType: (short)AuditEntityType.User,
+                action: action,
+                description: description,
+                entityId: entity.UserId
+            );
+
+            await UnitOfWork.SaveChangesAsync();
+            return _mapper.Map<UserBM>(entity);
+        }
+
+        public async Task<IReadOnlyList<UserBM>> AssignRoleAsync(long roleId, IReadOnlyList<long> userIds, long currentUserId)
+        {
+            if (userIds == null || userIds.Count == 0)
+                return Array.Empty<UserBM>();
+
+            var roleExists = await UnitOfWork.RoleRepository.GetByIdAsync(roleId) != null;
+            if (!roleExists)
+                throw new ArgumentException("RoleId không tồn tại");
+            var currentUser = await UnitOfWork.UserRepository.GetByIdAsync(currentUserId);
+            if (currentUser == null)
+                throw new ArgumentException("Current user không tồn tại");
+            var now = VietnamTimeHelper.Now();
+            var memberIdsToNotify = new List<long>();
+            // Lấy tên role từ enum StaffRole
+            var newRoleName = Enum.GetName(typeof(StaffRole), roleId) ?? "Unknown";
+
+            await using var transaction = await UnitOfWork.BeginTransactionAsync();
+            try
+            {
+                var updated = new List<UserBM>();
+                foreach (var userId in userIds)
+                {
+                    // Không cho đổi role chính mình
+                    if (userId == currentUserId)
+                        throw new ArgumentException("Không thể thay đổi role của chính mình");
+                    var entity = await UnitOfWork.UserRepository.GetByIdAsync(userId, trackChanges: true);
+                    if (entity == null)
+                        throw new ArgumentException($"User không tồn tại: UserId = {userId}");
+
+                    // Manager không được đổi role của Manager khác
+                    if (entity.RoleId == (long)StaffRole.Manager)
+                    {
+                        throw new ArgumentException("Không thể thay đổi role của Manager khác");
+                    }
+                    var oldRoleId = entity.RoleId;
+
+                    var roleChanged = oldRoleId != roleId;
+                    // Nếu role không thay đổi → bỏ qua
+                    if (!roleChanged)
+                        continue;
+                    // ===== HANDLE TEAM LOGIC =====
+
+                    var member = await UnitOfWork.MemberRepository
+                        .GetByUserIdAsync(entity.UserId);
+
+                    if (member != null && member.TeamId != null)
+                    {
+                        var team = await UnitOfWork.TeamRepository
+                            .GetByIdAsync(member.TeamId.Value, trackChanges: true);
+
+                        // Nếu là leader → clear leader
+                        if (team != null && team.LeaderMemberId == member.MemberId)
+                        {
+                            team.LeaderMemberId = null;
+                            team.UpdatedAt = now;
+                            UnitOfWork.TeamRepository.Update(team);
+                        }
+
+                        // remove khỏi team
+                        member.TeamId = null;
+                        member.UpdatedAt = now;
+                        UnitOfWork.MemberRepository.Update(member);
+
+                       
+                    }
+                    // Lưu MemberId để push notification
+                    if (member != null)
+                    {
+                        memberIdsToNotify.Add(member.MemberId);
+                    }
+
+                    var oldRoleName = Enum.GetName(typeof(StaffRole), oldRoleId) ?? "Unknown";
+                    entity.RoleId = roleId;
+                    UnitOfWork.UserRepository.Update(entity);
+
+                    // Audit log đẹp hơn
+                    var description = $"Quản lý '{currentUser.Email}' đã gán vai trò cho User '{entity.Email}' từ '{oldRoleName}' thành '{newRoleName}'.";
+
+                    await UnitOfWork.AuditLogRepository.AddAuditLogAsync(
+                        userId: currentUserId,
+                        entityType: (short)AuditEntityType.User,
+                        action: "ASSIGN_ROLE",
+                        description: description,
+                        entityId: entity.UserId
+                    );
+
+                    updated.Add(_mapper.Map<UserBM>(entity));
+
+                }
+
+
+                await UnitOfWork.SaveChangesAsync();
+
+
+
+                // Gửi push notification cho tất cả member vừa đổi role
+                if (memberIdsToNotify.Any())
+                {
+                    await _notificationService.SendPushToMembersAsync(
+                        memberIds: memberIdsToNotify,
+                        type: "USER",
+                        title: "Cập nhật vai trò",
+                        message: $"Vai trò của bạn đã được cập nhật thành '{newRoleName}' bởi Quản lý '{currentUser.Email}'. Bạn hãy vào xem lại thông tin nhé!"
+                    );
+                }
+
+                await transaction.CommitAsync();
+                return updated;
+            }
+            catch
+            {
+                try { await transaction.RollbackAsync(); } catch { }
+                throw;
+            }
+        }
+
+        public async Task<UserBM?> ChangePasswordAsync(string oldPassword, string newPassword, long userId)
+        {
+            if (string.IsNullOrWhiteSpace(newPassword) || newPassword.Length < 6)
+                throw new ArgumentException("Mật khẩu mới tối thiểu 6 ký tự");
+
+            var entity = await UnitOfWork.UserRepository.GetByIdAsync(userId, trackChanges: true);
+            if (entity == null)
+                throw new ArgumentException("không tìm thấy tài khoản");
+
+            if (!entity.IsActive)
+                throw new ArgumentException("Tài khoản đã bị vô hiệu hóa, không thể đổi mật khẩu");
+
+            // Check mật khẩu cũ
+            if (!BCrypt.Net.BCrypt.Verify(oldPassword, entity.PasswordHash))
+                throw new ArgumentException("Mật khẩu cũ không đúng");
+
+            // Check mật khẩu mới không trùng mật khẩu cũ
+            if (BCrypt.Net.BCrypt.Verify(newPassword, entity.PasswordHash))
+                throw new ArgumentException("Mật khẩu mới không được trùng mật khẩu cũ");
+
+            entity.PasswordHash = BCrypt.Net.BCrypt.HashPassword(newPassword);
+            entity.UpdatedAt = VietnamTimeHelper.Now();
+            UnitOfWork.UserRepository.Update(entity);
+
+
+
+            // Audit log: user tự đổi mật khẩu
+            var description = $"User '{entity.Email}' đã thay đổi mật khẩu tài khoản họ.";
+            await UnitOfWork.AuditLogRepository.AddAuditLogAsync(
+                userId: userId,
+                entityType: (short)AuditEntityType.User,
+                action: "CHANGE_PASSWORD",
+                description: description,
+                entityId: entity.UserId
+            );
+
+            await UnitOfWork.SaveChangesAsync();
+            return _mapper.Map<UserBM>(entity);
+        }
+    }
+}

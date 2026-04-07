@@ -345,6 +345,12 @@ ScaffoldingReadMe.txt
 .env.*
 !.env.example
 
+# Local appsettings (secrets) - không commit
+appsettings.Development.local.json
+appsettings.*.local.json
+**/Key/
+**/firebase-adminsdk*.json
+
 # Logs
 *.log
 logs/
@@ -352,5 +358,8 @@ logs/
 # Temporary files
 *.tmp
 ~$*
+
+# Custom dotnet publish/build output (e.g. `dotnet build -o ./_build_verify_out`) — never commit
+**/_build*_out/
 
 

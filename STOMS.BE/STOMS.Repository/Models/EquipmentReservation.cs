@@ -11,6 +11,8 @@ public partial class EquipmentReservation
 
     public long EquipmentId { get; set; }
 
+    public bool IsTemporarilyCancelled { get; set; }
+
     public DateTime? CreatedAt { get; set; }
 
     public virtual Equipment Equipment { get; set; }

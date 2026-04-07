@@ -1,0 +1,262 @@
+using AutoMapper;
+using Microsoft.AspNetCore.Authorization;
+using Microsoft.AspNetCore.Http;
+using Microsoft.AspNetCore.Mvc;
+using System.Security.Claims;
+using STOMS.API.Models.RequestModel;
+using STOMS.API.Models.ResponseModel;
+using STOMS.Service.BussinessModel;
+using STOMS.Service.Services.Interfaces;
+using STOMS.Service.Services.Interfaces;
+
+namespace STOMS.API.Controllers
+{
+    [ApiController]
+    [Route("api/requests")]
+    public class RequestController : ControllerBase
+    {
+        private readonly IRequestService _service;
+        private readonly IAttachmentService _attachmentService;
+        private readonly IMemberService _memberService;
+        private readonly IMapper _mapper;
+
+        public RequestController(
+            IRequestService service,
+            IAttachmentService attachmentService,
+            IMemberService memberService,
+            IMapper mapper)
+        {
+            _service = service;
+            _attachmentService = attachmentService;
+            _memberService = memberService;
+            _mapper = mapper;
+        }
+
+        // GET: api/requests/filter
+        [Authorize]
+        [HttpGet("filter")]
+        public async Task<ActionResult<PagedResponse<RequestResponse>>> GetFilter([FromQuery] RequestFilterRequest request)
+        {
+            var filter = _mapper.Map<RequestFilterBM>(request);
+
+            // Nếu roleId thuộc nhóm (2,4,5) thì auto filter theo TeamId của member trong token
+            var roleId = GetRoleIdFromClaims();
+            if (roleId is 2 or 4 or 5)
+            {
+                var memberId = GetMemberIdFromClaims();
+                if (memberId == null)
+                    return Unauthorized();
+
+                var member = await _memberService.GetByIdAsync(memberId.Value, includeDetails: false);
+                if (member == null || member.TeamId <= 0)
+                    return Unauthorized();
+
+                filter.TeamId = member.TeamId;
+            }
+
+            if (request.IsMissingTaskReportForSessionsByMember == true)
+            {
+                var memberId = GetMemberIdFromClaims();
+                if (memberId == null)
+                    return Unauthorized();
+
+                filter.MissingTaskReportMemberId = memberId;
+            }
+
+            if (request.IsNeedingStaffAssignment == true)
+            {
+                var memberId = GetMemberIdFromClaims();
+                if (memberId == null)
+                    return Unauthorized();
+
+                filter.AssignedByMemberIdForFilter = memberId;
+            }
+
+            var paged = await _service.GetPagedFilteredAsync(
+                filter,
+                request.PageNumber,
+                request.PageSize);
+
+            return Ok(_mapper.Map<PagedResponse<RequestResponse>>(paged));
+        }
+
+
+        // GET: api/requests/{id}
+        [HttpGet("{id:long}")]
+        [Authorize]
+        public async Task<ActionResult<RequestResponse>> GetById(long id)
+        {
+            var item = await _service.GetByIdAsync(id, includeDetails: true);
+
+            if (item == null)
+                return NotFound();
+
+            return Ok(_mapper.Map<RequestResponse>(item));
+        }
+
+        // POST: api/requests
+        [HttpPost]
+        [Authorize(Roles = "1,3")]
+        public async Task<ActionResult<RequestResponse>> Create(RequestCreateRequest request)
+        {
+            var roleClaim = User.FindFirst("roleId")?.Value;
+            var memberClaim = User.FindFirst("memberId")?.Value;
+
+            if (string.IsNullOrEmpty(roleClaim) || string.IsNullOrEmpty(memberClaim))
+                return Unauthorized("Token không hợp lệ.");
+
+            if (roleClaim != "1" && roleClaim != "3")
+                return StatusCode(403, "Chỉ role 1 hoặc 3 mới được tạo Request.");
+                
+            if (!long.TryParse(memberClaim, out var memberId))
+                return Unauthorized("MemberId không hợp lệ.");
+
+            try
+            {
+                var bm = _mapper.Map<RequestBM>(request);
+                bm.ProgramCoordinatorId = memberId;
+
+                var created = await _service.CreateAsync(bm);
+
+                var response = _mapper.Map<RequestResponse>(created);
+
+                return CreatedAtAction(
+                    nameof(GetById),
+                    new { id = response.RequestId },
+                    response);
+            }
+            catch (ArgumentException ex)
+            {
+                return BadRequest(new { message = ex.Message });
+            }
+        }
+
+        private long? GetMemberIdFromClaims()
+        {
+            var memberClaim = User.FindFirst("memberId");
+            if (memberClaim == null)
+                return null;
+
+            return long.TryParse(memberClaim.Value, out var id) ? id : null;
+        }
+
+        private long? GetRoleIdFromClaims()
+        {
+            var claim = User.FindFirst("roleId");
+            if (claim == null)
+                return null;
+
+            return long.TryParse(claim.Value, out var id) ? id : null;
+        }
+
+
+
+        // PUT: api/requests/{id}/cancel
+        [HttpPut("{id:long}/cancel")]
+        [Authorize(Roles = "1,3")]
+        public async Task<ActionResult<RequestResponse>> Cancel(long id, [FromBody] RequestCancelRequest? body = null)
+        {
+            var memberId = GetMemberIdFromClaims();
+            if (memberId == null)
+                return Unauthorized();
+            var reason = body?.Reason;
+            var cancelled = await _service.CancelAsync(id, memberId.Value,reason);
+
+            if (cancelled == null)
+                return NotFound();
+
+            return Ok(_mapper.Map<RequestResponse>(cancelled));
+        }
+
+        // PUT: api/requests/{id}/approve
+        [HttpPut("{id:long}/approve")]
+        [Authorize(Roles = "1")]
+        public async Task<ActionResult<RequestResponse>> Approve(long id)
+        {
+            var memberId = GetMemberIdFromClaims();
+            if (memberId == null)
+                return Unauthorized();
+            var approved = await _service.ApproveAsync(id, memberId.Value);
+
+            if (approved == null)
+                return NotFound();
+
+            return Ok(_mapper.Map<RequestResponse>(approved));
+        }
+
+        // PUT: api/requests/{id}/reject
+        [HttpPut("{id:long}/reject")]
+        [Authorize(Roles = "1")]
+        public async Task<ActionResult<RequestResponse>> Reject(long id, [FromBody] RequestRejectRequest? body = null)
+        {
+            var memberId = GetMemberIdFromClaims();
+            if (memberId == null)
+                return Unauthorized();
+            var reason = body?.Reason;
+           
+                var rejected = await _service.RejectAsync(id, reason, memberId.Value);
+
+                if (rejected == null)
+                    return NotFound();
+
+                return Ok(_mapper.Map<RequestResponse>(rejected));
+           
+        }
+
+        // PUT: api/requests/{id}
+        [HttpPut("{id:long}")]
+        [Authorize(Roles = "1,3")]
+        public async Task<ActionResult<RequestResponse>> Update(
+            long id,
+            RequestUpdateRequest request)
+        {
+            var roleClaim = User.FindFirst("roleId")?.Value;
+            var memberClaim = User.FindFirst("memberId")?.Value;
+
+            if (string.IsNullOrEmpty(roleClaim) || string.IsNullOrEmpty(memberClaim))
+                return Unauthorized("Token không hợp lệ.");
+
+            if (roleClaim != "1" && roleClaim != "3")
+                return StatusCode(403, "Chỉ role 1 hoặc 3 mới được sửa Request.");
+                
+            if (!long.TryParse(memberClaim, out var memberId))
+                return Unauthorized("MemberId không hợp lệ.");
+
+            try
+            {
+                var existing = await _service.GetByIdAsync(id, includeDetails: false);
+                if (existing == null)
+                    return NotFound();
+
+                if (existing.ProgramCoordinatorId != memberId)
+                    return StatusCode(403, "Bạn không có quyền sửa Request của người khác.");
+
+                var bm = _mapper.Map<RequestBM>(request);
+                bm.ProgramCoordinatorId = memberId;
+
+                var updated = await _service.UpdateAsync(id, bm);
+
+                if (updated == null)
+                    return NotFound();
+
+                return Ok(_mapper.Map<RequestResponse>(updated));
+            }
+            catch (ArgumentException ex)
+            {
+                return BadRequest(ex.Message);
+            }
+        }
+
+        // DELETE: api/requests/{id}
+        [HttpDelete("{id:long}")]
+        public async Task<IActionResult> Delete(long id)
+        {
+            var ok = await _service.DeleteAsync(id);
+
+            if (!ok)
+                return NotFound();
+
+            return NoContent();
+        }
+    }
+}

@@ -7,11 +7,9 @@ namespace STOMS.Repository.Models;
 
 public partial class TeamSession
 {
-    public long TeamSessionId { get; set; }
+    public long TeamId { get; set; }
 
-    public long? TeamId { get; set; }
-
-    public long? SessionId { get; set; }
+    public long SessionId { get; set; }
 
     public int? TeachersRequired { get; set; }
 

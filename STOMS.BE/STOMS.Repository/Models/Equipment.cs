@@ -19,9 +19,11 @@ public partial class Equipment
 
     public string HandoverMinute { get; set; }
 
-    public string Status { get; set; }
+    public short Status { get; set; }
 
     public string Description { get; set; }
+
+    public string ImgLink { get; set; }
 
     public DateTime? CreatedAt { get; set; }
 

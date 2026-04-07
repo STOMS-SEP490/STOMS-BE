@@ -23,37 +23,13 @@ public partial class User
 
     public long RoleId { get; set; }
 
-    public virtual ICollection<Assignment> AssignmentApprovedByUsers { get; set; } = new List<Assignment>();
-
-    public virtual ICollection<Assignment> AssignmentAssignedByUsers { get; set; } = new List<Assignment>();
-
-    public virtual ICollection<Attachment> Attachments { get; set; } = new List<Attachment>();
-
     public virtual ICollection<AuditLog> AuditLogs { get; set; } = new List<AuditLog>();
 
     public virtual ICollection<AuthSession> AuthSessions { get; set; } = new List<AuthSession>();
 
-    public virtual ICollection<Contract> Contracts { get; set; } = new List<Contract>();
-
     public virtual Member Member { get; set; }
-
-    public virtual ICollection<Notification> Notifications { get; set; } = new List<Notification>();
-
-    public virtual ICollection<Request> RequestApprovedByUsers { get; set; } = new List<Request>();
-
-    public virtual ICollection<Request> RequestSalesUsers { get; set; } = new List<Request>();
-
-    public virtual ICollection<Reservation> Reservations { get; set; } = new List<Reservation>();
 
     public virtual Role Role { get; set; }
 
-    public virtual ICollection<TaskReport> TaskReports { get; set; } = new List<TaskReport>();
-
-    public virtual ICollection<Transaction> TransactionApprovedByUsers { get; set; } = new List<Transaction>();
-
-    public virtual ICollection<Transaction> TransactionUsers { get; set; } = new List<Transaction>();
-
     public virtual ICollection<UserDevice> UserDevices { get; set; } = new List<UserDevice>();
-
-    public virtual ICollection<UserSkill> UserSkills { get; set; } = new List<UserSkill>();
 }

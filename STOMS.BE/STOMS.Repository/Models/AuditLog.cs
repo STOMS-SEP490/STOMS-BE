@@ -13,7 +13,7 @@ public partial class AuditLog
 
     public string Action { get; set; }
 
-    public string EntityType { get; set; }
+    public short EntityType { get; set; }
 
     public long? EntityId { get; set; }
 

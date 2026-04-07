@@ -1,0 +1,394 @@
+using AutoMapper;
+using Microsoft.EntityFrameworkCore;
+using STOMS.Repository.Models;
+using STOMS.Repository.Repositories.Interfaces;
+using STOMS.Repository.UnitOfWork;
+using STOMS.Service.BussinessModel;
+using STOMS.Service.Common;
+using STOMS.Service.Services.Common;
+using STOMS.Service.Services.Helpers;
+using STOMS.Service.Services.Interfaces;
+using System;
+using System.Collections.Generic;
+using System.Linq;
+using System.Text;
+using System.Threading.Tasks;
+
+namespace STOMS.Service.Services.Implementations
+{
+    public class SubjectService : CrudService<Subject, SubjectBM>, ISubjectService
+    {
+        private readonly IMapper _mapper;
+
+        public SubjectService(IUnitOfWork unitOfWork, IMapper mapper)
+            : base(unitOfWork, mapper)
+        {
+            _mapper = mapper;
+        }
+
+        protected override IEntityRepository<Subject> GetRepository()
+            => UnitOfWork.SubjectRepository;
+
+        public async Task<SubjectBM> CreateAsync(SubjectBM model, long memberId)
+        {
+            // Đồng bộ: tạo mới luôn IsActive = true
+            model.IsActive = true;
+            if (await UnitOfWork.SubjectRepository.IsSubjectCodeExistsAsync(model.SubjectCode))
+            {
+                throw new ArgumentException("SubjectCode đã tồn tại");
+            }
+
+            if (model.TopicId is 0 or null)
+                model.TopicId = null;
+            else
+            {
+                var topicExists = await UnitOfWork.TopicRepository.GetByIdAsync(model.TopicId.Value) != null;
+                if (!topicExists)
+                    throw new ArgumentException("Topic không tồn tại");
+            }
+
+            var subjectSessions = model.SubjectSessions?.ToList();
+            if (subjectSessions == null || subjectSessions.Count == 0)
+                throw new ArgumentException("SubjectSessions là bắt buộc");
+            // // NumberOfSession do DB tự tính / lấy từ số SubjectSessions, không bắt nhập
+            // model.NumberOfSession = subjectSessions.Count;
+            foreach (var s in subjectSessions)
+                if (!s.Duration.HasValue)
+                    throw new ArgumentException("Duration là bắt buộc");
+
+            await using var transaction = await UnitOfWork.BeginTransactionAsync();
+            try
+            {
+                model.SubjectSessions = null;
+                var created = await base.CreateAsync(model);
+                if (created == null)
+                    return null;
+
+                var createdSessions = new List<SubjectSession>();
+
+                for (int i = 0; i < subjectSessions.Count; i++)
+                {
+                    var sessionBm = subjectSessions[i];
+                    var session = _mapper.Map<SubjectSession>(sessionBm);
+
+                    session.SubjectId = created.SubjectId;
+                    session.SessionNo = session.SessionNo ?? (i + 1);
+                    session.Title = string.IsNullOrEmpty(session.Title)
+                        ? $"Buổi {session.SessionNo}"
+                        : session.Title;
+
+                    await UnitOfWork.SubjectSessionRepository.AddAsync(session);
+                    createdSessions.Add(session); // giữ lại entity
+                }
+
+                await UnitOfWork.SaveChangesAsync(); // lúc này có SubjectSessionId 
+
+                // ===== AUDIT LOG =====
+                var member = await UnitOfWork.MemberRepository.GetByIdWithDetailsAsync(memberId);
+                var actorName = member?.FullName ?? "Unknown";
+
+                // 1. Log subject
+                await UnitOfWork.AuditLogRepository.AddAuditLogAsync(
+                    member.UserId,
+                    (short)AuditEntityType.Subject,
+                    "CREATE_SUBJECT",
+                    $"{actorName} đã tạo subject Code: \"{created.SubjectCode}\" (Name: {created.SubjectName})",
+                    created.SubjectId
+                );
+
+                // 2. Log từng session (dùng SessionId thật)
+                foreach (var s in createdSessions)
+                {
+                    await UnitOfWork.AuditLogRepository.AddAuditLogAsync(
+                        member.UserId,
+                        (short)AuditEntityType.SubjectSession,
+                        "CREATE_SUBJECT_SESSION",
+                        $"{actorName} đã tạo session Tilte \"{s.Title}\" (Buổi {s.SessionNo}, Duration: {s.Duration}) cho subject {created.SubjectName}(Id: {created.SubjectId})",
+                        s.SubjectSessionId 
+                    );
+                }
+
+                await UnitOfWork.SaveChangesAsync();
+                await transaction.CommitAsync();
+                return await GetByIdAsync(created.SubjectId);
+            }
+            catch
+            {
+                await transaction.RollbackAsync();
+                throw;
+            }
+        }
+
+        public async Task<SubjectBM> UpdateAsync(long id, SubjectBM model, long memberId)
+        {
+            var existing = await GetRepository().GetByIdAsync(id, trackChanges: true);
+            if (existing == null)
+                return default;
+
+            // Check đã được dùng trong Request
+            if (await UnitOfWork.RequestRepository.ExistsBySubjectIdAsync(id))
+                throw new ArgumentException("Subject đã được thực hiện ở các yêu cầu. Vui lòng tạo subject mới.");
+
+
+            // ===== VALIDATE SUBJECT CODE =====
+            if (!string.IsNullOrWhiteSpace(model.SubjectCode))
+            {
+                var isDuplicate = await UnitOfWork.SubjectRepository
+                    .IsSubjectCodeExistsAsync(model.SubjectCode, id);
+
+                if (isDuplicate)
+                    throw new ArgumentException("SubjectCode đã tồn tại");
+            }
+
+            // ===== TRACK CHANGES =====
+            var changes = new List<string>();
+
+            // SubjectCode
+            if (!string.IsNullOrWhiteSpace(model.SubjectCode) &&
+                model.SubjectCode != existing.SubjectCode)
+            {
+                changes.Add($"SubjectCode: \"{existing.SubjectCode}\" → \"{model.SubjectCode}\"");
+                existing.SubjectCode = model.SubjectCode;
+            }
+
+            // SubjectName
+            if (!string.IsNullOrWhiteSpace(model.SubjectName) &&
+                model.SubjectName != existing.SubjectName)
+            {
+                changes.Add($"SubjectName: \"{existing.SubjectName}\" → \"{model.SubjectName}\"");
+                existing.SubjectName = model.SubjectName;
+            }
+
+            // Description
+            if (model.Description != existing.Description)
+            {
+                changes.Add($"Description thay đổi");
+                existing.Description = model.Description;
+            }
+
+            // Topic
+            if (model.TopicId is 0 or null)
+            {
+                if (existing.TopicId != null)
+                {
+                    changes.Add($"TopicId: \"{existing.TopicId}\" → null");
+                    existing.TopicId = null;
+                }
+            }
+            else
+            {
+                var topicExists = await UnitOfWork.TopicRepository.GetByIdAsync(model.TopicId.Value) != null;
+                if (!topicExists)
+                    throw new ArgumentException("Topic không tồn tại");
+
+                if (existing.TopicId != model.TopicId)
+                {
+                    changes.Add($"TopicId: \"{existing.TopicId}\" → \"{model.TopicId}\"");
+                    existing.TopicId = model.TopicId;
+                }
+            }
+
+            // Không có thay đổi
+            if (changes.Count == 0)
+                return await GetByIdAsync(id);
+
+            // ===== UPDATE =====
+            existing.UpdatedAt = VietnamTimeHelper.Now();
+            GetRepository().Update(existing);
+            await UnitOfWork.SaveChangesAsync();
+
+            // ===== AUDIT LOG =====
+            var member = await UnitOfWork.MemberRepository.GetByIdWithDetailsAsync(memberId);
+            var actorName = member?.FullName ?? "Unknown";
+
+            await UnitOfWork.AuditLogRepository.AddAuditLogAsync(
+                member.UserId,
+                (short)AuditEntityType.Subject,
+                "UPDATE_SUBJECT",
+                $"{actorName} đã cập nhật subject ID {id}: {string.Join(", ", changes)}",
+                id
+            );
+
+            await UnitOfWork.SaveChangesAsync();
+
+            return await GetByIdAsync(id);
+        }
+
+        public async Task<SubjectBM> DeactivateAsync(long id, long memberId)
+        {
+
+            var existing = await GetRepository().GetByIdAsync(id, trackChanges: true);
+            if (existing == null)
+                return default;
+            if (!existing.IsActive)
+            {
+                return await GetByIdAsync(id); // đã inactive rồi → bỏ qua, không log
+            }
+            if (await UnitOfWork.RequestRepository.IsSubjectInUseAsync(id))
+                throw new ArgumentException("Subject đang được thực hiện ở các session. Không thể deactivate.");
+
+            // Deactivate Subject
+            existing.IsActive = false;
+            existing.UpdatedAt = VietnamTimeHelper.Now();
+            GetRepository().Update(existing);
+
+            // Deactivate all CourseSubject (Course–Subject many-to-many) for this subject
+            var affectedCourses = await UnitOfWork.CourseSubjectRepository.DeactivateAllBySubjectIdAsync(id);
+
+            // ===== AUDIT LOG =====
+            var member = await UnitOfWork.MemberRepository.GetByIdWithDetailsAsync(memberId);
+            var actorName = member?.FullName ?? "Unknown";
+
+            await UnitOfWork.AuditLogRepository.AddAuditLogAsync(
+                member.UserId,
+                (short)AuditEntityType.Subject,
+                "DEACTIVATE_SUBJECT",
+                $"{actorName} đã vô hiệu hóa subject \"{existing.SubjectName}\" (ID: {existing.SubjectId}), ảnh hưởng {affectedCourses} khóa học",
+                existing.SubjectId
+            );
+
+            await UnitOfWork.SaveChangesAsync();
+            return await GetByIdAsync(id);
+        }
+
+        public async Task<SubjectBM> ActivateAsync(long id, long memberId)
+        {
+            var existing = await GetRepository().GetByIdAsync(id, trackChanges: true);
+            if (existing == null)
+                return default;
+
+            // Đã active rồi → không cho làm
+            if (existing.IsActive)
+                return await GetByIdAsync(id);
+
+            existing.IsActive = true;
+            existing.UpdatedAt = VietnamTimeHelper.Now();
+            GetRepository().Update(existing);
+
+            // Activate tất cả CourseSubject liên quan đến subject này (đồng bộ với DeactivateAsync)
+            // await UnitOfWork.CourseSubjectRepository.ActivateAllBySubjectIdAsync(id);
+
+            // ===== AUDIT LOG =====
+            var member = await UnitOfWork.MemberRepository.GetByIdWithDetailsAsync(memberId);
+            var actorName = member?.FullName ?? "Unknown";
+
+            await UnitOfWork.AuditLogRepository.AddAuditLogAsync(
+                member.UserId,
+                (short)AuditEntityType.Subject,
+                "ACTIVATE_SUBJECT",
+                $"{actorName} đã kích hoạt subject \"{existing.SubjectName}\" (ID: {existing.SubjectId})",
+                existing.SubjectId
+            );
+
+            await UnitOfWork.SaveChangesAsync();
+            return await GetByIdAsync(id);
+        }
+
+        public async Task<SubjectBM> AssignTopicAsync(long subjectId, long? topicId)
+        {
+            var existing = await GetRepository().GetByIdAsync(subjectId, trackChanges: true);
+            if (existing == null)
+                return default;
+
+            if (topicId is null or 0)
+            {
+                existing.TopicId = null;
+            }
+            else
+            {
+                var topicExists = await UnitOfWork.TopicRepository.GetByIdAsync(topicId.Value) != null;
+                if (!topicExists)
+                    throw new ArgumentException("Topic không tồn tại");
+                existing.TopicId = topicId;
+            }
+
+            GetRepository().Update(existing);
+            await UnitOfWork.SaveChangesAsync();
+            return await GetByIdAsync(subjectId);
+        }
+
+        public async Task<bool> DeleteAsync(long id, long memberId)
+        {
+            await using var transaction = await UnitOfWork.BeginTransactionAsync();
+            try
+            {
+                if (await UnitOfWork.RequestRepository.ExistsBySubjectIdAsync(id))
+                    throw new ArgumentException("Subject đang được sử dụng. Không thể xóa.");
+
+                var existing = await GetRepository().GetByIdAsync(id, trackChanges: true);
+                if (existing == null)
+                    return false;
+
+                // ===== COUNT =====
+                var sessionCount = await UnitOfWork.SubjectSessionRepository.CountSessionBySubjectIdAsync(id);
+                var courseSubjectCount = await UnitOfWork.CourseSubjectRepository.CountCourseSubjectBySubjectIdAsync(id);
+
+                // ===== STEP 1: DEACTIVATE COURSE SUBJECT =====
+                await UnitOfWork.CourseSubjectRepository.DeactivateAllBySubjectIdAsync(id);
+
+                // ===== STEP 2: DELETE SUBJECT SESSION =====
+                await UnitOfWork.SubjectSessionRepository.DeleteAllBySubjectIdAsync(id);
+
+                await UnitOfWork.SaveChangesAsync(); //  quan trọng
+
+                // ===== STEP 3: DELETE SUBJECT =====
+                GetRepository().Delete(existing);
+
+                await UnitOfWork.SaveChangesAsync();
+
+                // ===== LOG =====
+                var member = await UnitOfWork.MemberRepository.GetByIdWithDetailsAsync(memberId);
+                var actorName = member?.FullName ?? "Unknown";
+
+                await UnitOfWork.AuditLogRepository.AddAuditLogAsync(
+                    member.UserId,
+                    (short)AuditEntityType.Subject,
+                    "DELETE_SUBJECT",
+                    $"{actorName} đã xóa subject \"{existing.SubjectName}\" (ID: {existing.SubjectId}), " +
+                    $"xóa {sessionCount} session và {courseSubjectCount} liên kết course",
+                    existing.SubjectId
+                );
+
+                await UnitOfWork.SaveChangesAsync();
+                await transaction.CommitAsync();
+                return true;
+            }
+            catch
+            {
+                // ===== ROLLBACK =====
+                await transaction.RollbackAsync();
+                throw;
+            }
+        }
+
+        public override async Task<PagedResult<SubjectBM>> GetPagedFilteredAsync(
+          SubjectBM filter,
+          int pageNumber,
+          int pageSize)
+        {
+            if (pageNumber <= 0) pageNumber = 1;
+            if (pageSize <= 0) pageSize = 10;
+
+            var isActiveFilter = filter.IsActive;
+            var repositoryFilter = _mapper.Map<Subject>(filter);
+           
+            var (entities, total) = await UnitOfWork.SubjectRepository.GetPagedWithDetailsAsync(
+                repositoryFilter,
+                isActiveFilter,
+                pageNumber,
+                pageSize);
+
+            var items = _mapper.Map<IReadOnlyList<SubjectBM>>(entities);
+            var totalPages = (int)Math.Ceiling((double)total / pageSize);
+
+            return new PagedResult<SubjectBM>
+            {
+                PageNumber = pageNumber,
+                PageSize = pageSize,
+                TotalItems = total,
+                TotalPages = totalPages,
+                Items = items
+            };
+        }
+    }
+}

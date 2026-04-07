@@ -1,0 +1,152 @@
+using System.Security.Claims;
+using AutoMapper;
+using Microsoft.AspNetCore.Authorization;
+using Microsoft.AspNetCore.Mvc;
+using STOMS.API.Models.RequestModel;
+using STOMS.API.Models.ResponseModel;
+using STOMS.Service.BussinessModel;
+using STOMS.Service.Services.Common;
+using STOMS.Service.Services.Implementations;
+using STOMS.Service.Services.Interfaces;
+
+namespace STOMS.API.Controllers
+{
+    [ApiController]
+    [Route("api/members")]
+    public class MemberController : ControllerBase
+    {
+        private readonly IMemberService _service;
+        private readonly IMapper _mapper;
+
+        private const long MaxAvatarSizeBytes = 5 * 1024 * 1024; // 5 MB (phải trùng với giới hạn trong service)
+
+        public MemberController(IMemberService service, IMapper mapper)
+        {
+            _service = service;
+            _mapper = mapper;
+        }
+
+        // GET: api/members/filter
+        [HttpGet("filter")]
+        [Authorize]
+        public async Task<ActionResult<PagedResponse<MemberResponse>>> GetFilter([FromQuery] MemberFilterRequest request)
+        {
+            var filter = _mapper.Map<MemberBM>(request);
+
+            var paged = await _service.GetPagedFilteredAsync(
+                filter,
+                request.PageNumber,
+                request.PageSize);
+
+            return Ok(_mapper.Map<PagedResponse<MemberResponse>>(paged));
+        }
+
+        // GET: api/members/1
+        [HttpGet("{id:long}")]
+        [Authorize]
+
+        public async Task<ActionResult<MemberResponse>> GetById(long id)
+        {
+            var item = await _service.GetByIdAsync(id, includeDetails: true);
+
+            if (item == null)
+                return NotFound();
+
+            return Ok(_mapper.Map<MemberResponse>(item));
+        }
+
+        // POST: api/members
+        //[HttpPost]
+        //public async Task<ActionResult<MemberResponse>> Create(MemberCreateRequest request)
+        //{
+        //    var created = await _service.CreateAsync(
+        //        _mapper.Map<MemberBM>(request));
+
+        //    var response = _mapper.Map<MemberResponse>(created);
+
+        //    return CreatedAtAction(
+        //        nameof(GetById),
+        //        new { id = response.MemberId },
+        //        response);
+        //}
+
+        // PUT: api/members/5
+        [Authorize]
+        [HttpPut]
+        [RequestSizeLimit(MaxAvatarSizeBytes)]
+        public async Task<ActionResult<MemberResponse>> Update(
+            [FromForm] MemberUpdateRequest request,
+            IFormFile? avatarFile)
+        {
+            var tokenMemberId = GetMemberIdFromClaims();
+            if (tokenMemberId == null)
+                return Unauthorized("Token không chứa thông tin member");
+
+            if (!ModelState.IsValid)
+                return BadRequest(ModelState);
+
+            var hasAvatarChanges = avatarFile != null && avatarFile.Length > 0;
+            var updated = await _service.UpdateAsync(
+                tokenMemberId.Value,
+                _mapper.Map<MemberBM>(request),
+                hasAvatarChanges);
+
+            if (hasAvatarChanges)
+            {
+                try
+                {
+                    await using var stream = avatarFile!.OpenReadStream();
+                    updated = await _service.UploadAvatarAsync(
+                        tokenMemberId.Value, stream, avatarFile.FileName,
+                        avatarFile.ContentType ?? "", avatarFile.Length);
+
+                    if (updated == null)
+                        return NotFound();
+                }
+                catch (ArgumentException ex)
+                {
+                    return BadRequest(ex.Message);
+                }
+            }
+
+            return Ok(_mapper.Map<MemberResponse>(updated));
+        }
+
+        // DELETE: api/members/5
+        //[HttpDelete("{id:long}")]
+        //public async Task<IActionResult> Delete(long id)
+        //{
+        //    var ok = await _service.DeleteAsync(id);
+
+        //    if (!ok)
+        //        return NotFound();
+
+        //    return NoContent();
+        //}
+
+
+        [HttpGet("teaching-schedule")]
+        [Authorize]
+        public async Task<ActionResult<PagedResponse<MemberTeachingScheduleResponse>>>GetMemberTeachingSchedule(
+            [FromQuery] MemberTeachingScheduleRequest request)
+        {
+            var tokenMemberId = GetMemberIdFromClaims();
+            if (tokenMemberId == null)
+                return Unauthorized("Token không chứa thông tin member");
+            var bm = _mapper.Map<MemberTeachingScheduleBM>(request);
+
+            var result = await _service.GetMemberTeachingScheduleAsync(tokenMemberId.Value, bm);
+
+            var response = _mapper.Map<PagedResponse<MemberTeachingScheduleResponse>>(result);
+
+            return Ok(response);
+        }
+        private long? GetMemberIdFromClaims()
+        {
+            var memberClaim = User.FindFirst("memberId");
+            if (memberClaim == null)
+                return null;
+            return long.TryParse(memberClaim.Value, out var id) ? id : null;
+        }
+    }
+}

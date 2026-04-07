@@ -1,0 +1,1153 @@
+using AutoMapper;
+using STOMS.Repository.Models;
+using STOMS.Repository.Repositories.Interfaces;
+using STOMS.Repository.UnitOfWork;
+using STOMS.Service.BussinessModel;
+using STOMS.Service.Common;
+using STOMS.Service.Services.Common;
+using STOMS.Service.Services.Helpers;
+using STOMS.Service.Services.Interfaces;
+using System;
+using System.Collections.Generic;
+using System.Linq;
+using System.Text.RegularExpressions;
+using System.Text;
+using System.Threading.Tasks;
+
+namespace STOMS.Service.Services.Implementations
+{
+    public class RequestService : CrudService<Request, RequestBM>, IRequestService
+    {
+        private readonly IMapper _mapper;
+        private readonly INotificationService _notificationService;
+
+        public RequestService(IUnitOfWork unitOfWork, IMapper mapper, INotificationService notificationService)
+            : base(unitOfWork, mapper)
+        {
+            _mapper = mapper;
+            _notificationService = notificationService;
+        }
+
+        protected override IEntityRepository<Request> GetRepository()
+            => UnitOfWork.RequestRepository;
+
+        public async Task<PagedResult<RequestBM>> GetPagedFilteredAsync(
+            RequestFilterBM filter,
+            int pageNumber,
+            int pageSize)
+        {
+            if (pageNumber <= 0) pageNumber = 1;
+            if (pageSize <= 0) pageSize = 10;
+
+            var repoFilter = new Request
+            {
+                RequestId = filter.RequestId ?? 0,
+                ProgramCoordinatorId = filter.ProgramCoordinatorId,
+                SubjectId = filter.SubjectId,
+                CourseId = filter.CourseId,
+                EventId = filter.EventId,
+                RequestCode = filter.RequestCode ?? string.Empty,
+                RequestName = filter.RequestName ?? string.Empty,
+                CustomerName = filter.CustomerName ?? string.Empty,
+                Reason = filter.Reason ?? string.Empty,
+                ApprovedAt = filter.ApprovedAt,
+                ApprovedByMemberId = filter.ApprovedByMemberId,
+                CreatedAt = filter.CreatedAt,
+                UpdatedAt = filter.UpdatedAt
+            };
+
+            var parsedStatuses = new List<short>();
+            if (filter.Statuses != null && filter.Statuses.Any())
+            {
+                foreach (var s in filter.Statuses)
+                {
+                    if (short.TryParse(s, out var numberStatus) && Enum.IsDefined(typeof(RequestStatus), numberStatus))
+                    {
+                        parsedStatuses.Add(numberStatus);
+                    }
+                    else if (Enum.TryParse<RequestStatus>(s, true, out var enumStatus))
+                    {
+                        parsedStatuses.Add((short)enumStatus);
+                    }
+                }
+            }
+
+            var parsedSessionStatuses = new List<short>();
+            if (filter.SessionStatuses != null && filter.SessionStatuses.Any())
+            {
+                foreach (var s in filter.SessionStatuses)
+                {
+                    if (short.TryParse(s, out var numberStatus) && Enum.IsDefined(typeof(SessionStatus), numberStatus))
+                    {
+                        parsedSessionStatuses.Add(numberStatus);
+                    }
+                    else if (Enum.TryParse<SessionStatus>(s, true, out var enumStatus))
+                    {
+                        parsedSessionStatuses.Add((short)enumStatus);
+                    }
+                }
+            }
+
+            var parsedAssignmentStatuses = new List<short>();
+            if (filter.AssignmentStatuses != null && filter.AssignmentStatuses.Any())
+            {
+                foreach (var s in filter.AssignmentStatuses)
+                {
+                    if (string.IsNullOrWhiteSpace(s))
+                        continue;
+                    if (short.TryParse(s.Trim(), out var numberStatus) && Enum.IsDefined(typeof(AssignmentStatus), numberStatus))
+                    {
+                        parsedAssignmentStatuses.Add(numberStatus);
+                    }
+                    else if (Enum.TryParse<AssignmentStatus>(s.Trim(), true, out var enumStatus))
+                    {
+                        parsedAssignmentStatuses.Add((short)enumStatus);
+                    }
+                }
+            }
+
+            var (entities, total) = await UnitOfWork.RequestRepository.GetPagedWithDetailsAsync(
+                repoFilter,
+                filter.IsCourseOrSubjectRequest,
+                parsedStatuses,
+                parsedSessionStatuses.Count > 0 ? parsedSessionStatuses : null,
+                parsedAssignmentStatuses.Count > 0 ? parsedAssignmentStatuses : null,
+                filter.TeamId,
+                filter.IsMissingTaskReportForSessionsByMember,
+                filter.MissingTaskReportMemberId,
+                filter.IsAssignmentApprovalNeeded,
+                filter.IsNeedingStaffAssignment,
+                filter.AssignedByMemberIdForFilter,
+                filter.StartAt,
+                filter.EndAt,
+                pageNumber,
+                pageSize);
+
+            var items = _mapper.Map<IReadOnlyList<RequestBM>>(entities);
+            var totalPages = (int)Math.Ceiling((double)total / pageSize);
+
+            return new PagedResult<RequestBM>
+            {
+                PageNumber = pageNumber,
+                PageSize = pageSize,
+                TotalItems = total,
+                TotalPages = totalPages,
+                Items = items
+            };
+        }
+
+        /// <summary>
+        /// Sinh RequestCode dạng YC-{S|C|E}-{refCode}-{6 số ngẫu nhiên}.
+        /// Dùng random + kiểm tra trùng (AnyAsync), tránh COUNT(*) để tăng tốc.
+        /// </summary>
+        /// <summary>
+        /// Generate RequestCode in format: {S|C|E}-{refCode}-{6-digit random}.
+        /// Uses random + uniqueness check (AnyAsync) to avoid COUNT(*) for performance.
+        /// 
+        /// S = Subject
+        /// C = Course
+        /// E = Event
+        /// </summary>
+        private async Task<string> GenerateRequestCodeAsync(RequestBM model)
+        {
+            string typePrefix;
+            string refCode;
+
+            if (model.SubjectId.HasValue)
+            {
+                typePrefix = "S";
+                var subject = await UnitOfWork.SubjectRepository
+                    .GetByIdAsync(model.SubjectId.Value);
+                refCode = subject?.SubjectCode ?? model.SubjectId.ToString();
+            }
+            else if (model.CourseId.HasValue)
+            {
+                typePrefix = "C";
+                var course = await UnitOfWork.CourseRepository
+                    .GetByIdAsync(model.CourseId.Value);
+                refCode = course?.CourseCode ?? model.CourseId.ToString();
+            }
+            else if (model.EventId.HasValue)
+            {
+                typePrefix = "E";
+                var course = await UnitOfWork.EventRepository
+                    .GetByIdAsync(model.EventId.Value);
+                refCode = course?.EventCode ?? model.EventId.ToString();
+            }
+            else
+            {
+                typePrefix = "N/A";
+                refCode = "N/A";
+            }
+
+            var prefix = $"{typePrefix}-{refCode}-";
+            const int maxRetries = 5;
+
+            for (var i = 0; i < maxRetries; i++)
+            {
+                var seq = Random.Shared.Next(100000, 1000000).ToString(); // 6 chữ số, thread-safe
+                var code = prefix + seq;
+
+                var exists = await UnitOfWork.RequestRepository.ExistsCodeAsync(code);
+
+                if (!exists)
+                    return code;
+            }
+
+            // Fallback hiếm khi xảy ra: dùng count theo prefix
+            var count = await UnitOfWork.RequestRepository.CountByCodePrefixAsync(prefix);
+            return prefix + (count + 1).ToString("D6");
+        }
+
+        public override async Task<RequestBM> CreateAsync(RequestBM model)
+        {
+            var typeCount = (model.SubjectId.HasValue ? 1 : 0)
+                + (model.CourseId.HasValue ? 1 : 0)
+                + (model.EventId.HasValue ? 1 : 0);
+
+            if (typeCount == 0)
+                throw new ArgumentException("Phải chọn đúng một trong: Môn học, Khóa học hoặc Sự kiện.");
+            if (typeCount > 1)
+                throw new ArgumentException("Chỉ được chọn một trong: Môn học, Khóa học hoặc Sự kiện, không chọn nhiều loại cùng lúc.");
+
+            if (!model.ProgramCoordinatorId.HasValue || model.ProgramCoordinatorId <= 0)
+                throw new ArgumentException("ProgramCoordinatorId (người tạo yêu cầu) là bắt buộc và phải hợp lệ.");
+
+            var programCoordinator = await UnitOfWork.MemberRepository
+                .GetByIdAsync(model.ProgramCoordinatorId.Value);
+            if (programCoordinator == null)
+                throw new ArgumentException($"Member (Program Coordinator) với Id {model.ProgramCoordinatorId} không tồn tại.");
+
+            if (model.Sessions == null || !model.Sessions.Any())
+                throw new ArgumentException("Phải có ít nhất một phiên.");
+
+            // Validate số lượng phiên và duration theo Subject, Course hoặc Event
+            if (model.SubjectId.HasValue)
+            {
+                var subject = await UnitOfWork.SubjectRepository
+                    .GetByIdAsync(model.SubjectId.Value);
+                if (subject == null)
+                    throw new ArgumentException($"Môn học với Id {model.SubjectId} không tồn tại.");
+
+                if (model.Sessions.Count != subject.NumberOfSession)
+                    throw new ArgumentException(
+                        $"Số lượng phiên phải bằng {subject.NumberOfSession} theo môn học đã chọn (hiện gửi {model.Sessions.Count} phiên).");
+
+                var subjectSessions = await UnitOfWork.SubjectSessionRepository
+                    .GetBySubjectOrderedAsync(model.SubjectId.Value);
+
+                foreach (var s in model.Sessions)
+                {
+                    var expectedDuration = subjectSessions
+                        .FirstOrDefault(ss => ss.SessionNo == s.SessionNo)?.Duration
+                        ?? subject.Duration;
+                    var actualDuration = s.EndAt - s.StartAt;
+                    var diffMinutes = Math.Abs((actualDuration - expectedDuration).TotalMinutes);
+                    if (diffMinutes > 1)
+                        throw new ArgumentException(
+                            $"Phiên {s.SessionNo}: Thời lượng phiên (từ {s.StartAt:HH:mm} đến {s.EndAt:HH:mm}) không đúng với môn học. Thời lượng theo cấu hình: {expectedDuration.TotalMinutes:F0} phút.");
+                }
+            }
+            else if (model.CourseId.HasValue)
+            {
+                var course = await UnitOfWork.CourseRepository
+                    .GetByIdAsync(model.CourseId.Value);
+                if (course == null)
+                    throw new ArgumentException($"Khóa học với Id {model.CourseId} không tồn tại.");
+
+                if (model.Sessions.Count != course.NumberOfSession)
+                    throw new ArgumentException(
+                        $"Số lượng phiên phải bằng {course.NumberOfSession} theo khóa học đã chọn (hiện gửi {model.Sessions.Count} phiên).");
+
+                // Course.Duration là tổng thời lượng của cả khóa, không phải từng phiên.
+                // Vì Course không có bảng cấu hình duration theo SessionNo (như SubjectSession/EventSession),
+                // nên validate theo tổng duration của các phiên.
+                var expectedTotalDuration = course.Duration;
+                var actualTotalDuration = TimeSpan.FromMinutes(
+                    model.Sessions.Sum(s => (s.EndAt - s.StartAt).TotalMinutes));
+
+                var diffMinutes = Math.Abs((actualTotalDuration - expectedTotalDuration).TotalMinutes);
+                if (diffMinutes > 1)
+                    throw new ArgumentException(
+                        $"Tổng thời lượng các phiên (đã gửi {actualTotalDuration.TotalMinutes:F0} phút) không đúng với khóa học. Thời lượng theo cấu hình: {expectedTotalDuration.TotalMinutes:F0} phút.");
+            }
+            else if (model.EventId.HasValue)
+            {
+                var ev = await UnitOfWork.EventRepository
+                    .GetByIdAsync(model.EventId.Value);
+                if (ev == null)
+                    throw new ArgumentException($"Sự kiện với Id {model.EventId} không tồn tại.");
+
+                if (model.Sessions.Count != ev.NumberOfSession)
+                    throw new ArgumentException(
+                        $"Số lượng phiên phải bằng {ev.NumberOfSession} theo sự kiện đã chọn (hiện gửi {model.Sessions.Count} phiên).");
+
+                var eventSessions = await UnitOfWork.EventSessionRepository
+                    .GetByEventOrderedAsync(model.EventId.Value);
+
+                foreach (var s in model.Sessions)
+                {
+                    var expectedDuration = eventSessions
+                        .FirstOrDefault(es => es.SessionNo == s.SessionNo)?.Duration
+                        ?? ev.Duration;
+                    var actualDuration = s.EndAt - s.StartAt;
+                    var diffMinutes = Math.Abs((actualDuration - expectedDuration).TotalMinutes);
+                    if (diffMinutes > 1)
+                        throw new ArgumentException(
+                            $"Phiên {s.SessionNo}: Thời lượng phiên (từ {s.StartAt:HH:mm} đến {s.EndAt:HH:mm}) không đúng với sự kiện. Thời lượng theo cấu hình: {expectedDuration.TotalMinutes:F0} phút.");
+                }
+            }
+
+            // Attachments hiện được upload qua API riêng (multipart) để backend đẩy lên Cloudinary
+            // rồi mới lưu FileUrl xuống DB. Vì vậy CreateRequest không còn tạo attachment tại đây.
+
+            var entity = _mapper.Map<Request>(model);
+            entity.Status = (short)RequestStatus.Pending;
+            entity.RequestCode = await GenerateRequestCodeAsync(model);
+            entity.SessionsRequired = model.Sessions.Count;
+            entity.Sessions = new List<Session>();
+
+            foreach (var s in model.Sessions)
+            {
+                if (s.EndAt <= s.StartAt)
+                    throw new ArgumentException($"Phiên {s.SessionNo}: Giờ kết thúc phải sau giờ bắt đầu.");
+
+                entity.Sessions.Add(new Session
+                {
+                    SessionNo = s.SessionNo,
+                    StartAt = s.StartAt,
+                    EndAt = s.EndAt,
+                    Notes = s.Notes,
+                    Status = (short)SessionStatus.Pending,
+                    SubjectSessionId = s.SubjectSessionId,
+                    EventSessionId = s.EventSessionId,
+                    TeachersRequired = s.TeachersRequired ?? 0,
+                    TasRequired = s.TasRequired ?? 0,
+                    Location = s.Location,
+                    IsOnline = s.IsOnline,
+                    BorrowingId = s.BorrowingId,
+                    ReservationId = s.ReservationId
+                });
+            }
+
+            await using var transaction = await UnitOfWork.BeginTransactionAsync();
+
+            try
+            {
+                await UnitOfWork.RequestRepository.AddAsync(entity);
+                await UnitOfWork.SaveChangesAsync();
+
+                // ===== AUDIT LOG =====
+                var member = await UnitOfWork.MemberRepository.GetByIdWithDetailsAsync(model.ProgramCoordinatorId.Value);
+                var actorName = member?.FullName ?? "Unknown";
+
+                // Xác định loại request
+                string requestType = model.SubjectId.HasValue ? "Subject"
+                    : model.CourseId.HasValue ? "Course"
+                    : "Event";
+
+                // 1. Log Request
+                await UnitOfWork.AuditLogRepository.AddAuditLogAsync(
+                    member.UserId,
+                    (short)AuditEntityType.Request,
+                    "CREATE_REQUEST",
+                    $"{actorName} đã tạo request Code: \"{entity.RequestCode}\" (Type: {requestType}, Sessions: {entity.SessionsRequired})",
+                    entity.RequestId
+                );
+
+                // 2. Log từng session
+                foreach (var s in entity.Sessions)
+                {
+                    await UnitOfWork.AuditLogRepository.AddAuditLogAsync(
+                        member.UserId,
+                        (short)AuditEntityType.Session,
+                        "CREATE_SESSION",
+                        $"{actorName} đã tạo session \"Buổi {s.SessionNo}\" (Time: {s.StartAt:HH:mm} - {s.EndAt:HH:mm}, Location: {s.Location}) cho request {entity.RequestCode}(Id: {entity.RequestId})",
+                        s.SessionId
+                    );
+                }
+                await UnitOfWork.SaveChangesAsync();
+
+
+                // ===== NOTIFICATION: Gửi cho tất cả Manager =====
+                var managers = await UnitOfWork.MemberRepository.GetMembersByRoleAsync((short)StaffRole.Manager);
+                var managerIds = managers.Select(m => m.MemberId).ToList();
+                if (managerIds.Any())
+                {
+                    await _notificationService.SendPushToMembersAsync(
+                        memberIds: managerIds,
+                        type: "REQUEST",
+                        title: "Yêu cầu mới cần duyệt",
+                        message: $"Yêu cầu {entity.RequestCode} ({entity.SessionsRequired} buổi) vừa được tạo và đang chờ bạn duyệt."
+                        );
+                }
+
+                await transaction.CommitAsync();
+                return await GetByIdAsync(entity.RequestId, includeDetails: true);
+            }
+            catch
+            {
+                await transaction.RollbackAsync();
+                throw;
+            }
+        }
+
+        public async Task<RequestBM?> CancelAsync(long id, long memberId, string? reason = null)
+        {
+            var request = await UnitOfWork.RequestRepository
+                .GetByIdWithSessionsAsync(id);
+            if (id <= 0)
+                throw new ArgumentException("Mã yêu cầu không hợp lệ");
+            if (request == null)
+                throw new ArgumentException("Không tìm thấy yêu cầu này");
+           
+
+            if (memberId <= 0)
+                throw new ArgumentException("Mã thành viên không hợp lệ");
+           
+            var now = VietnamTimeHelper.Now();
+            var hasStartedSession = request.Sessions.Any(s =>
+                s.Status == (short)SessionStatus.Ongoing ||
+                s.Status == (short)SessionStatus.Completed
+            );
+            if (request.Status != (short)RequestStatus.Assigning &&  request.Status != (short)RequestStatus.Published && request.Status != (short)RequestStatus.Approved)
+            {
+                throw new ArgumentException("Chỉ có thể huỷ yêu cầu khi đang ở trạng thái Đã duyệt, Đã phân công, Đã công bố.");
+            }
+            if (string.IsNullOrWhiteSpace(reason))
+                throw new ArgumentException("Lý do hủy là bắt buộc và không được để trống");
+            if (reason.Length > 255)
+                throw new ArgumentException("Lý do hủy vượt quá ký tự cho phép (255 ký tự)");
+            await using var transaction = await UnitOfWork.BeginTransactionAsync();
+
+            var member = await UnitOfWork.MemberRepository.GetByIdWithDetailsAsync(memberId);
+            if (member == null)
+                throw new ArgumentException("Thành viên không tồn tại");
+            var actorName = member?.FullName ?? "Unknown";
+           
+            try
+            {   
+                var sessionsToCancel = request.Sessions
+                    .Where(s => s.StartAt > now)
+                    .ToList();
+
+                if (!sessionsToCancel.Any())
+                {
+                    throw new ArgumentException("Không có buổi nào chưa diễn ra để huỷ.");
+                }
+
+                foreach (var session in sessionsToCancel)
+                {
+                    // bỏ qua nếu đã cancel rồi
+                    if (session.Status == (short)SessionStatus.Cancelled)
+                        continue;
+
+                    // check status hợp lệ
+                    string sessionTypeName;
+                    if (session.SubjectSessionId != null)
+                        sessionTypeName = "Buổi học";
+                    else if (session.EventSessionId != null)
+                        sessionTypeName = "Buổi sự kiện";
+                    else
+                        sessionTypeName = "Buổi"; // phòng trường hợp lạ
+
+                    if (session.Status != (short)SessionStatus.Assigning &&
+                        session.Status != (short)SessionStatus.Assigned &&
+                        session.Status != (short)SessionStatus.Approved)
+                    {
+                        throw new ArgumentException($"{sessionTypeName} thứ {session.EventSession} không hợp lệ để huỷ");
+                    }
+
+                    // cancel session
+                    session.Status = (short)SessionStatus.Cancelled;
+
+                    await UnitOfWork.AuditLogRepository.AddAuditLogAsync(
+                        member.UserId,
+                        (short)AuditEntityType.Session,
+                        "CANCEL_SESSION",
+                        $"{actorName} đã cancel session \"Buổi {session.SessionNo}\" do request bị huỷ (Request: {request.RequestCode})",
+                        session.SessionId
+                    );
+                    if (session.Assignments != null)
+                    {
+                        // cancel assignments
+                        foreach (var assignment in session.Assignments)
+                        {
+                            // chỉ xử lý assignment còn hiệu lực
+                            if (assignment.Status != (short)AssignmentStatus.Pending &&
+                                assignment.Status != (short)AssignmentStatus.Approved)
+                                continue;
+
+                            assignment.Status = (short)AssignmentStatus.Cancelled;
+
+                            await UnitOfWork.AuditLogRepository.AddAuditLogAsync(
+                                member.UserId,
+                                (short)AuditEntityType.Assignment,
+                                "CANCEL_ASSIGNMENT",
+                                $"{actorName} đã huỷ phân công (AssignmentId: {assignment.AssignmentId}) do session \"Buổi {session.SessionNo}\" bị huỷ (Request: {session.Request?.RequestCode})",
+                                assignment.AssignmentId
+                            );
+                        }
+                    }
+
+                    // cancel reservation
+                    if (session.Reservation?.EquipmentReservations != null)
+                    {
+                        foreach (var equipment in session.Reservation.EquipmentReservations)
+                        {
+                            equipment.IsTemporarilyCancelled = true;
+
+                            await UnitOfWork.AuditLogRepository.AddAuditLogAsync(
+                                member.UserId,
+                                (short)AuditEntityType.Reservation,
+                                "CANCEL_RESERVATION",
+                                $"{actorName} đã huỷ lịch đặt thiết bị (Equipment Code: {equipment.Equipment.EquipmentCode}) do session \"Buổi {session.SessionNo}\" bị huỷ (Request: {session.Request?.RequestCode})",
+                                equipment.ReservationId
+                            );
+                        }
+                    }
+
+                    // delete attendance
+                    var attendances = await UnitOfWork.AttendanceRepository
+                        .GetBySessionIdAsync(session.SessionId);
+
+                    if (attendances.Any())
+                    {
+                        UnitOfWork.AttendanceRepository.DeleteRange(attendances);
+                    }
+                }
+
+                // cancel request
+                if (hasStartedSession)
+                {
+                    request.Status = (short)RequestStatus.Completed;
+
+                }
+                else
+                {
+                    request.Status = (short)RequestStatus.Cancelled;
+                   
+                }
+                request.UpdatedAt = now;
+                request.Reason = reason;
+                await UnitOfWork.SaveChangesAsync();
+
+                // log request
+                var action = request.Status == (short)RequestStatus.Completed
+                  ? "COMPLETE_REQUEST"
+                  : "CANCEL_REQUEST";
+
+                var description = request.Status == (short)RequestStatus.Completed
+                    ? $"{actorName} đã hoàn thành yêu cầu \"{request.RequestCode}\" (Id: {request.RequestId}) do yêu cầu đã bị hủy"
+                    : $"{actorName} đã hủy yêu cầu \"{request.RequestCode}\" (Id: {request.RequestId}) và toàn bộ buổi chưa diễn ra";
+
+                await UnitOfWork.AuditLogRepository.AddAuditLogAsync(
+                    member.UserId,
+                    (short)AuditEntityType.Request,
+                    action,
+                    description,
+                    request.RequestId
+                );
+                await UnitOfWork.SaveChangesAsync();
+
+
+                var notifyIds = new HashSet<long>();
+
+                // 1. Người tạo request
+                if (request.ProgramCoordinatorId.HasValue)
+                    notifyIds.Add(request.ProgramCoordinatorId.Value);
+
+                // 2. Sessions
+                foreach (var session in sessionsToCancel)
+                {
+                    // Assignments
+                    if (session.Assignments != null)
+                    {
+                        foreach (var assignment in session.Assignments)
+                        {
+                            if (assignment.StaffMemberId.HasValue)
+                                notifyIds.Add(assignment.StaffMemberId.Value);
+
+                            if (assignment.AssignedByMemberId.HasValue)
+                                notifyIds.Add(assignment.AssignedByMemberId.Value);
+                        }
+                    }
+
+                    // Reservation
+                    if (session.Reservation?.CreatedByMemberId != null)
+                    {
+                        notifyIds.Add(session.Reservation.CreatedByMemberId.Value);
+                    }
+                }
+
+                // 3. Managers
+                var managers = await UnitOfWork.MemberRepository
+                    .GetMembersByRoleAsync((short)StaffRole.Manager);
+
+                foreach (var manager in managers)
+                {
+                    notifyIds.Add(manager.MemberId);
+                }
+
+                // Loại bỏ người thực hiện cancel
+                //notifyIds.Remove(memberId);
+
+                // ===== SEND NOTIFICATION =====
+                if (notifyIds.Any())
+                {
+                    string title;
+                    string message;
+
+                    string sessionTypePlural = request.SubjectId.HasValue
+                        ? "buổi học"
+                        : request.EventId.HasValue
+                            ? "buổi sự kiện"
+                            : "buổi";
+
+                    if (request.Status == (short)RequestStatus.Cancelled)
+                    {
+                        title = "Yêu cầu đã bị huỷ";
+
+                        message = $"Yêu cầu {request.RequestCode} đã bị huỷ bởi {actorName}. " +
+                                  $"Toàn bộ các {sessionTypePlural} chưa diễn ra, phân công nhân sự và lịch đặt thiết bị liên quan đã được huỷ. " +
+                                  $"Vui lòng kiểm tra lại các nhiệm vụ, lịch làm việc hoặc tài nguyên bạn phụ trách!";
+                    }
+                    else // Completed
+                    {
+                        title = "Yêu cầu đã hoàn thành";
+
+                        message = $"Yêu cầu {request.RequestCode} đã hoàn thành. " +
+                                  $"Các buổi còn lại đã được huỷ. Vui lòng kiểm tra lại thông tin!";
+                    }
+
+                    await _notificationService.SendPushToMembersAsync(
+                        memberIds: notifyIds.ToList(),
+                        type: "REQUEST",
+                        title: title,
+                        message: message
+                    );
+                }
+                await transaction.CommitAsync();
+
+                return _mapper.Map<RequestBM>(request);
+            }
+            catch
+            {
+                await transaction.RollbackAsync();
+                throw;
+            }
+        }
+
+        public override async Task<RequestBM> UpdateAsync(long id, RequestBM model)
+        {
+            var entity = await UnitOfWork.RequestRepository
+                .GetForUpdateAsync(id);
+
+            if (entity == null)
+                return null;
+
+            var allowedStatuses = new[] { (short)RequestStatus.Pending, (short)RequestStatus.Rejected };
+            if (!allowedStatuses.Contains(entity.Status))
+                throw new ArgumentException(
+                    "Chỉ có thể chỉnh sửa yêu cầu đang ở trạng thái Pending hoặc Rejected.");
+
+            // Validate giống Create
+            var typeCount = (model.SubjectId.HasValue ? 1 : 0)
+                + (model.CourseId.HasValue ? 1 : 0)
+                + (model.EventId.HasValue ? 1 : 0);
+
+            if (typeCount == 0)
+                throw new ArgumentException("Phải chọn đúng một trong: Môn học, Khóa học hoặc Sự kiện.");
+            if (typeCount > 1)
+                throw new ArgumentException("Chỉ được chọn một trong: Môn học, Khóa học hoặc Sự kiện, không chọn nhiều loại cùng lúc.");
+
+            if (!model.ProgramCoordinatorId.HasValue || model.ProgramCoordinatorId <= 0)
+                throw new ArgumentException("ProgramCoordinatorId (người tạo yêu cầu) là bắt buộc và phải hợp lệ.");
+
+            var programCoordinator = await UnitOfWork.MemberRepository
+                .GetByIdAsync(model.ProgramCoordinatorId.Value);
+            if (programCoordinator == null)
+                throw new ArgumentException($"Member (Program Coordinator) với Id {model.ProgramCoordinatorId} không tồn tại.");
+
+            if (model.Sessions == null || !model.Sessions.Any())
+                throw new ArgumentException("Phải có ít nhất một phiên.");
+
+            if (model.SubjectId.HasValue)
+            {
+                var subject = await UnitOfWork.SubjectRepository
+                    .GetByIdAsync(model.SubjectId.Value);
+                if (subject == null)
+                    throw new ArgumentException($"Môn học với Id {model.SubjectId} không tồn tại.");
+                if (model.Sessions.Count != subject.NumberOfSession)
+                    throw new ArgumentException(
+                        $"Số lượng phiên phải bằng {subject.NumberOfSession} theo môn học đã chọn (hiện gửi {model.Sessions.Count} phiên).");
+                var subjectSessions = await UnitOfWork.SubjectSessionRepository
+                    .GetBySubjectOrderedAsync(model.SubjectId.Value);
+                foreach (var s in model.Sessions)
+                {
+                    var expectedDuration = subjectSessions.FirstOrDefault(ss => ss.SessionNo == s.SessionNo)?.Duration ?? subject.Duration;
+                    var actualDuration = s.EndAt - s.StartAt;
+                    if (Math.Abs((actualDuration - expectedDuration).TotalMinutes) > 1)
+                        throw new ArgumentException(
+                            $"Phiên {s.SessionNo}: Thời lượng phiên không đúng với môn học. Thời lượng theo cấu hình: {expectedDuration.TotalMinutes:F0} phút.");
+                }
+            }
+            else if (model.CourseId.HasValue)
+            {
+                var course = await UnitOfWork.CourseRepository
+                    .GetByIdAsync(model.CourseId.Value);
+                if (course == null)
+                    throw new ArgumentException($"Khóa học với Id {model.CourseId} không tồn tại.");
+                if (model.Sessions.Count != course.NumberOfSession)
+                    throw new ArgumentException(
+                        $"Số lượng phiên phải bằng {course.NumberOfSession} theo khóa học đã chọn (hiện gửi {model.Sessions.Count} phiên).");
+                foreach (var s in model.Sessions)
+                {
+                    var actualDuration = s.EndAt - s.StartAt;
+                    if (Math.Abs((actualDuration - course.Duration).TotalMinutes) > 1)
+                        throw new ArgumentException(
+                            $"Phiên {s.SessionNo}: Thời lượng phiên không đúng với khóa học. Thời lượng theo cấu hình: {course.Duration.TotalMinutes:F0} phút.");
+                }
+            }
+            else if (model.EventId.HasValue)
+            {
+                var ev = await UnitOfWork.EventRepository
+                    .GetByIdAsync(model.EventId.Value);
+                if (ev == null)
+                    throw new ArgumentException($"Sự kiện với Id {model.EventId} không tồn tại.");
+                if (model.Sessions.Count != ev.NumberOfSession)
+                    throw new ArgumentException(
+                        $"Số lượng phiên phải bằng {ev.NumberOfSession} theo sự kiện đã chọn (hiện gửi {model.Sessions.Count} phiên).");
+                var eventSessions = await UnitOfWork.EventSessionRepository
+                    .GetByEventOrderedAsync(model.EventId.Value);
+                foreach (var s in model.Sessions)
+                {
+                    var expectedDuration = eventSessions.FirstOrDefault(es => es.SessionNo == s.SessionNo)?.Duration ?? ev.Duration;
+                    var actualDuration = s.EndAt - s.StartAt;
+                    if (Math.Abs((actualDuration - expectedDuration).TotalMinutes) > 1)
+                        throw new ArgumentException(
+                            $"Phiên {s.SessionNo}: Thời lượng phiên không đúng với sự kiện. Thời lượng theo cấu hình: {expectedDuration.TotalMinutes:F0} phút.");
+                }
+            }
+
+            // Attachment không cập nhật qua Update request — dùng API attachments (POST/PUT).
+
+            // Cập nhật các trường Request (không đổi RequestCode)
+            entity.ProgramCoordinatorId = model.ProgramCoordinatorId;
+            entity.SubjectId = model.SubjectId;
+            entity.CourseId = model.CourseId;
+            entity.EventId = model.EventId;
+            entity.StartDate = model.StartDate;
+            entity.RequestName = model.RequestName ?? string.Empty;
+            entity.CustomerName = model.CustomerName ?? string.Empty;
+            entity.Note = model.Note;
+            entity.SessionsRequired = model.Sessions.Count;
+            entity.Status = (short)RequestStatus.Pending;
+            entity.ApprovedAt = null;
+            entity.ApprovedByMemberId = null;
+            entity.UpdatedAt = VietnamTimeHelper.Now();
+
+            // Validate EndAt > StartAt cho từng session
+            foreach (var s in model.Sessions)
+            {
+                if (s.EndAt <= s.StartAt)
+                    throw new ArgumentException($"Phiên {s.SessionNo}: Giờ kết thúc phải sau giờ bắt đầu.");
+            }
+
+            await using var transaction = await UnitOfWork.BeginTransactionAsync();
+
+            try
+            {
+                foreach (var session in entity.Sessions?.ToList() ?? new List<Session>())
+                {
+                    if (session.TeamSessions != null)
+                    {
+                        foreach (var ts in session.TeamSessions.ToList())
+                        {
+                            UnitOfWork.TeamSessionRepository.Delete(ts);
+                        }
+                    }
+
+                    if (session.Assignments != null)
+                    {
+                        foreach (var assignment in session.Assignments.ToList())
+                        {
+                            UnitOfWork.AssignmentRepository.Delete(assignment);
+                        }
+                    }
+
+                    if (session.Attendances != null)
+                    {
+                        foreach (var attendance in session.Attendances.ToList())
+                        {
+                            UnitOfWork.AttendanceRepository.Delete(attendance);
+                        }
+                    }
+
+                    if (session.Contracts != null)
+                    {
+                        foreach (var contract in session.Contracts.ToList())
+                        {
+                            UnitOfWork.ContractRepository.Delete(contract);
+                        }
+                    }
+
+                    if (session.TaskReports != null)
+                    {
+                        foreach (var taskReport in session.TaskReports.ToList())
+                        {
+                            UnitOfWork.TaskReportRepository.Delete(taskReport);
+                        }
+                    }
+
+                    UnitOfWork.SessionRepository.Delete(session);
+                }
+
+                foreach (var s in model.Sessions)
+                {
+                    entity.Sessions.Add(new Session
+                    {
+                        RequestId = entity.RequestId,
+                        SessionNo = s.SessionNo,
+                        StartAt = s.StartAt,
+                        EndAt = s.EndAt,
+                        Notes = s.Notes,
+                        Status = (short)SessionStatus.Pending,
+                        SubjectSessionId = s.SubjectSessionId,
+                        EventSessionId = s.EventSessionId,
+                        TeachersRequired = s.TeachersRequired ?? 0,
+                        TasRequired = s.TasRequired ?? 0,
+                        Location = s.Location,
+                        IsOnline = s.IsOnline,
+                        BorrowingId = s.BorrowingId,
+                        ReservationId = s.ReservationId
+                    });
+                }
+
+                UnitOfWork.RequestRepository.Update(entity);
+                await UnitOfWork.SaveChangesAsync();
+
+                var coordinator = await UnitOfWork.MemberRepository.GetByIdAsync(model.ProgramCoordinatorId.Value);
+
+                await UnitOfWork.AuditLogRepository.AddAuditLogAsync(
+                    coordinator.UserId,
+                    (short)AuditEntityType.Request,
+                    "UPDATE_REQUEST",
+                    $"Program Coordinator {coordinator.FullName} đã cập nhật request {entity.RequestCode} (RequestId: {entity.RequestId}). " +
+                    $"Đã cập nhật {model.Sessions.Count} buổi. Request được reset về Pending để duyệt lại.",
+                    entity.RequestId
+                );
+
+                await UnitOfWork.SaveChangesAsync();
+
+                var managers = await UnitOfWork.MemberRepository.GetMembersByRoleAsync((short)StaffRole.Manager);
+
+                var managerIds = managers
+                    .Select(m => m.MemberId)
+                    .Distinct()
+                    .ToList();
+
+                // ===== NOTIFICATION =====
+                if (managerIds.Any())
+                {
+                    await _notificationService.SendPushToMembersAsync(
+                        memberIds: managerIds,
+                        type: "REQUEST",
+                        title: "Yêu cầu cần duyệt lại",
+                        message: $"Yêu cầu {entity.RequestCode} đã được cập nhật và cần được duyệt lại."
+                    );
+                }
+
+                await transaction.CommitAsync();
+                return await GetByIdAsync(entity.RequestId, includeDetails: true);
+            }
+            catch
+            {
+                await transaction.RollbackAsync();
+                throw;
+            }
+        }
+
+        public async Task<RequestBM?> ApproveAsync(long id, long? approvedByMemberId = null)
+        {
+            if (id <= 0)
+                throw new ArgumentException("Mã yêu cầu không hợp lệ");
+            var entity = await UnitOfWork.RequestRepository
+                .GetForApprovalAsync(id);
+            if (entity == null)
+                throw new ArgumentException("Không tìm thấy request");
+            if (entity.Status != (short)RequestStatus.Pending)
+                throw new ArgumentException("Chỉ có thể duyệt yêu cầu đang ở trạng thái Chờ duyệt.");
+            var pcMemberId = entity.ProgramCoordinatorId;
+            var sessionWithoutTeam = entity.Sessions?
+                .FirstOrDefault(s => s.TeamSessions == null || !s.TeamSessions.Any());
+
+            if (sessionWithoutTeam != null)
+                throw new ArgumentException(
+                    "Phải gán đội cho tất cả các phiên trước khi duyệt.");
+
+            await using var transaction = await UnitOfWork.BeginTransactionAsync();
+
+            try
+            {
+                // Tạo các Assignment trống theo cấu hình TeamSession của từng session
+                foreach (var session in entity.Sessions ?? Enumerable.Empty<Session>())
+                {
+                    // Nếu session đã có assignment (do tạo trước đó) thì bỏ qua để tránh nhân đôi
+                    if (session.Assignments != null && session.Assignments.Any())
+                        continue;
+
+                    foreach (var teamSession in session.TeamSessions ?? Enumerable.Empty<TeamSession>())
+                    {
+                        var leaderId = teamSession.Team?.LeaderMemberId;
+                        var teachersRequired = teamSession.TeachersRequired ?? 0;
+                        var tasRequired = teamSession.TasRequired ?? 0;
+
+                        for (var i = 0; i < teachersRequired; i++)
+                        {
+                            await UnitOfWork.AssignmentRepository.AddAsync(new Assignment
+                            {
+                                SessionId = session.SessionId,
+                                StaffRole = StaffRole.Teacher.ToString(),
+                                Status = (short)AssignmentStatus.Pending,
+                                AssignedByMemberId = leaderId
+                            });
+                        }
+
+                        for (var i = 0; i < tasRequired; i++)
+                        {
+                            await UnitOfWork.AssignmentRepository.AddAsync(new Assignment
+                            {
+                                SessionId = session.SessionId,
+                                StaffRole = StaffRole.Ta.ToString(),
+                                Status = (short)AssignmentStatus.Pending,
+                                AssignedByMemberId = leaderId
+                            });
+                        }
+                    }
+                }
+
+            entity.Status = (short)RequestStatus.Approved;
+            entity.ApprovedAt = VietnamTimeHelper.Now();
+
+            foreach (var session in entity.Sessions ?? Enumerable.Empty<Session>())
+            {
+                session.Status = (short)SessionStatus.Approved;
+            }
+
+            if (approvedByMemberId.HasValue)
+            {
+                var member = await UnitOfWork.MemberRepository
+                    .GetByIdAsync(approvedByMemberId.Value);
+                if (member == null)
+                    throw new ArgumentException($"Member với Id {approvedByMemberId} không tồn tại.");
+            }
+            entity.ApprovedByMemberId = approvedByMemberId;
+            entity.UpdatedAt = VietnamTimeHelper.Now();
+
+                UnitOfWork.RequestRepository.Update(entity);
+                await UnitOfWork.SaveChangesAsync();
+
+                if (approvedByMemberId.HasValue)
+                {
+                    var manager = await UnitOfWork.MemberRepository.GetByIdAsync(approvedByMemberId.Value);
+
+                    await UnitOfWork.AuditLogRepository.AddAuditLogAsync(
+                        manager.UserId,
+                        (short)AuditEntityType.Request,
+                        "APPROVE_REQUEST",
+                        $"Manager {manager.FullName} đã duyệt request {entity.RequestCode} (RequestId: {entity.RequestId}). " +
+                        $"Tất cả session đã được chuyển sang Approved.",
+                        entity.RequestId
+                    );
+                }
+                await UnitOfWork.SaveChangesAsync();
+
+                // ===== LẤY LEADER IDS =====
+                var leaderIds = entity.Sessions?
+                    .SelectMany(s => s.TeamSessions ?? Enumerable.Empty<TeamSession>())
+                    .Select(ts => ts.Team?.LeaderMemberId)
+                    .Where(id => id.HasValue)
+                    .Select(id => id.Value)
+                    .Distinct()
+                    .ToList() ?? new List<long>();
+
+                // ===== NOTIFICATION =====
+
+                string sessionTypePlural = entity.SubjectId.HasValue
+                ? "buổi học"
+                : entity.EventId.HasValue
+                    ? "buổi sự kiện"
+                    : "buổi";
+
+                // PC
+                if (entity.ProgramCoordinatorId.HasValue)
+                {
+                    await _notificationService.SendPushToMembersAsync(
+                        memberIds: new List<long> { entity.ProgramCoordinatorId.Value },
+                        type: "REQUEST",
+                        title: "Yêu cầu đã được duyệt",
+                        message: $"Yêu cầu {entity.RequestCode} đã được duyệt. Các {sessionTypePlural} đã sẵn sàng để phân công."
+                    );
+                }
+
+                // Leader
+                if (leaderIds.Any())
+                {
+                    await _notificationService.SendPushToMembersAsync(
+                        memberIds: leaderIds,
+                        type: "REQUEST",
+                        title: "Có phân công mới",
+                        message: $"Bạn được giao quản lý các {sessionTypePlural} của yêu cầu {entity.RequestCode}. Vui lòng tiến hành phân công nhân sự."
+                    );
+                }
+                await transaction.CommitAsync();
+                return _mapper.Map<RequestBM>(entity);
+            }
+            catch
+            {
+                await transaction.RollbackAsync();
+                throw;
+            }
+        }
+
+        public async Task<RequestBM?> RejectAsync(long id, string? reason = null, long? approvedByMemberId = null)
+        {
+            if (id <= 0)
+                throw new ArgumentException("Mã yêu cầu không hợp lệ");
+
+            var entity = await UnitOfWork.RequestRepository.GetForRejectAsync(id);
+
+            if (entity == null)
+                throw new ArgumentException("Không tìm thấy yêu cầu này");
+
+            if (string.IsNullOrWhiteSpace(reason))
+                throw new ArgumentException("Lý do từ chối là bắt buộc và không được để trống");
+            if (reason.Length > 255)
+                throw new ArgumentException("Lý do từ chối vượt quá ký tự cho phép (255 ký tự)");
+
+
+
+            if (entity.Status != (short)RequestStatus.Pending)
+                throw new ArgumentException(
+                    "Chỉ có thể từ chối yêu cầu đang ở trạng thái Chờ duyệt.");
+    
+
+            entity.Status = (short)RequestStatus.Rejected;
+
+            foreach (var session in entity.Sessions ?? Enumerable.Empty<Session>())
+            {
+                session.Status = (short)SessionStatus.Rejected;
+            }
+
+            // Tìm số lần từ chối cao nhất trong reason hiện có (vd: "Từ chối lần 3" -> 3)
+            var existingReason = entity.Reason ?? string.Empty;
+            var matches = Regex.Matches(existingReason, @"Từ chối lần (\d+)");
+            var maxN = 0;
+            foreach (Match m in matches)
+            {
+                if (m.Success && int.TryParse(m.Groups[1].Value, out var n) && n > maxN)
+                    maxN = n;
+            }
+            var nextN = maxN + 1;
+
+            var newEntry = string.IsNullOrWhiteSpace(reason)
+                ? $"Từ chối lần {nextN}"
+                : $"Từ chối lần {nextN}: {reason.Trim()}";
+
+            entity.Reason = string.IsNullOrWhiteSpace(existingReason)
+                ? newEntry
+                : existingReason + "\n" + newEntry;
+
+            entity.ApprovedAt = null;
+
+            if (approvedByMemberId.HasValue)
+            {
+                var member = await UnitOfWork.MemberRepository
+                    .GetByIdAsync(approvedByMemberId.Value);
+                if (member == null)
+                    throw new ArgumentException($"Member với Id {approvedByMemberId} không tồn tại.");
+            }
+            entity.ApprovedByMemberId = approvedByMemberId; // Người duyệt/từ chối
+            entity.UpdatedAt = VietnamTimeHelper.Now();
+
+            await using var transaction = await UnitOfWork.BeginTransactionAsync();
+
+            try
+            {
+                UnitOfWork.RequestRepository.Update(entity);
+                await UnitOfWork.SaveChangesAsync();
+
+                if (approvedByMemberId.HasValue)
+                {
+                    var manager = await UnitOfWork.MemberRepository.GetByIdAsync(approvedByMemberId.Value);
+
+                    await UnitOfWork.AuditLogRepository.AddAuditLogAsync(
+                        manager.UserId,
+                        (short)AuditEntityType.Request,
+                        "REJECT_REQUEST",
+                        $"Manager {manager.FullName} đã từ chối request {entity.RequestCode} (RequestId: {entity.RequestId}) " +
+                        $"lần {nextN}. Lý do: {reason.Trim()}",
+                        entity.RequestId
+                    );
+                }
+                await UnitOfWork.SaveChangesAsync();
+
+                // ===== NOTIFICATION =====
+
+                // Gửi cho Program Coordinator (người tạo request)
+                if (entity.ProgramCoordinatorId.HasValue)
+                {
+                    await _notificationService.SendPushToMembersAsync(
+                        memberIds: new List<long> { entity.ProgramCoordinatorId.Value },
+                        type: "REQUEST",
+                        title: "Yêu cầu bị từ chối",
+                        message: $"Yêu cầu {entity.RequestCode} đã bị từ chối lần {nextN}. Lý do: {reason.Trim()}"
+                    );
+                }
+
+                await transaction.CommitAsync();
+                return _mapper.Map<RequestBM>(entity);
+            }
+            catch
+            {
+                await transaction.RollbackAsync();
+                throw;
+            }
+        }
+
+        public async Task<PagedResult<RequestBM>> GetPagedByTeamAsync(
+            long teamId,
+            int pageNumber,
+            int pageSize)
+        {
+            if (teamId <= 0)
+                throw new ArgumentException("TeamId phải lớn hơn 0.");
+
+            var team = await UnitOfWork.TeamRepository.GetByIdAsync(teamId);
+            if (team == null)
+                throw new ArgumentException($"Team với Id {teamId} không tồn tại.");
+
+            if (pageNumber <= 0)
+                pageNumber = 1;
+            if (pageSize <= 0)
+                pageSize = 10;
+
+            var (entities, total) = await UnitOfWork.RequestRepository
+                .GetPagedByTeamAsync(teamId, pageNumber, pageSize);
+
+            var items = _mapper.Map<IReadOnlyList<RequestBM>>(entities);
+            var totalPages = (int)Math.Ceiling((double)total / pageSize);
+
+            return new PagedResult<RequestBM>
+            {
+                PageNumber = pageNumber,
+                PageSize = pageSize,
+                TotalItems = total,
+                TotalPages = totalPages,
+                Items = items
+            };
+        }
+
+    }
+}

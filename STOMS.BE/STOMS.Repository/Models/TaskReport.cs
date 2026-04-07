@@ -5,31 +5,31 @@ using System.Collections.Generic;
 
 namespace STOMS.Repository.Models;
 
-public partial class TaskReport
-{
-    public long TaskReportId { get; set; }
+    public partial class TaskReport
+    {
+        public long TaskReportId { get; set; }
 
-    public long? UserId { get; set; }
+        public long? MemberId { get; set; }
 
-    public long RequestId { get; set; }
+        public long RequestId { get; set; }
 
-    public long? SessionId { get; set; }
+        public long? SessionId { get; set; }
 
-    public string Title { get; set; }
+        public string Title { get; set; }
 
-    public string Description { get; set; }
+        public string Description { get; set; }
 
-    public DateTime? StartAt { get; set; }
+        public DateTime? StartAt { get; set; }
 
-    public DateTime? EndAt { get; set; }
+        public DateTime? EndAt { get; set; }
 
-    public DateTime? CreatedAt { get; set; }
+        public DateTime? CreatedAt { get; set; }
 
-    public virtual Request Request { get; set; }
+        public virtual ICollection<Expense> Expenses { get; set; } = new List<Expense>();
 
-    public virtual Session Session { get; set; }
+        public virtual Member Member { get; set; }
 
-    public virtual ICollection<Transaction> Transactions { get; set; } = new List<Transaction>();
+        public virtual Request Request { get; set; }
 
-    public virtual User User { get; set; }
-}
+        public virtual Session Session { get; set; }
+    }

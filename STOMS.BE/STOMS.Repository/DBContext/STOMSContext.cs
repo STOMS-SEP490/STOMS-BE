@@ -30,6 +30,8 @@ public partial class STOMSContext : DbContext
 
     public virtual DbSet<Contract> Contracts { get; set; }
 
+    public virtual DbSet<Contribution> Contributions { get; set; }
+
     public virtual DbSet<Course> Courses { get; set; }
 
     public virtual DbSet<CourseSubject> CourseSubjects { get; set; }
@@ -48,7 +50,11 @@ public partial class STOMSContext : DbContext
 
     public virtual DbSet<EventSessionTopic> EventSessionTopics { get; set; }
 
+    public virtual DbSet<Expense> Expenses { get; set; }
+
     public virtual DbSet<Member> Members { get; set; }
+
+    public virtual DbSet<MemberSkill> MemberSkills { get; set; }
 
     public virtual DbSet<Notification> Notifications { get; set; }
 
@@ -84,7 +90,7 @@ public partial class STOMSContext : DbContext
 
     public virtual DbSet<UserDevice> UserDevices { get; set; }
 
-    public virtual DbSet<UserSkill> UserSkills { get; set; }
+    public virtual DbSet<Wallet> Wallets { get; set; }
 
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {
@@ -104,12 +110,11 @@ public partial class STOMSContext : DbContext
             entity.Property(e => e.ApprovedAt)
                 .HasColumnType("timestamp without time zone")
                 .HasColumnName("approved_at");
-            entity.Property(e => e.ApprovedByUserId).HasColumnName("approved_by_user_id");
+            entity.Property(e => e.ApprovedByMemberId).HasColumnName("approved_by_member_id");
             entity.Property(e => e.AssignedAt)
-                .HasDefaultValueSql("CURRENT_TIMESTAMP")
                 .HasColumnType("timestamp without time zone")
                 .HasColumnName("assigned_at");
-            entity.Property(e => e.AssignedByUserId).HasColumnName("assigned_by_user_id");
+            entity.Property(e => e.AssignedByMemberId).HasColumnName("assigned_by_member_id");
             entity.Property(e => e.Reason).HasColumnName("reason");
             entity.Property(e => e.SessionId).HasColumnName("session_id");
             entity.Property(e => e.StaffMemberId).HasColumnName("staff_member_id");
@@ -117,26 +122,23 @@ public partial class STOMSContext : DbContext
                 .IsRequired()
                 .HasMaxLength(20)
                 .HasColumnName("staff_role");
-            entity.Property(e => e.Status)
-                .IsRequired()
-                .HasMaxLength(40)
-                .HasColumnName("status");
+            entity.Property(e => e.Status).HasColumnName("status");
 
-            entity.HasOne(d => d.ApprovedByUser).WithMany(p => p.AssignmentApprovedByUsers)
-                .HasForeignKey(d => d.ApprovedByUserId)
+            entity.HasOne(d => d.ApprovedByMember).WithMany(p => p.AssignmentApprovedByMembers)
+                .HasForeignKey(d => d.ApprovedByMemberId)
                 .OnDelete(DeleteBehavior.SetNull)
-                .HasConstraintName("assignments_approved_by_user_id_fkey");
+                .HasConstraintName("assignments_approved_by_member_id_fkey");
 
-            entity.HasOne(d => d.AssignedByUser).WithMany(p => p.AssignmentAssignedByUsers)
-                .HasForeignKey(d => d.AssignedByUserId)
+            entity.HasOne(d => d.AssignedByMember).WithMany(p => p.AssignmentAssignedByMembers)
+                .HasForeignKey(d => d.AssignedByMemberId)
                 .OnDelete(DeleteBehavior.Restrict)
-                .HasConstraintName("assignments_assigned_by_user_id_fkey");
+                .HasConstraintName("assignments_assigned_by_member_id_fkey");
 
             entity.HasOne(d => d.Session).WithMany(p => p.Assignments)
                 .HasForeignKey(d => d.SessionId)
                 .HasConstraintName("assignments_session_id_fkey");
 
-            entity.HasOne(d => d.StaffMember).WithMany(p => p.Assignments)
+            entity.HasOne(d => d.StaffMember).WithMany(p => p.AssignmentStaffMembers)
                 .HasForeignKey(d => d.StaffMemberId)
                 .OnDelete(DeleteBehavior.Restrict)
                 .HasConstraintName("assignments_staff_member_id_fkey");
@@ -162,16 +164,16 @@ public partial class STOMSContext : DbContext
                 .HasDefaultValueSql("CURRENT_TIMESTAMP")
                 .HasColumnType("timestamp without time zone")
                 .HasColumnName("uploaded_at");
-            entity.Property(e => e.UploadedByUserId).HasColumnName("uploaded_by_user_id");
+            entity.Property(e => e.UploadedByMemberId).HasColumnName("uploaded_by_member_id");
 
             entity.HasOne(d => d.Request).WithMany(p => p.Attachments)
                 .HasForeignKey(d => d.RequestId)
                 .HasConstraintName("attachments_request_id_fkey");
 
-            entity.HasOne(d => d.UploadedByUser).WithMany(p => p.Attachments)
-                .HasForeignKey(d => d.UploadedByUserId)
+            entity.HasOne(d => d.UploadedByMember).WithMany(p => p.Attachments)
+                .HasForeignKey(d => d.UploadedByMemberId)
                 .OnDelete(DeleteBehavior.Restrict)
-                .HasConstraintName("attachments_uploaded_by_user_id_fkey");
+                .HasConstraintName("attachments_uploaded_by_member_id_fkey");
         });
 
         modelBuilder.Entity<Attendance>(entity =>
@@ -229,9 +231,7 @@ public partial class STOMSContext : DbContext
                 .HasColumnName("created_at");
             entity.Property(e => e.Description).HasColumnName("description");
             entity.Property(e => e.EntityId).HasColumnName("entity_id");
-            entity.Property(e => e.EntityType)
-                .HasMaxLength(50)
-                .HasColumnName("entity_type");
+            entity.Property(e => e.EntityType).HasColumnName("entity_type");
             entity.Property(e => e.UserId).HasColumnName("user_id");
 
             entity.HasOne(d => d.User).WithMany(p => p.AuditLogs)
@@ -265,14 +265,13 @@ public partial class STOMSContext : DbContext
             entity.Property(e => e.RevokedAt)
                 .HasColumnType("timestamp without time zone")
                 .HasColumnName("revoked_at");
-            entity.Property(e => e.UserDeviceUid).HasColumnName("user_device_uid");
+            entity.Property(e => e.UserDeviceId).HasColumnName("user_device_id");
             entity.Property(e => e.UserId).HasColumnName("user_id");
 
-            entity.HasOne(d => d.UserDeviceU).WithMany(p => p.AuthSessions)
-                .HasPrincipalKey(p => p.DeviceUid)
-                .HasForeignKey(d => d.UserDeviceUid)
+            entity.HasOne(d => d.UserDevice).WithMany(p => p.AuthSessions)
+                .HasForeignKey(d => d.UserDeviceId)
                 .OnDelete(DeleteBehavior.Restrict)
-                .HasConstraintName("auth_sessions_user_device_uid_fkey");
+                .HasConstraintName("auth_sessions_user_device_id_fkey");
 
             entity.HasOne(d => d.User).WithMany(p => p.AuthSessions)
                 .HasForeignKey(d => d.UserId)
@@ -297,10 +296,7 @@ public partial class STOMSContext : DbContext
             entity.Property(e => e.ReturnedDueDate)
                 .HasColumnType("timestamp without time zone")
                 .HasColumnName("returned_due_date");
-            entity.Property(e => e.Status)
-                .IsRequired()
-                .HasMaxLength(50)
-                .HasColumnName("status");
+            entity.Property(e => e.Status).HasColumnName("status");
 
             entity.HasOne(d => d.BorrowedByMember).WithMany(p => p.BorrowingBorrowedByMembers)
                 .HasForeignKey(d => d.BorrowedByMemberId)
@@ -336,29 +332,68 @@ public partial class STOMSContext : DbContext
 
             entity.ToTable("contracts");
 
+            entity.HasIndex(e => e.ContractCode, "contracts_contract_code_key").IsUnique();
+
             entity.Property(e => e.ContractId).HasColumnName("contract_id");
-            entity.Property(e => e.Amount).HasColumnName("amount");
+            entity.Property(e => e.Amount)
+                .HasPrecision(14, 2)
+                .HasColumnName("amount");
             entity.Property(e => e.ContractCode)
                 .HasColumnType("character varying")
                 .HasColumnName("contract_code");
             entity.Property(e => e.CreatedAt)
                 .HasColumnType("timestamp without time zone")
                 .HasColumnName("created_at");
-            entity.Property(e => e.CreatedByUserId).HasColumnName("created_by_user_id");
+            entity.Property(e => e.CreatedByMemberId).HasColumnName("created_by_member_id");
             entity.Property(e => e.IsPaid).HasColumnName("is_paid");
             entity.Property(e => e.SessionId).HasColumnName("session_id");
             entity.Property(e => e.UpdatedAt)
                 .HasColumnType("timestamp without time zone")
                 .HasColumnName("updated_at");
 
-            entity.HasOne(d => d.CreatedByUser).WithMany(p => p.Contracts)
-                .HasForeignKey(d => d.CreatedByUserId)
+            entity.HasOne(d => d.CreatedByMember).WithMany(p => p.Contracts)
+                .HasForeignKey(d => d.CreatedByMemberId)
                 .OnDelete(DeleteBehavior.Restrict)
-                .HasConstraintName("contracts_created_by_user_id_fkey");
+                .HasConstraintName("contracts_created_by_member_id_fkey");
 
             entity.HasOne(d => d.Session).WithMany(p => p.Contracts)
                 .HasForeignKey(d => d.SessionId)
                 .HasConstraintName("contracts_session_id_fkey");
+        });
+
+        modelBuilder.Entity<Contribution>(entity =>
+        {
+            entity.HasKey(e => e.ContributionId).HasName("contributions_pkey");
+
+            entity.ToTable("contributions");
+
+            entity.HasIndex(e => e.MemberId, "idx_contributions_member_id");
+
+            entity.HasIndex(e => e.TransactionId, "idx_contributions_transaction_id");
+
+            entity.Property(e => e.ContributionId).HasColumnName("contribution_id");
+            entity.Property(e => e.Amount)
+                .HasPrecision(14, 2)
+                .HasColumnName("amount");
+            entity.Property(e => e.CreatedAt)
+                .HasDefaultValueSql("CURRENT_TIMESTAMP")
+                .HasColumnType("timestamp without time zone")
+                .HasColumnName("created_at");
+            entity.Property(e => e.Description).HasColumnName("description");
+            entity.Property(e => e.MemberId).HasColumnName("member_id");
+            entity.Property(e => e.PaymentImg)
+                .HasMaxLength(200)
+                .HasColumnName("payment_img");
+            entity.Property(e => e.TransactionId).HasColumnName("transaction_id");
+
+            entity.HasOne(d => d.Member).WithMany(p => p.Contributions)
+                .HasForeignKey(d => d.MemberId)
+                .OnDelete(DeleteBehavior.Restrict)
+                .HasConstraintName("contributions_member_id_fkey");
+
+            entity.HasOne(d => d.Transaction).WithMany(p => p.Contributions)
+                .HasForeignKey(d => d.TransactionId)
+                .HasConstraintName("contributions_transaction_id_fkey");
         });
 
         modelBuilder.Entity<Course>(entity =>
@@ -377,10 +412,17 @@ public partial class STOMSContext : DbContext
                 .IsRequired()
                 .HasMaxLength(200)
                 .HasColumnName("course_name");
-            entity.Property(e => e.Status)
-                .IsRequired()
-                .HasMaxLength(20)
-                .HasColumnName("status");
+            entity.Property(e => e.Description).HasColumnName("description");
+            entity.Property(e => e.Duration).HasColumnName("duration");
+            entity.Property(e => e.IsActive)
+                .HasDefaultValue(true)
+                .HasColumnName("is_active");
+            entity.Property(e => e.NumberOfSession)
+                .HasDefaultValue(0)
+                .HasColumnName("number_of_session");
+            entity.Property(e => e.NumberOfSubject)
+                .HasDefaultValue(0)
+                .HasColumnName("number_of_subject");
             entity.Property(e => e.UpdatedAt)
                 .HasDefaultValueSql("CURRENT_TIMESTAMP")
                 .HasColumnType("timestamp without time zone")
@@ -393,12 +435,21 @@ public partial class STOMSContext : DbContext
 
             entity.ToTable("course_subjects");
 
+            entity.HasIndex(e => new { e.CourseId, e.IsActive }, "idx_course_subjects_course_active");
+
+            entity.HasIndex(e => e.IsActive, "idx_course_subjects_is_active");
+
+            entity.HasIndex(e => new { e.SubjectId, e.IsActive }, "idx_course_subjects_subject_active");
+
             entity.Property(e => e.CourseId).HasColumnName("course_id");
             entity.Property(e => e.SubjectId).HasColumnName("subject_id");
             entity.Property(e => e.CreatedAt)
                 .HasDefaultValueSql("CURRENT_TIMESTAMP")
                 .HasColumnType("timestamp without time zone")
                 .HasColumnName("created_at");
+            entity.Property(e => e.IsActive)
+                .HasDefaultValue(true)
+                .HasColumnName("is_active");
 
             entity.HasOne(d => d.Course).WithMany(p => p.CourseSubjects)
                 .HasForeignKey(d => d.CourseId)
@@ -414,6 +465,8 @@ public partial class STOMSContext : DbContext
             entity.HasKey(e => e.EquipmentId).HasName("equipment_pkey");
 
             entity.ToTable("equipment");
+
+            entity.HasIndex(e => e.EquipmentCode, "equipment_equipment_code_key").IsUnique();
 
             entity.HasIndex(e => e.CategoryId, "idx_equipment_category_id");
 
@@ -436,14 +489,14 @@ public partial class STOMSContext : DbContext
                 .IsRequired()
                 .HasMaxLength(500)
                 .HasColumnName("handover_minute");
+            entity.Property(e => e.ImgLink)
+                .HasMaxLength(1000)
+                .HasColumnName("img_link");
             entity.Property(e => e.SponsoredBy)
                 .IsRequired()
                 .HasMaxLength(255)
                 .HasColumnName("sponsored_by");
-            entity.Property(e => e.Status)
-                .IsRequired()
-                .HasMaxLength(50)
-                .HasColumnName("status");
+            entity.Property(e => e.Status).HasColumnName("status");
 
             entity.HasOne(d => d.Category).WithMany(p => p.Equipment)
                 .HasForeignKey(d => d.CategoryId)
@@ -468,10 +521,7 @@ public partial class STOMSContext : DbContext
                 .HasColumnName("checkout_at");
             entity.Property(e => e.EquipmentId).HasColumnName("equipment_id");
             entity.Property(e => e.ReceivedByMemberId).HasColumnName("received_by_member_id");
-            entity.Property(e => e.Status)
-                .IsRequired()
-                .HasMaxLength(50)
-                .HasColumnName("status");
+            entity.Property(e => e.Status).HasColumnName("status");
 
             entity.HasOne(d => d.Borrowing).WithMany(p => p.EquipmentBorrowings)
                 .HasForeignKey(d => d.BorrowingId)
@@ -494,12 +544,17 @@ public partial class STOMSContext : DbContext
 
             entity.ToTable("equipment_reservations");
 
+            entity.HasIndex(e => e.IsTemporarilyCancelled, "idx_equipment_reservations_temp_cancel");
+
             entity.Property(e => e.ReservationId).HasColumnName("reservation_id");
             entity.Property(e => e.EquipmentId).HasColumnName("equipment_id");
             entity.Property(e => e.CreatedAt)
                 .HasDefaultValueSql("CURRENT_TIMESTAMP")
                 .HasColumnType("timestamp without time zone")
                 .HasColumnName("created_at");
+            entity.Property(e => e.IsTemporarilyCancelled)
+                .HasDefaultValue(false)
+                .HasColumnName("is_temporarily_cancelled");
 
             entity.HasOne(d => d.Equipment).WithMany(p => p.EquipmentReservations)
                 .HasForeignKey(d => d.EquipmentId)
@@ -516,7 +571,7 @@ public partial class STOMSContext : DbContext
 
             entity.ToTable("events");
 
-            entity.HasIndex(e => e.EventName, "events_event_name_key").IsUnique();
+            entity.HasIndex(e => e.EventCode, "events_event_code_key").IsUnique();
 
             entity.Property(e => e.EventId).HasColumnName("event_id");
             entity.Property(e => e.CreatedAt)
@@ -527,13 +582,18 @@ public partial class STOMSContext : DbContext
                 .IsRequired()
                 .HasColumnName("description");
             entity.Property(e => e.Duration).HasColumnName("duration");
+            entity.Property(e => e.EventCode)
+                .HasMaxLength(50)
+                .HasColumnName("event_code");
             entity.Property(e => e.EventName)
                 .HasMaxLength(50)
                 .HasColumnName("event_name");
-            entity.Property(e => e.Status)
-                .IsRequired()
-                .HasMaxLength(20)
-                .HasColumnName("status");
+            entity.Property(e => e.IsActive)
+                .HasDefaultValue(true)
+                .HasColumnName("is_active");
+            entity.Property(e => e.NumberOfSession)
+                .HasDefaultValue(0)
+                .HasColumnName("number_of_session");
             entity.Property(e => e.UpdatedAt)
                 .HasDefaultValueSql("CURRENT_TIMESTAMP")
                 .HasColumnType("timestamp without time zone")
@@ -545,6 +605,8 @@ public partial class STOMSContext : DbContext
             entity.HasKey(e => e.EventSessionId).HasName("event_sessions_pkey");
 
             entity.ToTable("event_sessions");
+
+            entity.HasIndex(e => e.EventId, "idx_event_sessions_event_id");
 
             entity.Property(e => e.EventSessionId).HasColumnName("event_session_id");
             entity.Property(e => e.CreatedAt)
@@ -577,12 +639,17 @@ public partial class STOMSContext : DbContext
 
             entity.ToTable("event_session_skills");
 
+            entity.HasIndex(e => e.IsActive, "idx_event_session_skills_is_active");
+
             entity.Property(e => e.EventSessionId).HasColumnName("event_session_id");
             entity.Property(e => e.SkillId).HasColumnName("skill_id");
             entity.Property(e => e.CreatedAt)
                 .HasDefaultValueSql("CURRENT_TIMESTAMP")
                 .HasColumnType("timestamp without time zone")
                 .HasColumnName("created_at");
+            entity.Property(e => e.IsActive)
+                .HasDefaultValue(true)
+                .HasColumnName("is_active");
 
             entity.HasOne(d => d.EventSession).WithMany(p => p.EventSessionSkills)
                 .HasForeignKey(d => d.EventSessionId)
@@ -599,12 +666,17 @@ public partial class STOMSContext : DbContext
 
             entity.ToTable("event_session_topics");
 
+            entity.HasIndex(e => e.IsActive, "idx_event_session_topics_is_active");
+
             entity.Property(e => e.EventSessionId).HasColumnName("event_session_id");
             entity.Property(e => e.TopicId).HasColumnName("topic_id");
             entity.Property(e => e.CreatedAt)
                 .HasDefaultValueSql("CURRENT_TIMESTAMP")
                 .HasColumnType("timestamp without time zone")
                 .HasColumnName("created_at");
+            entity.Property(e => e.IsActive)
+                .HasDefaultValue(true)
+                .HasColumnName("is_active");
 
             entity.HasOne(d => d.EventSession).WithMany(p => p.EventSessionTopics)
                 .HasForeignKey(d => d.EventSessionId)
@@ -613,6 +685,55 @@ public partial class STOMSContext : DbContext
             entity.HasOne(d => d.Topic).WithMany(p => p.EventSessionTopics)
                 .HasForeignKey(d => d.TopicId)
                 .HasConstraintName("event_session_topics_topic_id_fkey");
+        });
+
+        modelBuilder.Entity<Expense>(entity =>
+        {
+            entity.HasKey(e => e.ExpenseId).HasName("expenses_pkey");
+
+            entity.ToTable("expenses");
+
+            entity.HasIndex(e => e.TaskReportId, "idx_expenses_task_report_id");
+
+            entity.HasIndex(e => e.TransactionId, "idx_expenses_transaction_id");
+
+            entity.Property(e => e.ExpenseId).HasColumnName("expense_id");
+            entity.Property(e => e.Amount)
+                .HasPrecision(14, 2)
+                .HasColumnName("amount");
+            entity.Property(e => e.ApprovedAt)
+                .HasColumnType("timestamp without time zone")
+                .HasColumnName("approved_at");
+            entity.Property(e => e.ApprovedByMemberId).HasColumnName("approved_by_member_id");
+            entity.Property(e => e.CreatedAt)
+                .HasDefaultValueSql("CURRENT_TIMESTAMP")
+                .HasColumnType("timestamp without time zone")
+                .HasColumnName("created_at");
+            entity.Property(e => e.Description).HasColumnName("description");
+            entity.Property(e => e.PaymentImg)
+                .HasMaxLength(200)
+                .HasColumnName("payment_img");
+            entity.Property(e => e.RejectReason).HasColumnName("reject_reason");
+            entity.Property(e => e.Status)
+                .HasDefaultValue((short)1)
+                .HasColumnName("status");
+            entity.Property(e => e.TaskReportId).HasColumnName("task_report_id");
+            entity.Property(e => e.TransactionId).HasColumnName("transaction_id");
+
+            entity.HasOne(d => d.ApprovedByMember).WithMany(p => p.Expenses)
+                .HasForeignKey(d => d.ApprovedByMemberId)
+                .OnDelete(DeleteBehavior.SetNull)
+                .HasConstraintName("expenses_approved_by_member_id_fkey");
+
+            entity.HasOne(d => d.TaskReport).WithMany(p => p.Expenses)
+                .HasForeignKey(d => d.TaskReportId)
+                .OnDelete(DeleteBehavior.SetNull)
+                .HasConstraintName("expenses_task_report_id_fkey");
+
+            entity.HasOne(d => d.Transaction).WithMany(p => p.Expenses)
+                .HasForeignKey(d => d.TransactionId)
+                .OnDelete(DeleteBehavior.Cascade)
+                .HasConstraintName("expenses_transaction_id_fkey");
         });
 
         modelBuilder.Entity<Member>(entity =>
@@ -678,6 +799,33 @@ public partial class STOMSContext : DbContext
                 .HasConstraintName("members_user_id_fkey");
         });
 
+        modelBuilder.Entity<MemberSkill>(entity =>
+        {
+            entity.HasKey(e => new { e.MemberId, e.SkillId }).HasName("member_skills_pkey");
+
+            entity.ToTable("member_skills");
+
+            entity.HasIndex(e => e.IsActive, "idx_member_skills_is_active");
+
+            entity.Property(e => e.MemberId).HasColumnName("member_id");
+            entity.Property(e => e.SkillId).HasColumnName("skill_id");
+            entity.Property(e => e.CreatedAt)
+                .HasDefaultValueSql("CURRENT_TIMESTAMP")
+                .HasColumnType("timestamp without time zone")
+                .HasColumnName("created_at");
+            entity.Property(e => e.IsActive)
+                .HasDefaultValue(true)
+                .HasColumnName("is_active");
+
+            entity.HasOne(d => d.Member).WithMany(p => p.MemberSkills)
+                .HasForeignKey(d => d.MemberId)
+                .HasConstraintName("member_skills_member_id_fkey");
+
+            entity.HasOne(d => d.Skill).WithMany(p => p.MemberSkills)
+                .HasForeignKey(d => d.SkillId)
+                .HasConstraintName("member_skills_skill_id_fkey");
+        });
+
         modelBuilder.Entity<Notification>(entity =>
         {
             entity.HasKey(e => e.NotificationId).HasName("notifications_pkey");
@@ -689,6 +837,7 @@ public partial class STOMSContext : DbContext
                 .HasDefaultValueSql("CURRENT_TIMESTAMP")
                 .HasColumnType("timestamp without time zone")
                 .HasColumnName("created_at");
+            entity.Property(e => e.MemberId).HasColumnName("member_id");
             entity.Property(e => e.Message).HasColumnName("message");
             entity.Property(e => e.ReadAt)
                 .HasColumnType("timestamp without time zone")
@@ -701,11 +850,10 @@ public partial class STOMSContext : DbContext
                 .IsRequired()
                 .HasMaxLength(50)
                 .HasColumnName("type");
-            entity.Property(e => e.UserId).HasColumnName("user_id");
 
-            entity.HasOne(d => d.User).WithMany(p => p.Notifications)
-                .HasForeignKey(d => d.UserId)
-                .HasConstraintName("notifications_user_id_fkey");
+            entity.HasOne(d => d.Member).WithMany(p => p.Notifications)
+                .HasForeignKey(d => d.MemberId)
+                .HasConstraintName("notifications_member_id_fkey");
         });
 
         modelBuilder.Entity<Request>(entity =>
@@ -714,11 +862,13 @@ public partial class STOMSContext : DbContext
 
             entity.ToTable("requests");
 
+            entity.HasIndex(e => e.RequestCode, "requests_request_code_key").IsUnique();
+
             entity.Property(e => e.RequestId).HasColumnName("request_id");
             entity.Property(e => e.ApprovedAt)
                 .HasColumnType("timestamp without time zone")
                 .HasColumnName("approved_at");
-            entity.Property(e => e.ApprovedByUserId).HasColumnName("approved_by_user_id");
+            entity.Property(e => e.ApprovedByMemberId).HasColumnName("approved_by_member_id");
             entity.Property(e => e.CourseId).HasColumnName("course_id");
             entity.Property(e => e.CreatedAt)
                 .HasDefaultValueSql("CURRENT_TIMESTAMP")
@@ -729,6 +879,7 @@ public partial class STOMSContext : DbContext
                 .HasColumnName("customer_name");
             entity.Property(e => e.EventId).HasColumnName("event_id");
             entity.Property(e => e.Note).HasColumnName("note");
+            entity.Property(e => e.ProgramCoordinatorId).HasColumnName("program_coordinator_id");
             entity.Property(e => e.Reason).HasColumnName("reason");
             entity.Property(e => e.RequestCode)
                 .HasMaxLength(50)
@@ -736,12 +887,10 @@ public partial class STOMSContext : DbContext
             entity.Property(e => e.RequestName)
                 .HasMaxLength(50)
                 .HasColumnName("request_name");
-            entity.Property(e => e.SalesUserId).HasColumnName("sales_user_id");
             entity.Property(e => e.SessionsRequired).HasColumnName("sessions_required");
             entity.Property(e => e.StartDate).HasColumnName("start_date");
             entity.Property(e => e.Status)
-                .IsRequired()
-                .HasDefaultValueSql("'DRAFT'::text")
+                .HasDefaultValue((short)1)
                 .HasColumnName("status");
             entity.Property(e => e.SubjectId).HasColumnName("subject_id");
             entity.Property(e => e.UpdatedAt)
@@ -749,10 +898,10 @@ public partial class STOMSContext : DbContext
                 .HasColumnType("timestamp without time zone")
                 .HasColumnName("updated_at");
 
-            entity.HasOne(d => d.ApprovedByUser).WithMany(p => p.RequestApprovedByUsers)
-                .HasForeignKey(d => d.ApprovedByUserId)
+            entity.HasOne(d => d.ApprovedByMember).WithMany(p => p.RequestApprovedByMembers)
+                .HasForeignKey(d => d.ApprovedByMemberId)
                 .OnDelete(DeleteBehavior.SetNull)
-                .HasConstraintName("requests_approved_by_user_id_fkey");
+                .HasConstraintName("requests_approved_by_member_id_fkey");
 
             entity.HasOne(d => d.Course).WithMany(p => p.Requests)
                 .HasForeignKey(d => d.CourseId)
@@ -764,10 +913,10 @@ public partial class STOMSContext : DbContext
                 .OnDelete(DeleteBehavior.SetNull)
                 .HasConstraintName("requests_event_id_fkey");
 
-            entity.HasOne(d => d.SalesUser).WithMany(p => p.RequestSalesUsers)
-                .HasForeignKey(d => d.SalesUserId)
+            entity.HasOne(d => d.ProgramCoordinator).WithMany(p => p.RequestProgramCoordinators)
+                .HasForeignKey(d => d.ProgramCoordinatorId)
                 .OnDelete(DeleteBehavior.SetNull)
-                .HasConstraintName("requests_sales_user_id_fkey");
+                .HasConstraintName("requests_program_coordinator_id_fkey");
 
             entity.HasOne(d => d.Subject).WithMany(p => p.Requests)
                 .HasForeignKey(d => d.SubjectId)
@@ -786,7 +935,7 @@ public partial class STOMSContext : DbContext
                 .HasDefaultValueSql("CURRENT_TIMESTAMP")
                 .HasColumnType("timestamp without time zone")
                 .HasColumnName("created_at");
-            entity.Property(e => e.CreatedByUserId).HasColumnName("created_by_user_id");
+            entity.Property(e => e.CreatedByMemberId).HasColumnName("created_by_member_id");
             entity.Property(e => e.EndAt)
                 .HasColumnType("timestamp without time zone")
                 .HasColumnName("end_at");
@@ -794,10 +943,10 @@ public partial class STOMSContext : DbContext
                 .HasColumnType("timestamp without time zone")
                 .HasColumnName("start_at");
 
-            entity.HasOne(d => d.CreatedByUser).WithMany(p => p.Reservations)
-                .HasForeignKey(d => d.CreatedByUserId)
+            entity.HasOne(d => d.CreatedByMember).WithMany(p => p.Reservations)
+                .HasForeignKey(d => d.CreatedByMemberId)
                 .OnDelete(DeleteBehavior.SetNull)
-                .HasConstraintName("reservations_created_by_user_id_fkey");
+                .HasConstraintName("reservations_created_by_member_id_fkey");
         });
 
         modelBuilder.Entity<Role>(entity =>
@@ -821,7 +970,11 @@ public partial class STOMSContext : DbContext
 
             entity.ToTable("sessions");
 
+            entity.HasIndex(e => e.EventSessionId, "idx_sessions_event_session_id");
+
             entity.HasIndex(e => e.RequestId, "idx_sessions_request_id");
+
+            entity.HasIndex(e => e.SubjectSessionId, "idx_sessions_subject_session_id");
 
             entity.Property(e => e.SessionId).HasColumnName("session_id");
             entity.Property(e => e.BorrowingId).HasColumnName("borrowing_id");
@@ -845,8 +998,7 @@ public partial class STOMSContext : DbContext
                 .HasColumnType("timestamp without time zone")
                 .HasColumnName("start_at");
             entity.Property(e => e.Status)
-                .IsRequired()
-                .HasMaxLength(30)
+                .HasDefaultValue((short)1)
                 .HasColumnName("status");
             entity.Property(e => e.SubjectSessionId).HasColumnName("subject_session_id");
             entity.Property(e => e.TasRequired)
@@ -891,12 +1043,17 @@ public partial class STOMSContext : DbContext
 
             entity.ToTable("skills");
 
+            entity.HasIndex(e => e.IsActive, "idx_skills_is_active");
+
             entity.Property(e => e.SkillId).HasColumnName("skill_id");
             entity.Property(e => e.CreatedAt)
                 .HasDefaultValueSql("CURRENT_TIMESTAMP")
                 .HasColumnType("timestamp without time zone")
                 .HasColumnName("created_at");
             entity.Property(e => e.Description).HasColumnName("description");
+            entity.Property(e => e.IsActive)
+                .HasDefaultValue(true)
+                .HasColumnName("is_active");
             entity.Property(e => e.SkillName)
                 .IsRequired()
                 .HasMaxLength(200)
@@ -919,11 +1076,13 @@ public partial class STOMSContext : DbContext
             entity.Property(e => e.Description)
                 .IsRequired()
                 .HasColumnName("description");
-            entity.Property(e => e.NumberOfSession).HasColumnName("number_of_session");
-            entity.Property(e => e.Status)
-                .IsRequired()
-                .HasMaxLength(20)
-                .HasColumnName("status");
+            entity.Property(e => e.Duration).HasColumnName("duration");
+            entity.Property(e => e.IsActive)
+                .HasDefaultValue(true)
+                .HasColumnName("is_active");
+            entity.Property(e => e.NumberOfSession)
+                .HasDefaultValue(0)
+                .HasColumnName("number_of_session");
             entity.Property(e => e.SubjectCode)
                 .HasMaxLength(50)
                 .HasColumnName("subject_code");
@@ -949,7 +1108,7 @@ public partial class STOMSContext : DbContext
 
             entity.ToTable("subject_sessions");
 
-            entity.HasIndex(e => e.Title, "subject_sessions_title_key").IsUnique();
+            entity.HasIndex(e => e.SubjectId, "idx_subject_sessions_subject_id");
 
             entity.Property(e => e.SubjectSessionId).HasColumnName("subject_session_id");
             entity.Property(e => e.CreatedAt)
@@ -982,12 +1141,17 @@ public partial class STOMSContext : DbContext
 
             entity.ToTable("subject_skills");
 
+            entity.HasIndex(e => e.IsActive, "idx_subject_skills_is_active");
+
             entity.Property(e => e.SubjectId).HasColumnName("subject_id");
             entity.Property(e => e.SkillId).HasColumnName("skill_id");
             entity.Property(e => e.CreatedAt)
                 .HasDefaultValueSql("CURRENT_TIMESTAMP")
                 .HasColumnType("timestamp without time zone")
                 .HasColumnName("created_at");
+            entity.Property(e => e.IsActive)
+                .HasDefaultValue(true)
+                .HasColumnName("is_active");
 
             entity.HasOne(d => d.Skill).WithMany(p => p.SubjectSkills)
                 .HasForeignKey(d => d.SkillId)
@@ -1018,6 +1182,7 @@ public partial class STOMSContext : DbContext
                 .HasDefaultValueSql("CURRENT_TIMESTAMP")
                 .HasColumnType("timestamp without time zone")
                 .HasColumnName("end_at");
+            entity.Property(e => e.MemberId).HasColumnName("member_id");
             entity.Property(e => e.RequestId).HasColumnName("request_id");
             entity.Property(e => e.SessionId).HasColumnName("session_id");
             entity.Property(e => e.StartAt)
@@ -1027,7 +1192,11 @@ public partial class STOMSContext : DbContext
             entity.Property(e => e.Title)
                 .HasMaxLength(200)
                 .HasColumnName("title");
-            entity.Property(e => e.UserId).HasColumnName("user_id");
+
+            entity.HasOne(d => d.Member).WithMany(p => p.TaskReports)
+                .HasForeignKey(d => d.MemberId)
+                .OnDelete(DeleteBehavior.SetNull)
+                .HasConstraintName("task_reports_member_id_fkey");
 
             entity.HasOne(d => d.Request).WithMany(p => p.TaskReports)
                 .HasForeignKey(d => d.RequestId)
@@ -1037,11 +1206,6 @@ public partial class STOMSContext : DbContext
                 .HasForeignKey(d => d.SessionId)
                 .OnDelete(DeleteBehavior.SetNull)
                 .HasConstraintName("task_reports_session_id_fkey");
-
-            entity.HasOne(d => d.User).WithMany(p => p.TaskReports)
-                .HasForeignKey(d => d.UserId)
-                .OnDelete(DeleteBehavior.SetNull)
-                .HasConstraintName("task_reports_user_id_fkey");
         });
 
         modelBuilder.Entity<Team>(entity =>
@@ -1073,11 +1237,11 @@ public partial class STOMSContext : DbContext
 
         modelBuilder.Entity<TeamSession>(entity =>
         {
-            entity.HasKey(e => e.TeamSessionId).HasName("team_sessions_pkey");
+            entity.HasKey(e => new { e.TeamId, e.SessionId }).HasName("team_sessions_pkey");
 
             entity.ToTable("team_sessions");
 
-            entity.Property(e => e.TeamSessionId).HasColumnName("team_session_id");
+            entity.Property(e => e.TeamId).HasColumnName("team_id");
             entity.Property(e => e.SessionId).HasColumnName("session_id");
             entity.Property(e => e.TasRequired)
                 .HasDefaultValue(0)
@@ -1085,16 +1249,13 @@ public partial class STOMSContext : DbContext
             entity.Property(e => e.TeachersRequired)
                 .HasDefaultValue(0)
                 .HasColumnName("teachers_required");
-            entity.Property(e => e.TeamId).HasColumnName("team_id");
 
             entity.HasOne(d => d.Session).WithMany(p => p.TeamSessions)
                 .HasForeignKey(d => d.SessionId)
-                .OnDelete(DeleteBehavior.Cascade)
                 .HasConstraintName("team_sessions_session_id_fkey");
 
             entity.HasOne(d => d.Team).WithMany(p => p.TeamSessions)
                 .HasForeignKey(d => d.TeamId)
-                .OnDelete(DeleteBehavior.SetNull)
                 .HasConstraintName("team_sessions_team_id_fkey");
         });
 
@@ -1103,6 +1264,8 @@ public partial class STOMSContext : DbContext
             entity.HasKey(e => new { e.TeamId, e.TopicId }).HasName("team_topics_pkey");
 
             entity.ToTable("team_topics");
+
+            entity.HasIndex(e => e.IsActive, "idx_team_topics_is_active");
 
             entity.HasIndex(e => e.TeamId, "idx_team_topics_team_id");
 
@@ -1114,6 +1277,9 @@ public partial class STOMSContext : DbContext
                 .HasDefaultValueSql("CURRENT_TIMESTAMP")
                 .HasColumnType("timestamp without time zone")
                 .HasColumnName("created_at");
+            entity.Property(e => e.IsActive)
+                .HasDefaultValue(true)
+                .HasColumnName("is_active");
 
             entity.HasOne(d => d.Team).WithMany(p => p.TeamTopics)
                 .HasForeignKey(d => d.TeamId)
@@ -1130,6 +1296,8 @@ public partial class STOMSContext : DbContext
 
             entity.ToTable("topics");
 
+            entity.HasIndex(e => e.IsActive, "idx_topics_is_active");
+
             entity.HasIndex(e => e.TopicName, "topics_topic_name_key").IsUnique();
 
             entity.Property(e => e.TopicId).HasColumnName("topic_id");
@@ -1140,6 +1308,9 @@ public partial class STOMSContext : DbContext
             entity.Property(e => e.Description)
                 .IsRequired()
                 .HasColumnName("description");
+            entity.Property(e => e.IsActive)
+                .HasDefaultValue(true)
+                .HasColumnName("is_active");
             entity.Property(e => e.TopicName)
                 .IsRequired()
                 .HasMaxLength(50)
@@ -1152,43 +1323,35 @@ public partial class STOMSContext : DbContext
 
             entity.ToTable("transactions");
 
-            entity.HasIndex(e => e.TaskReportId, "idx_transactions_task_report_id");
+            entity.HasIndex(e => e.CreatedBy, "idx_transactions_created_by");
+
+            entity.HasIndex(e => e.WalletId, "idx_transactions_wallet_id");
 
             entity.Property(e => e.TransactionId).HasColumnName("transaction_id");
-            entity.Property(e => e.Amount).HasColumnName("amount");
-            entity.Property(e => e.ApprovalStatus)
-                .HasMaxLength(20)
-                .HasColumnName("approval_status");
-            entity.Property(e => e.ApprovedAt)
+            entity.Property(e => e.Amount)
+                .HasPrecision(14, 2)
+                .HasColumnName("amount");
+            entity.Property(e => e.CreatedAt)
+                .HasDefaultValueSql("CURRENT_TIMESTAMP")
                 .HasColumnType("timestamp without time zone")
-                .HasColumnName("approved_at");
-            entity.Property(e => e.ApprovedByUserId).HasColumnName("approved_by_user_id");
+                .HasColumnName("created_at");
+            entity.Property(e => e.CreatedBy).HasColumnName("created_by");
             entity.Property(e => e.Description).HasColumnName("description");
-            entity.Property(e => e.FundTotal).HasColumnName("fund_total");
-            entity.Property(e => e.PaymentImg)
-                .HasMaxLength(200)
-                .HasColumnName("payment_img");
-            entity.Property(e => e.RejectedReason).HasColumnName("rejected_reason");
-            entity.Property(e => e.TaskReportId).HasColumnName("task_report_id");
-            entity.Property(e => e.Type)
-                .HasMaxLength(200)
-                .HasColumnName("type");
-            entity.Property(e => e.UserId).HasColumnName("user_id");
+            entity.Property(e => e.TransactionDate)
+                .HasColumnType("timestamp without time zone")
+                .HasColumnName("transaction_date");
+            entity.Property(e => e.Transactiontype).HasColumnName("transactiontype");
+            entity.Property(e => e.WalletId).HasColumnName("wallet_id");
 
-            entity.HasOne(d => d.ApprovedByUser).WithMany(p => p.TransactionApprovedByUsers)
-                .HasForeignKey(d => d.ApprovedByUserId)
+            entity.HasOne(d => d.CreatedByNavigation).WithMany(p => p.Transactions)
+                .HasForeignKey(d => d.CreatedBy)
                 .OnDelete(DeleteBehavior.SetNull)
-                .HasConstraintName("transactions_approved_by_user_id_fkey");
+                .HasConstraintName("transactions_created_by_fkey");
 
-            entity.HasOne(d => d.TaskReport).WithMany(p => p.Transactions)
-                .HasForeignKey(d => d.TaskReportId)
-                .OnDelete(DeleteBehavior.SetNull)
-                .HasConstraintName("transactions_task_report_id_fkey");
-
-            entity.HasOne(d => d.User).WithMany(p => p.TransactionUsers)
-                .HasForeignKey(d => d.UserId)
-                .OnDelete(DeleteBehavior.SetNull)
-                .HasConstraintName("transactions_user_id_fkey");
+            entity.HasOne(d => d.Wallet).WithMany(p => p.Transactions)
+                .HasForeignKey(d => d.WalletId)
+                .OnDelete(DeleteBehavior.Restrict)
+                .HasConstraintName("transactions_wallet_id_fkey");
         });
 
         modelBuilder.Entity<User>(entity =>
@@ -1208,7 +1371,9 @@ public partial class STOMSContext : DbContext
                 .IsRequired()
                 .HasMaxLength(120)
                 .HasColumnName("email");
-            entity.Property(e => e.IsActive).HasColumnName("is_active");
+            entity.Property(e => e.IsActive)
+                .HasDefaultValue(true)
+                .HasColumnName("is_active");
             entity.Property(e => e.LockedAt)
                 .HasColumnType("timestamp without time zone")
                 .HasColumnName("locked_at");
@@ -1234,7 +1399,7 @@ public partial class STOMSContext : DbContext
 
             entity.ToTable("user_devices");
 
-            entity.HasIndex(e => e.DeviceUid, "user_devices_device_uid_key").IsUnique();
+            entity.HasIndex(e => new { e.UserId, e.DeviceUid }, "user_devices_user_id_device_uid_key").IsUnique();
 
             entity.Property(e => e.UserDeviceId).HasColumnName("user_device_id");
             entity.Property(e => e.CreatedAt)
@@ -1248,7 +1413,9 @@ public partial class STOMSContext : DbContext
             entity.Property(e => e.FcmToken)
                 .HasMaxLength(500)
                 .HasColumnName("fcm_token");
-            entity.Property(e => e.IsActive).HasColumnName("is_active");
+            entity.Property(e => e.IsActive)
+                .HasDefaultValue(true)
+                .HasColumnName("is_active");
             entity.Property(e => e.LastSeenAt)
                 .HasColumnType("timestamp without time zone")
                 .HasColumnName("last_seen_at");
@@ -1266,26 +1433,34 @@ public partial class STOMSContext : DbContext
                 .HasConstraintName("user_devices_user_id_fkey");
         });
 
-        modelBuilder.Entity<UserSkill>(entity =>
+        modelBuilder.Entity<Wallet>(entity =>
         {
-            entity.HasKey(e => new { e.UserId, e.SkillId }).HasName("user_skills_pkey");
+            entity.HasKey(e => e.WalletId).HasName("wallets_pkey");
 
-            entity.ToTable("user_skills");
+            entity.ToTable("wallets");
 
-            entity.Property(e => e.UserId).HasColumnName("user_id");
-            entity.Property(e => e.SkillId).HasColumnName("skill_id");
+            entity.HasIndex(e => e.MemberId, "idx_wallets_member_id");
+
+            entity.Property(e => e.WalletId).HasColumnName("wallet_id");
+            entity.Property(e => e.Balance).HasColumnName("balance");
             entity.Property(e => e.CreatedAt)
                 .HasDefaultValueSql("CURRENT_TIMESTAMP")
                 .HasColumnType("timestamp without time zone")
                 .HasColumnName("created_at");
+            entity.Property(e => e.Description).HasColumnName("description");
+            entity.Property(e => e.MemberId).HasColumnName("member_id");
+            entity.Property(e => e.UpdatedAt)
+                .HasDefaultValueSql("CURRENT_TIMESTAMP")
+                .HasColumnType("timestamp without time zone")
+                .HasColumnName("updated_at");
+            entity.Property(e => e.WalletName)
+                .IsRequired()
+                .HasMaxLength(200)
+                .HasColumnName("wallet_name");
 
-            entity.HasOne(d => d.Skill).WithMany(p => p.UserSkills)
-                .HasForeignKey(d => d.SkillId)
-                .HasConstraintName("user_skills_skill_id_fkey");
-
-            entity.HasOne(d => d.User).WithMany(p => p.UserSkills)
-                .HasForeignKey(d => d.UserId)
-                .HasConstraintName("user_skills_user_id_fkey");
+            entity.HasOne(d => d.Member).WithMany(p => p.Wallets)
+                .HasForeignKey(d => d.MemberId)
+                .HasConstraintName("wallets_member_id_fkey");
         });
 
         OnModelCreatingPartial(modelBuilder);
