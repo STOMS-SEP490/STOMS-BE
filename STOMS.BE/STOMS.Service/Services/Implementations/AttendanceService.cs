@@ -104,12 +104,12 @@ namespace STOMS.Service.Services.Implementations
                 try
                 {
                     // NOTI cho leader
-                    await _notificationService.SendPushToMembersAsync(
-                        new List<long> { actingMemberId },
-                        "ATTENDANCE",
-                        "Đã lấy lại quyền điểm danh",
-                        $"Bạn đã lấy lại quyền điểm danh tại {sessionText}."
-                    );
+                    //await _notificationService.SendPushToMembersAsync(
+                    //    new List<long> { actingMemberId },
+                    //    "ATTENDANCE",
+                    //    "Đã lấy lại quyền điểm danh",
+                    //    $"Bạn đã lấy lại quyền điểm danh tại {sessionText}."
+                    //);
 
                     // NOTI cho người bị thu hồi (trừ chính leader)
                     var affectedMembers = previousDelegates
@@ -173,12 +173,12 @@ namespace STOMS.Service.Services.Implementations
                     );
 
                     // NOTI leader
-                    await _notificationService.SendPushToMembersAsync(
-                        new List<long> { actingMemberId },
-                        "ATTENDANCE",
-                        "Đã uỷ quyền điểm danh",
-                        $"Bạn đã ủy quyền điểm danh cho {delegateMember.FullName} tại {sessionText}."
-                    );
+                    //await _notificationService.SendPushToMembersAsync(
+                    //    new List<long> { actingMemberId },
+                    //    "ATTENDANCE",
+                    //    "Đã uỷ quyền điểm danh",
+                    //    $"Bạn đã ủy quyền điểm danh cho {delegateMember.FullName} tại {sessionText}."
+                    //);
 
                     // NOTI người bị mất quyền (trừ delegate mới)
                     var affectedMembers = previousDelegates
