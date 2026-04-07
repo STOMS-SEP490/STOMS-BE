@@ -193,19 +193,14 @@ namespace STOMS.API.Controllers
             if (memberId == null)
                 return Unauthorized();
             var reason = body?.Reason;
-            try
-            {
+           
                 var rejected = await _service.RejectAsync(id, reason, memberId.Value);
 
                 if (rejected == null)
                     return NotFound();
 
                 return Ok(_mapper.Map<RequestResponse>(rejected));
-            }
-            catch (ArgumentException ex)
-            {
-                return BadRequest(ex.Message);
-            }
+           
         }
 
         // PUT: api/requests/{id}
