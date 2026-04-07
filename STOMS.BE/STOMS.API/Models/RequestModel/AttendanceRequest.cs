@@ -16,6 +16,12 @@ public class AttendanceFilterRequest
 
     public long? AttendanceByMemberId { get; set; }
 
+    /// <summary>
+    /// Nếu có: chỉ lấy attendance mà tồn tại assignment trong cùng session với
+    /// StaffMemberId = MemberId của attendance và member đó có TeamId khớp.
+    /// </summary>
+    public long? TeamId { get; set; }
+
     public string? Note { get; set; }
     public int PageNumber { get; set; } = 1;
     public int PageSize { get; set; } = 10;

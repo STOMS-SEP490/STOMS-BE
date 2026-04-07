@@ -20,6 +20,8 @@ public class AssignmentFilterRequest
 
     public long? SessionId { get; set; }
 
+    public long? TeamId { get; set; }
+
     public long? StaffMemberId { get; set; }
 
     public string? StaffRole { get; set; }

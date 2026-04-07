@@ -23,5 +23,8 @@ public class AuthLoginResultBM : AuthTokensBM
     public string Email { get; set; }
 
     public long RoleId { get; set; }
+
+    /// <summary>Team của member (nếu có gán team).</summary>
+    public long? TeamId { get; set; }
 }
 

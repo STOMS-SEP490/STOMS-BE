@@ -28,6 +28,33 @@ namespace STOMS.Service.Services.Implementations
 
         protected override IEntityRepository<Assignment> GetRepository() => UnitOfWork.AssignmentRepository;
 
+        public override async Task<PagedResult<AssignmentBM>> GetPagedFilteredAsync(
+            AssignmentBM filter,
+            int pageNumber,
+            int pageSize)
+        {
+            var repo = UnitOfWork.AssignmentRepository;
+            var repositoryFilter = _mapper.Map<Assignment>(filter);
+
+            var (entities, total) = await repo.GetPagedWithDetailsByTeamAsync(
+                repositoryFilter,
+                pageNumber,
+                pageSize,
+                filter.TeamId);
+
+            var items = _mapper.Map<IReadOnlyList<AssignmentBM>>(entities);
+            var totalPages = (int)Math.Ceiling((double)total / pageSize);
+
+            return new PagedResult<AssignmentBM>
+            {
+                PageNumber = pageNumber,
+                PageSize = pageSize,
+                TotalItems = total,
+                TotalPages = totalPages,
+                Items = items
+            };
+        }
+
         public async Task<IReadOnlyList<AssignmentBM>> AssignMembersAsync(
             IReadOnlyList<AssignMemberItemBM> items,
             long currentMemberId)
