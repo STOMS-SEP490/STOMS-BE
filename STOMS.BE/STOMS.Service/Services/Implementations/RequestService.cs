@@ -116,6 +116,8 @@ namespace STOMS.Service.Services.Implementations
                 filter.IsMissingTaskReportForSessionsByMember,
                 filter.MissingTaskReportMemberId,
                 filter.IsAssignmentApprovalNeeded,
+                filter.IsNeedingStaffAssignment,
+                filter.AssignedByMemberIdForFilter,
                 filter.StartAt,
                 filter.EndAt,
                 pageNumber,

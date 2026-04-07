@@ -63,6 +63,15 @@ namespace STOMS.API.Controllers
                 filter.MissingTaskReportMemberId = memberId;
             }
 
+            if (request.IsNeedingStaffAssignment == true)
+            {
+                var memberId = GetMemberIdFromClaims();
+                if (memberId == null)
+                    return Unauthorized();
+
+                filter.AssignedByMemberIdForFilter = memberId;
+            }
+
             var paged = await _service.GetPagedFilteredAsync(
                 filter,
                 request.PageNumber,

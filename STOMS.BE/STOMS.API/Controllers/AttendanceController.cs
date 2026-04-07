@@ -92,13 +92,17 @@ namespace STOMS.API.Controllers
             return NoContent();
         }
 
-        // POST: /api/attendance/delegations
+        // POST: /api/attendances/delegations — chỉ Team Leader (roleId = 2)
         [HttpPost("/api/attendances/delegations")]
-        [Authorize(Roles = "2")]
-        public async Task<IActionResult> DelegateAttendance(AttendanceDelegateRequest request)
+        [Authorize]
+        public async Task<IActionResult> DelegateAttendance([FromBody] AttendanceDelegateRequest request)
         {
             if (request == null)
                 return BadRequest("Request không hợp lệ");
+
+            var roleId = GetRoleIdFromClaims();
+            if (roleId != 2)
+                return StatusCode(403, "Chỉ Team Leader (roleId = 2) mới được uỷ quyền điểm danh.");
 
             var memberId = GetMemberIdFromClaims();
             if (memberId == null)
@@ -199,6 +203,14 @@ namespace STOMS.API.Controllers
                 return null;
 
             return long.TryParse(memberClaim.Value, out var id) ? id : null;
+        }
+
+        private long? GetRoleIdFromClaims()
+        {
+            var claim = User.FindFirst("roleId");
+            if (claim == null)
+                return null;
+            return long.TryParse(claim.Value, out var id) ? id : null;
         }
     }
 }

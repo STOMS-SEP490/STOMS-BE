@@ -71,6 +71,8 @@ namespace STOMS.Repository.Repositories.Implementations
                 null,
                 null,
                 null,
+                null,
+                null,
                 pageNumber,
                 pageSize);
         }
@@ -85,6 +87,8 @@ namespace STOMS.Repository.Repositories.Implementations
             bool? isMissingTaskReportForSessionsByMember,
             long? missingTaskReportMemberId,
             bool? isAssignmentApprovalNeeded,
+            bool? isNeedingStaffAssignment,
+            long? assignedByMemberIdForFilter,
             DateOnly? startAt,
             DateOnly? endAt,
             int pageNumber,
@@ -305,6 +309,29 @@ namespace STOMS.Repository.Repositories.Implementations
                         // respect teamId constraint if provided
                         && (!teamId.HasValue || teamId.Value <= 0 || s.TeamSessions.Any(ts => ts.TeamId == teamId.Value))
                         && s.Assignments.Any(a => a.Status == pendingAssignmentStatus && a.StaffMemberId != null)
+                    )
+                );
+            }
+
+            // Assignments do token member phân công: (Pending + chưa có StaffMemberId) hoặc Rejected
+            if (isNeedingStaffAssignment == true &&
+                assignedByMemberIdForFilter.HasValue &&
+                assignedByMemberIdForFilter.Value > 0)
+            {
+                var assignerId = assignedByMemberIdForFilter.Value;
+                const short pending = 1;
+                const short rejected = 3;
+
+                query = query.Where(r =>
+                    r.Sessions.Any(s =>
+                        (sessionStatuses == null || sessionStatuses.Count == 0 || sessionStatuses.Contains(s.Status))
+                        && (!teamId.HasValue || teamId.Value <= 0 || s.TeamSessions.Any(ts => ts.TeamId == teamId.Value))
+                        && s.Assignments.Any(a =>
+                            a.AssignedByMemberId == assignerId
+                            && (
+                                (a.Status == pending && a.StaffMemberId == null)
+                                || a.Status == rejected
+                            ))
                     )
                 );
             }

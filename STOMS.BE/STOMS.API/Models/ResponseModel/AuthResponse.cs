@@ -23,6 +23,8 @@ public class LoginResponse : AuthTokensResponse
     public string Email { get; set; }
 
     public long RoleId { get; set; }
+
+    public long? TeamId { get; set; }
 }
 
 public class ValidateTokenResponse

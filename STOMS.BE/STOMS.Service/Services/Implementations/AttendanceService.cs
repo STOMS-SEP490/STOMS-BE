@@ -7,6 +7,7 @@ using STOMS.Service.Common;
 using STOMS.Service.Services.Common;
 using STOMS.Service.Services.Helpers;
 using STOMS.Service.Services.Interfaces;
+using System.Collections.Generic;
 using System.Linq;
 
 namespace STOMS.Service.Services.Implementations
@@ -25,6 +26,36 @@ namespace STOMS.Service.Services.Implementations
 
         protected override IEntityRepository<Attendance> GetRepository()
             => UnitOfWork.AttendanceRepository;
+
+        public override async Task<PagedResult<AttendanceBM>> GetPagedFilteredAsync(
+            AttendanceBM filter,
+            int pageNumber,
+            int pageSize)
+        {
+            if (pageNumber <= 0) pageNumber = 1;
+            if (pageSize <= 0) pageSize = 10;
+
+            var repoFilter = _mapper.Map<Attendance>(filter);
+            var teamId = filter.TeamId;
+
+            var (entities, total) = await UnitOfWork.AttendanceRepository.GetPagedWithDetailsAsync(
+                repoFilter,
+                pageNumber,
+                pageSize,
+                teamId);
+
+            var items = _mapper.Map<IReadOnlyList<AttendanceBM>>(entities);
+            var totalPages = (int)Math.Ceiling((double)total / pageSize);
+
+            return new PagedResult<AttendanceBM>
+            {
+                PageNumber = pageNumber,
+                PageSize = pageSize,
+                TotalItems = total,
+                TotalPages = totalPages,
+                Items = items
+            };
+        }
 
         public async Task DelegateAttendanceAsync(long sessionId, long delegateToMemberId, long actingMemberId)
         {
@@ -141,10 +172,12 @@ namespace STOMS.Service.Services.Implementations
                     throw new ArgumentException("Member không cùng team với leader");
 
 
-                var hasAttendance = attendances.Any(a => a.MemberId == delegateToMemberId);
+                var hasAttendance = await UnitOfWork.AttendanceRepository
+                    .HasAttendanceForMemberInSessionAsync(sessionId, delegateToMemberId);
 
                 if (!hasAttendance)
-                    throw new ArgumentException("Member không tham gia session");
+                    throw new ArgumentException(
+                        "Member được uỷ quyền phải có bản ghi điểm danh (attendance) trong phiên này.");
 
                 foreach (var att in attendances)
                 {

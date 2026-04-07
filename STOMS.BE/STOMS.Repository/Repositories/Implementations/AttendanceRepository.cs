@@ -35,10 +35,18 @@ namespace STOMS.Repository.Repositories.Implementations
         }
 
         public override async Task<(IReadOnlyList<Attendance> Items, int Total)>
-    GetPagedWithDetailsAsync(
-        Attendance? filter,
-        int pageNumber,
-        int pageSize)
+            GetPagedWithDetailsAsync(
+                Attendance? filter,
+                int pageNumber,
+                int pageSize)
+            => await GetPagedWithDetailsAsync(filter, pageNumber, pageSize, null);
+
+        public async Task<(IReadOnlyList<Attendance> Items, int Total)>
+            GetPagedWithDetailsAsync(
+                Attendance? filter,
+                int pageNumber,
+                int pageSize,
+                long? assignmentStaffTeamId)
         {
             var query = _dbContext.Attendances
                 .AsNoTracking()
@@ -95,6 +103,19 @@ namespace STOMS.Repository.Repositories.Implementations
                         x.Note.ToLower()
                         .Contains(filter.Note.ToLower()));
                 }
+            }
+
+            // Assignment: StaffMemberId = attendance.MemberId, StaffMember.TeamId = filter team
+            if (assignmentStaffTeamId.HasValue && assignmentStaffTeamId.Value > 0)
+            {
+                var tid = assignmentStaffTeamId.Value;
+                query = query.Where(a =>
+                    _dbContext.Assignments.Any(asg =>
+                        asg.SessionId == a.SessionId &&
+                        asg.StaffMemberId == a.MemberId &&
+                        asg.StaffMemberId != null &&
+                        asg.StaffMember != null &&
+                        asg.StaffMember.TeamId == tid));
             }
 
             // Tổng record
@@ -161,6 +182,15 @@ namespace STOMS.Repository.Repositories.Implementations
             return await _dbContext.Attendances
                 .Where(a => a.SessionId == sessionId && a.Member.TeamId == teamId)
                 .ToListAsync();
+        }
+
+        public Task<bool> HasAttendanceForMemberInSessionAsync(long sessionId, long memberId)
+        {
+            if (sessionId <= 0 || memberId <= 0)
+                return Task.FromResult(false);
+
+            return _dbContext.Attendances.AnyAsync(a =>
+                a.SessionId == sessionId && a.MemberId == memberId);
         }
     }
 }
