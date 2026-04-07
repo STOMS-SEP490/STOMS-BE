@@ -320,6 +320,18 @@ namespace STOMS.Service.Services.Implementations
                 return Array.Empty<SuggestedStaffBM>();
 
             var candidateMemberIds = candidates.Select(m => m.MemberId).ToList();
+
+            // Không suggest member đã có assignment trong cùng session với status = CANCELLED (4)
+            // (yêu cầu nghiệp vụ: loại khỏi gợi ý nếu đã tồn tại assignment status 4 trong chính session hiện tại)
+            var existingCancelledInSession = await UnitOfWork.AssignmentRepository
+                .GetAssignmentsForMembersInSessionByStatusAsync(
+                    assignment.SessionId,
+                    candidateMemberIds,
+                    status: (short)AssignmentStatus.Cancelled);
+            var blockedMemberIds = existingCancelledInSession
+                .Select(a => a.StaffMemberId!.Value)
+                .ToHashSet();
+
             var windowCenter = assignment.Session.StartAt;
             var windowStart = windowCenter.AddDays(-15);
             var windowEnd = windowCenter.AddDays(15);
@@ -335,7 +347,9 @@ namespace STOMS.Service.Services.Implementations
                 .ToDictionary(g => g.Key, g => g.Count());
 
             var availableMembers = candidates
-                .Where(member => !HasScheduleConflict(member.MemberId, assignment.Session, nearbyAssignments))
+                .Where(member =>
+                    !blockedMemberIds.Contains(member.MemberId) &&
+                    !HasScheduleConflict(member.MemberId, assignment.Session, nearbyAssignments))
                 .Select(member =>
                 {
                     var item = _mapper.Map<SuggestedStaffBM>(member);

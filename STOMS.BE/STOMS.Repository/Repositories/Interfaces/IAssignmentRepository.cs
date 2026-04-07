@@ -15,6 +15,11 @@ namespace STOMS.Repository.Repositories.Interfaces
             int pageSize,
             long? teamId);
 
+        Task<IReadOnlyList<Assignment>> GetAssignmentsForMembersInSessionByStatusAsync(
+            long sessionId,
+            IReadOnlyList<long> memberIds,
+            short status);
+
         Task<bool> IsStaffAssignedToSessionAsync(long sessionId, long staffMemberId);
 
         Task<IReadOnlyList<Assignment>> GetBySessionIdAsync(long sessionId);
