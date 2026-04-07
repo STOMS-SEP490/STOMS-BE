@@ -16,6 +16,9 @@ public  class AttendanceBM
 
     public long? AttendanceByMemberId { get; set; }
 
+    /// <summary>Filter-only: lọc theo team của nhân sự (assignment.StaffMember.TeamId).</summary>
+    public long? TeamId { get; set; }
+
     public string Note { get; set; }
 
     public  MemberBM AttendanceByMember { get; set; }

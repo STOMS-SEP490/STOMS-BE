@@ -9,8 +9,14 @@ namespace STOMS.Service.Services.Helpers
         public ServiceMappingProfile()
         {
             CreateMap<Assignment, AssignmentBM>().ReverseMap();
+            // TeamId trên BM chỉ dùng filter, không có cột trên entity Assignment
+            CreateMap<AssignmentBM, Assignment>()
+                .ForSourceMember(s => s.TeamId, opt => opt.DoNotValidate());
             CreateMap<Attachment, AttachmentBM>().ReverseMap();
-            CreateMap<Attendance, AttendanceBM>().ReverseMap();
+            CreateMap<Attendance, AttendanceBM>();
+            // TeamId trên BM chỉ dùng filter, không có cột trên entity Attendance
+            CreateMap<AttendanceBM, Attendance>()
+                .ForSourceMember(s => s.TeamId, opt => opt.DoNotValidate());
             CreateMap<AuditLog, AuditLogBM>().ReverseMap();
             CreateMap<AuthSession, AuthSessionBM>().ReverseMap();
             CreateMap<Borrowing, BorrowingBM>().ReverseMap();
