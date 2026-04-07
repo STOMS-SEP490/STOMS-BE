@@ -53,51 +53,51 @@ namespace STOMS.API.Controllers
         }
 
         // POST: api/assignments
-        [HttpPost]
-        public async Task<ActionResult<AssignmentResponse>> Create(AssignmentCreateRequest request)
-        {
-            var created = await _service.CreateAsync(
-                _mapper.Map<AssignmentBM>(request));
+        //[HttpPost]
+        //public async Task<ActionResult<AssignmentResponse>> Create(AssignmentCreateRequest request)
+        //{
+        //    var created = await _service.CreateAsync(
+        //        _mapper.Map<AssignmentBM>(request));
 
-            var response = _mapper.Map<AssignmentResponse>(created);
+        //    var response = _mapper.Map<AssignmentResponse>(created);
 
-            return CreatedAtAction(
-                nameof(GetById),
-                new { id = response.AssignmentId },
-                response);
-        }
+        //    return CreatedAtAction(
+        //        nameof(GetById),
+        //        new { id = response.AssignmentId },
+        //        response);
+        //}
 
         // PUT: api/assignments/5
-        [HttpPut("{id:long}")]
-        public async Task<ActionResult<AssignmentResponse>> Update(
-            long id,
-            AssignmentUpdateRequest request)
-        {
-            var updated = await _service.UpdateAsync(
-                id,
-                _mapper.Map<AssignmentBM>(request));
+        //[HttpPut("{id:long}")]
+        //public async Task<ActionResult<AssignmentResponse>> Update(
+        //    long id,
+        //    AssignmentUpdateRequest request)
+        //{
+        //    var updated = await _service.UpdateAsync(
+        //        id,
+        //        _mapper.Map<AssignmentBM>(request));
 
-            if (updated == null)
-                return NotFound();
+        //    if (updated == null)
+        //        return NotFound();
 
-            return Ok(_mapper.Map<AssignmentResponse>(updated));
-        }
+        //    return Ok(_mapper.Map<AssignmentResponse>(updated));
+        //}
 
         // DELETE: api/assignments/5
-        [HttpDelete("{id:long}")]
-        public async Task<IActionResult> Delete(long id)
-        {
-            var ok = await _service.DeleteAsync(id);
+        //[HttpDelete("{id:long}")]
+        //public async Task<IActionResult> Delete(long id)
+        //{
+        //    var ok = await _service.DeleteAsync(id);
 
-            if (!ok)
-                return NotFound();
+        //    if (!ok)
+        //        return NotFound();
 
-            return NoContent();
-        }
+        //    return NoContent();
+        //}
 
         // PUT: api/assignments/assign-members
         [HttpPut("assign-members")]
-        [Authorize]
+        [Authorize(Roles = "2")]
         public async Task<ActionResult<List<AssignmentResponse>>> AssignMembers(
             [FromBody] AssignMembersRequest request)
         {
@@ -156,24 +156,16 @@ namespace STOMS.API.Controllers
             if (memberId == null)
                 return Unauthorized();
 
-            if (request == null || request.AssignmentIds == null || !request.AssignmentIds.Any())
-                return BadRequest("Danh sách assignmentId không được để trống.");
-
             var ids = (IReadOnlyList<long>)request.AssignmentIds;
 
-            try
-            {
-                var result = await _service.ApproveAssignmentsAsync(ids, memberId.Value);
-                if (result == null || result.Count == 0)
-                    return NoContent();
 
-                var response = _mapper.Map<IReadOnlyList<AssignmentResponse>>(result);
-                return Ok(response);
-            }
-            catch (ArgumentException ex)
-            {
-                return BadRequest(ex.Message);
-            }
+            var result = await _service.ApproveAssignmentsAsync(ids, memberId.Value);
+            if (result == null || result.Count == 0)
+                return NoContent();
+
+            var response = _mapper.Map<IReadOnlyList<AssignmentResponse>>(result);
+            return Ok(response);
+
         }
 
         // PUT: api/assignments/reject
@@ -185,49 +177,26 @@ namespace STOMS.API.Controllers
             var memberId = GetMemberIdFromClaims();
             if (memberId == null)
                 return Unauthorized();
+            
 
-            if (request == null)
-                return BadRequest("Body yêu cầu không được để trống.");
+            var result = await _service.RejectAssignmentAsync(
+                request.AssignmentId,
+                request.Reason, memberId.Value);
 
-            if (request.AssignmentId <= 0)
-                return BadRequest("AssignmentId không hợp lệ.");
+            var response = _mapper.Map<AssignmentResponse>(result);
+            return Ok(response);
 
-            if (string.IsNullOrWhiteSpace(request.Reason))
-                return BadRequest("Lý do reject không được để trống.");
-
-            try
-            {
-                var result = await _service.RejectAssignmentAsync(
-                    request.AssignmentId,
-                    request.Reason, memberId.Value);
-
-                var response = _mapper.Map<AssignmentResponse>(result);
-                return Ok(response);
-            }
-            catch (ArgumentException ex)
-            {
-                return BadRequest(ex.Message);
-            }
         }
 
         // PUT: api/assignments/busy
         [HttpPut("busy")]
-        [Authorize]
+        [Authorize(Roles = "2,4,5")]
         public async Task<ActionResult<AssignmentResponse>> Busy(
             [FromBody] AssignmentBusyRequest request)
         {
             var memberId = GetMemberIdFromClaims();
             if (memberId == null)
                 return Unauthorized();
-
-            if (request == null)
-                return BadRequest("Body yêu cầu không được để trống.");
-
-            if (request.AssignmentId <= 0)
-                return BadRequest("AssignmentId không hợp lệ.");
-
-            if (string.IsNullOrWhiteSpace(request.Reason))
-                return BadRequest("Lý do báo bận không được để trống.");
 
             try
             {
@@ -239,13 +208,9 @@ namespace STOMS.API.Controllers
                 var response = _mapper.Map<AssignmentResponse>(result);
                 return Ok(response);
             }
-            catch (UnauthorizedAccessException)
+            catch (UnauthorizedAccessException ex)
             {
-                return Forbid();
-            }
-            catch (ArgumentException ex)
-            {
-                return BadRequest(ex.Message);
+                return StatusCode(403, new { message = ex.Message });
             }
         }
 
