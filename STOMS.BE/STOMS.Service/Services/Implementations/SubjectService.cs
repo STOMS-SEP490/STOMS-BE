@@ -31,6 +31,26 @@ namespace STOMS.Service.Services.Implementations
 
         public async Task<SubjectBM> CreateAsync(SubjectBM model, long memberId)
         {
+            // ===== TRIM =====
+            model.SubjectCode = model.SubjectCode?.Trim();
+            model.SubjectName = model.SubjectName?.Trim();
+
+            // ===== REQUIRED =====
+            if (string.IsNullOrWhiteSpace(model.SubjectCode))
+                throw new ArgumentException("SubjectCode không được để trống");
+
+            if (string.IsNullOrWhiteSpace(model.SubjectName))
+                throw new ArgumentException("SubjectName không được để trống");
+
+            // ===== LENGTH VALIDATION =====
+            if (model.SubjectCode.Length > 50)
+                throw new ArgumentException("SubjectCode không được vượt quá 50 ký tự");
+
+            if (model.SubjectName.Length > 200)
+                throw new ArgumentException("SubjectName không được vượt quá 200 ký tự");
+
+            if (model.Description != null && model.Description.Length > 200)
+                throw new ArgumentException("Description không được vượt quá 200 ký tự");
             // Đồng bộ: tạo mới luôn IsActive = true
             model.IsActive = true;
             if (await UnitOfWork.SubjectRepository.IsSubjectCodeExistsAsync(model.SubjectCode))
@@ -52,10 +72,12 @@ namespace STOMS.Service.Services.Implementations
                 throw new ArgumentException("SubjectSessions là bắt buộc");
             // // NumberOfSession do DB tự tính / lấy từ số SubjectSessions, không bắt nhập
             // model.NumberOfSession = subjectSessions.Count;
-            foreach (var s in subjectSessions)
+            foreach (var s in subjectSessions) { 
                 if (!s.Duration.HasValue)
                     throw new ArgumentException("Duration là bắt buộc");
-
+                if (s.Duration.Value <= TimeSpan.Zero)
+                    throw new ArgumentException("Duration phải lớn hơn 00:00:00");
+            }
             await using var transaction = await UnitOfWork.BeginTransactionAsync();
             try
             {

@@ -43,6 +43,15 @@ namespace STOMS.Service.Services.Implementations
             if (string.IsNullOrWhiteSpace(model.CourseName))
                 throw new ArgumentException("CourseName không được để trống");
 
+            // ===== LENGTH VALIDATION =====
+            // Theo DB: CourseCode varchar(50)
+            if (model.CourseCode.Length > 50)
+                throw new ArgumentException("CourseCode không được vượt quá 50 ký tự");
+
+            // Theo bảng test: CourseName max length = 200
+            if (model.CourseName.Length > 200)
+                throw new ArgumentException("CourseName không được vượt quá 200 ký tự");
+
             if (await UnitOfWork.CourseRepository.IsCourseCodeDuplicateAsync(model.CourseCode))
             {
                 throw new ArgumentException("CourseCode đã tồn tại");
@@ -105,6 +114,9 @@ namespace STOMS.Service.Services.Implementations
 
         public async Task<CourseBM> DeactivateAsync(long id, long CurrentUserId)
         {
+            if (id <= 0)
+                throw new ArgumentException("CourseId không hợp lệ");
+
             if (await UnitOfWork.RequestRepository.IsCourseInUseAsync(id))
                 throw new ArgumentException("Course đang được sử dụng. Không thể chuyển trạng thái.");
 
