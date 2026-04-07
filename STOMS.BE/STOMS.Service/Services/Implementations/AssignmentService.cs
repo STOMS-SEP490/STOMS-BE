@@ -28,6 +28,33 @@ namespace STOMS.Service.Services.Implementations
 
         protected override IEntityRepository<Assignment> GetRepository() => UnitOfWork.AssignmentRepository;
 
+        public override async Task<PagedResult<AssignmentBM>> GetPagedFilteredAsync(
+            AssignmentBM filter,
+            int pageNumber,
+            int pageSize)
+        {
+            var repo = UnitOfWork.AssignmentRepository;
+            var repositoryFilter = _mapper.Map<Assignment>(filter);
+
+            var (entities, total) = await repo.GetPagedWithDetailsByTeamAsync(
+                repositoryFilter,
+                pageNumber,
+                pageSize,
+                filter.TeamId);
+
+            var items = _mapper.Map<IReadOnlyList<AssignmentBM>>(entities);
+            var totalPages = (int)Math.Ceiling((double)total / pageSize);
+
+            return new PagedResult<AssignmentBM>
+            {
+                PageNumber = pageNumber,
+                PageSize = pageSize,
+                TotalItems = total,
+                TotalPages = totalPages,
+                Items = items
+            };
+        }
+
         public async Task<IReadOnlyList<AssignmentBM>> AssignMembersAsync(
             IReadOnlyList<AssignMemberItemBM> items,
             long currentMemberId)
@@ -293,6 +320,18 @@ namespace STOMS.Service.Services.Implementations
                 return Array.Empty<SuggestedStaffBM>();
 
             var candidateMemberIds = candidates.Select(m => m.MemberId).ToList();
+
+            // Không suggest member đã có assignment trong cùng session với status = CANCELLED (4)
+            // (yêu cầu nghiệp vụ: loại khỏi gợi ý nếu đã tồn tại assignment status 4 trong chính session hiện tại)
+            var existingCancelledInSession = await UnitOfWork.AssignmentRepository
+                .GetAssignmentsForMembersInSessionByStatusAsync(
+                    assignment.SessionId,
+                    candidateMemberIds,
+                    status: (short)AssignmentStatus.Cancelled);
+            var blockedMemberIds = existingCancelledInSession
+                .Select(a => a.StaffMemberId!.Value)
+                .ToHashSet();
+
             var windowCenter = assignment.Session.StartAt;
             var windowStart = windowCenter.AddDays(-15);
             var windowEnd = windowCenter.AddDays(15);
@@ -308,7 +347,9 @@ namespace STOMS.Service.Services.Implementations
                 .ToDictionary(g => g.Key, g => g.Count());
 
             var availableMembers = candidates
-                .Where(member => !HasScheduleConflict(member.MemberId, assignment.Session, nearbyAssignments))
+                .Where(member =>
+                    !blockedMemberIds.Contains(member.MemberId) &&
+                    !HasScheduleConflict(member.MemberId, assignment.Session, nearbyAssignments))
                 .Select(member =>
                 {
                     var item = _mapper.Map<SuggestedStaffBM>(member);
@@ -331,10 +372,14 @@ namespace STOMS.Service.Services.Implementations
                   long approvedByMemberId)
         {
             if (assignmentIds == null || !assignmentIds.Any())
-                throw new ArgumentException("Danh sách assignmentId không được để trống.");
+                throw new ArgumentException("Danh sách phân công không được để trống.");
+            if (assignmentIds.Count != assignmentIds.Distinct().Count())
+            {
+                throw new ArgumentException("Danh sách phân công chứa các mã trùng nhau.");
+            }
 
             var distinctIds = assignmentIds.Distinct().ToList();
-            var repo = UnitOfWork.AssignmentRepository;
+           var repo = UnitOfWork.AssignmentRepository;
             var attendanceRepo = UnitOfWork.AttendanceRepository;
             var now = VietnamTimeHelper.Now();
             var updated = new List<Assignment>();
@@ -346,20 +391,22 @@ namespace STOMS.Service.Services.Implementations
                 long? commonSessionId = null;
                 foreach (var id in distinctIds)
                 {
+                    if (id <= 0)
+                        throw new ArgumentException("Có mã phân công không hợp lệ.");
                     var a = await repo.GetByIdAsync(id);
                     if (a == null)
-                        throw new ArgumentException($"Assignment với Id {id} không tồn tại.");
+                        throw new ArgumentException("Có phân công không tồn tại.");
                     if (commonSessionId == null)
                         commonSessionId = a.SessionId;
                     else if (a.SessionId != commonSessionId.Value)
-                        throw new ArgumentException("Các assignment phải thuộc cùng một session. Không thể phê duyệt.");
+                        throw new ArgumentException("Các phân công phải thuộc cùng một buổi. Không thể phê duyệt.");
                 }
 
                 foreach (var id in distinctIds)
                 {
                     var assignment = await repo.GetByIdWithDetailsAsync(id);
                     if (assignment == null)
-                        throw new ArgumentException($"Assignment với Id {id} không tồn tại.");
+                        throw new ArgumentException($"Có phân công không tồn tại.");
 
                     // Không duyệt nếu chưa có StaffMemberId
                     if (!assignment.StaffMemberId.HasValue)
@@ -619,18 +666,22 @@ namespace STOMS.Service.Services.Implementations
             string reason, long approvedByMemberId)
         {
             if (string.IsNullOrWhiteSpace(reason))
-                throw new ArgumentException("Lý do reject không được để trống.");
+                throw new ArgumentException("Lý do từ chối là bắt buộc và không được để trống");
+            if (reason.Length > 255)
+                throw new ArgumentException("Lý do từ chối vượt quá ký tự cho phép (255 ký tự)");
+            if( assignmentId <= 0)
+                throw new ArgumentException("Mã phân công không hợp lệ");
 
             var repo = UnitOfWork.AssignmentRepository;
             var assignment = await repo.GetByIdWithDetailsAsync(assignmentId);
             if (assignment == null)
-                throw new ArgumentException($"Assignment với Id {assignmentId} không tồn tại.");
+                throw new ArgumentException("Phân công không tồn tại.");
 
             if (!assignment.StaffMemberId.HasValue)
-                throw new ArgumentException("Assignment chưa được gán nhân sự, không thể reject.");
+                throw new ArgumentException("Phân công chưa được gán nhân sự, không thể từ chối.");
 
             if (assignment.Status != (short)AssignmentStatus.Pending)
-                throw new ArgumentException("Chỉ được reject assignment đang ở trạng thái Pending.");
+                throw new ArgumentException("Chỉ được từ chối phân công đang ở trạng thái Chờ phân công.");
 
             assignment.Status = (short)AssignmentStatus.Rejected;
             var trimmedReason = reason.Trim();
@@ -702,38 +753,42 @@ namespace STOMS.Service.Services.Implementations
             return _mapper.Map<AssignmentBM>(assignment);
         }
 
-        public async Task<AssignmentBM> MarkBusyAsync(
+        public async Task<AssignmentBM>MarkBusyAsync(
             long assignmentId,
             long staffMemberId,
             string reason)
         {
             var now = VietnamTimeHelper.Now();
 
+           
+            if (assignmentId <= 0)
+                throw new ArgumentException("Mã phân công không hợp lệ");
             if (string.IsNullOrWhiteSpace(reason))
-                throw new ArgumentException("Lý do báo bận không được để trống.");
-
+                throw new ArgumentException("Lý do báo hủy là bắt buộc và không được để trống");
+            if (reason.Length > 255)
+                throw new ArgumentException("Lý do báo hủy vượt quá ký tự cho phép (255 ký tự)");
             var repo = UnitOfWork.AssignmentRepository;
             var assignment = await repo.GetByIdAsync(assignmentId, trackChanges: true);
             if (assignment == null)
-                throw new ArgumentException($"Assignment với Id {assignmentId} không tồn tại.");
+                throw new ArgumentException("Phân công không tồn tại.");
 
             if (!assignment.StaffMemberId.HasValue)
-                throw new ArgumentException("Assignment chưa được gán nhân sự, không thể báo bận.");
+                throw new ArgumentException("Phân công chưa được gán nhân sự, không thể từ chối.");
 
             if (assignment.StaffMemberId.Value != staffMemberId)
-                throw new UnauthorizedAccessException("Bạn không phải người được phân công assignment này.");
+                throw new UnauthorizedAccessException("Bạn không phải người được phân ở phân công này.");
 
-            if (assignment.Status == (short)AssignmentStatus.Cancelled)
-                throw new ArgumentException("Assignment đã ở trạng thái Cancelled.");
-
+            if (assignment.Status != (short)AssignmentStatus.Approved)
+                throw new ArgumentException("Chỉ được báo hủy phân công đang ở trạng thái Đã duyệt.");
+                
             // Chỉ cho phép báo bận trước khi session bắt đầu 2 ngày
             var session = await UnitOfWork.SessionRepository.GetByIdAsync(assignment.SessionId);
             if (session == null)
-                throw new ArgumentException($"Session với Id {assignment.SessionId} không tồn tại.");
+                throw new ArgumentException("Buổi diễn ra với phân công này không tồn tại.");
 
             var busyDeadline = session.StartAt.AddDays(-2);
             if (now >= busyDeadline)
-                throw new ArgumentException("Chỉ được báo bận trước khi session bắt đầu ít nhất 2 ngày.");
+                throw new ArgumentException("Chỉ được báo hủy trước khi bắt đầu diễn ra ít nhất 2 ngày.");
             await using var transaction =
                 await UnitOfWork.BeginTransactionAsync();
 

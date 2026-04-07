@@ -9,6 +9,9 @@ public class AssignmentBM
 
     public long SessionId { get; set; }
 
+    // Filter-only (Assignment entity không có cột TeamId)
+    public long? TeamId { get; set; }
+
     public long StaffMemberId { get; set; }
 
     public string StaffRole { get; set; }
