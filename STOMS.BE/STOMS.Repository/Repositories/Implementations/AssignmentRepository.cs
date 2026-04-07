@@ -237,6 +237,22 @@ namespace STOMS.Repository.Repositories.Implementations
                 .ToListAsync();
         }
 
+        public async Task<IReadOnlyList<Assignment>> GetAssignmentsForMembersInSessionAsync(
+            long sessionId,
+            IReadOnlyList<long> memberIds)
+        {
+            if (sessionId <= 0 || memberIds == null || memberIds.Count == 0)
+                return Array.Empty<Assignment>();
+
+            return await _dbContext.Assignments
+                .AsNoTracking()
+                .Where(a =>
+                    a.SessionId == sessionId &&
+                    a.StaffMemberId.HasValue &&
+                    memberIds.Contains(a.StaffMemberId.Value))
+                .ToListAsync();
+        }
+
         public async Task<Assignment?> GetFirstTimeConflictAsync(
             long staffMemberId,
             long currentSessionId,

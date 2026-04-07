@@ -321,14 +321,13 @@ namespace STOMS.Service.Services.Implementations
 
             var candidateMemberIds = candidates.Select(m => m.MemberId).ToList();
 
-            // Không suggest member đã có assignment trong cùng session với status = CANCELLED (4)
-            // (yêu cầu nghiệp vụ: loại khỏi gợi ý nếu đã tồn tại assignment status 4 trong chính session hiện tại)
-            var existingCancelledInSession = await UnitOfWork.AssignmentRepository
-                .GetAssignmentsForMembersInSessionByStatusAsync(
+            // Không suggest member đã có assignment trong chính session hiện tại
+            // (đảm bảo 1 member chỉ thuộc 1 assignment trong cùng 1 session, kể cả TeamLeader có thể dạy Teacher/Ta)
+            var existingInCurrentSession = await UnitOfWork.AssignmentRepository
+                .GetAssignmentsForMembersInSessionAsync(
                     assignment.SessionId,
-                    candidateMemberIds,
-                    status: (short)AssignmentStatus.Cancelled);
-            var blockedMemberIds = existingCancelledInSession
+                    candidateMemberIds);
+            var blockedMemberIds = existingInCurrentSession
                 .Select(a => a.StaffMemberId!.Value)
                 .ToHashSet();
 
