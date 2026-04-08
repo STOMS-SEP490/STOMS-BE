@@ -63,6 +63,15 @@ namespace STOMS.API.Controllers
                 filter.MissingTaskReportMemberId = memberId;
             }
 
+            if (request.IsNeedingStaffAssignment == true)
+            {
+                var memberId = GetMemberIdFromClaims();
+                if (memberId == null)
+                    return Unauthorized();
+
+                filter.AssignedByMemberIdForFilter = memberId;
+            }
+
             var paged = await _service.GetPagedFilteredAsync(
                 filter,
                 request.PageNumber,
@@ -184,19 +193,14 @@ namespace STOMS.API.Controllers
             if (memberId == null)
                 return Unauthorized();
             var reason = body?.Reason;
-            try
-            {
+           
                 var rejected = await _service.RejectAsync(id, reason, memberId.Value);
 
                 if (rejected == null)
                     return NotFound();
 
                 return Ok(_mapper.Map<RequestResponse>(rejected));
-            }
-            catch (ArgumentException ex)
-            {
-                return BadRequest(ex.Message);
-            }
+           
         }
 
         // PUT: api/requests/{id}

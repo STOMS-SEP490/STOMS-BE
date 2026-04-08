@@ -9,6 +9,21 @@ namespace STOMS.Repository.Repositories.Interfaces
 {
     public interface IAssignmentRepository : IEntityRepository<Assignment>
     {
+        Task<(IReadOnlyList<Assignment> Items, int Total)> GetPagedWithDetailsByTeamAsync(
+            Assignment? filter,
+            int pageNumber,
+            int pageSize,
+            long? teamId);
+
+        Task<IReadOnlyList<Assignment>> GetAssignmentsForMembersInSessionByStatusAsync(
+            long sessionId,
+            IReadOnlyList<long> memberIds,
+            short status);
+
+        Task<IReadOnlyList<Assignment>> GetAssignmentsForMembersInSessionAsync(
+            long sessionId,
+            IReadOnlyList<long> memberIds);
+
         Task<bool> IsStaffAssignedToSessionAsync(long sessionId, long staffMemberId);
 
         Task<IReadOnlyList<Assignment>> GetBySessionIdAsync(long sessionId);

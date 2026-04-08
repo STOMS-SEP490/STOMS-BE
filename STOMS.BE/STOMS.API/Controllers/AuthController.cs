@@ -59,7 +59,8 @@ namespace STOMS.API.Controllers
                     UserId = result.UserId,
                     MemberId = result.MemberId,
                     Email = result.Email,
-                    RoleId = result.RoleId
+                    RoleId = result.RoleId,
+                    TeamId = result.TeamId
                 };
 
                 return Ok(response);

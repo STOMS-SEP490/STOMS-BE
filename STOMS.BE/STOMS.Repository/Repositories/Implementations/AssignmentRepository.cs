@@ -85,6 +85,74 @@ namespace STOMS.Repository.Repositories.Implementations
             return (items, total);
         }
 
+        public async Task<(IReadOnlyList<Assignment> Items, int Total)> GetPagedWithDetailsByTeamAsync(
+            Assignment? filter,
+            int pageNumber,
+            int pageSize,
+            long? teamId)
+        {
+            var query = _dbContext.Assignments
+                .AsNoTracking()
+                .Include(x => x.Session)
+                .Include(x => x.StaffMember)
+                    .ThenInclude(m => m.User)
+                .AsQueryable();
+
+            if (filter != null)
+            {
+                if (filter.AssignmentId > 0)
+                    query = query.Where(x => x.AssignmentId == filter.AssignmentId);
+
+                if (filter.SessionId > 0)
+                    query = query.Where(x => x.SessionId == filter.SessionId);
+
+                if (filter.StaffMemberId > 0)
+                    query = query.Where(x => x.StaffMemberId == filter.StaffMemberId);
+
+                if (!string.IsNullOrWhiteSpace(filter.StaffRole))
+                    query = query.Where(x => x.StaffRole.ToLower()
+                        .Contains(filter.StaffRole.ToLower()));
+
+                if (filter.Status > 0)
+                    query = query.Where(x => x.Status == filter.Status);
+
+                if (filter.AssignedByMemberId > 0)
+                    query = query.Where(x => x.AssignedByMemberId == filter.AssignedByMemberId);
+
+                if (filter.AssignedAt.HasValue)
+                    query = query.Where(x => x.AssignedAt.Value.Date
+                        == filter.AssignedAt.Value.Date);
+
+                if (!string.IsNullOrWhiteSpace(filter.Reason))
+                    query = query.Where(x => x.Reason.ToLower()
+                        .Contains(filter.Reason.ToLower()));
+
+                if (filter.ApprovedAt.HasValue)
+                    query = query.Where(x => x.ApprovedAt.Value.Date
+                        == filter.ApprovedAt.Value.Date);
+
+                if (filter.ApprovedByMemberId > 0)
+                    query = query.Where(x => x.ApprovedByMemberId == filter.ApprovedByMemberId);
+            }
+
+            if (teamId is > 0)
+            {
+                query = query.Where(x =>
+                    (x.StaffMember != null && x.StaffMember.TeamId == teamId) ||
+                    (x.AssignedByMember != null && x.AssignedByMember.TeamId == teamId));
+            }
+
+            var total = await query.CountAsync();
+
+            var items = await query
+                .OrderBy(x => x.AssignmentId)
+                .Skip((pageNumber - 1) * pageSize)
+                .Take(pageSize)
+                .ToListAsync();
+
+            return (items, total);
+        }
+
         public override async Task<Assignment> GetByIdWithDetailsAsync(long id)
         {
             return await _dbContext.Assignments
@@ -148,6 +216,40 @@ namespace STOMS.Repository.Repositories.Implementations
                     a.Session.StartAt >= windowStart &&
                     a.Session.StartAt <= windowEnd)
                 .Include(a => a.Session)
+                .ToListAsync();
+        }
+
+        public async Task<IReadOnlyList<Assignment>> GetAssignmentsForMembersInSessionByStatusAsync(
+            long sessionId,
+            IReadOnlyList<long> memberIds,
+            short status)
+        {
+            if (sessionId <= 0 || memberIds == null || memberIds.Count == 0)
+                return Array.Empty<Assignment>();
+
+            return await _dbContext.Assignments
+                .AsNoTracking()
+                .Where(a =>
+                    a.SessionId == sessionId &&
+                    a.StaffMemberId.HasValue &&
+                    memberIds.Contains(a.StaffMemberId.Value) &&
+                    a.Status == status)
+                .ToListAsync();
+        }
+
+        public async Task<IReadOnlyList<Assignment>> GetAssignmentsForMembersInSessionAsync(
+            long sessionId,
+            IReadOnlyList<long> memberIds)
+        {
+            if (sessionId <= 0 || memberIds == null || memberIds.Count == 0)
+                return Array.Empty<Assignment>();
+
+            return await _dbContext.Assignments
+                .AsNoTracking()
+                .Where(a =>
+                    a.SessionId == sessionId &&
+                    a.StaffMemberId.HasValue &&
+                    memberIds.Contains(a.StaffMemberId.Value))
                 .ToListAsync();
         }
 

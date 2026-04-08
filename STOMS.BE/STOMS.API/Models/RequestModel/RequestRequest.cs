@@ -40,12 +40,13 @@ public class RequestFilterRequest
     /// </summary>
     public bool? IsMissingTaskReportForSessionsByMember { get; set; }
 
-    /// <summary>
-    /// Nếu true: chỉ lấy các request mà tồn tại ít nhất 1 session có assignment
-    /// đang Pending (status = 1) và đã có StaffMemberId (khác null).
-    /// Ý nghĩa: cần duyệt phân công.
-    /// </summary>
     public bool? IsAssignmentApprovalNeeded { get; set; }
+
+    /// <summary>
+    /// Nếu true: chỉ lấy các request có assignment cần phân công nhân sự (do người gọi phân công:
+    /// AssignedByMemberId = memberId trong token; Pending + chưa gán StaffMemberId, hoặc Rejected).
+    /// </summary>
+    public bool? IsNeedingStaffAssignment { get; set; }
 
     public long? TeamId { get; set; }
 

@@ -116,6 +116,8 @@ namespace STOMS.Service.Services.Implementations
                 filter.IsMissingTaskReportForSessionsByMember,
                 filter.MissingTaskReportMemberId,
                 filter.IsAssignmentApprovalNeeded,
+                filter.IsNeedingStaffAssignment,
+                filter.AssignedByMemberIdForFilter,
                 filter.StartAt,
                 filter.EndAt,
                 pageNumber,
@@ -395,13 +397,13 @@ namespace STOMS.Service.Services.Implementations
             var request = await UnitOfWork.RequestRepository
                 .GetByIdWithSessionsAsync(id);
             if (id <= 0)
-                throw new ArgumentException("RequestId không hợp lệ");
+                throw new ArgumentException("Mã yêu cầu không hợp lệ");
             if (request == null)
-                throw new ArgumentException("Không tìm thấy request");
+                throw new ArgumentException("Không tìm thấy yêu cầu này");
            
 
             if (memberId <= 0)
-                throw new ArgumentException("MemberId không hợp lệ");
+                throw new ArgumentException("Mã thành viên không hợp lệ");
            
             var now = VietnamTimeHelper.Now();
             var hasStartedSession = request.Sessions.Any(s =>
@@ -410,15 +412,17 @@ namespace STOMS.Service.Services.Implementations
             );
             if (request.Status != (short)RequestStatus.Assigning &&  request.Status != (short)RequestStatus.Published && request.Status != (short)RequestStatus.Approved)
             {
-                throw new ArgumentException("Chỉ có thể huỷ request khi đang ở trạng thái Approved, Assigning, Published.");
+                throw new ArgumentException("Chỉ có thể huỷ yêu cầu khi đang ở trạng thái Đã duyệt, Đã phân công, Đã công bố.");
             }
-            if (reason?.Length > 255)
-                throw new ArgumentException("Reason vượt quá ký tự cho phép");
+            if (string.IsNullOrWhiteSpace(reason))
+                throw new ArgumentException("Lý do hủy là bắt buộc và không được để trống");
+            if (reason.Length > 255)
+                throw new ArgumentException("Lý do hủy vượt quá ký tự cho phép (255 ký tự)");
             await using var transaction = await UnitOfWork.BeginTransactionAsync();
 
             var member = await UnitOfWork.MemberRepository.GetByIdWithDetailsAsync(memberId);
             if (member == null)
-                throw new ArgumentException("Member không tồn tại");
+                throw new ArgumentException("Thành viên không tồn tại");
             var actorName = member?.FullName ?? "Unknown";
            
             try
@@ -429,7 +433,7 @@ namespace STOMS.Service.Services.Implementations
 
                 if (!sessionsToCancel.Any())
                 {
-                    throw new ArgumentException("Không có session nào chưa diễn ra để huỷ.");
+                    throw new ArgumentException("Không có buổi nào chưa diễn ra để huỷ.");
                 }
 
                 foreach (var session in sessionsToCancel)
@@ -439,8 +443,20 @@ namespace STOMS.Service.Services.Implementations
                         continue;
 
                     // check status hợp lệ
-                    if (session.Status != (short)SessionStatus.Assigning && session.Status != (short)SessionStatus.Assigned && session.Status != (short)SessionStatus.Approved)
-                        throw new ArgumentException($"Session {session.SessionId} không hợp lệ để cancel");
+                    string sessionTypeName;
+                    if (session.SubjectSessionId != null)
+                        sessionTypeName = "Buổi học";
+                    else if (session.EventSessionId != null)
+                        sessionTypeName = "Buổi sự kiện";
+                    else
+                        sessionTypeName = "Buổi"; // phòng trường hợp lạ
+
+                    if (session.Status != (short)SessionStatus.Assigning &&
+                        session.Status != (short)SessionStatus.Assigned &&
+                        session.Status != (short)SessionStatus.Approved)
+                    {
+                        throw new ArgumentException($"{sessionTypeName} thứ {session.EventSession} không hợp lệ để huỷ");
+                    }
 
                     // cancel session
                     session.Status = (short)SessionStatus.Cancelled;
@@ -855,13 +871,13 @@ namespace STOMS.Service.Services.Implementations
         public async Task<RequestBM?> ApproveAsync(long id, long? approvedByMemberId = null)
         {
             if (id <= 0)
-                throw new ArgumentException("RequestId không hợp lệ");
+                throw new ArgumentException("Mã yêu cầu không hợp lệ");
             var entity = await UnitOfWork.RequestRepository
                 .GetForApprovalAsync(id);
             if (entity == null)
                 throw new ArgumentException("Không tìm thấy request");
             if (entity.Status != (short)RequestStatus.Pending)
-                throw new ArgumentException("Chỉ có thể duyệt yêu cầu đang ở trạng thái Pending.");
+                throw new ArgumentException("Chỉ có thể duyệt yêu cầu đang ở trạng thái Chờ duyệt.");
             var pcMemberId = entity.ProgramCoordinatorId;
             var sessionWithoutTeam = entity.Sessions?
                 .FirstOrDefault(s => s.TeamSessions == null || !s.TeamSessions.Any());
@@ -997,20 +1013,25 @@ namespace STOMS.Service.Services.Implementations
 
         public async Task<RequestBM?> RejectAsync(long id, string? reason = null, long? approvedByMemberId = null)
         {
-            if (string.IsNullOrWhiteSpace(reason))
-                throw new ArgumentException("Lý do từ chối (reason) là bắt buộc.");
-
             if (id <= 0)
-                throw new ArgumentException("RequestId không hợp lệ");
-            var entity = await UnitOfWork.RequestRepository
-                .GetForRejectAsync(id);
+                throw new ArgumentException("Mã yêu cầu không hợp lệ");
+
+            var entity = await UnitOfWork.RequestRepository.GetForRejectAsync(id);
 
             if (entity == null)
-                throw new ArgumentException("Không tìm thấy request");
+                throw new ArgumentException("Không tìm thấy yêu cầu này");
+
+            if (string.IsNullOrWhiteSpace(reason))
+                throw new ArgumentException("Lý do từ chối là bắt buộc và không được để trống");
+            if (reason.Length > 255)
+                throw new ArgumentException("Lý do từ chối vượt quá ký tự cho phép (255 ký tự)");
+
+
 
             if (entity.Status != (short)RequestStatus.Pending)
                 throw new ArgumentException(
-                    "Chỉ có thể từ chối yêu cầu đang ở trạng thái Pending.");
+                    "Chỉ có thể từ chối yêu cầu đang ở trạng thái Chờ duyệt.");
+    
 
             entity.Status = (short)RequestStatus.Rejected;
 

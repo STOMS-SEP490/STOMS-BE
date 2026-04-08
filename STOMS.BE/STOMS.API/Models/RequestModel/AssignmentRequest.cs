@@ -20,6 +20,8 @@ public class AssignmentFilterRequest
 
     public long? SessionId { get; set; }
 
+    public long? TeamId { get; set; }
+
     public long? StaffMemberId { get; set; }
 
     public string? StaffRole { get; set; }
@@ -82,12 +84,12 @@ public class AssignmentRejectRequest
 {
     public long AssignmentId { get; set; }
 
-    public string Reason { get; set; }
+    public string? Reason { get; set; }
 }
 
 public class AssignmentBusyRequest
 {
     public long AssignmentId { get; set; }
 
-    public string Reason { get; set; }
+    public string? Reason { get; set; }
 }
