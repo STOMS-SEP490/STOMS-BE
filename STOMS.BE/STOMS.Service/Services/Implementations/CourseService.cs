@@ -38,23 +38,29 @@ namespace STOMS.Service.Services.Implementations
             model.CourseName = model.CourseName.Trim();
             model.Description = model.Description?.Trim();
             if (string.IsNullOrWhiteSpace(model.CourseCode))
-                throw new ArgumentException("CourseCode không được để trống");
+                throw new ArgumentException("Mã khóa học không được để trống");
 
             if (string.IsNullOrWhiteSpace(model.CourseName))
-                throw new ArgumentException("CourseName không được để trống");
+                throw new ArgumentException("Tên khóa học không được để trống");
+
+            if (string.IsNullOrWhiteSpace(model.Description))
+                throw new ArgumentException("Mô tả không được để trống.");
 
             // ===== LENGTH VALIDATION =====
             // Theo DB: CourseCode varchar(50)
             if (model.CourseCode.Length > 50)
-                throw new ArgumentException("CourseCode không được vượt quá 50 ký tự");
+                throw new ArgumentException("Mã khóa học không được vượt quá 50 ký tự");
 
             // Theo bảng test: CourseName max length = 200
             if (model.CourseName.Length > 200)
-                throw new ArgumentException("CourseName không được vượt quá 200 ký tự");
+                throw new ArgumentException("Tên khóa học không được vượt quá 200 ký tự");
+
+            if (courseSubjects == null || courseSubjects.Count == 0)
+                throw new ArgumentException("Danh sách môn học là bắt buộc");
 
             if (await UnitOfWork.CourseRepository.IsCourseCodeDuplicateAsync(model.CourseCode))
             {
-                throw new ArgumentException("CourseCode đã tồn tại");
+                throw new ArgumentException("Mã khóa học đã tồn tại");
             }
 
             await using var transaction = await UnitOfWork.DbContext.Database.BeginTransactionAsync();
@@ -70,7 +76,7 @@ namespace STOMS.Service.Services.Implementations
                     {
                         var subjectExists = await UnitOfWork.SubjectRepository.GetByIdAsync(item.SubjectId) != null;
                         if (!subjectExists)
-                            throw new ArgumentException($"SubjectId {item.SubjectId} không tồn tại");
+                            throw new ArgumentException($"Id môn học {item.SubjectId} không tồn tại");
 
                         var courseSubject = new CourseSubject
                         {
@@ -118,7 +124,7 @@ namespace STOMS.Service.Services.Implementations
                 throw new ArgumentException("CourseId không hợp lệ");
 
             if (await UnitOfWork.RequestRepository.IsCourseInUseAsync(id))
-                throw new ArgumentException("Course đang được sử dụng. Không thể chuyển trạng thái.");
+                throw new ArgumentException("Khóa học đang được sử dụng. Không thể chuyển trạng thái.");
 
             var existing = await GetRepository().GetByIdAsync(id, trackChanges: true);
             if (existing == null)
@@ -212,37 +218,50 @@ namespace STOMS.Service.Services.Implementations
 
         public async Task<CourseBM> UpdateAsync(long id, CourseBM model, long CurrentUserId)
         {
+            if (id <= 0)
+                throw new ArgumentException("Id khóa học không hợp lệ.");
+
+            model.CourseCode = model.CourseCode?.Trim();
+            model.CourseName = model.CourseName?.Trim();
+            model.Description = model.Description?.Trim();
+
+            if (string.IsNullOrWhiteSpace(model.CourseCode))
+                throw new ArgumentException("Mã khóa học không được để trống");
+
+            if (string.IsNullOrWhiteSpace(model.CourseName))
+                throw new ArgumentException("Tên khóa học không được để trống");
+
+            if (string.IsNullOrWhiteSpace(model.Description))
+                throw new ArgumentException("Mô tả không được để trống.");
+
+            // Theo DB: CourseCode varchar(50)
+            if (model.CourseCode.Length > 50)
+                throw new ArgumentException("Mã khóa học không được vượt quá 50 ký tự");
+
+            // Theo DB: CourseName max length = 200
+            if (model.CourseName.Length > 200)
+                throw new ArgumentException("Tên khóa học không được vượt quá 200 ký tự");
+
             if (await UnitOfWork.RequestRepository.ExistsByCourseIdAsync(id))
                 throw new ArgumentException("Khóa học đã được thực hiện ở các yêu cầu. Vui lòng tạo khóa học mới.");
 
             var existing = await GetRepository().GetByIdAsync(id, trackChanges: true);
             if (existing == null)
-                throw new ArgumentException("Không tìm thấy khóa học");
+                return default;
 
             if (await UnitOfWork.CourseRepository.IsCourseCodeDuplicateAsync(model.CourseCode, id))
             {
-                throw new ArgumentException("CourseCode đã tồn tại");
+                throw new ArgumentException("Mã khóa học đã tồn tại");
             }
             // Lưu giá trị cũ
             var oldCode = existing.CourseCode;
             var oldName = existing.CourseName;
             var oldDescription = existing.Description;
 
-            if (model.CourseCode != null && string.IsNullOrWhiteSpace(model.CourseCode))
-                throw new ArgumentException("CourseCode không được để trống");
-
-            if (model.CourseName != null && string.IsNullOrWhiteSpace(model.CourseName))
-                throw new ArgumentException("CourseName không được để trống");
-
             // Apply update (có check null/empty)
-            if (!string.IsNullOrWhiteSpace(model.CourseCode))
-                existing.CourseCode = model.CourseCode.Trim();
-
-            if (!string.IsNullOrWhiteSpace(model.CourseName))
-                existing.CourseName = model.CourseName.Trim();
-
-
-            existing.Description = model.Description?.Trim();
+            existing.CourseCode = model.CourseCode;
+            existing.CourseName = model.CourseName;
+            existing.Description = model.Description;
             // Check không có thay đổi
             var changes = new List<string>();
 
