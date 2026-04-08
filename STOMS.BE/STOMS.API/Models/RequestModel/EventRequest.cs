@@ -3,9 +3,9 @@ namespace STOMS.API.Models.RequestModel;
 
 public class EventSessionItemRequest
 {
-    public string Title { get; set; }
+    public string? Title { get; set; }
 
-    public string Description { get; set; }
+    public string? Description { get; set; }
 
     public TimeSpan? Duration { get; set; }
 
@@ -39,14 +39,14 @@ public class EventFilterRequest
 public class EventCreateRequest
 {
 
-    public string EventCode { get; set; }
+    public string? EventCode { get; set; }
 
-    public string EventName { get; set; }
+    public string? EventName { get; set; }
 
-    public string Description { get; set; }
+    public string? Description { get; set; }
 
     /// <summary>Danh sách eventSession cần tạo cùng event. Bắt buộc ít nhất 1 item.</summary>
-    public List<EventSessionItemRequest> EventSessions { get; set; } = new();
+    public List<EventSessionItemRequest>? EventSessions { get; set; }
 
 }
 
