@@ -46,7 +46,7 @@ namespace STOMS.API.Controllers
             var item = await _service.GetByIdAsync(id, includeDetails: true);
 
             if (item == null)
-                return NotFound();
+                return NotFound("Hợp đồng không tồn tại.");
 
             return Ok(_mapper.Map<ContractResponse>(item));
         }
@@ -93,7 +93,7 @@ namespace STOMS.API.Controllers
 
             var existing = await _service.GetByIdAsync(id, includeDetails: false);
             if (existing == null)
-                return NotFound();
+                return NotFound("Hợp đồng không tồn tại.");
 
             if (existing.CreatedByMemberId != memberId.Value)
                 return Forbid();
@@ -105,7 +105,7 @@ namespace STOMS.API.Controllers
                     _mapper.Map<ContractBM>(request));
 
                 if (updated == null)
-                    return NotFound();
+                    return NotFound("Hợp đồng không tồn tại.");
 
                 return Ok(_mapper.Map<ContractResponse>(updated));
             }
@@ -126,7 +126,7 @@ namespace STOMS.API.Controllers
 
             var existing = await _service.GetByIdAsync(id, includeDetails: false);
             if (existing == null)
-                return NotFound();
+                return NotFound("Hợp đồng không tồn tại.");
 
             if (existing.CreatedByMemberId != memberId.Value)
                 return Forbid();
@@ -137,7 +137,7 @@ namespace STOMS.API.Controllers
                 var updated = await _service.MarkAsPaidAsync(id);
 
                 if (updated == null)
-                    return NotFound();
+                    return NotFound("Hợp đồng không tồn tại.");
 
                 return Ok(_mapper.Map<ContractResponse>(updated));
             }
