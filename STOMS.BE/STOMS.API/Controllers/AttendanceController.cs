@@ -102,7 +102,7 @@ namespace STOMS.API.Controllers
 
             var roleId = GetRoleIdFromClaims();
             if (roleId != 2)
-                return StatusCode(403, "Chỉ Team Leader (roleId = 2) mới được uỷ quyền điểm danh.");
+                return StatusCode(403, "Chỉ Trưởng nhóm mới được uỷ quyền điểm danh.");
 
             var memberId = GetMemberIdFromClaims();
             if (memberId == null)

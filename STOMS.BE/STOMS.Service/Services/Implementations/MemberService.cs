@@ -194,55 +194,46 @@ namespace STOMS.Service.Services.Implementations
             if (string.IsNullOrWhiteSpace(model.Phone))
                 throw new ArgumentException("Số điện thoại không được để trống");
 
-            if (string.IsNullOrWhiteSpace(model.Address))
-                throw new ArgumentException("Địa chỉ không được để trống");
-
             if (string.IsNullOrWhiteSpace(model.Cin))
                 throw new ArgumentException("CCCD/CMND không được để trống");
-
-            if (string.IsNullOrWhiteSpace(model.BankCode))
-                throw new ArgumentException("Mã ngân hàng không được để trống");
-
-            if (string.IsNullOrWhiteSpace(model.BankName))
-                throw new ArgumentException("Tên ngân hàng không được để trống");
 
             // ===== TRIM =====
             model.FullName = model.FullName.Trim();
             model.Phone = model.Phone.Trim();
-            model.Address = model.Address.Trim();
+            model.Address = model.Address?.Trim();
             model.Cin = model.Cin.Trim();
-            model.BankCode = model.BankCode.Trim();
-            model.BankName = model.BankName.Trim();
+            model.BankCode = model.BankCode?.Trim();
+            model.BankName = model.BankName?.Trim();
             model.TaxNumber = model.TaxNumber?.Trim();
 
             // ===== LENGTH =====
             if (model.FullName.Length > 120)
                 throw new ArgumentException("Họ tên tối đa 120 ký tự");
 
-            if (model.Phone.Length > 30)
-                throw new ArgumentException("SĐT tối đa 30 ký tự");
+            if (model.Phone.Length is < 10 or > 11)
+                throw new ArgumentException("Số điện thoại phải dài 10 hoặc 11 số");
 
-            if (model.Address.Length > 255)
+            if (!string.IsNullOrEmpty(model.Address) && model.Address.Length > 255)
                 throw new ArgumentException("Địa chỉ tối đa 255 ký tự");
 
             if (model.Cin.Length > 12)
                 throw new ArgumentException("CCCD tối đa 12 ký tự");
 
-            if (model.BankCode.Length > 30)
+            if (!string.IsNullOrEmpty(model.BankCode) && model.BankCode.Length > 30)
                 throw new ArgumentException("Mã ngân hàng tối đa 30 ký tự");
 
-            if (model.BankName.Length > 30)
+            if (!string.IsNullOrEmpty(model.BankName) && model.BankName.Length > 30)
                 throw new ArgumentException("Tên ngân hàng tối đa 30 ký tự");
 
             if (!string.IsNullOrEmpty(model.TaxNumber) && model.TaxNumber.Length > 30)
                 throw new ArgumentException("Mã số thuế tối đa 30 ký tự");
 
             // ===== REGEX =====
-            if (!Regex.IsMatch(model.Phone, @"^0\d{9,10}$"))
-                throw new ArgumentException("Số điện thoại không hợp lệ");
+            if (!Regex.IsMatch(model.Phone, @"^\d{10,11}$"))
+                throw new ArgumentException("Số điện thoại chỉ được chứa chữ số");
 
-            if (!Regex.IsMatch(model.Cin, @"^\d{9,12}$"))
-                throw new ArgumentException("CCCD/CMND không hợp lệ");
+            if (!Regex.IsMatch(model.Cin, @"^(\d{9}|\d{12})$"))
+                throw new ArgumentException("CCCD/CMND phải gồm 9 hoặc 12 chữ số");
 
             // ===== DUPLICATE (nếu có rule) =====
             var isDuplicatePhone = await UnitOfWork.MemberRepository

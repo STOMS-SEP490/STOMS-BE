@@ -8,6 +8,7 @@ using STOMS.Service.BussinessModel;
 using STOMS.Service.Services.Common;
 using STOMS.Service.Services.Implementations;
 using STOMS.Service.Services.Interfaces;
+using System.IO;
 
 namespace STOMS.API.Controllers
 {
@@ -81,6 +82,26 @@ namespace STOMS.API.Controllers
             var tokenMemberId = GetMemberIdFromClaims();
             if (tokenMemberId == null)
                 return Unauthorized("Token không chứa thông tin member");
+
+            if (avatarFile != null)
+            {
+                if (avatarFile.Length <= 0)
+                    return BadRequest("File avatar không hợp lệ");
+                if (avatarFile.Length > MaxAvatarSizeBytes)
+                    return BadRequest("Kích thước avatar không được vượt quá 5MB");
+
+                var contentType = avatarFile.ContentType ?? "";
+                if (!contentType.StartsWith("image/", StringComparison.OrdinalIgnoreCase))
+                    return BadRequest("Avatar phải là file ảnh");
+
+                var ext = Path.GetExtension(avatarFile.FileName);
+                var allowedExts = new HashSet<string>(StringComparer.OrdinalIgnoreCase)
+                {
+                    ".jpg", ".jpeg", ".png", ".webp"
+                };
+                if (!string.IsNullOrWhiteSpace(ext) && !allowedExts.Contains(ext))
+                    return BadRequest("Định dạng ảnh không được hỗ trợ (chỉ chấp nhận .jpg, .jpeg, .png, .webp)");
+            }
 
             if (!ModelState.IsValid)
                 return BadRequest(ModelState);

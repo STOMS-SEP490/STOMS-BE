@@ -39,9 +39,10 @@ public class AuthService : IAuthService
         string? deviceName,
         string? fcmToken)
     {
-        if (string.IsNullOrWhiteSpace(email) ||
-            string.IsNullOrWhiteSpace(password))
-            throw new ArgumentException("Email và mật khẩu không được rỗng");
+        if (string.IsNullOrWhiteSpace(email))
+            throw new ArgumentException("Cần nhập email");
+        if (string.IsNullOrWhiteSpace(password))
+            throw new ArgumentException("Cần nhập mật khẩu");
 
         email = email.Trim().ToLower();
 
@@ -54,7 +55,7 @@ public class AuthService : IAuthService
             throw new ArgumentException("Tài khoản đã bị khóa hoặc không hoạt động");
 
         if (!BCrypt.Net.BCrypt.Verify(password, user.PasswordHash))
-            throw new ArgumentException("Email hoặc mật khẩu không đúng");
+            throw new ArgumentException("Mật khẩu không đúng");
 
         var actualDeviceUid = deviceUid ?? Guid.NewGuid();
         var now = VietnamTimeHelper.Now();
@@ -188,6 +189,8 @@ public class AuthService : IAuthService
     {
         if (string.IsNullOrWhiteSpace(refreshToken))
             throw new ArgumentException("RefreshToken không được rỗng");
+        if (deviceUid == Guid.Empty)
+            throw new ArgumentException("DeviceUid không được rỗng");
 
         var now = VietnamTimeHelper.Now();
 
@@ -321,6 +324,8 @@ public class AuthService : IAuthService
 
         var cacheKey = $"resetpwd:{email}";
         if (!_cache.TryGetValue<ResetPasswordOtpEntry>(cacheKey, out var entry))
+            throw new ArgumentException("OTP không hợp lệ hoặc đã hết hạn");
+        if (entry == null)
             throw new ArgumentException("OTP không hợp lệ hoặc đã hết hạn");
 
         var now = VietnamTimeHelper.Now();
