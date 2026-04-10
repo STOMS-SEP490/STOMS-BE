@@ -70,8 +70,7 @@ namespace STOMS.API.Controllers
         [Authorize(Roles = "1")]
         public async Task<ActionResult<IReadOnlyList<TeamSessionResponse>>> BulkCreate(TeamSessionBulkCreateRequest request)
         {
-            if (request.Items == null || request.Items.Count == 0)
-                return BadRequest("Danh sách team cho phiên không được để trống.");
+           
 
             var itemsBm = request.Items
                 .Select(i => new TeamSessionBM
@@ -83,16 +82,10 @@ namespace STOMS.API.Controllers
                 })
                 .ToList();
 
-            try
-            {
-                var created = await _service.BulkCreateAsync(request.SessionId, itemsBm);
-                var response = _mapper.Map<IReadOnlyList<TeamSessionResponse>>(created);
-                return Ok(response);
-            }
-            catch (ArgumentException ex)
-            {
-                return BadRequest(ex.Message);
-            }
+            var created = await _service.BulkCreateAsync(request.SessionId, itemsBm);
+            var response = _mapper.Map<IReadOnlyList<TeamSessionResponse>>(created);
+            return Ok(response);
+
         }
 
         // PUT: api/team-sessions/bulk

@@ -564,7 +564,7 @@ public class BackgroundJobService : IBackgroundJobService
 
         var today = VietnamTimeHelper.Now().Date;
         var tomorrow = today.AddDays(1);
-
+        Console.WriteLine($"[TIME] Today: {today}, Tomorrow: {tomorrow}");
         // 1) Lấy tất cả session hôm nay (StartAt trong ngày) + include Request + Assignments
         var sessionsToday = await _unitOfWork.SessionRepository.GetSessionsWithDetailsForTodayAsync(today); // repo include Request + Assignments
 
@@ -576,7 +576,7 @@ public class BackgroundJobService : IBackgroundJobService
         var equipmentManagers = await _unitOfWork.MemberRepository.GetMembersByRoleAsync((short)StaffRole.EquipmentManager);
         var equipmentManagerIds = equipmentManagers.Select(m => m.MemberId).ToHashSet();
 
-        // ===== Notify session hôm nay =====
+        // ===== Notify session hôm nay =====   
         foreach (var session in sessionsToday)
         {
             var notifyIds = new HashSet<long>();
@@ -620,7 +620,8 @@ public class BackgroundJobService : IBackgroundJobService
         }
 
         // ===== Notify reservation hôm nay (tất cả reservation trong ngày) =====
-        var reservationsToday = await _unitOfWork.ReservationRepository.GetAllAsync(r => r.StartAt >= today && r.StartAt < tomorrow);
+        var reservationsToday = await _unitOfWork.ReservationRepository.GetReservationsWithReservedEquipmentTodayAsync(today, tomorrow);
+        Console.WriteLine($"[RESERVATION] Count: {reservationsToday.Count}");
 
         if (reservationsToday.Any() && equipmentManagerIds.Any())
         {

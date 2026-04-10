@@ -45,6 +45,7 @@ public class ExpenseService : CrudService<Expense, ExpenseBM>, IExpenseService
         if (expenseIds == null || expenseIds.Count == 0)
             throw new ArgumentException("Danh sách expenseId không được để trống.");
 
+
         var wallet = await UnitOfWork.WalletRepository.GetByIdAsync(walletId, trackChanges: false);
         if (wallet == null)
             throw new ArgumentException($"Wallet với Id {walletId} không tồn tại.");
@@ -64,7 +65,10 @@ public class ExpenseService : CrudService<Expense, ExpenseBM>, IExpenseService
             var contextMessages = new List<string>();
             foreach (var id in distinctIds)
             {
+                if (id <= 0)
+                    throw new ArgumentException("Expense không hợp lệ.");
                 var expense = await UnitOfWork.ExpenseRepository.GetByIdWithDetailsAsync(id);
+
                 if (expense == null)
                     throw new ArgumentException($"Expense với Id {id} không tồn tại.");
 

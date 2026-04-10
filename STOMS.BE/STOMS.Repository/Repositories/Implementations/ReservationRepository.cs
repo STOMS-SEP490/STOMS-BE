@@ -128,5 +128,13 @@ GetPagedWithDetailsAsync(
                 .ThenInclude(er => er.Equipment)
                 .ToListAsync();
         }
+
+        public async Task<List<Reservation>> GetReservationsWithReservedEquipmentTodayAsync(DateTime today, DateTime tomorrow)
+        {
+            return await _dbContext.Reservations
+                .Where(r => r.StartAt >= today && r.StartAt < tomorrow)
+                .Where(r => r.EquipmentReservations.Any(er => !er.IsTemporarilyCancelled))
+                .ToListAsync();
+        }
     }
 }

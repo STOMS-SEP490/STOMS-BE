@@ -49,9 +49,24 @@ namespace STOMS.Service.Services.Implementations
             var query = UnitOfWork.EquipmentRepository.GetQuery();
 
             // STATUS FILTER: chỉ lấy thiết bị AVAILABLE hoặc BORROWED
-            query = query.Where(e =>
-                e.Status == (short)EquipmentStatus.Available ||
-                e.Status == (short)EquipmentStatus.Borrowed);
+            if (filter.IsAvailable.HasValue)
+            {
+                if (filter.IsAvailable.Value)
+                {
+                    query = query.Where(e => e.Status == (short)EquipmentStatus.Available);
+                }
+                else
+                {
+                    query = query.Where(e => e.Status == (short)EquipmentStatus.Borrowed);
+                }
+            }
+            else
+            {
+                // default như cũ
+                query = query.Where(e =>
+                    e.Status == (short)EquipmentStatus.Available ||
+                    e.Status == (short)EquipmentStatus.Borrowed);
+            }
 
             // CATEGORY LIST
             if (filter.CategoryIds != null && filter.CategoryIds.Any())

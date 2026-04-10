@@ -69,18 +69,32 @@ namespace STOMS.Service.Services.Implementations
             IReadOnlyList<ExpenseSubmitItemBM>? expenses)
         {
             if (memberId <= 0)
-                throw new ArgumentException("MemberId không hợp lệ.");
+                throw new ArgumentException("Mã thành viên không hợp lệ.");
 
             if (string.IsNullOrWhiteSpace(title))
-                throw new ArgumentException("Title không được để trống.");
+                throw new ArgumentException("Tiêu đề công việc không được để trống.");
+
+            if (title.Length > 255)
+                throw new ArgumentException("Tiêu đề công việc không được vượt quá 255 ký tự.");
 
             if (string.IsNullOrWhiteSpace(description))
-                throw new ArgumentException("Description không được để trống.");
+                throw new ArgumentException("Mô tả công việc không được để trống.");
 
-            if (startAt.HasValue && endAt.HasValue)
+            if (description.Length > 255)
+                throw new ArgumentException("Mô tả công việc không được vượt quá 255 ký tự.");
+
+            if (!startAt.HasValue)
+                throw new ArgumentException("Thời gian bắt đầu không được để trống.");
+
+            if (!endAt.HasValue)
+                throw new ArgumentException("Thời gian kết thúc không được để trống.");
+
+            if (endAt < startAt)
+                throw new ArgumentException("Thời gian kết thúc không được nhỏ hơn thời gian bắt đầu.");
+
+            if ((!sessionId.HasValue) && (!requestId.HasValue))
             {
-                if (endAt < startAt)
-                    throw new ArgumentException("EndAt không được nhỏ hơn StartAt.");
+                throw new ArgumentException("Phải cung cấp mã buổi hoặc mã yêu cầu.");
             }
 
             var now = VietnamTimeHelper.Now();
@@ -90,28 +104,30 @@ namespace STOMS.Service.Services.Implementations
             await using var transaction = await UnitOfWork.BeginTransactionAsync();
             try
             {
-                if (sessionId.HasValue && sessionId.Value > 0)
+                if (sessionId.HasValue)
                 {
+                    if (sessionId.Value <= 0)
+                        throw new ArgumentException("Mã buổi không hợp lệ.");
                     // Chỉ dùng GetByIdAsync(sessionId) — overload 1 tham số của SessionRepository có Include(Request).
                     // Gọi GetByIdAsync(id, trackChanges: false) sẽ rơi vào GenericRepository (không Include) → Request null → bỏ qua check 48h.
                     var session = await UnitOfWork.SessionRepository.GetByIdAsync(sessionId.Value);
                     if (session == null)
-                        throw new ArgumentException($"Session với Id {sessionId} không tồn tại.");
+                        throw new ArgumentException($"Buổi này không tồn tại.");
 
                     if (session.Status != (short)SessionStatus.Completed)
-                        throw new ArgumentException("Chỉ được khai báo task khi Session ở trạng thái Completed.");
+                        throw new ArgumentException("Chỉ được khai báo công việc khi buổi ở trạng thái Hoàn thành.");
 
                     // Check tham gia theo Attendance
                     var attended = await UnitOfWork.AttendanceRepository.HasCompletedAttendanceAsync(sessionId.Value, memberId);
                     if (!attended)
-                        throw new ArgumentException("Bạn không tham gia session này nên không thể khai báo task.");
+                        throw new ArgumentException("Bạn không tham gia buổi này nên không thể khai báo công việc.");
 
                     // Cùng logic nhánh không session: load Request trực tiếp (không phụ thuộc navigation đã load hay chưa).
                     var reqForWindow = await UnitOfWork.RequestRepository.GetByIdAsync(session.RequestId, trackChanges: false);
                     if (reqForWindow == null)
-                        throw new ArgumentException($"Request với Id {session.RequestId} không tồn tại.");
+                        throw new ArgumentException($"Yêu cầu này không tồn tại.");
                     if (reqForWindow.Status == (short)RequestStatus.Completed && now - reqForWindow.UpdatedAt > TimeSpan.FromHours(48))
-                        throw new ArgumentException("Không thể khai báo task sau 48 giờ kể từ khi request hoàn thành.");
+                        throw new ArgumentException("Không thể khai báo công việc sau 48 giờ kể từ khi yêu cầu Hoàn thành.");
 
                     resolvedRequestId = session.RequestId;
                     resolvedSessionId = session.SessionId;
@@ -119,19 +135,19 @@ namespace STOMS.Service.Services.Implementations
                 else
                 {
                     if (!requestId.HasValue || requestId.Value <= 0)
-                        throw new ArgumentException("RequestId không hợp lệ.");
+                        throw new ArgumentException("Mã yêu cầu không hợp lệ.");
 
                     var req = await UnitOfWork.RequestRepository.GetByIdAsync(requestId.Value, trackChanges: false);
                     if (req == null)
-                        throw new ArgumentException($"Request với Id {requestId} không tồn tại.");
+                        throw new ArgumentException($"Yêu cầu này không tồn tại.");
 
                     // Member phải có attendance ở ít nhất 1 session COMPLETED của request
                     var attendedAnyCompleted = await UnitOfWork.AttendanceRepository.HasAttendanceInCompletedSessionAsync(memberId, requestId.Value);
                     if (!attendedAnyCompleted)
-                        throw new ArgumentException("Bạn chưa tham gia session Completed nào của request này nên không thể khai báo task.");
+                        throw new ArgumentException("Bạn chưa tham gia buổi (Hoàn thành) nào của yêu cầu này nên không thể khai báo công việc.");
                     // ===== CHECK REQUEST COMPLETED + 48h (cùng điều kiện nhánh có session) =====
                     if (req.Status == (short)RequestStatus.Completed && now - req.UpdatedAt > TimeSpan.FromHours(48))
-                        throw new ArgumentException("Không thể khai báo task sau 48 giờ kể từ khi request hoàn thành.");
+                        throw new ArgumentException("Không thể khai báo công việc sau 48 giờ kể từ khi yêu cầu Hoàn thành.");
                     resolvedRequestId = requestId.Value;
                 }
 
@@ -141,13 +157,13 @@ namespace STOMS.Service.Services.Implementations
                     foreach (var e in expenses)
                     {
                         if (e == null)
-                            throw new ArgumentException("Expense không hợp lệ.");
+                            throw new ArgumentException("Khoản chi không hợp lệ.");
 
                         if (e.Amount <= 0)
-                            throw new ArgumentException("Số tiền expense phải lớn hơn 0.");
+                            throw new ArgumentException("Số tiền khoản chi phải lớn hơn 0.");
 
                         if (string.IsNullOrWhiteSpace(e.Description))
-                            throw new ArgumentException("Description của expense không được để trống.");
+                            throw new ArgumentException("Mô tả của khoản chi không được để trống.");
                     }
                 }
 

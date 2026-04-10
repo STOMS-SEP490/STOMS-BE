@@ -6,6 +6,7 @@ using STOMS.API.Models.ResponseModel;
 using STOMS.Service.BussinessModel;
 using STOMS.Service.Services.Interfaces;
 using System.Text.Json;
+using static Google.Apis.Requests.BatchRequest;
 
 namespace STOMS.API.Controllers
 {
@@ -63,15 +64,6 @@ namespace STOMS.API.Controllers
             var memberId = GetMemberIdFromClaims();
             if (memberId == null)
                 return Unauthorized();
-
-            if (request == null)
-                return BadRequest("Body yêu cầu không được để trống.");
-
-            if (string.IsNullOrWhiteSpace(request.Title))
-                return BadRequest("Title không được để trống.");
-
-            if (string.IsNullOrWhiteSpace(request.Description))
-                return BadRequest("Description không được để trống.");
 
             // Gom tất cả ExpensesJson từ form (Swagger có thể gửi nhiều field cùng tên)
             List<TaskReportSubmitExpenseItemRequest> expenseItems = new();
@@ -166,25 +158,30 @@ namespace STOMS.API.Controllers
             if (expenseItems != null && expenseItems.Count > 0)
             {
                 foreach (var e in expenseItems)
-                {
-                    if (e.Amount <= 0)
-                        return BadRequest("Số tiền expense phải lớn hơn 0.");
-
-                    if (string.IsNullOrWhiteSpace(e.Description))
-                        return BadRequest("Description của expense không được để trống.");
+                {            
 
                     string? paymentUrl = null;
                     if (e.PaymentImgIndex.HasValue)
                     {
+
+                        if (e.Amount <= 0)
+                            throw new ArgumentException("Số tiền khoản chi phải lớn hơn 0.");
+
+                        if (string.IsNullOrWhiteSpace(e.Description))
+                            throw new ArgumentException("Mô tả của khoản chi không được để trống.");
+
+                        if (e.Description.Length > 255)
+                            throw new ArgumentException("Mô tả của khoản chi không được vượt quá 255 ký tự.");
+
                         if (request.PaymentImgs == null || request.PaymentImgs.Count == 0)
-                            return BadRequest("PaymentImgs không được để trống khi có PaymentImgIndex.");
+                            throw new ArgumentException("PaymentImgs không được để trống khi có PaymentImgIndex.");
 
                         if (e.PaymentImgIndex.Value < 0 || e.PaymentImgIndex.Value >= request.PaymentImgs.Count)
-                            return BadRequest("PaymentImgIndex không hợp lệ.");
+                            throw new ArgumentException("PaymentImgIndex không hợp lệ.");
 
                         var file = request.PaymentImgs[e.PaymentImgIndex.Value];
                         if (file == null)
-                            return BadRequest("File payment image không hợp lệ.");
+                            throw new ArgumentException("Định dạng file ảnh khoản chi không hợp lệ.");
 
                         await using var stream = file.OpenReadStream();
                         paymentUrl = await _imageStorageService.UploadExpensePaymentAsync(
@@ -217,16 +214,19 @@ namespace STOMS.API.Controllers
                     request.StartAt,
                     request.EndAt,
                     expensesBm.Count > 0 ? expensesBm : null);
-
-                return Ok(_mapper.Map<TaskReportResponse>(created));
+                var response = _mapper.Map<TaskReportResponse>(created);
+                return CreatedAtAction(
+               nameof(GetById),
+               new { id = response.TaskReportId },
+               response);
             }
-            catch (UnauthorizedAccessException)
+            catch (UnauthorizedAccessException ex)
             {
-                return Forbid();
+                return StatusCode(403,new { message = ex.Message });
             }
             catch (ArgumentException ex)
             {
-                return BadRequest(ex.Message);
+                return BadRequest(new { message = ex.Message });
             }
         }
 
