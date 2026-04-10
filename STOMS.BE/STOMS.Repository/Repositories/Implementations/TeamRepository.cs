@@ -166,5 +166,50 @@ GetPagedWithDetailsAsync(
                     (excludeId == null || t.TeamId != excludeId)
                 );
         }
+        public async Task<bool> ExistsAsync(long teamId)
+        {
+            return await _dbContext.Teams.AnyAsync(t => t.TeamId == teamId);
+        }
+
+        public async Task<List<long>> GetExistingIdsAsync(IEnumerable<long> teamIds)
+        {
+            if (teamIds == null || !teamIds.Any())
+                return new List<long>();
+
+            return await _dbContext.Teams
+                .Where(t => teamIds.Contains(t.TeamId))
+                .Select(t => t.TeamId)
+                .ToListAsync();
+        }
+
+        public async Task<Dictionary<long, (int Teachers, int Tas)>> GetTeamMemberCountsAsync(List<long> teamIds)
+        {
+            var result = await _dbContext.Members
+                .Where(m => m.TeamId.HasValue && teamIds.Contains(m.TeamId.Value))
+                .GroupBy(m => m.TeamId.Value)
+                .Select(g => new
+                {
+                    TeamId = g.Key,
+                    Teachers = g.Count(x => x.User.RoleId == 4),
+                    Tas = g.Count(x => x.User.RoleId == 5)
+                })
+                .ToListAsync();
+
+            var dict = result.ToDictionary(
+                x => x.TeamId,
+                x => (x.Teachers, x.Tas)
+            );
+
+            // handle team không có member
+            foreach (var teamId in teamIds)
+            {
+                if (!dict.ContainsKey(teamId))
+                {
+                    dict[teamId] = (0, 0);
+                }
+            }
+
+            return dict;
+        }
     }
 }

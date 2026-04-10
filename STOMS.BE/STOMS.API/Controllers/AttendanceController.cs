@@ -102,25 +102,21 @@ namespace STOMS.API.Controllers
 
             var roleId = GetRoleIdFromClaims();
             if (roleId != 2)
-                return StatusCode(403, "Chỉ Team Leader (roleId = 2) mới được uỷ quyền điểm danh.");
+                return StatusCode(403, "Chỉ Trưởng nhóm mới được uỷ quyền điểm danh.");
 
             var memberId = GetMemberIdFromClaims();
             if (memberId == null)
                 return Unauthorized();
 
-            try
-            {
-                await _service.DelegateAttendanceAsync(
-                    request.SessionId,
-                    request.DelegateToMemberId,
-                    memberId.Value);
 
-                return NoContent();
-            }
-            catch (ArgumentException ex)
-            {
-                return BadRequest(ex.Message);
-            }
+            await _service.DelegateAttendanceAsync(
+                request.SessionId,
+                request.DelegateToMemberId,
+                memberId.Value);
+
+            return NoContent();
+
+
         }
 
         // POST: /api/attendance/checkin
@@ -128,8 +124,7 @@ namespace STOMS.API.Controllers
         [Authorize]
         public async Task<ActionResult<AttendanceCheckInBatchResponse>> CheckIn(AttendanceCheckInBatchRequest request)
         {
-            if (request == null || request.Items == null)
-                return BadRequest("Request hoặc danh sách điểm danh không hợp lệ");
+
 
             var memberId = GetMemberIdFromClaims();
             if (memberId == null)
@@ -144,17 +139,17 @@ namespace STOMS.API.Controllers
                     request.SessionId,
                     items,
                     memberId.Value);
-
                 return Ok(new AttendanceCheckInBatchResponse
                 {
                     CheckedIn = _mapper.Map<List<AttendanceResponse>>(checkedIn),
                     SkippedMemberIds = skippedMemberIds.ToList()
                 });
             }
-            catch (ArgumentException ex)
+            catch (UnauthorizedAccessException ex)
             {
-                return BadRequest(ex.Message);
+                return StatusCode(403, new { message = ex.Message });
             }
+
         }
 
         // POST: /api/attendance/checkout
@@ -162,8 +157,6 @@ namespace STOMS.API.Controllers
         [Authorize]
         public async Task<ActionResult<AttendanceCheckOutBatchResponse>> CheckOut(AttendanceCheckOutBatchRequest request)
         {
-            if (request == null || request.Items == null || request.Items.Count == 0)
-                return BadRequest("Request hoặc danh sách điểm danh không hợp lệ");
 
             var memberId = GetMemberIdFromClaims();
             if (memberId == null)
@@ -180,7 +173,7 @@ namespace STOMS.API.Controllers
                     memberId.Value);
 
                 var message = notCheckedInMemberIds.Count > 0
-                    ? "Các member sau chưa check-in nên không thể check-out: " + string.Join(", ", notCheckedInMemberIds)
+                    ? "Có thành viên chưa check-in nên không thể check-out"
                     : "";
 
                 return Ok(new AttendanceCheckOutBatchResponse
@@ -190,9 +183,9 @@ namespace STOMS.API.Controllers
                     Message = message
                 });
             }
-            catch (ArgumentException ex)
+            catch (UnauthorizedAccessException ex)
             {
-                return BadRequest(ex.Message);
+                return StatusCode(403, new { message = ex.Message });
             }
         }
 

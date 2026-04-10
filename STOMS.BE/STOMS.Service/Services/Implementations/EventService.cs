@@ -90,7 +90,15 @@ namespace STOMS.Service.Services.Implementations
 
             var sessions = model.EventSessions?.ToList();
             if (sessions == null || sessions.Count == 0)
-                throw new ArgumentException("EventSessions là bắt buộc");
+                throw new ArgumentException("Danh sách buổi sự kiện là bắt buộc");
+
+            foreach (var s in sessions)
+            {
+                if (!s.Duration.HasValue)
+                    throw new ArgumentException("Thời lượng (Duration) là bắt buộc");
+                if (s.Duration.Value <= TimeSpan.Zero)
+                    throw new ArgumentException("Thời lượng (Duration) phải lớn hơn 00:00:00");
+            }
 
             await using var transaction = await UnitOfWork.BeginTransactionAsync();
             try
