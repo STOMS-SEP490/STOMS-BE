@@ -286,10 +286,10 @@ namespace STOMS.Service.Services.Implementations
             long memberId)
         {
             if (taskReportId <= 0)
-                throw new ArgumentException("TaskReportId không hợp lệ.");
+                throw new ArgumentException("Mã công việc không hợp lệ.");
 
             if (memberId <= 0)
-                throw new ArgumentException("MemberId không hợp lệ.");
+                throw new ArgumentException("Mã thành viên không hợp lệ.");
 
             // Lấy task report kèm expenses để kiểm tra
             var taskReport = await UnitOfWork.TaskReportRepository
@@ -371,6 +371,17 @@ namespace STOMS.Service.Services.Implementations
                     throw new ArgumentException("Chỉ được sửa khi tất cả khoản chi đang ở trạng thái Đang chờ  hoặc Đã từ chối.");
             }
 
+            // ===== VALIDATE INPUT (tránh null/EF lỗi mặc định) =====
+            if (string.IsNullOrWhiteSpace(model.Title))
+                throw new ArgumentException("Tiêu đề không được để trống.");
+            if (string.IsNullOrWhiteSpace(model.Description))
+                throw new ArgumentException("Mô tả không được để trống.");
+
+            if (!model.StartAt.HasValue || !model.EndAt.HasValue)
+                throw new ArgumentException("Thời gian bắt đầu và thời gian kết thúc không được để trống.");
+
+            var title = model.Title.Trim();
+            var description = model.Description.Trim();
 
             // ===== LƯU GIÁ TRỊ CŨ =====
             var oldTitle = entity.Title;
@@ -380,23 +391,20 @@ namespace STOMS.Service.Services.Implementations
 
             // ===== CHECK CÓ THAY ĐỔI =====
             bool isChanged =
-                oldTitle != model.Title ||
-                oldDescription != model.Description ||
+                oldTitle != title ||
+                oldDescription != description ||
                 oldStartAt != model.StartAt ||
                 oldEndAt != model.EndAt;
 
             if (!isChanged)
                 return _mapper.Map<TaskReportBM>(entity);
 
-            if (model.StartAt.HasValue && model.EndAt.HasValue)
-            {
-                if (model.EndAt < model.StartAt)
-                    throw new ArgumentException("EndAt không được nhỏ hơn StartAt.");
-            }
+            if (model.EndAt < model.StartAt)
+                throw new ArgumentException("Thời gian kết thúc không được nhỏ hơn thời gian bắt đầu.");
 
             // ===== UPDATE =====
-            entity.Title = model.Title;
-            entity.Description = model.Description;
+            entity.Title = title;
+            entity.Description = description;
             entity.StartAt = model.StartAt;
             entity.EndAt = model.EndAt;
             UnitOfWork.TaskReportRepository.Update(entity);
@@ -405,11 +413,11 @@ namespace STOMS.Service.Services.Implementations
             // ===== BUILD CHANGE LOG =====
             var changes = new List<string>();
 
-            if (oldTitle != model.Title)
-                changes.Add($"Title: '{oldTitle}' thành '{model.Title}'");
+            if (oldTitle != title)
+                changes.Add($"Title: '{oldTitle}' thành '{title}'");
 
-            if (oldDescription != model.Description)
-                changes.Add($"Description: '{oldDescription}' thành '{model.Description}'");
+            if (oldDescription != description)
+                changes.Add($"Description: '{oldDescription}' thành '{description}'");
 
             if (oldStartAt != model.StartAt)
                 changes.Add($"StartAt: '{oldStartAt}' thành '{model.StartAt}'");

@@ -73,14 +73,14 @@ namespace STOMS.API.Controllers
         // POST: api/reservations
         [HttpPost]
         [Authorize(Roles = "1")]
-        public async Task<ActionResult<List<ReservationResponse>>> Create(ReservationBulkCreateRequest request)
+        public async Task<ActionResult<List<ReservationResponse>>> Create([FromBody] ReservationBulkCreateRequest? request)
         {
             var userId = GetUserIdFromClaims();
             if (userId == null)
                 return Unauthorized();
 
             var created = await _service.CreateAsync(
-                _mapper.Map<List<ReservationBM>>(request.Reservations),
+                _mapper.Map<List<ReservationBM>>(request?.Reservations),
                 userId.Value
             );
 
