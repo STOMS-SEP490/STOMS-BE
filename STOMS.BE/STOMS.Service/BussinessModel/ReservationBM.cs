@@ -36,4 +36,5 @@ public class CheckAvailabilityBM
     public DateTime? StartAt { get; set; }
 
     public DateTime? EndAt { get; set; }
+    public bool? IsAvailable { get; set; }
 }

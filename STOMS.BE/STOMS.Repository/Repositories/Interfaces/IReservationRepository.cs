@@ -12,7 +12,7 @@ namespace STOMS.Repository.Repositories.Interfaces
     {
         Task<Reservation?> GetReservationWithEquipmentsAsync(long reservationId);
         IQueryable<Reservation> GetReservationQuery();
-
+        Task<List<Reservation>> GetReservationsWithReservedEquipmentTodayAsync(DateTime today, DateTime tomorrow);
         Task<List<Reservation>> GetByIdsAsync(List<long> ids);
     }
 }
