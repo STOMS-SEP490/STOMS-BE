@@ -296,7 +296,7 @@ namespace STOMS.Service.Services.Implementations
 
             var entity = await UnitOfWork.UserRepository.GetByIdAsync(userId, trackChanges: true);
             if (entity == null)
-                return null;
+                throw new NotFoundException("Userid không tồn tại");
 
             // Nếu trạng thái đã đúng rồi thì không làm gì
             if (entity.IsActive == isActive)
@@ -308,6 +308,8 @@ namespace STOMS.Service.Services.Implementations
 
             // ===== Audit log =====
             var actor = await UnitOfWork.UserRepository.GetByIdAsync(actorUserId);
+            if (actor == null)
+                throw new NotFoundException("Người dùng không tồn tại.");
             var action = isActive ? "ACTIVATE_USER" : "DEACTIVATE_USER";
             var statusText = isActive ? "kích hoạt" : "vô hiệu hóa";
             var description = $"{actor.Email} đã {statusText} tài khoản {entity.Email}.";
@@ -447,7 +449,7 @@ namespace STOMS.Service.Services.Implementations
 
             var entity = await UnitOfWork.UserRepository.GetByIdAsync(userId, trackChanges: true);
             if (entity == null)
-                throw new ArgumentException("không tìm thấy tài khoản");
+                throw new NotFoundException("không tìm thấy người dùng");
 
             if (!entity.IsActive)
                 throw new ArgumentException("Tài khoản đã bị vô hiệu hóa, không thể đổi mật khẩu");

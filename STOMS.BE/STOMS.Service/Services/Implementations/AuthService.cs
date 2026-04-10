@@ -55,7 +55,7 @@ public class AuthService : IAuthService
             throw new ArgumentException("Tài khoản đã bị khóa hoặc không hoạt động");
 
         if (!BCrypt.Net.BCrypt.Verify(password, user.PasswordHash))
-            throw new ArgumentException("Mật khẩu không đúng");
+            throw new ArgumentException("Email hoặc mật khẩu không đúng");
 
         var actualDeviceUid = deviceUid ?? Guid.NewGuid();
         var now = VietnamTimeHelper.Now();
