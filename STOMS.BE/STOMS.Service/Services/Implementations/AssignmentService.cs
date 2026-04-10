@@ -340,6 +340,17 @@ namespace STOMS.Service.Services.Implementations
                 return Array.Empty<SuggestedStaffBM>();
 
             var candidateMemberIds = candidates.Select(m => m.MemberId).ToList();
+
+            // Không suggest member đã có assignment trong chính session hiện tại
+            // (đảm bảo 1 member chỉ thuộc 1 assignment trong cùng 1 session, kể cả TeamLeader có thể dạy Teacher/Ta)
+            var existingInCurrentSession = await UnitOfWork.AssignmentRepository
+                .GetAssignmentsForMembersInSessionAsync(
+                    assignment.SessionId,
+                    candidateMemberIds);
+            var blockedMemberIds = existingInCurrentSession
+                .Select(a => a.StaffMemberId!.Value)
+                .ToHashSet();
+
             var windowCenter = assignment.Session.StartAt;
             var windowStart = windowCenter.AddDays(-15);
             var windowEnd = windowCenter.AddDays(15);
@@ -355,7 +366,9 @@ namespace STOMS.Service.Services.Implementations
                 .ToDictionary(g => g.Key, g => g.Count());
 
             var availableMembers = candidates
-                .Where(member => !HasScheduleConflict(member.MemberId, assignment.Session, nearbyAssignments))
+                .Where(member =>
+                    !blockedMemberIds.Contains(member.MemberId) &&
+                    !HasScheduleConflict(member.MemberId, assignment.Session, nearbyAssignments))
                 .Select(member =>
                 {
                     var item = _mapper.Map<SuggestedStaffBM>(member);

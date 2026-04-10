@@ -63,20 +63,48 @@ namespace STOMS.API.Controllers
         // POST: api/subjects
         [HttpPost]
         [Authorize(Roles = "1")]
-        public async Task<ActionResult<SubjectResponse>> Create(SubjectCreateRequest request)
+        public async Task<ActionResult<SubjectResponse>> Create(SubjectCreateRequest? request)
         {
             var memberId = GetMemberIdFromClaims();
             if (memberId == null)
                 return Unauthorized();
-            var created = await _service.CreateAsync(
-                _mapper.Map<SubjectBM>(request),memberId.Value);
+            if (request == null)
+                return BadRequest(new { message = "Vui lòng điền đầy đủ tất cả thông tin." });
 
-            var response = _mapper.Map<SubjectResponse>(created);
+            if (string.IsNullOrWhiteSpace(request.SubjectCode))
+                return BadRequest(new { message = "Mã môn học không được để trống" });
 
-            return CreatedAtAction(
-                nameof(GetById),
-                new { id = response.SubjectId },
-                response);
+            if (string.IsNullOrWhiteSpace(request.SubjectName))
+                return BadRequest(new { message = "Tên môn học không được để trống" });
+
+            if (string.IsNullOrWhiteSpace(request.Description))
+                return BadRequest(new { message = "Mô tả không được để trống." });
+
+            if (request.SubjectSessions == null || request.SubjectSessions.Count == 0)
+                return BadRequest(new { message = "Danh sách buổi học là bắt buộc" });
+
+            foreach (var s in request.SubjectSessions)
+            {
+                if (!s.Duration.HasValue)
+                    return BadRequest(new { message = "Thời lượng (Duration) là bắt buộc" });
+            }
+
+            try
+            {
+                var created = await _service.CreateAsync(
+                    _mapper.Map<SubjectBM>(request), memberId.Value);
+
+                var response = _mapper.Map<SubjectResponse>(created);
+
+                return CreatedAtAction(
+                    nameof(GetById),
+                    new { id = response.SubjectId },
+                    response);
+            }
+            catch (ArgumentException ex)
+            {
+                return BadRequest(new { message = ex.Message });
+            }
         }
 
         // PUT: api/subjects/5/deactivate
@@ -92,13 +120,13 @@ namespace STOMS.API.Controllers
                 var updated = await _service.DeactivateAsync(id,memberId.Value);
 
                 if (updated == null)
-                    return NotFound();
+                    return NotFound(new { message = "Không tìm thấy môn học" });
 
                 return Ok(_mapper.Map<SubjectResponse>(updated));
             }
             catch (ArgumentException ex)
             {
-                return BadRequest(ex.Message);
+                return BadRequest(new { message = ex.Message });
             }
         }
 
@@ -110,6 +138,8 @@ namespace STOMS.API.Controllers
             var memberId = GetMemberIdFromClaims();
             if (memberId == null)
                 return Unauthorized();
+            if (id <= 0)
+                return BadRequest(new { message = "Id môn học không hợp lệ." });
             var updated = await _service.ActivateAsync(id, memberId.Value);
 
             if (updated == null)
@@ -135,25 +165,41 @@ namespace STOMS.API.Controllers
         [Authorize(Roles = "1")]
         public async Task<ActionResult<SubjectResponse>> Update(
             long id,
-            SubjectUpdateRequest request)
+            SubjectUpdateRequest? request)
         {
             try
             {
+                if (id <= 0)
+                    return BadRequest(new { message = "Id môn học không hợp lệ." });
+
                 var memberId = GetMemberIdFromClaims();
                 if (memberId == null)
                     return Unauthorized();
+
+                if (request == null)
+                    return BadRequest(new { message = "Vui lòng điền đầy đủ tất cả thông tin." });
+
+                if (string.IsNullOrWhiteSpace(request.SubjectCode))
+                    return BadRequest(new { message = "Mã môn học không được để trống" });
+
+                if (string.IsNullOrWhiteSpace(request.SubjectName))
+                    return BadRequest(new { message = "Tên môn học không được để trống" });
+
+                if (string.IsNullOrWhiteSpace(request.Description))
+                    return BadRequest(new { message = "Mô tả không được để trống." });
+
                 var updated = await _service.UpdateAsync(
                     id,
                     _mapper.Map<SubjectBM>(request),memberId.Value);
 
                 if (updated == null)
-                    return NotFound();
+                    return NotFound(new { message = "Không tìm thấy môn học" });
 
                 return Ok(_mapper.Map<SubjectResponse>(updated));
             }
             catch (ArgumentException ex)
             {
-                return BadRequest(ex.Message);
+                return BadRequest(new { message = ex.Message });
             }
         }
 

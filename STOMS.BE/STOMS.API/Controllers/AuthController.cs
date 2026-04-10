@@ -1,3 +1,4 @@
+using System.ComponentModel.DataAnnotations;
 using System.IdentityModel.Tokens.Jwt;
 using System.Security.Claims;
 using AutoMapper;
@@ -14,6 +15,8 @@ namespace STOMS.API.Controllers
     [Route("api/auth")]
     public class AuthController : ControllerBase
     {
+        private static readonly EmailAddressAttribute EmailValidator = new EmailAddressAttribute();
+
         private readonly IUserService _userService;
         private readonly IAuditLogService _auditLogService;
         private readonly IAuthService _authService;
@@ -39,10 +42,18 @@ namespace STOMS.API.Controllers
             if (request == null)
                 return BadRequest("Request không hợp lệ");
 
+            var email = request.Email?.Trim();
+            if (string.IsNullOrWhiteSpace(email))
+                return BadRequest("Cần nhập email");
+            if (!EmailValidator.IsValid(email))
+                return BadRequest("Email không đúng định dạng");
+            if (string.IsNullOrWhiteSpace(request.Password))
+                return BadRequest("Cần nhập mật khẩu");
+
             try
             {
                 var result = await _authService.LoginAsync(
-                    request.Email,
+                    email,
                     request.Password,
                     request.DeviceUid,
                     request.Platform,
@@ -113,6 +124,11 @@ namespace STOMS.API.Controllers
             if (request == null)
                 return BadRequest("Request không hợp lệ");
 
+            if (string.IsNullOrWhiteSpace(request.RefreshToken))
+                return BadRequest("RefreshToken không được rỗng");
+            if (request.DeviceUid == Guid.Empty)
+                return BadRequest("DeviceUid không được rỗng");
+
             try
             {
                 await _authService.LogoutAsync(
@@ -136,9 +152,13 @@ namespace STOMS.API.Controllers
             if (request == null || string.IsNullOrWhiteSpace(request.Email))
                 return BadRequest("Email không được rỗng");
 
+            var email = request.Email.Trim();
+            if (!EmailValidator.IsValid(email))
+                return BadRequest("Email không đúng định dạng");
+
             try
             {
-                await _authService.RequestResetPasswordOtpAsync(request.Email);
+                await _authService.RequestResetPasswordOtpAsync(email);
                 return NoContent();
             }
             catch (ArgumentException ex)

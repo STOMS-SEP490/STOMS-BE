@@ -28,14 +28,14 @@ public class RefreshTokenRequest
 
 public class LogoutRequest
 {
-    public string RefreshToken { get; set; }
+    public string? RefreshToken { get; set; }
 
     public Guid DeviceUid { get; set; }
 }
 
 public class ForgotPasswordRequest
 {
-    public string Email { get; set; }
+    public string? Email { get; set; }
 
 }
 

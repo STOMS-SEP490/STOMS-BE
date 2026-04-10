@@ -26,11 +26,11 @@ public class CourseSubjectItemRequest
 
 public class CourseCreateRequest
 {
-    public string CourseCode { get; set; }
+    public string? CourseCode { get; set; }
 
-    public string CourseName { get; set; }
+    public string? CourseName { get; set; }
 
-    public string Description { get; set; }
+    public string? Description { get; set; }
 
     /// <summary>Không bắt buộc. BE sẽ mặc định tạo IsActive = true.</summary>
     //public bool? IsActive { get; set; }
@@ -41,7 +41,7 @@ public class CourseCreateRequest
 
 public class CourseUpdateRequest
 {
-    public string CourseCode { get; set; }
-    public string CourseName { get; set; }
-    public string Description { get; set; }
+    public string? CourseCode { get; set; }
+    public string? CourseName { get; set; }
+    public string? Description { get; set; }
 }

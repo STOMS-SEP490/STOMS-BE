@@ -64,11 +64,11 @@ public class MemberSkillService : IMemberSkillService
 
         var memberExists = await _unitOfWork.MemberRepository.GetByIdAsync(model.MemberId) != null;
         if (!memberExists)
-            throw new ArgumentException("Member không tồn tại");
+            throw new NotFoundException("Member không tồn tại");
 
         var skillExists = await _unitOfWork.SkillRepository.GetByIdAsync(model.SkillId) != null;
         if (!skillExists)
-            throw new ArgumentException("Skill không tồn tại");
+            throw new NotFoundException("Skill không tồn tại");
 
         var existing = await _unitOfWork.MemberSkillRepository.GetByCompositeKeyAsync(model.MemberId, model.SkillId);
         if (existing != null)
@@ -86,7 +86,7 @@ public class MemberSkillService : IMemberSkillService
         return _mapper.Map<MemberSkillBM>(entity);
     }
 
-    public async Task<IReadOnlyList<MemberSkillBM>> CreateManyForMemberAsync(long memberId, IEnumerable<long> skillIds, long actorMemberId)
+    public async Task<IReadOnlyList<MemberSkillBM>> AssignSkillsForMemberAsync(long memberId, IEnumerable<long> skillIds, long actorMemberId)
     {
         var skillIdList = skillIds?.Distinct().ToList() ?? new List<long>();
         if (skillIdList.Count == 0)
@@ -94,7 +94,7 @@ public class MemberSkillService : IMemberSkillService
 
         var memberExists = await _unitOfWork.MemberRepository.GetByIdAsync(memberId);
         if (memberExists == null)
-            throw new ArgumentException("Member không tồn tại");
+            throw new NotFoundException("Member không tồn tại");
 
         var actor = await _unitOfWork.MemberRepository.GetByIdAsync(actorMemberId);
         var actorName = actor?.FullName ?? "Unknown";
@@ -109,7 +109,7 @@ public class MemberSkillService : IMemberSkillService
             {
                 var skillExists = await _unitOfWork.SkillRepository.GetByIdAsync(skillId);
                 if (skillExists == null)
-                    throw new ArgumentException($"SkillId {skillId} không tồn tại");
+                    throw new NotFoundException($"SkillId {skillId} không tồn tại");
 
                 var alreadyExists = await _unitOfWork.MemberSkillRepository.ExistsAsync(memberId, skillId);
                 if (alreadyExists)
