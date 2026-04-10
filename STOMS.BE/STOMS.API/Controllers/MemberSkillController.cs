@@ -71,10 +71,12 @@ public class MemberSkillController : ControllerBase
         var memberId = GetMemberIdFromClaims();
         if (memberId == null)
             return Unauthorized("Token không chứa thông tin member");
-        if (request?.SkillIds == null || request.SkillIds.Count == 0)
-            return Ok(Array.Empty<MemberSkillResponse>());
+        if (request == null)
+            return BadRequest("Request không hợp lệ");
+        if (request.SkillIds == null || request.SkillIds.Count == 0)
+            return BadRequest("SkillIds không được rỗng");
 
-        var created = await _service.CreateManyForMemberAsync(request.MemberId, request.SkillIds, memberId.Value);
+        var created = await _service.AssignSkillsForMemberAsync(request.MemberId, request.SkillIds, memberId.Value);
         var response = created.Select(_mapper.Map<MemberSkillResponse>).ToList();
         return Ok(response);
     }

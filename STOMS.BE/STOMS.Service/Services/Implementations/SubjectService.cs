@@ -34,6 +34,7 @@ namespace STOMS.Service.Services.Implementations
             // ===== TRIM =====
             model.SubjectCode = model.SubjectCode?.Trim();
             model.SubjectName = model.SubjectName?.Trim();
+            model.Description = model.Description?.Trim();
 
             // ===== REQUIRED =====
             if (string.IsNullOrWhiteSpace(model.SubjectCode))
@@ -42,6 +43,9 @@ namespace STOMS.Service.Services.Implementations
             if (string.IsNullOrWhiteSpace(model.SubjectName))
                 throw new ArgumentException("SubjectName không được để trống");
 
+            if (string.IsNullOrWhiteSpace(model.Description))
+                throw new ArgumentException("Description không được để trống.");
+
             // ===== LENGTH VALIDATION =====
             if (model.SubjectCode.Length > 50)
                 throw new ArgumentException("SubjectCode không được vượt quá 50 ký tự");
@@ -49,7 +53,7 @@ namespace STOMS.Service.Services.Implementations
             if (model.SubjectName.Length > 200)
                 throw new ArgumentException("SubjectName không được vượt quá 200 ký tự");
 
-            if (model.Description != null && model.Description.Length > 200)
+            if (model.Description.Length > 200)
                 throw new ArgumentException("Description không được vượt quá 200 ký tự");
             // Đồng bộ: tạo mới luôn IsActive = true
             model.IsActive = true;
@@ -64,19 +68,19 @@ namespace STOMS.Service.Services.Implementations
             {
                 var topicExists = await UnitOfWork.TopicRepository.GetByIdAsync(model.TopicId.Value) != null;
                 if (!topicExists)
-                    throw new ArgumentException("Topic không tồn tại");
+                    throw new ArgumentException("Chủ đề không tồn tại");
             }
 
             var subjectSessions = model.SubjectSessions?.ToList();
             if (subjectSessions == null || subjectSessions.Count == 0)
-                throw new ArgumentException("SubjectSessions là bắt buộc");
+                throw new ArgumentException("Danh sách buổi học là bắt buộc");
             // // NumberOfSession do DB tự tính / lấy từ số SubjectSessions, không bắt nhập
             // model.NumberOfSession = subjectSessions.Count;
             foreach (var s in subjectSessions) { 
                 if (!s.Duration.HasValue)
-                    throw new ArgumentException("Duration là bắt buộc");
+                    throw new ArgumentException("Thời lượng (Duration) là bắt buộc");
                 if (s.Duration.Value <= TimeSpan.Zero)
-                    throw new ArgumentException("Duration phải lớn hơn 00:00:00");
+                    throw new ArgumentException("Thời lượng (Duration) phải lớn hơn 00:00:00");
             }
             await using var transaction = await UnitOfWork.BeginTransactionAsync();
             try
@@ -143,13 +147,38 @@ namespace STOMS.Service.Services.Implementations
 
         public async Task<SubjectBM> UpdateAsync(long id, SubjectBM model, long memberId)
         {
+            if (id <= 0)
+                throw new ArgumentException("Id môn học không hợp lệ.");
+
+            model.SubjectCode = model.SubjectCode?.Trim();
+            model.SubjectName = model.SubjectName?.Trim();
+            model.Description = model.Description?.Trim();
+
+            if (string.IsNullOrWhiteSpace(model.SubjectCode))
+                throw new ArgumentException("Mã môn học không được để trống");
+
+            if (string.IsNullOrWhiteSpace(model.SubjectName))
+                throw new ArgumentException("Tên môn học không được để trống");
+
+            if (string.IsNullOrWhiteSpace(model.Description))
+                throw new ArgumentException("Mô tả không được để trống.");
+
+            if (model.SubjectCode.Length > 50)
+                throw new ArgumentException("Mã môn học không được vượt quá 50 ký tự");
+
+            if (model.SubjectName.Length > 200)
+                throw new ArgumentException("Tên môn học không được vượt quá 200 ký tự");
+
+            if (model.Description.Length > 200)
+                throw new ArgumentException("Mô tả không được vượt quá 200 ký tự");
+
             var existing = await GetRepository().GetByIdAsync(id, trackChanges: true);
             if (existing == null)
                 return default;
 
             // Check đã được dùng trong Request
             if (await UnitOfWork.RequestRepository.ExistsBySubjectIdAsync(id))
-                throw new ArgumentException("Subject đã được thực hiện ở các yêu cầu. Vui lòng tạo subject mới.");
+                throw new ArgumentException("Môn học đã được thực hiện ở các yêu cầu. Vui lòng tạo môn học mới.");
 
 
             // ===== VALIDATE SUBJECT CODE =====
@@ -159,7 +188,7 @@ namespace STOMS.Service.Services.Implementations
                     .IsSubjectCodeExistsAsync(model.SubjectCode, id);
 
                 if (isDuplicate)
-                    throw new ArgumentException("SubjectCode đã tồn tại");
+                    throw new ArgumentException("Mã môn học đã tồn tại");
             }
 
             // ===== TRACK CHANGES =====
@@ -201,7 +230,7 @@ namespace STOMS.Service.Services.Implementations
             {
                 var topicExists = await UnitOfWork.TopicRepository.GetByIdAsync(model.TopicId.Value) != null;
                 if (!topicExists)
-                    throw new ArgumentException("Topic không tồn tại");
+                    throw new ArgumentException("Chủ đề không tồn tại");
 
                 if (existing.TopicId != model.TopicId)
                 {
@@ -238,6 +267,8 @@ namespace STOMS.Service.Services.Implementations
 
         public async Task<SubjectBM> DeactivateAsync(long id, long memberId)
         {
+            if (id <= 0)
+                throw new ArgumentException("Id môn học không hợp lệ.");
 
             var existing = await GetRepository().GetByIdAsync(id, trackChanges: true);
             if (existing == null)
@@ -247,7 +278,7 @@ namespace STOMS.Service.Services.Implementations
                 return await GetByIdAsync(id); // đã inactive rồi → bỏ qua, không log
             }
             if (await UnitOfWork.RequestRepository.IsSubjectInUseAsync(id))
-                throw new ArgumentException("Subject đang được thực hiện ở các session. Không thể deactivate.");
+                throw new ArgumentException("Môn học đang được thực hiện ở các buổi. Không thể vô hiệu hóa.");
 
             // Deactivate Subject
             existing.IsActive = false;
@@ -320,7 +351,7 @@ namespace STOMS.Service.Services.Implementations
             {
                 var topicExists = await UnitOfWork.TopicRepository.GetByIdAsync(topicId.Value) != null;
                 if (!topicExists)
-                    throw new ArgumentException("Topic không tồn tại");
+                    throw new ArgumentException("Chủ đề không tồn tại");
                 existing.TopicId = topicId;
             }
 

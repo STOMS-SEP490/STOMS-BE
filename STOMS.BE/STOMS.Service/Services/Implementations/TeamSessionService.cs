@@ -72,23 +72,82 @@ namespace STOMS.Service.Services.Implementations
         public async Task<IReadOnlyList<TeamSessionBM>> BulkCreateAsync(long sessionId, IReadOnlyList<TeamSessionBM> items)
         {
             if (items == null || !items.Any())
-                throw new ArgumentException("Danh sách team cho phiên không được để trống.");
+                throw new ArgumentException("Danh sách phân công đội không được để trống.");
 
-            // Đảm bảo tất cả items đều thuộc cùng một session
-            if (items.Any(x => x.SessionId != 0 && x.SessionId != sessionId))
-                throw new ArgumentException("Tất cả TeamSession phải thuộc cùng một session.");
+            if (items.Any(x => x.TeamId <= 0))
+                throw new ArgumentException("Mã đội không hợp lệ.");
+
+
+            // 3. Validate duplicate team trong request
+            var duplicateTeamIds = items
+                .GroupBy(x => x.TeamId)
+                .Where(g => g.Count() > 1)
+                .Select(g => g.Key)
+                .ToList();
+
+            if (duplicateTeamIds.Any())
+                throw new ArgumentException(
+                    "Các đội bị phân trùng lặp với nhau trong một buổi");
+            // 4. Validate Team tồn tại
+
+            var teamIds = items.Select(x => x.TeamId).Distinct().ToList();
+
+            var existingIds = await UnitOfWork.TeamRepository.GetExistingIdsAsync(teamIds);
+
+            var invalidIds = teamIds.Except(existingIds).ToList();
+
+            if (invalidIds.Any())
+                throw new ArgumentException("Có đội không tồn tại trong hệ thống.");
+
+            // 5. Validate số lượng
+            if (items.Any(x =>
+             (x.TeachersRequired ?? 0) < 0 ||
+             (x.TasRequired ?? 0) < 0 ||
+             ((x.TeachersRequired ?? 0) == 0 && (x.TasRequired ?? 0) == 0)))
+            {
+                throw new ArgumentException(
+                    "Mỗi đội phải có ít nhất 1 giảng viên hoặc trợ giảng và số lượng giảng viên hoặc trợ giảng không được âm.");
+            }
+
+           
+            
+
+            var teamMemberCounts = await UnitOfWork.TeamRepository.GetTeamMemberCountsAsync(teamIds);
+
+            foreach (var item in items)
+            {
+                var team = teamMemberCounts[item.TeamId];
+
+                var requiredTeachers = item.TeachersRequired ?? 0;
+                var requiredTas = item.TasRequired ?? 0;
+
+                if (team.Teachers < requiredTeachers)
+                    throw new ArgumentException(
+                        $"Đội {item.TeamId} không đủ giảng viên. Yêu cầu: {requiredTeachers}, hiện có: {team.Teachers}");
+
+                if (team.Tas < requiredTas)
+                    throw new ArgumentException(
+                        $"Đội {item.TeamId} không đủ trợ giảng. Yêu cầu: {requiredTas}, hiện có: {team.Tas}");
+            }
+
+            // 1. Validate session
+
+            if (items.Any(x => x.SessionId <= 0))
+                throw new ArgumentException("Buổi tổ chức không hợp lệ.");
 
             var session = await UnitOfWork.SessionRepository.GetByIdAsync(sessionId);
-
             if (session == null)
-                throw new ArgumentException($"Session với Id {sessionId} không tồn tại.");
+                throw new ArgumentException("Buổi tổ chức này không tồn tại");
 
-            // Nếu phiên đã có TeamSession thì không cho tạo mới bằng bulk
+            // 2. Không cho tạo nếu đã có TeamSession
             var hasExisting = await UnitOfWork.TeamSessionRepository
                 .CountBySessionAsync(sessionId) > 0;
-            if (hasExisting)
-                throw new ArgumentException("Phiên này đã có TeamSession. Vui lòng cập nhật hoặc xóa các phân công đội hiện tại trước khi gán lại.");
 
+            if (hasExisting)
+                throw new ArgumentException(
+                    "Buổi này đã có đội được phân công. Vui lòng cập nhật hoặc xóa trước khi gán lại.");
+
+            // 6. Validate tổng số lượng
             var sessionTeachersRequired = session.TeachersRequired ?? 0;
             var sessionTasRequired = session.TasRequired ?? 0;
 
@@ -97,7 +156,7 @@ namespace STOMS.Service.Services.Implementations
 
             if (totalTeachers != sessionTeachersRequired || totalTas != sessionTasRequired)
                 throw new ArgumentException(
-                    $"Tổng TeachersRequired ({totalTeachers}) và TasRequired ({totalTas}) của các team phải bằng cấu hình phiên (TeachersRequired={sessionTeachersRequired}, TasRequired={sessionTasRequired}).");
+                    $"Tổng số giảng viên ({totalTeachers}) và trợ giảng ({totalTas}) của các đội phải bằng tổng số giảng viên và trợ giảng được yêu cầu cho buổi này (Số giảng viên được yêu cầu: {sessionTeachersRequired}, trợ giảng được yêu cầu: {sessionTasRequired}).");
 
             var entities = items.Select(x => new TeamSession
             {
@@ -132,15 +191,80 @@ namespace STOMS.Service.Services.Implementations
         public async Task<IReadOnlyList<TeamSessionBM>> ReplaceForSessionAsync(long sessionId, IReadOnlyList<TeamSessionBM> items)
         {
             if (items == null || !items.Any())
-                throw new ArgumentException("Danh sách team cho phiên không được để trống.");
+                throw new ArgumentException("Danh sách phân công đội không được để trống.");
 
-            if (items.Any(x => x.SessionId != 0 && x.SessionId != sessionId))
-                throw new ArgumentException("Tất cả TeamSession phải thuộc cùng một session.");
+            if (items.Any(x => x.TeamId <= 0))
+                throw new ArgumentException("Mã đội không hợp lệ.");
+
+
+            // 3. Validate duplicate team trong request
+            var duplicateTeamIds = items
+                .GroupBy(x => x.TeamId)
+                .Where(g => g.Count() > 1)
+                .Select(g => g.Key)
+                .ToList();
+
+            if (duplicateTeamIds.Any())
+                throw new ArgumentException(
+                    "Các đội bị phân trùng lặp với nhau trong một buổi");
+            // 4. Validate Team tồn tại
+
+            var teamIds = items.Select(x => x.TeamId).Distinct().ToList();
+
+            var existingIds = await UnitOfWork.TeamRepository.GetExistingIdsAsync(teamIds);
+
+            var invalidIds = teamIds.Except(existingIds).ToList();
+
+            if (invalidIds.Any())
+                throw new ArgumentException("Có đội không tồn tại trong hệ thống.");
+
+            // 5. Validate số lượng
+            if (items.Any(x =>
+             (x.TeachersRequired ?? 0) < 0 ||
+             (x.TasRequired ?? 0) < 0 ||
+             ((x.TeachersRequired ?? 0) == 0 && (x.TasRequired ?? 0) == 0)))
+            {
+                throw new ArgumentException(
+                    "Mỗi đội phải có ít nhất 1 giảng viên hoặc trợ giảng và số lượng giảng viên hoặc trợ giảng không được âm.");
+            }
+
+
+
+
+            var teamMemberCounts = await UnitOfWork.TeamRepository.GetTeamMemberCountsAsync(teamIds);
+
+            foreach (var item in items)
+            {
+                var team = teamMemberCounts[item.TeamId];
+
+                var requiredTeachers = item.TeachersRequired ?? 0;
+                var requiredTas = item.TasRequired ?? 0;
+
+                if (team.Teachers < requiredTeachers)
+                    throw new ArgumentException(
+                        $"Đội {item.TeamId} không đủ giảng viên. Yêu cầu: {requiredTeachers}, hiện có: {team.Teachers}");
+
+                if (team.Tas < requiredTas)
+                    throw new ArgumentException(
+                        $"Đội {item.TeamId} không đủ trợ giảng. Yêu cầu: {requiredTas}, hiện có: {team.Tas}");
+            }
+
+            // 1. Validate session
+
+            if (items.Any(x => x.SessionId <= 0))
+                throw new ArgumentException("Buổi tổ chức không hợp lệ.");
 
             var session = await UnitOfWork.SessionRepository.GetByIdAsync(sessionId);
-
             if (session == null)
-                throw new ArgumentException($"Session với Id {sessionId} không tồn tại.");
+                throw new ArgumentException("Buổi tổ chức này không tồn tại");
+
+            // 2. Không cho tạo nếu đã có TeamSession
+            var hasExisting = await UnitOfWork.TeamSessionRepository
+                .CountBySessionAsync(sessionId) > 0;
+
+            if (hasExisting)
+                throw new ArgumentException(
+                    "Buổi này đã có đội được phân công. Vui lòng cập nhật hoặc xóa trước khi gán lại.");
 
             var sessionTeachersRequired = session.TeachersRequired ?? 0;
             var sessionTasRequired = session.TasRequired ?? 0;
@@ -150,7 +274,7 @@ namespace STOMS.Service.Services.Implementations
 
             if (totalTeachers != sessionTeachersRequired || totalTas != sessionTasRequired)
                 throw new ArgumentException(
-                    $"Tổng TeachersRequired ({totalTeachers}) và TasRequired ({totalTas}) của các team phải bằng cấu hình phiên (TeachersRequired={sessionTeachersRequired}, TasRequired={sessionTasRequired}).");
+                    $"Tổng số giảng viên ({totalTeachers}) và trợ giảng ({totalTas}) của các đội phải bằng tổng số giảng viên và trợ giảng được yêu cầu cho buổi này (Số giảng viên được yêu cầu: {sessionTeachersRequired}, trợ giảng được yêu cầu: {sessionTasRequired}).");
 
             var existingTeamSessions = await UnitOfWork.TeamSessionRepository
                 .GetBySessionAsync(sessionId);
@@ -163,7 +287,7 @@ namespace STOMS.Service.Services.Implementations
                 TasRequired = x.TasRequired ?? 0
             }).ToList();
 
-            await using var transaction = await UnitOfWork.DbContext.Database.BeginTransactionAsync();
+            await using var transaction = await UnitOfWork.BeginTransactionAsync();
 
             try
             {

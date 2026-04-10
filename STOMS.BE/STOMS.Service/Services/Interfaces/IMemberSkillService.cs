@@ -10,7 +10,7 @@ public interface IMemberSkillService
     Task<PagedResult<MemberSkillBM>> GetPagedFilteredAsync(MemberSkillBM filter, int pageNumber, int pageSize);
     Task<MemberSkillBM?> GetByCompositeKeyAsync(long memberId, long skillId);
     Task<MemberSkillBM> CreateAsync(MemberSkillBM model);
-    Task<IReadOnlyList<MemberSkillBM>> CreateManyForMemberAsync(long memberId, IEnumerable<long> skillIds, long actorMemberId);
+    Task<IReadOnlyList<MemberSkillBM>> AssignSkillsForMemberAsync(long memberId, IEnumerable<long> skillIds, long actorMemberId);
     Task<bool> DeleteAsync(long memberId, long skillId);
     Task<MemberSkillBM> ActivateAsync(long memberId, long skillId);
     Task<MemberSkillBM> DeactivateAsync(long memberId, long skillId);

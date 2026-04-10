@@ -280,12 +280,14 @@ namespace STOMS.Service.Services.Implementations
             var alreadyNotified = await UnitOfWork.NotificationRepository
                 .ExistsByTypeAndMemberIdsAsync(spamType, managerIds);
 
-            if (alreadyNotified)
-                throw new InvalidOperationException("Session này đã được thông báo đến manager trước đó.");
-
             var isEvent = session.Request?.EventId.HasValue == true;
             var sessionKindTitle = isEvent ? "Buổi sự kiện" : "Buổi học";
             var sessionKindLower = isEvent ? "buổi sự kiện" : "buổi học";
+
+            if (alreadyNotified)
+                throw new InvalidOperationException($"{sessionKindTitle} này đã được gửi thông báo cho tất cả quản lý trước đó.");
+
+      
 
             var leaderName = string.IsNullOrWhiteSpace(teamLeader.FullName)
                 ? $"MemberId {teamLeaderMemberId}"
@@ -297,7 +299,7 @@ namespace STOMS.Service.Services.Implementations
 
             var title = $"{sessionKindTitle} không thể phân công";
             var message =
-                $"Nhóm trưởng {leaderName} thông báo {sessionKindLower} thứ {session.SessionNo} của request {requestCode} không thể phân công. " +
+                $"Trưởng nhóm {leaderName} thông báo {sessionKindLower} thứ {session.SessionNo} của request {requestCode} không thể phân công. " +
                 $"Lý do: {normalizedReason}";
 
 

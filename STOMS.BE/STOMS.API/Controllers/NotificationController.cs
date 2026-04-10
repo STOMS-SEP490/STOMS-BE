@@ -14,13 +14,15 @@ namespace STOMS.API.Controllers
     {
         private readonly INotificationService _service;
         private readonly IMapper _mapper;
-
+        private readonly IBackgroundJobService _backgroundJobService;
         public NotificationController(
             INotificationService service,
-            IMapper mapper)
+            IMapper mapper,
+            IBackgroundJobService backgroundJobService)
         {
             _service = service;
             _mapper = mapper;
+            _backgroundJobService = backgroundJobService;
         }
 
         // GET: api/notifications/filter
@@ -180,6 +182,13 @@ namespace STOMS.API.Controllers
                 return null;
 
             return long.TryParse(memberClaim.Value, out var id) ? id : null;
+        }
+
+        [HttpPost("test-notify-today")]
+        public async Task<IActionResult> TestNotifyToday()
+        {
+            await _backgroundJobService.NotifySessionsAndReservationsTodayAsync();
+            return Ok("Triggered");
         }
     }
 }
