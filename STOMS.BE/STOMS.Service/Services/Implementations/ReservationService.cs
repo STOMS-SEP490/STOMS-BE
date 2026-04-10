@@ -11,6 +11,7 @@ using STOMS.Service.Services.Helpers;
 using STOMS.Service.Services.Interfaces;
 using System;
 using System.Collections.Generic;
+using System.Globalization;
 using System.Linq;
 using System.Text;
 using System.Threading.Tasks;
@@ -36,13 +37,13 @@ namespace STOMS.Service.Services.Implementations
     int pageSize)
         {
             if (!filter.StartAt.HasValue)
-                throw new ArgumentException("StartAt is required");
+                throw new ArgumentException("Giờ đặt không được để trống");
 
             if (!filter.EndAt.HasValue)
-                throw new ArgumentException("EndAt is required");
+                throw new ArgumentException("Giờ trả không được để trống");
 
             if (filter.StartAt >= filter.EndAt)
-                throw new ArgumentException("EndAt must be greater than StartAt");
+                throw new ArgumentException("Giờ trả phải lớn hơn giờ đặt");
 
          
 
@@ -123,9 +124,12 @@ namespace STOMS.Service.Services.Implementations
             };
         }
 
-        public async Task<List<ReservationBM>> CreateAsync(List<ReservationBM> model,long userId)
+        public async Task<List<ReservationBM>> CreateAsync(List<ReservationBM>? model, long userId)
         {
             var now = VietnamTimeHelper.Now();
+
+            if (model == null || !model.Any())
+                throw new ArgumentException("Danh sách đơn đặt trước không hợp lệ.");
 
             // 1. Validate Required
             var errors = new List<string>();
@@ -134,20 +138,34 @@ namespace STOMS.Service.Services.Implementations
             {
                 var item = model[i];
 
-                if (!item.StartAt.HasValue)
-                    errors.Add($"Reservation #{i + 1}: StartAt là bắt buộc");
+                if (!string.IsNullOrWhiteSpace(item.StartAtInput))
+                {
+                    if (!TryParseReservationDateTime(item.StartAtInput.Trim(), out var startDt))
+                        errors.Add($"Đơn đặt trước thứ {i + 1}: Giờ đặt sai định dạng.");
+                    else
+                        item.StartAt = startDt;
+                }
+                else if (!item.StartAt.HasValue)
+                    errors.Add($"Đơn đặt trước thứ {i + 1}: Giờ đặt không được để trống");
 
-                if (!item.EndAt.HasValue)
-                    errors.Add($"Reservation #{i + 1}: EndAt là bắt buộc");
+                if (!string.IsNullOrWhiteSpace(item.EndAtInput))
+                {
+                    if (!TryParseReservationDateTime(item.EndAtInput.Trim(), out var endDt))
+                        errors.Add($"Đơn đặt trước thứ {i + 1}: Giờ trả sai định dạng.");
+                    else
+                        item.EndAt = endDt;
+                }
+                else if (!item.EndAt.HasValue)
+                    errors.Add($"Đơn đặt trước thứ {i + 1}: Giờ trả không được để trống");
 
                 if (item.StartAt.HasValue && item.StartAt.Value < now)
-                    errors.Add($"Reservation #{i + 1}: StartAt phải >= hiện tại ({item.StartAt})");
+                    errors.Add($"Đơn đặt trước thứ {i + 1}: Giờ đặt phải >= hiện tại ({item.StartAt})");
 
                 if (item.StartAt.HasValue && item.EndAt.HasValue && item.EndAt.Value <= item.StartAt.Value)
-                    errors.Add($"Reservation #{i + 1}: EndAt phải > StartAt ({item.StartAt} -> {item.EndAt})");
+                    errors.Add($"Đơn đặt trước thứ {i + 1}: Giờ trả phải > giờ đặt ({item.StartAt} -> {item.EndAt})");
 
                 if (item.EquipmentReservations == null || !item.EquipmentReservations.Any())
-                    errors.Add($"Reservation #{i + 1}: Phải có ít nhất 1 thiết bị");
+                    errors.Add($"Đơn đặt trước thứ {i + 1}: Phải có ít nhất 1 thiết bị");
 
                 if (item.EquipmentReservations != null)
                 {
@@ -155,7 +173,7 @@ namespace STOMS.Service.Services.Implementations
                     var duplicateEqIds = eqIds.GroupBy(x => x).Where(g => g.Count() > 1).Select(g => g.Key).ToList();
 
                     if (duplicateEqIds.Any())
-                        errors.Add($"Reservation #{i + 1}: Thiết bị trùng trong reservation: {string.Join(", ", duplicateEqIds)}");
+                        errors.Add($"Đơn đặt trước thứ {i + 1}: Thiết bị trùng trong đơn đặt trước: {string.Join(", ", duplicateEqIds)}");
                 }
             }
 
@@ -184,15 +202,15 @@ namespace STOMS.Service.Services.Implementations
                 var foundIds = sessions.Select(s => s.SessionId).ToHashSet();
                 var missingIds = allSessionIds.Except(foundIds).ToList();
                 if (missingIds.Any())
-                    throw new ArgumentException($"Các SessionId không tồn tại: {string.Join(", ", missingIds)}");
+                    throw new ArgumentException($"Các mã phiên sau không tồn tại: {string.Join(", ", missingIds)}");
 
                 // Session đã có reservation
                 var usedSessions = sessions.Where(s => s.ReservationId != null).ToList();
                 if (usedSessions.Any())
                 {
                     var messages = usedSessions
-                        .Select(s => $"SessionId {s.SessionId} đã có ReservationId {s.ReservationId}");
-                    throw new ArgumentException($"Các session đã được gán: {string.Join("; ", messages)}");
+                        .Select(s => $"Mã phiên {s.SessionId} đã được gán cho đơn đặt trước có mã là {s.ReservationId}");
+                    throw new ArgumentException($"Các phiên đã có đơn đặt trước: {string.Join("; ", messages)}");
                 }
             }
 
@@ -205,7 +223,7 @@ namespace STOMS.Service.Services.Implementations
             .ToList();
 
             if (duplicateSessionIds.Any())
-                throw new ArgumentException($"Session bị trùng giữa các reservation: {string.Join(", ", duplicateSessionIds)}");
+                throw new ArgumentException($"Mã phiên bị trùng giữa các đơn đặt trước: {string.Join(", ", duplicateSessionIds)}");
 
             // Không được trùng thiết bị
             var temp = new List<(int Index, long EquipmentId, DateTime Start, DateTime End)>();
@@ -231,7 +249,7 @@ namespace STOMS.Service.Services.Implementations
                     if (sorted[i].End > sorted[i + 1].Start)
                     {
                         throw new ArgumentException(
-                            $"Conflict nội bộ giữa reservation {sorted[i].Index} và {sorted[i + 1].Index} (EquipmentId {g.Key})");
+                            $"Bất cập nội bộ giữa các đơn đặt trước thứ {sorted[i].Index} và {sorted[i + 1].Index} (Thiết bị {g.Key})");
                     }
                 }
             }
@@ -241,7 +259,7 @@ namespace STOMS.Service.Services.Implementations
             var createdByMember = await UnitOfWork.MemberRepository.GetByUserIdAsync(userId);
 
             if (createdByMember == null)
-                throw new ArgumentException("CreatedByMemberId không tồn tại.");
+                throw new ArgumentException("Người tạo đơn đặt trước không tồn tại.");
 
 
             // 3. Check thiết bị tồn tại
@@ -262,9 +280,9 @@ namespace STOMS.Service.Services.Implementations
             {
                 var message = string.Join(", ",
                     invalidEquipments.Select(x =>
-                        $"{x.EquipmentCode} - {x.EquipmentName} ({x.Status})"));
+                        $"Mã: {x.EquipmentCode} - Tên: {x.EquipmentName} - Trạng thái: {GetEquipmentStatusVi(x.Status)}"));
 
-                throw new ArgumentException($"Thiết bị không khả dụng: {message}");
+                throw new ArgumentException($"Thiết bị sau không khả dụng: {message}");
             }
 
 
@@ -288,11 +306,11 @@ namespace STOMS.Service.Services.Implementations
                 {
                     var message = string.Join(", ",
                         borrowingConflicts.Select(x =>
-                            $"{x.Equipment.EquipmentCode} - {x.Equipment.EquipmentName} (Id: {x.EquipmentId})"));
+                            $"{x.Equipment.EquipmentCode}"));
 
                     throw new ArgumentException(
-                        $"Reservation ({item.StartAt:dd/MM/yyyy HH:mm} - {item.EndAt:dd/MM/yyyy HH:mm}) " +
-                        $"bị trùng thiết bị đang mượn: {message}");
+                        $"Đơn đặt trước ({item.StartAt:dd/MM/yyyy HH:mm} - {item.EndAt:dd/MM/yyyy HH:mm}) " +
+                        $"bị trùng thiết bị đang mượn có mã là: {message}");
                 }
             }
 
@@ -317,12 +335,12 @@ namespace STOMS.Service.Services.Implementations
                 {
                     var message = string.Join("; ",
                         reservationConflicts.Select(x =>
-                            $"{x.Equipment.EquipmentCode} (Id: {x.EquipmentId}) - " +
-                            $"ReservationId {x.ReservationId} " +
+                            $"{x.Equipment.EquipmentCode} - {x.Equipment.EquipmentName}, " +
+                            $"Mã đơn đặt trước {x.ReservationId} " +
                             $"({x.Reservation.StartAt:dd/MM/yyyy HH:mm}-{x.Reservation.EndAt:dd/MM/yyyy HH:mm})"));
 
                     throw new ArgumentException(
-                        $"Reservation ({item.StartAt:dd/MM/yyyy HH:mm} - {item.EndAt:dd/MM/yyyy HH:mm}) " +
+                        $"Đơn đặt trước ({item.StartAt:dd/MM/yyyy HH:mm} - {item.EndAt:dd/MM/yyyy HH:mm}) " +
                         $"bị trùng lịch đặt: {message}");
                 }
             }
@@ -518,17 +536,9 @@ namespace STOMS.Service.Services.Implementations
 
             if (invalidEquipments.Any())
             {
-                var statusNames = new Dictionary<short, string>
-                {
-                    [(short)EquipmentStatus.Available] = "AVAILABLE",
-                    [(short)EquipmentStatus.Borrowed] = "BORROWED",
-                    [(short)EquipmentStatus.Damaged] = "DAMAGED",
-                    [(short)EquipmentStatus.Lost] = "LOST",
-                    [(short)EquipmentStatus.Unavailable] = "UNAVAILABLE"
-                };
                 var message = string.Join("; ",
                     invalidEquipments.Select(x =>
-                        $"{x.EquipmentCode} - {x.EquipmentName} (Id: {x.EquipmentId}, trạng thái: {statusNames.GetValueOrDefault(x.Status, x.Status.ToString())})"));
+                        $"{x.EquipmentCode} - {x.EquipmentName} (Id: {x.EquipmentId}, trạng thái: {GetEquipmentStatusVi(x.Status)})"));
                 throw new ArgumentException($"Thiết bị có trạng thái không khả dụng. Chỉ thiết bị AVAILABLE hoặc BORROWED mới được đặt: {message}");
             }
 
@@ -1029,5 +1039,20 @@ namespace STOMS.Service.Services.Implementations
                 throw;
             }
         }
+
+        private static bool TryParseReservationDateTime(string s, out DateTime value) =>
+            DateTime.TryParse(s, CultureInfo.InvariantCulture, DateTimeStyles.None, out value)
+            || DateTime.TryParse(s, out value);
+
+        private static string GetEquipmentStatusVi(short status) =>
+            status switch
+            {
+                (short)EquipmentStatus.Available => "Sẵn sàng",
+                (short)EquipmentStatus.Borrowed => "Đang mượn",
+                (short)EquipmentStatus.Damaged => "Hỏng",
+                (short)EquipmentStatus.Lost => "Mất",
+                (short)EquipmentStatus.Unavailable => "Không khả dụng",
+                _ => status.ToString()
+            };
     }
 }

@@ -15,6 +15,10 @@ public class ReservationBM
 
     public DateTime? EndAt { get; set; }
 
+    public string? StartAtInput { get; set; }
+
+    public string? EndAtInput { get; set; }
+
     public DateTime? CreatedAt { get; set; }
 
     public MemberBM CreatedByMember { get; set; }
