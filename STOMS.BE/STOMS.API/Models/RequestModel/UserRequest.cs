@@ -61,7 +61,6 @@ public class UserBulkItemRequest
     public string? Phone { get; set; }
     public string? Address { get; set; }
     public long? TeamId { get; set; }
-    public string? AvatarUrl { get; set; }
     public string? Cin { get; set; }
     public string? BankCode { get; set; }
     public string? BankName { get; set; }

@@ -77,17 +77,10 @@ namespace STOMS.API.Controllers
             if (request.Users == null || request.Users.Count == 0)
                 return BadRequest("Users không được rỗng");
 
-            try
-            {
-                var items = request.Users.Select(_mapper.Map<UserBulkItemBM>).ToList();
-                var created = await _service.CreateBulkAsync(request.RoleId, items,userId.Value);
-                var response = created.Select(_mapper.Map<UserResponse>).ToList();
-                return Ok(response);
-            }
-            catch (ArgumentException ex)
-            {
-                return BadRequest(ex.Message);
-            }
+            var items = request.Users.Select(_mapper.Map<UserBulkItemBM>).ToList();
+            var created = await _service.CreateBulkAsync(request.RoleId, items, userId.Value);
+            var response = created.Select(_mapper.Map<UserResponse>).ToList();
+            return Ok(response);
         }
 
         // PUT: api/users/5 — chỉ cập nhật Email, RoleId, IsActive
