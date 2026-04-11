@@ -37,9 +37,9 @@ public class TaskReportCreateRequest
 
     public long? SessionId { get; set; }
 
-    public string Title { get; set; }
+    public string? Title { get; set; }
 
-    public string Description { get; set; }
+    public string? Description { get; set; }
 
     public DateTime? StartAt { get; set; }
 
@@ -52,9 +52,9 @@ public class TaskReportUpdateRequest
 {
 
 
-    public string Title { get; set; }
+    public string? Title { get; set; }
 
-    public string Description { get; set; }
+    public string? Description { get; set; }
 
     public DateTime? StartAt { get; set; }
 
@@ -65,7 +65,7 @@ public class TaskReportUpdateRequest
 public class TaskReportSubmitExpenseItemRequest
 {
     public decimal Amount { get; set; }
-    public string Description { get; set; }
+    public string? Description { get; set; }
 
     /// <summary>
     /// Index của file trong danh sách PaymentImgs (0-based). Null nếu expense không có ảnh.

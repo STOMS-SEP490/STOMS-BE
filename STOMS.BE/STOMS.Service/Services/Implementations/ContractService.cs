@@ -65,66 +65,73 @@ namespace STOMS.Service.Services.Implementations
         {
             // Validate Required + Trim
             if (model.CreatedByMemberId <= 0)
-                throw new ArgumentException("CreatedByMemberId là bắt buộc");
+                throw new ArgumentException("Mã người tạo là bắt buộc");
 
             if (model.SessionId <= 0)
-                throw new ArgumentException("SessionId là bắt buộc");
+                throw new ArgumentException("Mã phiên không phù hợp");
+
+            if (!model.SessionId.HasValue)
+                throw new ArgumentException("Mã phiên là bắt buộc");
+            var sessionId = model.SessionId.Value;
+
+            if (!model.Amount.HasValue)
+                throw new ArgumentException("Số tiền là bắt buộc");
 
             if (string.IsNullOrWhiteSpace(model.ContractCode))
-                throw new ArgumentException("ContractCode là bắt buộc");
+                throw new ArgumentException("Mã hợp đồng là bắt buộc");
 
             model.ContractCode = model.ContractCode.Trim();
 
             // Validate Length ≤ 255
             if (model.ContractCode.Length > 255)
-                throw new ArgumentException("ContractCode tối đa 255 ký tự");
+                throw new ArgumentException("Mã hợp đồng tối đa 255 ký tự");
 
             // Validate Amount
             if (model.Amount.HasValue && model.Amount < 0)
-                throw new ArgumentException("Amount phải ≥ 0");
+                throw new ArgumentException("Số tiền phải ≥ 0");
 
             // Validate Duplicate ContractCode
             var codeExists = await UnitOfWork.ContractRepository.IsContractCodeExistsAsync(model.ContractCode);
 
             if (codeExists)
-                throw new ArgumentException("ContractCode đã tồn tại");
+                throw new ArgumentException("Mã hợp đồng đã tồn tại");
 
             // Validate FK tồn tại
             var member = await UnitOfWork.MemberRepository.GetByIdAsync(model.CreatedByMemberId);
 
             if (member == null)
-                throw new ArgumentException("CreatedByMemberId không tồn tại");
+                throw new ArgumentException("Mã người tạo không tồn tại");
 
-            var session = await UnitOfWork.SessionRepository.GetByIdAsync(model.SessionId);
+            var session = await UnitOfWork.SessionRepository.GetByIdAsync(sessionId);
 
             if (session == null)
-                throw new ArgumentException("SessionId không tồn tại");
+                throw new ArgumentException("Mã phiên không tồn tại");
 
             // Check Session đã kết thúc chưa
             if (session.Status != (short)SessionStatus.Completed)
                 throw new ArgumentException(
-                    "Session chưa kết thúc, không thể tạo hợp đồng");
+                    "Phiên chưa kết thúc, không thể tạo hợp đồng");
 
             // Check Assignment tồn tại
-            var assigned = await UnitOfWork.AssignmentRepository.IsStaffAssignedToSessionAsync(model.SessionId, member.MemberId);
+            var assigned = await UnitOfWork.AssignmentRepository.IsStaffAssignedToSessionAsync(sessionId, member.MemberId);
 
             if (!assigned)
                 throw new ArgumentException(
-                    "Member chưa được phân công dạy session này");
+                    "Thành viên chưa được phân công cho phiên này");
 
             // Check Attendance
-            var attended = await UnitOfWork.AttendanceRepository.HasCompletedAttendanceAsync(model.SessionId, member.MemberId);
+            var attended = await UnitOfWork.AttendanceRepository.HasCompletedAttendanceAsync(sessionId, member.MemberId);
 
             if (!attended)
                 throw new ArgumentException(
-                    "Member chưa điểm danh nên không thể tạo hợp đồng");
+                    "Thành viên chưa điểm danh nên không thể tạo hợp đồng");
 
             // Check Contract đã tồn tại chưa (1 member / 1 session)
-            var contractExists = await UnitOfWork.ContractRepository.ExistsByMemberAndSessionAsync(model.SessionId, member.MemberId);
+            var contractExists = await UnitOfWork.ContractRepository.ExistsByMemberAndSessionAsync(sessionId, member.MemberId);
 
             if (contractExists)
                 throw new ArgumentException(
-                    "Member đã có hợp đồng cho session này");
+                    "Thành viên đã có hợp đồng cho phiên này");
 
 
             //  Default value
@@ -157,6 +164,9 @@ namespace STOMS.Service.Services.Implementations
 
         public override async Task<ContractBM> UpdateAsync(long id, ContractBM model)
         {
+            if (id <= 0)
+                throw new ArgumentException("ContractId không hợp lệ (phải > 0).");
+
             //  Lấy contract hiện tại
             var existing = await UnitOfWork.ContractRepository.GetByIdAsync(id);
 
@@ -170,27 +180,29 @@ namespace STOMS.Service.Services.Implementations
 
             // Validate Required + Trim
             if (string.IsNullOrWhiteSpace(model.ContractCode))
-                throw new ArgumentException("ContractCode là bắt buộc");
+                throw new ArgumentException("Mã hợp đồng không được để trống.");
 
             model.ContractCode = model.ContractCode.Trim();
 
             if (model.ContractCode.Length > 255)
-                throw new ArgumentException("ContractCode tối đa 255 ký tự");
+                throw new ArgumentException("Mã hợp đồng tối đa 255 ký tự.");
 
             // Validate Amount
-            if (model.Amount.HasValue && model.Amount < 0)
-                throw new ArgumentException("Amount phải ≥ 0");
+            if (!model.Amount.HasValue)
+                throw new ArgumentException("Số tiền là bắt buộc.");
+
+            if (model.Amount < 0)
+                throw new ArgumentException("Số tiền phải ≥ 0.");
 
             // Check duplicate ContractCode (trừ chính nó)
             var duplicate = await UnitOfWork.ContractRepository.IsContractCodeDuplicateAsync(id, model.ContractCode);
 
             if (duplicate)
-                throw new ArgumentException("ContractCode đã tồn tại");
+                throw new ArgumentException("Mã hợp đồng đã tồn tại.");
 
             // Transaction 
             await using var transaction =
                 await UnitOfWork.BeginTransactionAsync();
-
             try
             {
 

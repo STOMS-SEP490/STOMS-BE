@@ -39,7 +39,7 @@ namespace STOMS.Service.Services.Implementations
 
             var member = await UnitOfWork.MemberRepository.GetByIdAsync(leaderMemberId);
             if (member == null)
-                throw new ArgumentException($"Thành viên {leaderMemberId} không tồn tại.");
+                throw new NotFoundException($"Thành viên {leaderMemberId} không tồn tại.");
 
             if (member.User.RoleId != 2)
                 throw new ArgumentException($"Người dùng phải là leader để được gán.");
@@ -67,11 +67,13 @@ namespace STOMS.Service.Services.Implementations
             // ===== GET TEAM =====
             var team = await UnitOfWork.TeamRepository.GetByIdAsync(teamId);
             if (team == null)
-                throw new ArgumentException($"Team {teamId} không tồn tại.");
+                throw new NotFoundException($"Team {teamId} không tồn tại.");
 
             // ===== GET ACTOR =====
             var actor = await UnitOfWork.MemberRepository.GetByIdAsync(actorMemberId);
-            var actorName = actor?.FullName ?? "Unknown";
+            if (actor == null)
+                throw new NotFoundException("Người thực hiện không tồn tại.");
+            var actorName = actor.FullName ?? "Unknown";
 
             var members = new List<Member>();
             var addedMembersLog = new List<string>();
@@ -83,7 +85,7 @@ namespace STOMS.Service.Services.Implementations
                     .GetByIdAsync(memberId);
 
                 if (member == null)
-                    throw new ArgumentException($"Thành viên {memberId} không tồn tại.");
+                    throw new NotFoundException($"Thành viên {memberId} không tồn tại.");
 
                 // thuộc team khác → chặn
                 //if (member.TeamId != null && member.TeamId != teamId)
@@ -159,7 +161,9 @@ namespace STOMS.Service.Services.Implementations
 
             // ===== GET ACTOR =====
             var actor = await UnitOfWork.MemberRepository.GetByIdAsync(actorMemberId);
-            var actorName = actor?.FullName ?? "Unknown";
+            if (actor == null)
+                throw new NotFoundException("Người thực hiện không tồn tại.");
+            var actorName = actor.FullName ?? "Unknown";
 
             var removedMembers = new List<string>();
 
@@ -214,7 +218,7 @@ namespace STOMS.Service.Services.Implementations
             var member = await UnitOfWork.MemberRepository.GetByIdAsync(memberId);
 
             if (member == null)
-                throw new ArgumentException("Member không tìm thấy");
+                throw new NotFoundException("Member không tìm thấy");
 
             if (member.TeamId == null)
                 throw new ArgumentException("Member không thuộc về team nào hết");
@@ -222,7 +226,7 @@ namespace STOMS.Service.Services.Implementations
             var team = await UnitOfWork.TeamRepository.GetTeamDetailAsync(member.TeamId.Value);
 
             if (team == null)
-                throw new ArgumentException("Team không tìm thấy");
+                throw new NotFoundException("Team không tìm thấy");
 
             var result = new TeamDetailBM
             {
@@ -273,11 +277,13 @@ namespace STOMS.Service.Services.Implementations
             var hasMembers = await UnitOfWork.MemberRepository.HasMembersAsync(teamId);
 
             if (hasMembers)
-                throw new ArgumentException("Không thể xóa team khi vẫn còn thành viên.");
+                throw new ConflictException("Không thể xóa team khi vẫn còn thành viên.");
 
             // ===== GET ACTOR =====
             var actor = await UnitOfWork.MemberRepository.GetByIdAsync(actorMemberId);
-            var actorName = actor?.FullName ?? "Unknown";
+            if (actor == null)
+                throw new NotFoundException("Người thực hiện không tồn tại.");
+            var actorName = actor.FullName ?? "Unknown";
 
             // ===== REMOVE =====
             UnitOfWork.TeamRepository.Delete(team);
@@ -299,7 +305,7 @@ namespace STOMS.Service.Services.Implementations
         public async Task<TeamBM> CreateAsync(TeamBM model, long actorMemberId)
         {
             if (string.IsNullOrWhiteSpace(model.TeamName))
-                throw new ArgumentException("TeamName không được để trống.");
+                throw new ArgumentException("Tên nhóm không được để trống.");
 
             var now = VietnamTimeHelper.Now();
 
@@ -307,12 +313,12 @@ namespace STOMS.Service.Services.Implementations
             var isExist = await UnitOfWork.TeamRepository.IsTeamNameExistsAsync(model.TeamName);
 
             if (isExist)
-                throw new ArgumentException("TeamName đã tồn tại.");
+                throw new ConflictException("Tên nhóm đã tồn tại.");
 
             // ===== GET ACTOR =====
             var actor = await UnitOfWork.MemberRepository.GetByIdWithDetailsAsync(actorMemberId);
             if (actor == null)
-                throw new ArgumentException("Người thực hiện không tồn tại.");
+                throw new NotFoundException("Người thực hiện không tồn tại.");
 
             var actorName = actor.FullName ?? "Unknown";
 
@@ -325,84 +331,96 @@ namespace STOMS.Service.Services.Implementations
                     .GetByIdAsync(model.LeaderMemberId.Value, trackChanges: true);
 
                 if (leader == null)
-                    throw new ArgumentException("Leader không tồn tại.");
+                    throw new NotFoundException("Trưởng nhóm không tồn tại.");
 
                 // không phải team leader
                 var leaderUser = await UnitOfWork.UserRepository.GetByIdAsync(leader.UserId);
 
                 if (leaderUser == null || leaderUser.RoleId != (long)StaffRole.TeamLeader)
-                    throw new ArgumentException("Leader phải có role TeamLeader.");
+                    throw new ArgumentException("Trưởng nhóm phải có role TeamLeader.");
 
             }
 
-            // ===== CREATE TEAM =====
-            var team = new Team
-            {
-                TeamName = model.TeamName,
-                LeaderMemberId = model.LeaderMemberId,
-                CreatedAt = now,
-                UpdatedAt = now
-            };
+            // Notification: gửi sau khi commit
+            long? notifyLeaderId = null;
+            string notifyMessage = "";
 
-            await UnitOfWork.TeamRepository.AddAsync(team);
-            await UnitOfWork.SaveChangesAsync();
-
-            // ===== ASSIGN LEADER TO TEAM =====
-            if (leader != null)
+            await using var transaction = await UnitOfWork.BeginTransactionAsync();
+            try
             {
-                // Nếu member đang là leader team khác, set team cũ LeaderMemberId = null
-                if (leader.TeamId.HasValue)
+                // ===== CREATE TEAM =====
+                var team = new Team
                 {
-                    var oldTeam = await UnitOfWork.TeamRepository.GetByIdAsync(leader.TeamId.Value, trackChanges: true);
-                    if (oldTeam != null && oldTeam.LeaderMemberId == leader.MemberId)
-                    {
-                        oldTeam.LeaderMemberId = null;
-                        oldTeam.UpdatedAt = now;
-                        UnitOfWork.TeamRepository.Update(oldTeam);
-                    }
-                }
-                leader.TeamId = team.TeamId;
-                leader.UpdatedAt = now;
-                UnitOfWork.MemberRepository.Update(leader);
+                    TeamName = model.TeamName,
+                    LeaderMemberId = model.LeaderMemberId,
+                    CreatedAt = now,
+                    UpdatedAt = now
+                };
 
-                await UnitOfWork.SaveChangesAsync();
+                await UnitOfWork.TeamRepository.AddAsync(team);
+                await UnitOfWork.SaveChangesAsync(); // lấy TeamId
 
-
-                // ===== SEND NOTIFICATION TO NEW LEADER =====
+                // ===== ASSIGN LEADER TO TEAM =====
                 if (leader != null)
                 {
+                    // Nếu member đang là leader team khác, set team cũ LeaderMemberId = null
+                    if (leader.TeamId.HasValue)
+                    {
+                        var oldTeam = await UnitOfWork.TeamRepository.GetByIdAsync(leader.TeamId.Value, trackChanges: true);
+                        if (oldTeam != null && oldTeam.LeaderMemberId == leader.MemberId)
+                        {
+                            oldTeam.LeaderMemberId = null;
+                            oldTeam.UpdatedAt = now;
+                            UnitOfWork.TeamRepository.Update(oldTeam);
+                        }
+                    }
+                    leader.TeamId = team.TeamId;
+                    leader.UpdatedAt = now;
+                    UnitOfWork.MemberRepository.Update(leader);
+
+                    notifyLeaderId = leader.MemberId;
+                    notifyMessage = $"{actorName} đã gán bạn làm trưởng nhóm cho nhóm '{team.TeamName}' (ID: {team.TeamId}). Hãy vào kiểm tra thông tin nhóm!";
+                }
+
+                string description;
+                if (leader != null)
+                {
+                    description = $"{actorName} đã tạo team (ID: {team.TeamId}, Name: '{team.TeamName}', LeaderName: {leader.FullName}(Id: {leader.MemberId}))";
+                }
+                else
+                {
+                    description = $"{actorName} đã tạo team (ID: {team.TeamId}, Name: '{team.TeamName}')";
+                }
+
+                await UnitOfWork.AuditLogRepository.AddAuditLogAsync(
+                    actor.UserId,
+                    (short)AuditEntityType.Team,
+                    "CREATE_TEAM",
+                    description,
+                    team.TeamId
+                );
+
+                await UnitOfWork.SaveChangesAsync();
+                await transaction.CommitAsync();
+
+                // ===== SEND NOTIFICATION TO NEW LEADER (after commit) =====
+                if (notifyLeaderId.HasValue)
+                {
                     await _notificationService.SendPushToMembersAsync(
-                        memberIds: new List<long> { leader.MemberId },
+                        memberIds: new List<long> { notifyLeaderId.Value },
                         type: "TEAM",
                         title: "Bạn đã được gán làm Trưởng Nhóm",
-                        message: $"{actorName} đã gán bạn làm trưởng nhóm cho nhóm '{team.TeamName}' (ID: {team.TeamId}). Hãy vào kiểm tra thông tin nhóm!"
+                        message: notifyMessage
                     );
                 }
 
+                return _mapper.Map<TeamBM>(team);
             }
-
-            string description;
-
-            if (leader != null)
+            catch
             {
-                description = $"{actorName} đã tạo team (ID: {team.TeamId}, Name: '{team.TeamName}', LeaderName: {leader.FullName}(Id: {leader.MemberId}))";
+                try { await transaction.RollbackAsync(); } catch { }
+                throw;
             }
-            else
-            {
-                description = $"{actorName} đã tạo team (ID: {team.TeamId}, Name: '{team.TeamName}')";
-            }
-
-            await UnitOfWork.AuditLogRepository.AddAuditLogAsync(
-                actor.UserId,
-                (short)AuditEntityType.Team,
-                "CREATE_TEAM",
-                description,
-                team.TeamId
-            );
-
-            await UnitOfWork.SaveChangesAsync();
-
-            return _mapper.Map<TeamBM>(team);
         }
 
         public async Task<TeamBM?> UpdateAsync(long teamId, TeamBM model, long actorMemberId)
@@ -418,18 +436,20 @@ namespace STOMS.Service.Services.Implementations
             // ===== GET TEAM =====
             var team = await UnitOfWork.TeamRepository.GetByIdAsync(teamId, trackChanges: true);
             if (team == null)
-                throw new ArgumentException("Team không tìm thấy.");
+                throw new NotFoundException("Team không tìm thấy.");
 
             // ===== CHECK DUPLICATE NAME =====
             var isExist = await UnitOfWork.TeamRepository
                 .IsTeamNameExistsAsync(model.TeamName, teamId);
 
             if (isExist)
-                throw new ArgumentException("TeamName đã tồn tại.");
+                throw new ConflictException("TeamName đã tồn tại.");
 
             // ===== GET ACTOR =====
             var actor = await UnitOfWork.MemberRepository.GetByIdWithDetailsAsync(actorMemberId);
-            var actorName = actor?.FullName ?? "Unknown";
+            if (actor == null)
+                throw new NotFoundException("Người thực hiện không tồn tại.");
+            var actorName = actor.FullName ?? "Unknown";
 
             // ===== LƯU GIÁ TRỊ CŨ =====
             var oldName = team.TeamName;
@@ -443,7 +463,7 @@ namespace STOMS.Service.Services.Implementations
                     .GetByIdAsync(model.LeaderMemberId.Value, trackChanges: true);
 
                 if (newLeader == null)
-                    throw new ArgumentException("Leader không tồn tại.");
+                    throw new NotFoundException("Truởng nhóm không tồn tại.");
 
                 // phải có role TeamLeader
                 var leaderUser = await UnitOfWork.UserRepository.GetByIdAsync(newLeader.UserId);
@@ -459,6 +479,13 @@ namespace STOMS.Service.Services.Implementations
             if (!isChanged)
                 return _mapper.Map<TeamBM>(team);
 
+            // Notification: gửi sau khi commit
+            long? notifyLeaderId = null;
+            string notifyMessage = "";
+
+            await using var transaction = await UnitOfWork.BeginTransactionAsync();
+            try
+            {
             // ===== UPDATE TEAM NAME =====
             team.TeamName = model.TeamName.Trim();
             team.UpdatedAt = now;
@@ -534,12 +561,7 @@ namespace STOMS.Service.Services.Implementations
                 team.TeamId
             );
 
-            await UnitOfWork.SaveChangesAsync();
-
-            // ===== SEND NOTIFICATION =====
-            long? notifyLeaderId = null;
-            string notifyMessage = "";
-
+            // ===== PREPARE NOTIFICATION =====
             if (oldLeaderId != model.LeaderMemberId && newLeader != null)
             {
                 // Case 1: leader mới được gán
@@ -553,6 +575,10 @@ namespace STOMS.Service.Services.Implementations
                 notifyMessage = $"{actorName} đã cập nhật tên nhóm thành '{team.TeamName}' (ID: {team.TeamId}) mà bạn đang làm trưởng nhóm. Hãy vào kiểm tra thông tin nhóm!";
             }
 
+            await UnitOfWork.SaveChangesAsync();
+            await transaction.CommitAsync();
+
+            // ===== SEND NOTIFICATION (after commit) =====
             if (notifyLeaderId.HasValue)
             {
                 await _notificationService.SendPushToMembersAsync(
@@ -564,6 +590,12 @@ namespace STOMS.Service.Services.Implementations
             }
 
             return _mapper.Map<TeamBM>(team);
+            }
+            catch
+            {
+                try { await transaction.RollbackAsync(); } catch { }
+                throw;
+            }
         }
 
         public async Task<TeamBM?> GetTeamsByTokenAsync(long id, List<string>? roles)

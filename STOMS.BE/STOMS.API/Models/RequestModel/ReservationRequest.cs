@@ -47,25 +47,26 @@ public class CheckAvailabilityRequest
 
 public class ReservationBulkCreateRequest
 {
-    public List<ReservationCreateRequest> Reservations { get; set; }
+    // Không dùng DataAnnotations: validate thủ công ở ReservationService.CreateAsync
+    public List<ReservationCreateRequest>? Reservations { get; set; }
 }
 
 public class ReservationCreateRequest
 {
-    public List<long> SessionIds { get; set; }
+    public List<long>? SessionIds { get; set; }
 
-    public DateTime StartAt { get; set; }
+    public string? StartAt { get; set; }
 
-    public DateTime EndAt { get; set; }
+    public string? EndAt { get; set; }
 
-    public List<EquipmentReservationItemCreateRequest> Equipment { get; set; }
+    public List<EquipmentReservationItemCreateRequest>? Equipment { get; set; }
 
 
 }
 
 public partial class EquipmentReservationItemCreateRequest
 {
-    public long EquipmentId { get; set; }
+    public long? EquipmentId { get; set; }
 }
 
 

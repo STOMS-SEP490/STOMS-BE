@@ -64,7 +64,7 @@ namespace STOMS.Service.Services.Implementations
 
             var session = await UnitOfWork.SessionRepository.GetByIdAsync(sessionId);
             if (session == null)
-                throw new ArgumentException("Buổi này không tồn tại");
+                throw new NotFoundException("Buổi này không tồn tại");
 
          
 
@@ -81,7 +81,7 @@ namespace STOMS.Service.Services.Implementations
 
             var delegateMember = await UnitOfWork.MemberRepository.GetByIdAsync(delegateToMemberId);
             if (delegateMember == null)
-                throw new ArgumentException("Thành viên được uỷ quyền không tồn tại");
+                throw new NotFoundException("Thành viên được uỷ quyền không tồn tại");
 
             if (!actingMember.TeamId.HasValue)
                 throw new ArgumentException("Trưởng nhóm chưa thuộc nhóm quản lý nào");
@@ -104,7 +104,7 @@ namespace STOMS.Service.Services.Implementations
                 .GetAttendancesBySessionAndTeamAsync(sessionId, teamId);
           
             if (!attendances.Any())
-                throw new ArgumentException($"Không có bảng điểm danh của nhóm trong {sessionType.ToLower()} này");
+                throw new NotFoundException($"Không có bảng điểm danh của nhóm trong {sessionType.ToLower()} này");
 
             
 
@@ -254,7 +254,7 @@ namespace STOMS.Service.Services.Implementations
 
             var session = await UnitOfWork.SessionRepository.GetByIdAsync(sessionId);
             if (session == null)
-                throw new ArgumentException("Buổi điểm danh này không tồn tại");
+                throw new NotFoundException("Buổi điểm danh này không tồn tại");
 
             //if (items == null)
             //    throw new ArgumentException("Danh sách điểm danh không được rỗng");
@@ -274,10 +274,7 @@ namespace STOMS.Service.Services.Implementations
                 throw new ArgumentException(
                     "Danh sách chứa thành viên bị trùng mã với nhau");
 
-            if (items.Any(x => x.Note != null && string.IsNullOrWhiteSpace(x.Note)))
-                throw new ArgumentException("Ghi chú không hợp lệ");
-            if (items.Any(x => x.Note != null && x.Note.Length > 255))
-                throw new ArgumentException("Ghi chú không được vượt quá 255 ký tự");
+          
 
             var allAttendances = await UnitOfWork.AttendanceRepository.GetAllAsync(
                predicate: a => a.SessionId == sessionId);
@@ -297,12 +294,16 @@ namespace STOMS.Service.Services.Implementations
                 .ToList();
 
             if (notExistMembers.Any())
-                throw new ArgumentException("Có thành viên không tồn tại trong hệ thống");
+                throw new NotFoundException("Có thành viên không tồn tại trong hệ thống");
 
+            if (items.Any(x => x.Note != null && string.IsNullOrWhiteSpace(x.Note)))
+                throw new ArgumentException("Ghi chú không hợp lệ");
+            if (items.Any(x => x.Note != null && x.Note.Length > 255))
+                throw new ArgumentException("Ghi chú không được vượt quá 255 ký tự");
 
             var notInSession = requestedMemberIds.Where(id => !sessionMemberIds.Contains(id)).ToList();
             if (notInSession.Any())
-                throw new ArgumentException("Có thành viên không có trong danh sách điểm danh của buổi này.");
+                throw new NotFoundException("Có thành viên không có trong danh sách điểm danh của buổi này.");
 
             var isResponsible = await UnitOfWork.AttendanceRepository.CountAsync(a =>
                 a.SessionId == sessionId && a.AttendanceByMemberId == actingMemberId) > 0;
@@ -396,7 +397,7 @@ namespace STOMS.Service.Services.Implementations
 
             var session = await UnitOfWork.SessionRepository.GetByIdAsync(sessionId);
             if (session == null)
-                throw new ArgumentException("Buổi điểm danh này không tồn tại");
+                throw new NotFoundException("Buổi điểm danh này không tồn tại");
             //if (items == null || items.Count == 0)
             //    throw new ArgumentException("Danh sách điểm danh không được rỗng");
 
@@ -412,10 +413,7 @@ namespace STOMS.Service.Services.Implementations
                 throw new ArgumentException(
                     "Danh sách chứa thành viên bị trùng mã với nhau");
 
-            if (items.Any(x => x.Note != null && string.IsNullOrWhiteSpace(x.Note)))
-                throw new ArgumentException("Ghi chú không hợp lệ");
-            if (items.Any(x => x.Note != null && x.Note.Length > 255))
-                throw new ArgumentException("Ghi chú không được vượt quá 255 ký tự");
+           
             var allAttendances = await UnitOfWork.AttendanceRepository.GetAllAsync(
               predicate: a => a.SessionId == sessionId);
             var sessionMemberIds = allAttendances
@@ -434,11 +432,16 @@ namespace STOMS.Service.Services.Implementations
                 .ToList();
 
             if (notExistMembers.Any())
-                throw new ArgumentException("Có thành viên không tồn tại trong hệ thống");
+                throw new NotFoundException("Có thành viên không tồn tại trong hệ thống");
+
+            if (items.Any(x => x.Note != null && string.IsNullOrWhiteSpace(x.Note)))
+                throw new ArgumentException("Ghi chú không hợp lệ");
+            if (items.Any(x => x.Note != null && x.Note.Length > 255))
+                throw new ArgumentException("Ghi chú không được vượt quá 255 ký tự");
 
             var notInSession = requestedMemberIds.Where(id => !sessionMemberIds.Contains(id)).ToList();
             if (notInSession.Any())
-                throw new ArgumentException("Có thành viên không có trong danh sách điểm danh của buổi này.");
+                throw new NotFoundException("Có thành viên không có trong danh sách điểm danh của buổi này.");
 
             var isResponsible = await UnitOfWork.AttendanceRepository.CountAsync(a =>
                 a.SessionId == sessionId && a.AttendanceByMemberId == actingMemberId) > 0;

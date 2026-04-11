@@ -145,8 +145,6 @@ namespace STOMS.API.Controllers
                 return Unauthorized("Token không hợp lệ");
 
             var updated = await _service.SetActiveAsync(id, isActive: true,tokenUserId.Value);
-            if (updated == null)
-                return NotFound();
             return Ok(_mapper.Map<UserResponse>(updated));
         }
 
@@ -159,8 +157,6 @@ namespace STOMS.API.Controllers
             if (tokenUserId == null)
                 return Unauthorized("Token không hợp lệ");
             var updated = await _service.SetActiveAsync(id, isActive: false,tokenUserId.Value);
-            if (updated == null)
-                return NotFound();
             return Ok(_mapper.Map<UserResponse>(updated));
         }
 
