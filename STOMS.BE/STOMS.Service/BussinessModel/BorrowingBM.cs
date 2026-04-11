@@ -9,6 +9,11 @@ public  class BorrowingBM
 
     public BorrowingStatus Status { get; set; }
 
+    // ==== Filter inputs (raw strings) ====
+    public string? StatusFilter { get; set; }
+    public string? ReturnedDueDateFilter { get; set; }
+    public string? CreatedAtFilter { get; set; }
+
     public List<long> SessionIds { get; set; }
 
     public string Description { get; set; }

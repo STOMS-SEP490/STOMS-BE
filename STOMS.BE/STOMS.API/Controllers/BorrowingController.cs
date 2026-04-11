@@ -30,20 +30,27 @@ namespace STOMS.API.Controllers
 
         public async Task<ActionResult<PagedResponse<BorrowingResponse>>> GetFilter([FromQuery] BorrowingFilterRequest request)
         {
-            var filter = _mapper.Map<BorrowingBM>(request);
-
-            var paged = await _service.GetPagedFilteredAsync(
-                filter,
-                request.PageNumber,
-                request.PageSize);
-            var result = _mapper.Map<PagedResponse<BorrowingResponse>>(paged);
-
-            foreach (var item in result.Items)
+            try
             {
-                item.BorrowingEquipmentDetail = null;
-            }
+                var filter = _mapper.Map<BorrowingBM>(request);
 
-            return Ok(result);
+                var paged = await _service.GetPagedFilteredAsync(
+                    filter,
+                    request.PageNumber,
+                    request.PageSize);
+                var result = _mapper.Map<PagedResponse<BorrowingResponse>>(paged);
+
+                foreach (var item in result.Items)
+                {
+                    item.BorrowingEquipmentDetail = null;
+                }
+
+                return Ok(result);
+            }
+            catch (ArgumentException ex)
+            {
+                return BadRequest(ex.Message);
+            }
         }
 
         // GET: api/borrowings/1
@@ -64,19 +71,28 @@ namespace STOMS.API.Controllers
         [Authorize(Roles = "6")]
         public async Task<ActionResult<BorrowingResponse>> Create(BorrowingCreateRequest request)
         {
-
             var userId = GetUserIdFromClaims();
             if (userId == null)
                 return Unauthorized();
-            var created = await _service.CreateAsync(
-                _mapper.Map<BorrowingBM>(request), userId.Value);
+            if (request == null)
+                return BadRequest("Body yêu cầu không được để trống.");
 
-            var response = _mapper.Map<BorrowingResponse>(created);
+            try
+            {
+                var created = await _service.CreateAsync(
+                    _mapper.Map<BorrowingBM>(request), userId.Value);
 
-            return CreatedAtAction(
-                nameof(GetById),
-                new { id = response.BorrowingId },
-                response);
+                var response = _mapper.Map<BorrowingResponse>(created);
+
+                return CreatedAtAction(
+                    nameof(GetById),
+                    new { id = response.BorrowingId },
+                    response);
+            }
+            catch (ArgumentException ex)
+            {
+                return BadRequest(ex.Message);
+            }
         }
         
         // PUT: api/borrowings/5/info

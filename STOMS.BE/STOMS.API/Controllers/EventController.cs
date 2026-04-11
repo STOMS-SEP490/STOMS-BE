@@ -59,20 +59,51 @@ namespace STOMS.API.Controllers
         // POST: api/events
         [HttpPost]
         [Authorize(Roles = "1")]
-        public async Task<ActionResult<EventResponse>> Create(EventCreateRequest request)
+        public async Task<ActionResult<EventResponse>> Create(EventCreateRequest? request)
         {
-            var userId = GetUserIdFromClaims();
-            if (userId == null)
-                return Unauthorized();
-            var created = await _service.CreateAsync(
-                _mapper.Map<EventBM>(request), userId.Value);
+            try
+            {
+                var userId = GetUserIdFromClaims();
+                if (userId == null)
+                    return Unauthorized();
 
-            var response = _mapper.Map<EventResponse>(created);
+                if (request == null)
+                    return BadRequest(new { message = "Vui lòng điền đầy đủ tất cả thông tin." });
 
-            return CreatedAtAction(
-                nameof(GetById),
-                new { id = response.EventId },
-                response);
+                if (string.IsNullOrWhiteSpace(request.EventCode))
+                    return BadRequest(new { message = "Mã sự kiện không được để trống" });
+
+                if (string.IsNullOrWhiteSpace(request.EventName))
+                    return BadRequest(new { message = "Tên sự kiện không được để trống" });
+
+                if (string.IsNullOrWhiteSpace(request.Description))
+                    return BadRequest(new { message = "Mô tả không được để trống." });
+
+                if (request.EventSessions == null || request.EventSessions.Count == 0)
+                    return BadRequest(new { message = "Danh sách buổi sự kiện là bắt buộc" });
+
+                foreach (var s in request.EventSessions)
+                {
+                    if (!s.Duration.HasValue)
+                        return BadRequest(new { message = "Thời lượng (Duration) là bắt buộc" });
+                    if (s.Duration.Value <= TimeSpan.Zero)
+                        return BadRequest(new { message = "Thời lượng (Duration) phải lớn hơn 00:00:00" });
+                }
+
+                var created = await _service.CreateAsync(
+                    _mapper.Map<EventBM>(request), userId.Value);
+
+                var response = _mapper.Map<EventResponse>(created);
+
+                return CreatedAtAction(
+                    nameof(GetById),
+                    new { id = response.EventId },
+                    response);
+            }
+            catch (ArgumentException ex)
+            {
+                return BadRequest(new { message = ex.Message });
+            }
         }
 
         // PUT: api/events/5/deactivate

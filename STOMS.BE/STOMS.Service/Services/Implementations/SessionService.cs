@@ -63,9 +63,14 @@ namespace STOMS.Service.Services.Implementations
 
         public async Task<IReadOnlyList<SuitableTeamSuggestionBM>?> SuggestSuitableTeamsAsync(long sessionId)
         {
+            // 1. Validate input
+            if (sessionId <= 0)
+                throw new ArgumentException("Mã buổi tổ chức không hợp lệ.");
+
+            // 2. Check session tồn tại
             var session = await UnitOfWork.SessionRepository.GetByIdWithTopicAndSkillDataAsync(sessionId);
             if (session == null)
-                return null;
+                throw new NotFoundException("Buổi tổ chức này không tồn tại trong hệ thống.");
 
             var (topicIds, skillIds) = ExtractSessionSuggestionCriteria(session);
             var teams = await UnitOfWork.TeamRepository.GetTeamsWithMembersAndSkillsAsync(topicIds);
@@ -487,20 +492,30 @@ namespace STOMS.Service.Services.Implementations
 
         public async Task CancelSessionsAsync(CancelSessionsBM request, long memberId)
         {
+            // 1. Null / empty
             if (request.SessionIds == null || !request.SessionIds.Any())
-                throw new ArgumentException("SessionIds không được rỗng");
+                throw new ArgumentException("Danh sách các buổi cần hủy không được rỗng");
+
+            // 3. Invalid value
+            if (request.SessionIds.Any(x => x <= 0))
+                throw new ArgumentException("Danh sách các buổi cần hủy không hợp lệ");
+
+            // 2. Duplicate
+            if (request.SessionIds.Count != request.SessionIds.Distinct().Count())
+                throw new ArgumentException("Danh sách các buổi cần hủy chứa mã bị trùng.");
+
 
             var sessions = await UnitOfWork.SessionRepository
                 .GetSessionsForCancelAsync(request.SessionIds);
 
-            if (!sessions.Any())
-                throw new ArgumentException("Không tìm thấy session");
+            if (sessions.Count != request.SessionIds.Distinct().Count())
+                throw new NotFoundException("Có buổi không tồn tại trong danh sách.");
             var requestIds = sessions.Select(s => s.RequestId)
                             .Distinct()
                             .ToList();
 
             if (requestIds.Count > 1)
-                throw new ArgumentException("Các session phải thuộc cùng một request.");
+                throw new ArgumentException("Các buổi cần hủy phải thuộc cùng một yêu cầu.");
             await using var transaction = await UnitOfWork.BeginTransactionAsync();
 
             // ===== AUDIT LOG =====
@@ -512,11 +527,13 @@ namespace STOMS.Service.Services.Implementations
                 {
                     // check status hợp lệ
                     if (session.Status != (short)SessionStatus.Assigning && session.Status != (short)SessionStatus.Assigned && session.Status != (short)SessionStatus.Approved && session.Status != (short)SessionStatus.AssignmentRejected)
-                        throw new ArgumentException($"Session {session.SessionId} không hợp lệ để cancel");
-
+                        throw new ArgumentException(
+                            $"Không thể hủy buổi thứ {session.SessionNo}. " +
+                            $"Chỉ cho phép hủy khi buổi ở các trạng thái: Đang phân công, Đã phân công, Đã duyệt hoặc Từ chối phân công."
+                        );
                     // check valid date
                     if (session.StartAt <= VietnamTimeHelper.Now())
-                        throw new ArgumentException($"Session {session.SessionId} đã diễn ra nên không thể cancel");
+                        throw new ArgumentException($"Buổi thứ {session.SessionNo} đã bắt đầu hoặc đã kết thúc, nên không thể hủy.");
 
                     // cancel session
                     session.Status = (short)SessionStatus.Cancelled;
@@ -599,7 +616,7 @@ namespace STOMS.Service.Services.Implementations
                         requestEntity.Status = hasStartedSession
                             ? (short)RequestStatus.Completed
                             : (short)RequestStatus.Cancelled;
-
+                        requestEntity.UpdatedAt = now;
                         cancelledRequestIds.Add(requestEntity.RequestId);
                     }
                 }

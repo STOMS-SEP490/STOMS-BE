@@ -104,19 +104,18 @@ namespace STOMS.API.Controllers
             var memberId = GetMemberIdFromClaims();
             if (memberId == null)
                 return Unauthorized();
-
-            if (request == null || request.Items == null || !request.Items.Any())
-                return BadRequest("Danh sách phân công không được để trống.");
-
             try
             {
                 var items = _mapper.Map<IReadOnlyList<AssignMemberItemBM>>(request.Items);
                 var result = await _service.AssignMembersAsync(items, memberId.Value);
                 return Ok(_mapper.Map<List<AssignmentResponse>>(result));
             }
-            catch (ArgumentException ex)
+            catch (UnauthorizedAccessException ex)
             {
-                return BadRequest(ex.Message);
+                return StatusCode(403, new
+                {
+                    message = ex.Message
+                });
             }
         }
 
@@ -137,13 +136,9 @@ namespace STOMS.API.Controllers
 
                 return Ok(_mapper.Map<IReadOnlyList<SuggestedStaffResponse>>(suggestions));
             }
-            catch (UnauthorizedAccessException)
+            catch (UnauthorizedAccessException ex)
             {
-                return Forbid();
-            }
-            catch (ArgumentException ex)
-            {
-                return BadRequest(ex.Message);
+                return StatusCode(403, new { message = ex.Message });
             }
         }
         // PUT: api/assignments/approve
@@ -177,7 +172,7 @@ namespace STOMS.API.Controllers
             var memberId = GetMemberIdFromClaims();
             if (memberId == null)
                 return Unauthorized();
-            
+
 
             var result = await _service.RejectAssignmentAsync(
                 request.AssignmentId,

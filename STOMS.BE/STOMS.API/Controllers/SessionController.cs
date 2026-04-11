@@ -91,11 +91,12 @@ namespace STOMS.API.Controllers
 
 
         [HttpGet("{sessionId:long}/team-suggestions")]
+        [Authorize(Roles ="1")]
         public async Task<ActionResult<IReadOnlyList<SuitableTeamSuggestionResponse>>> GetTeamSuggestions(long sessionId)
         {
             var suggestions = await _sessionService.SuggestSuitableTeamsAsync(sessionId);
             if (suggestions == null)
-                return NotFound();
+                return Ok(new List<SuitableTeamSuggestionResponse>());
 
             var response = suggestions.Select(s => _mapper.Map<SuitableTeamSuggestionResponse>(s)).ToList();
             return Ok(response);
@@ -171,8 +172,6 @@ namespace STOMS.API.Controllers
             var memberId = GetMemberIdFromClaims();
             if (memberId == null)
                 return Unauthorized();
-            if (request == null || request.SessionIds == null || !request.SessionIds.Any())
-                return BadRequest("SessionIds không được rỗng");
 
             var bm = _mapper.Map<CancelSessionsBM>(request);
 

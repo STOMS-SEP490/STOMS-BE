@@ -10,6 +10,7 @@ using Microsoft.IdentityModel.Tokens;
 using STOMS.API.Mapping;
 using STOMS.Repository.DBContext;
 using STOMS.Repository.UnitOfWork;
+using STOMS.Service.Common;
 using STOMS.Service.Services.Helpers;
 using STOMS.Service.Services.Implementations;
 using STOMS.Service.Services.Interfaces;
@@ -216,14 +217,29 @@ app.UseExceptionHandler(appError =>
         context.Response.ContentType = "application/json";
         var exception = context.Features.Get<IExceptionHandlerPathFeature>()?.Error;
 
-        if (exception is ArgumentException)
+        if (exception is NotFoundException)
         {
-            context.Response.StatusCode = 400;
+            context.Response.StatusCode = StatusCodes.Status404NotFound;
+            await context.Response.WriteAsJsonAsync(new { message = exception.Message });
+        }
+        else if (exception is ConflictException)
+        {
+            context.Response.StatusCode = StatusCodes.Status409Conflict;
+            await context.Response.WriteAsJsonAsync(new { message = exception.Message });
+        }
+        else if (exception is UnauthorizedAuthenticationException)
+        {
+            context.Response.StatusCode = StatusCodes.Status401Unauthorized;
+            await context.Response.WriteAsJsonAsync(new { message = exception.Message });
+        }
+        else if (exception is ArgumentException)
+        {
+            context.Response.StatusCode = StatusCodes.Status400BadRequest;
             await context.Response.WriteAsJsonAsync(new { message = exception.Message });
         }
         else
         {
-            context.Response.StatusCode = 500;
+            context.Response.StatusCode = StatusCodes.Status500InternalServerError;
             await context.Response.WriteAsJsonAsync(new { message = "Đã xảy ra lỗi" });
         }
     });
@@ -274,5 +290,9 @@ RecurringJob.AddOrUpdate<IBackgroundJobService>(
     svc => svc.NotifySessionsAndReservationsTodayAsync(),
     "0 0 * * *"   // 0 phút, 0 giờ → 12:00 đêm mỗi ngày
 );
+//RecurringJob.AddOrUpdate<IBackgroundJobService>(
+//    "sessions-and-reservations-daily",
+//    svc => svc.NotifySessionsAndReservationsTodayAsync(),
+//    "*/30 8-21 * * *");
 
 app.Run();
