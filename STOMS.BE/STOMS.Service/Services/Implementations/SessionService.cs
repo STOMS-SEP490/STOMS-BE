@@ -70,7 +70,7 @@ namespace STOMS.Service.Services.Implementations
             // 2. Check session tồn tại
             var session = await UnitOfWork.SessionRepository.GetByIdWithTopicAndSkillDataAsync(sessionId);
             if (session == null)
-                throw new ArgumentException("Buổi tổ chức này không tồn tại trong hệ thống.");
+                throw new NotFoundException("Buổi tổ chức này không tồn tại trong hệ thống.");
 
             var (topicIds, skillIds) = ExtractSessionSuggestionCriteria(session);
             var teams = await UnitOfWork.TeamRepository.GetTeamsWithMembersAndSkillsAsync(topicIds);
@@ -509,7 +509,7 @@ namespace STOMS.Service.Services.Implementations
                 .GetSessionsForCancelAsync(request.SessionIds);
 
             if (sessions.Count != request.SessionIds.Distinct().Count())
-                throw new ArgumentException("Có buổi không tồn tại trong danh sách.");
+                throw new NotFoundException("Có buổi không tồn tại trong danh sách.");
             var requestIds = sessions.Select(s => s.RequestId)
                             .Distinct()
                             .ToList();

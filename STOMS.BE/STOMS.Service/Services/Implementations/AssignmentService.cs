@@ -93,7 +93,7 @@ namespace STOMS.Service.Services.Implementations
                
                 var a = await assignmentRepo.GetByIdAsync(id);
                 if (a == null)
-                    throw new ArgumentException("Có phân công không tồn tại trong hệ thống.");
+                    throw new NotFoundException("Có phân công không tồn tại trong hệ thống.");
                 if (commonSessionId == null)    
                     commonSessionId = a.SessionId;
                 else if (a.SessionId != commonSessionId.Value)
@@ -136,7 +136,7 @@ namespace STOMS.Service.Services.Implementations
                     throw new ArgumentException("Các phân công phải thuộc cùng một buổi. Không thể phân công.");
 
                 if (assignment.AssignedByMemberId != currentMemberId)
-                    throw new ArgumentException("Chỉ được phân công thuộc phạm vi nhóm của bạn.");
+                    throw new UnauthorizedAccessException("Chỉ được phân công thuộc phạm vi nhóm của bạn.");
 
                 // Chỉ xử lý assignment đang ở trạng thái Pending (1) hoặc Rejected (3).
                 // Các trạng thái khác: bỏ qua (không throw) để tiếp tục xử lý các assignment khác trong cùng request.
@@ -150,7 +150,7 @@ namespace STOMS.Service.Services.Implementations
 
                 var member = await UnitOfWork.MemberRepository.GetByIdAsync(item.StaffMemberId);
                 if (member == null)
-                    throw new ArgumentException("Có thành viên được phân công không tồn tại trong hệ thống.");
+                    throw new NotFoundException("Có thành viên được phân công không tồn tại trong hệ thống.");
 
                 // Kiểm tra role của member phải khớp với StaffRole của assignment
                 var targetRoleId = MapAssignmentStaffRoleToRoleId(assignment.StaffRole);
@@ -307,7 +307,7 @@ namespace STOMS.Service.Services.Implementations
 
             var assignment = await UnitOfWork.AssignmentRepository.GetByIdForStaffSuggestionAsync(assignmentId);
             if (assignment == null)
-                throw new ArgumentException("Phân công này không tồn tại trong hệ thống.");
+                throw new NotFoundException("Phân công này không tồn tại trong hệ thống.");
 
 
             if (assignment.Session == null)
@@ -414,7 +414,7 @@ namespace STOMS.Service.Services.Implementations
                 {
                     var a = await repo.GetByIdAsync(id);
                     if (a == null)
-                        throw new ArgumentException("Có phân công không tồn tại.");
+                        throw new NotFoundException("Có phân công không tồn tại.");
                     if (commonSessionId == null)
                         commonSessionId = a.SessionId;
                     else if (a.SessionId != commonSessionId.Value)
@@ -425,7 +425,7 @@ namespace STOMS.Service.Services.Implementations
                 {
                     var assignment = await repo.GetByIdWithDetailsAsync(id);
                     if (assignment == null)
-                        throw new ArgumentException($"Có phân công không tồn tại.");
+                        throw new NotFoundException($"Có phân công không tồn tại.");
 
                     // Không duyệt nếu chưa có StaffMemberId
                     if (!assignment.StaffMemberId.HasValue)
@@ -690,7 +690,7 @@ namespace STOMS.Service.Services.Implementations
             var repo = UnitOfWork.AssignmentRepository;
             var assignment = await repo.GetByIdWithDetailsAsync(assignmentId);
             if (assignment == null)
-                throw new ArgumentException("Phân công không tồn tại.");
+                throw new NotFoundException("Phân công không tồn tại.");
             if (string.IsNullOrWhiteSpace(reason))
                 throw new ArgumentException("Lý do từ chối là bắt buộc và không được để trống");
             if (reason.Length > 255)
@@ -786,7 +786,7 @@ namespace STOMS.Service.Services.Implementations
             var repo = UnitOfWork.AssignmentRepository;
             var assignment = await repo.GetByIdAsync(assignmentId, trackChanges: true);
             if (assignment == null)
-                throw new ArgumentException("Phân công không tồn tại.");
+                throw new NotFoundException("Phân công không tồn tại.");
             if (string.IsNullOrWhiteSpace(reason))
                 throw new ArgumentException("Lý do báo hủy là bắt buộc và không được để trống");
             if (reason.Length > 255)
