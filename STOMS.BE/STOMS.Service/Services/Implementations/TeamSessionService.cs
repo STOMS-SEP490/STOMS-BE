@@ -109,9 +109,6 @@ namespace STOMS.Service.Services.Implementations
                     "Mỗi đội phải có ít nhất 1 giảng viên hoặc trợ giảng và số lượng giảng viên hoặc trợ giảng không được âm.");
             }
 
-           
-            
-
             var teamMemberCounts = await UnitOfWork.TeamRepository.GetTeamMemberCountsAsync(teamIds);
 
             foreach (var item in items)

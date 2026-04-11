@@ -39,23 +39,19 @@ public class AuthService : IAuthService
         string? deviceName,
         string? fcmToken)
     {
-        if (string.IsNullOrWhiteSpace(email))
-            throw new ArgumentException("Cần nhập email");
-        if (string.IsNullOrWhiteSpace(password))
-            throw new ArgumentException("Cần nhập mật khẩu");
-
+        // Email/mật khẩu bắt buộc và định dạng email: API controller đã validate (400).
         email = email.Trim().ToLower();
 
         var user = await _unitOfWork.UserRepository.GetByEmailAsync(email);
 
         if (user == null)
-            throw new ArgumentException("Email hoặc mật khẩu không đúng");
+            throw new UnauthorizedAuthenticationException("Email hoặc mật khẩu không đúng.");
 
         if (!user.IsActive || user.LockedAt.HasValue)
-            throw new ArgumentException("Tài khoản đã bị khóa hoặc không hoạt động");
+            throw new UnauthorizedAuthenticationException("Tài khoản đã bị khóa hoặc không hoạt động.");
 
         if (!BCrypt.Net.BCrypt.Verify(password, user.PasswordHash))
-            throw new ArgumentException("Email hoặc mật khẩu không đúng");
+            throw new UnauthorizedAuthenticationException("Email hoặc mật khẩu không đúng.");
 
         var actualDeviceUid = deviceUid ?? Guid.NewGuid();
         var now = VietnamTimeHelper.Now();
@@ -152,13 +148,13 @@ public class AuthService : IAuthService
         if (session == null ||
             !BCrypt.Net.BCrypt.Verify(refreshToken, session.RefreshTokenHash))
         {
-            throw new ArgumentException("RefreshToken không hợp lệ hoặc đã hết hạn");
+            throw new UnauthorizedAuthenticationException("RefreshToken không hợp lệ hoặc đã hết hạn.");
         }
 
         var user = session.User;
         if (user == null || !user.IsActive || user.LockedAt.HasValue)
         {
-            throw new ArgumentException("Tài khoản đã bị khóa hoặc không hoạt động");
+            throw new UnauthorizedAuthenticationException("Tài khoản đã bị khóa hoặc không hoạt động.");
         }
 
         var memberId = await GetMemberIdForUserAsync(user.UserId);
@@ -187,10 +183,7 @@ public class AuthService : IAuthService
 
     public async Task LogoutAsync(long userId, string refreshToken, Guid deviceUid)
     {
-        if (string.IsNullOrWhiteSpace(refreshToken))
-            throw new ArgumentException("RefreshToken không được rỗng");
-        if (deviceUid == Guid.Empty)
-            throw new ArgumentException("DeviceUid không được rỗng");
+        // RefreshToken / DeviceUid: API controller đã validate (400).
 
         var now = VietnamTimeHelper.Now();
 
@@ -202,11 +195,11 @@ public class AuthService : IAuthService
         if (session == null ||
             !BCrypt.Net.BCrypt.Verify(refreshToken, session.RefreshTokenHash))
         {
-            throw new ArgumentException("Phiên đăng nhập không tồn tại hoặc đã hết hạn");
+            throw new UnauthorizedAuthenticationException("Phiên đăng nhập không tồn tại hoặc đã hết hạn.");
         }
 
         session.RevokedAt = now;
-        session.RevokeReason = "User logout";
+        session.RevokeReason = "Người dùng đăng xuất";
 
         var userDevice = await _unitOfWork.UserDeviceRepository
             .GetByUserAndDeviceUidAsync(userId, deviceUid);
@@ -230,31 +223,36 @@ public class AuthService : IAuthService
 
     public async Task ResetPasswordAsync(string email, string newPassword, long userId)
     {
-        if (string.IsNullOrWhiteSpace(email) ||
-            string.IsNullOrWhiteSpace(newPassword))
-            throw new ArgumentException("Email và mật khẩu mới không được rỗng");
+        // Email / mật khẩu mới: API controller đã validate (400).
 
         email = email.Trim().ToLower();
 
         var user = await _unitOfWork.UserRepository.GetByEmailAsync(email);
 
         if (user == null)
-            throw new ArgumentException("User không tồn tại");
+            throw new NotFoundException("Không tìm thấy người dùng với email này.");
+
+        var actionUser = await _unitOfWork.UserRepository.GetByIdAsync(userId);
+        if (actionUser == null)
+            throw new NotFoundException("Không tìm thấy tài khoản thực hiện thao tác.");
+
+        if (string.IsNullOrWhiteSpace(newPassword) || newPassword.Length < 6)
+            throw new ArgumentException("Mật khẩu mới tối thiểu 6 ký tự.");
+
+        if (BCrypt.Net.BCrypt.Verify(newPassword, user.PasswordHash))
+            throw new ArgumentException("Mật khẩu mới không được trùng mật khẩu hiện tại.");
 
         user.PasswordHash = BCrypt.Net.BCrypt.HashPassword(newPassword);
         user.UpdatedAt = VietnamTimeHelper.Now();
         _unitOfWork.UserRepository.Update(user);
-        var actionUser = await _unitOfWork.UserRepository.GetByIdAsync(userId);
-        if (actionUser == null)
-            throw new ArgumentException("Thông tin người đang reset không tồn tại");
 
         // ===== Audit log =====
         var description = $"{actionUser.Email} đã reset mật khẩu cho tài khoản {user.Email}.";
         await _unitOfWork.AuditLogRepository.AddAuditLogAsync(
             actionUser.UserId,
-             (short)AuditEntityType.User,
+            (short)AuditEntityType.User,
             "RESET_PASSWORD",
-             description,
+            description,
             user.UserId
         );
 
@@ -270,15 +268,14 @@ public class AuthService : IAuthService
 
     public async Task RequestResetPasswordOtpAsync(string email)
     {
-        if (string.IsNullOrWhiteSpace(email))
-            throw new ArgumentException("Email không được rỗng");
+        // Email: API controller đã validate (400).
 
         email = email.Trim().ToLower();
 
         var user = await _unitOfWork.UserRepository.GetByEmailAsync(email);
 
         if (user == null)
-            throw new ArgumentException("Email không tồn tại");
+            throw new NotFoundException("Email chưa được đăng ký trong hệ thống.");
 
         var description = $"Yêu cầu OTP reset mật khẩu cho email '{email}'.";
 
@@ -315,39 +312,36 @@ public class AuthService : IAuthService
 
     public async Task ResetPasswordWithOtpAsync(string email, string otp, string newPassword)
     {
-        if (string.IsNullOrWhiteSpace(email) ||
-            string.IsNullOrWhiteSpace(otp) ||
-            string.IsNullOrWhiteSpace(newPassword))
-            throw new ArgumentException("Email, OTP và mật khẩu mới không được rỗng");
+        // Email / OTP / mật khẩu: API controller đã validate (400).
 
         email = email.Trim().ToLower();
 
         var cacheKey = $"resetpwd:{email}";
         if (!_cache.TryGetValue<ResetPasswordOtpEntry>(cacheKey, out var entry))
-            throw new ArgumentException("OTP không hợp lệ hoặc đã hết hạn");
+            throw new ArgumentException("OTP không hợp lệ hoặc đã hết hạn.");
         if (entry == null)
-            throw new ArgumentException("OTP không hợp lệ hoặc đã hết hạn");
+            throw new ArgumentException("OTP không hợp lệ hoặc đã hết hạn.");
 
         var now = VietnamTimeHelper.Now();
         if (entry.ExpiresAt <= now)
         {
             _cache.Remove(cacheKey);
-            throw new ArgumentException("OTP không hợp lệ hoặc đã hết hạn");
+            throw new ArgumentException("OTP không hợp lệ hoặc đã hết hạn.");
         }
 
         if (!BCrypt.Net.BCrypt.Verify(otp, entry.OtpHash))
-            throw new ArgumentException("OTP không hợp lệ hoặc đã hết hạn");
+            throw new ArgumentException("OTP không hợp lệ hoặc đã hết hạn.");
 
         var user = await _unitOfWork.UserRepository.GetByEmailAsync(email);
 
         if (user == null)
-            throw new ArgumentException("User không tồn tại");
+            throw new NotFoundException("Không tìm thấy người dùng với email này.");
 
         user.PasswordHash = BCrypt.Net.BCrypt.HashPassword(newPassword);
         user.UpdatedAt = now;
         _unitOfWork.UserRepository.Update(user);
         // ===== Audit log =====
-        var description = $"User '{email}' đã reset mật khẩu thành công.";
+        var description = $"Người dùng '{email}' đã đặt lại mật khẩu thành công.";
         await _unitOfWork.AuditLogRepository.AddAuditLogAsync(
             userId: user.UserId,
             entityType: (short)AuditEntityType.User,

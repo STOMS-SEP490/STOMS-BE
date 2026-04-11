@@ -62,12 +62,18 @@ namespace STOMS.Service.Services.Implementations
             if (memberIds == null || memberIds.Count == 0)
                 return;
 
+            if (teamId <= 0)
+                throw new ArgumentException("TeamId không hợp lệ.");
+
+            if (memberIds.Any(x => x <= 0))
+                throw new ArgumentException("MemberIds không hợp lệ.");
+
             var now = VietnamTimeHelper.Now();
 
             // ===== GET TEAM =====
             var team = await UnitOfWork.TeamRepository.GetByIdAsync(teamId);
             if (team == null)
-                throw new NotFoundException($"Team {teamId} không tồn tại.");
+                throw new NotFoundException($"Nhóm với Id {teamId} không tồn tại.");
 
             // ===== GET ACTOR =====
             var actor = await UnitOfWork.MemberRepository.GetByIdAsync(actorMemberId);
@@ -82,7 +88,7 @@ namespace STOMS.Service.Services.Implementations
             foreach (var memberId in memberIds.Distinct())
             {
                 var member = await UnitOfWork.MemberRepository
-                    .GetByIdAsync(memberId);
+                    .GetByIdAsync(memberId, trackChanges: true);
 
                 if (member == null)
                     throw new NotFoundException($"Thành viên {memberId} không tồn tại.");
@@ -92,9 +98,11 @@ namespace STOMS.Service.Services.Implementations
                 //    throw new ArgumentException($"Thành viên {member.FullName} {member.MemberId} đã thuộc team khác.");
 
                 //  CHẶN ROLE KHÔNG HỢP LỆ
-                if (member.User.RoleId != (short)StaffRole.Teacher && member.User.UserId != (short)StaffRole.Teacher)
-                    throw new ArgumentException($"Chỉ được thêm Teacher hoặc TA. Member {member.FullName} không hợp lệ.");
+                if (member.User == null)
+                    throw new ArgumentException($"Không tìm thấy thông tin tài khoản của thành viên {member.FullName}.");
 
+                if (member.User.RoleId != (short)StaffRole.Teacher && member.User.RoleId != (short)StaffRole.Ta)
+                    throw new ArgumentException($"Chỉ được thêm Teacher hoặc TA. Member {member.FullName} không hợp lệ.");
 
                 //  thuộc chính team này → bỏ qua
                 if (member.TeamId == teamId)
@@ -115,38 +123,49 @@ namespace STOMS.Service.Services.Implementations
 
             if (members.Any())
             {
-                // ===== AUDIT LOG =====
-                var membersText = string.Join(", ", addedMembersLog);
-
-                await UnitOfWork.AuditLogRepository.AddAuditLogAsync(
-                    actor.UserId,
-                    (short)AuditEntityType.Team,
-                    "ADD_TEAM_MEMBERS",
-                    $"{actorName} đã thêm các thành viên [{membersText}] vào team {team.TeamName}(Id: {teamId})",
-                    teamId
-                );
-
-                await UnitOfWork.SaveChangesAsync();
-
-                // ===== SEND NOTIFICATIONS =====
-
-                // 1) Gửi notification tới các member vừa được thêm
+                // Notification: gửi sau khi commit
                 var addedMemberIds = members.Select(m => m.MemberId).ToList();
+                var notifyLeaderId = team.LeaderMemberId;
+                var teamName = team.TeamName;
+
+                await using var transaction = await UnitOfWork.BeginTransactionAsync();
+                try
+                {
+                    // ===== AUDIT LOG =====
+                    var membersText = string.Join(", ", addedMembersLog);
+
+                    await UnitOfWork.AuditLogRepository.AddAuditLogAsync(
+                        actor.UserId,
+                        (short)AuditEntityType.Team,
+                        "ADD_TEAM_MEMBERS",
+                        $"{actorName} đã thêm các thành viên [{membersText}] vào nhóm {teamName}(Id: {teamId})",
+                        teamId
+                    );
+
+                    await UnitOfWork.SaveChangesAsync();
+                    await transaction.CommitAsync();
+                }
+                catch
+                {
+                    try { await transaction.RollbackAsync(); } catch { }
+                    throw;
+                }
+
+                // ===== SEND NOTIFICATIONS (after commit) =====
                 await _notificationService.SendPushToMembersAsync(
                     memberIds: addedMemberIds,
                     type: "TEAM",
                     title: "Bạn đã được thêm vào nhóm",
-                    message: $"{actorName} đã thêm bạn vào nhóm '{team.TeamName}' (ID: {team.TeamId}). Hãy vào kiểm tra thông tin nhóm bạn!"
+                    message: $"{actorName} đã thêm bạn vào nhóm '{teamName}' (ID: {teamId}). Hãy vào kiểm tra thông tin nhóm bạn!"
                 );
 
-                // 2) Gửi notification tới Team Leader hiện tại (nếu có)
-                if (team.LeaderMemberId.HasValue)
+                if (notifyLeaderId.HasValue)
                 {
                     await _notificationService.SendPushToMembersAsync(
-                        memberIds: new List<long> { team.LeaderMemberId.Value },
+                        memberIds: new List<long> { notifyLeaderId.Value },
                         type: "TEAM",
                         title: "Nhóm của bạn có thành viên mới",
-                        message: $"{actorName} đã thêm thành viên mới vào nhóm '{team.TeamName}' (ID: {team.TeamId}) mà bạn đang quản lý. Hãy vào kiểm tra thông tin nhóm bạn!"
+                        message: $"{actorName} đã thêm thành viên mới vào nhóm '{teamName}' (ID: {teamId}) mà bạn đang quản lý. Hãy vào kiểm tra thông tin nhóm bạn!"
                     );
                 }
             }
