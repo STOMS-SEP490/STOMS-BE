@@ -106,7 +106,8 @@ namespace STOMS.Service.Services.Implementations
             var totalItems = await query.CountAsync();
 
             var items = await query
-                .OrderBy(e => e.EquipmentName)
+                .OrderBy(e => e.Status)
+                .ThenBy(e => e.EquipmentName)
                 .Skip((pageNumber - 1) * pageSize)
                 .Take(pageSize)
                 .Select(e => new EquipmentBM
