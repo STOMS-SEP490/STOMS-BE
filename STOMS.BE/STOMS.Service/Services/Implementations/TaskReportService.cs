@@ -112,7 +112,7 @@ namespace STOMS.Service.Services.Implementations
                     // Gọi GetByIdAsync(id, trackChanges: false) sẽ rơi vào GenericRepository (không Include) → Request null → bỏ qua check 48h.
                     var session = await UnitOfWork.SessionRepository.GetByIdAsync(sessionId.Value);
                     if (session == null)
-                        throw new ArgumentException($"Buổi này không tồn tại.");
+                        throw new NotFoundException($"Buổi này không tồn tại.");
 
                     if (session.Status != (short)SessionStatus.Completed)
                         throw new ArgumentException("Chỉ được khai báo công việc khi buổi ở trạng thái Hoàn thành.");
@@ -125,7 +125,7 @@ namespace STOMS.Service.Services.Implementations
                     // Cùng logic nhánh không session: load Request trực tiếp (không phụ thuộc navigation đã load hay chưa).
                     var reqForWindow = await UnitOfWork.RequestRepository.GetByIdAsync(session.RequestId, trackChanges: false);
                     if (reqForWindow == null)
-                        throw new ArgumentException($"Yêu cầu này không tồn tại.");
+                        throw new NotFoundException($"Yêu cầu này không tồn tại.");
                     if (reqForWindow.Status == (short)RequestStatus.Completed && now - reqForWindow.UpdatedAt > TimeSpan.FromHours(48))
                         throw new ArgumentException("Không thể khai báo công việc sau 48 giờ kể từ khi yêu cầu Hoàn thành.");
 
@@ -139,7 +139,7 @@ namespace STOMS.Service.Services.Implementations
 
                     var req = await UnitOfWork.RequestRepository.GetByIdAsync(requestId.Value, trackChanges: false);
                     if (req == null)
-                        throw new ArgumentException($"Yêu cầu này không tồn tại.");
+                        throw new NotFoundException($"Yêu cầu này không tồn tại.");
 
                     // Member phải có attendance ở ít nhất 1 session COMPLETED của request
                     var attendedAnyCompleted = await UnitOfWork.AttendanceRepository.HasAttendanceInCompletedSessionAsync(memberId, requestId.Value);

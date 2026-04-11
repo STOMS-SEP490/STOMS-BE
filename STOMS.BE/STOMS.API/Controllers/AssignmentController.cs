@@ -104,11 +104,19 @@ namespace STOMS.API.Controllers
             var memberId = GetMemberIdFromClaims();
             if (memberId == null)
                 return Unauthorized();
-
-            var items = _mapper.Map<IReadOnlyList<AssignMemberItemBM>>(request.Items);
-            var result = await _service.AssignMembersAsync(items, memberId.Value);
-            return Ok(_mapper.Map<List<AssignmentResponse>>(result));
-
+            try
+            {
+                var items = _mapper.Map<IReadOnlyList<AssignMemberItemBM>>(request.Items);
+                var result = await _service.AssignMembersAsync(items, memberId.Value);
+                return Ok(_mapper.Map<List<AssignmentResponse>>(result));
+            }
+            catch (UnauthorizedAccessException ex)
+            {
+                return StatusCode(403, new
+                {
+                    message = ex.Message
+                });
+            }
         }
 
         // GET: api/assignments/5/suggest-staff
@@ -130,7 +138,7 @@ namespace STOMS.API.Controllers
             }
             catch (UnauthorizedAccessException ex)
             {
-                return StatusCode(403, new { message =  ex.Message});
+                return StatusCode(403, new { message = ex.Message });
             }
         }
         // PUT: api/assignments/approve
