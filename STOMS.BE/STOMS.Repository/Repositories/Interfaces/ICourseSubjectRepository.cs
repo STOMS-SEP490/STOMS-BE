@@ -30,5 +30,8 @@ namespace STOMS.Repository.Repositories.Interfaces
         Task<CourseSubject?> GetByCompositeKeyWithDetailsAsync(long courseId, long subjectId);
 
         Task<int> CountCourseSubjectBySubjectIdAsync(long subjectId);
+
+        /// <summary>Lấy danh sách SubjectId (đang active) theo CourseId.</summary>
+        Task<IReadOnlyList<long>> GetActiveSubjectIdsByCourseIdAsync(long courseId);
     }
 }

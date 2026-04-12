@@ -31,6 +31,9 @@ namespace STOMS.Service.Services.Implementations
 
         public async Task<SubjectBM> CreateAsync(SubjectBM model, long memberId)
         {
+            if (model == null)
+                throw new ArgumentException("Vui lòng điền đầy đủ tất cả thông tin.");
+
             // ===== TRIM =====
             model.SubjectCode = model.SubjectCode?.Trim();
             model.SubjectName = model.SubjectName?.Trim();
@@ -150,6 +153,17 @@ namespace STOMS.Service.Services.Implementations
             if (id <= 0)
                 throw new ArgumentException("Id môn học không hợp lệ.");
 
+            if (model == null)
+                throw new ArgumentException("Vui lòng điền đầy đủ tất cả thông tin.");
+
+            var existing = await GetRepository().GetByIdAsync(id, trackChanges: true);
+            if (existing == null)
+                throw new ResourceNotFoundException("Không tìm thấy môn học.");
+
+            // Check đã được dùng trong Request
+            if (await UnitOfWork.RequestRepository.ExistsBySubjectIdAsync(id))
+                throw new ArgumentException("Môn học đã được thực hiện ở các yêu cầu. Vui lòng tạo môn học mới.");
+
             model.SubjectCode = model.SubjectCode?.Trim();
             model.SubjectName = model.SubjectName?.Trim();
             model.Description = model.Description?.Trim();
@@ -171,14 +185,6 @@ namespace STOMS.Service.Services.Implementations
 
             if (model.Description.Length > 200)
                 throw new ArgumentException("Mô tả không được vượt quá 200 ký tự");
-
-            var existing = await GetRepository().GetByIdAsync(id, trackChanges: true);
-            if (existing == null)
-                return default;
-
-            // Check đã được dùng trong Request
-            if (await UnitOfWork.RequestRepository.ExistsBySubjectIdAsync(id))
-                throw new ArgumentException("Môn học đã được thực hiện ở các yêu cầu. Vui lòng tạo môn học mới.");
 
 
             // ===== VALIDATE SUBJECT CODE =====
