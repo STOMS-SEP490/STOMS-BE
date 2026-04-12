@@ -228,6 +228,29 @@ namespace STOMS.Service.Services.Implementations
                         .Select(s => $"Mã phiên {s.SessionId} đã được gán cho đơn đặt trước có mã là {s.ReservationId}");
                     throw new ArgumentException($"Các phiên đã có đơn đặt trước: {string.Join("; ", messages)}");
                 }
+
+                var allowedStatuses = new HashSet<short>
+            {
+                (short)SessionStatus.Pending,              // 1
+                (short)SessionStatus.Approved,             // 2
+                (short)SessionStatus.Assigning,            // 4
+                (short)SessionStatus.AssignmentRejected,   // 5
+                (short)SessionStatus.Assigned              // 6
+            };
+
+                var invalidSessions = sessions
+                    .Where(s => !allowedStatuses.Contains(s.Status))
+                    .ToList();
+
+                if (invalidSessions.Any())
+                {
+                    var message = string.Join("; ",
+                        invalidSessions.Select(s =>
+                            $"Buổi {s.SessionNo} đang ở trạng thái {GetSessionStatusVi(s.Status)}"));
+
+                    throw new ArgumentException(
+                        $"Chỉ cho phép đặt thiết bị với các buổi ở trạng thái hợp lệ. Các buổi không hợp lệ: {message}");
+                }
             }
 
             var duplicateSessionIds = model
@@ -539,8 +562,33 @@ namespace STOMS.Service.Services.Implementations
                 sessions = await UnitOfWork.SessionRepository.GetByIdsAsync(model.SessionIds);
 
                 var notFoundSessionIds = model.SessionIds.Except(sessions.Select(s => s.SessionId)).ToList();
-                if (notFoundSessionIds.Any())
+                if (notFoundSessionIds.Any())               
                     throw new ArgumentException($"Các phiên không tồn tại có mã là: {string.Join(", ", notFoundSessionIds)}.");
+
+                var allowedStatuses = new HashSet<short>
+            {
+                (short)SessionStatus.Pending,              // 1
+                (short)SessionStatus.Approved,             // 2
+                (short)SessionStatus.Assigning,            // 4
+                (short)SessionStatus.AssignmentRejected,   // 5
+                (short)SessionStatus.Assigned              // 6
+            };
+
+                var invalidSessions = sessions
+                    .Where(s => !allowedStatuses.Contains(s.Status))
+                    .ToList();
+
+                if (invalidSessions.Any())
+                {
+                    var message = string.Join("; ",
+                        invalidSessions.Select(s =>
+                            $"Buổi {s.SessionNo} đang ở trạng thái {GetSessionStatusVi(s.Status)}"));
+
+                    throw new ArgumentException(
+                        $"Chỉ cho phép đặt thiết bị với các buổi ở trạng thái hợp lệ. Các buổi không hợp lệ: {message}");
+                }
+
+
             }
 
             // 3. Check equipment tồn tại
@@ -1078,5 +1126,22 @@ namespace STOMS.Service.Services.Implementations
                 (short)EquipmentStatus.Unavailable => "Không khả dụng",
                 _ => status.ToString()
             };
+
+        private string GetSessionStatusVi(short status)
+        {
+            return status switch
+            {
+                1 => "Chờ duyệt",
+                2 => "Đã duyệt",
+                3 => "Từ chối",
+                4 => "Đã phân công",
+                5 => "Từ chối phân công",
+                6 => "Duyệt phân công",
+                7 => "Huỷ",
+                8 => "Đang diễn ra",
+                9 => "Hoàn thành",
+                _ => "Không xác định"
+            };
+        }
     }
 }

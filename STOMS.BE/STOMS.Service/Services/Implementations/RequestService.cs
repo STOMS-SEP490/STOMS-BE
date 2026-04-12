@@ -1172,6 +1172,13 @@ namespace STOMS.Service.Services.Implementations
             foreach (var session in entity.Sessions ?? Enumerable.Empty<Session>())
             {
                 session.Status = (short)SessionStatus.Rejected;
+
+                var equipmentReservations = session.Reservation?.EquipmentReservations ?? Enumerable.Empty<EquipmentReservation>();
+
+                foreach (var er in equipmentReservations)
+                {
+                    er.IsTemporarilyCancelled = true; // hoặc field bạn đang dùng
+                }
             }
 
             // Tìm số lần từ chối cao nhất trong reason hiện có (vd: "Từ chối lần 3" -> 3)
