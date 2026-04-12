@@ -88,7 +88,7 @@ namespace STOMS.API.Controllers
         {
             var topicIds = request?.TopicIds ?? new List<long>();
             if (topicIds.Count == 0)
-                return BadRequest(new { message = "topicIds không được rỗng" });
+                return BadRequest(new { message = "TopicIds không được rỗng" });
 
             try
             {
@@ -131,7 +131,7 @@ namespace STOMS.API.Controllers
         {
             var topicIds = request?.TopicIds ?? new List<long>();
             if (topicIds.Count == 0)
-                return BadRequest(new { message = "topicIds không được rỗng" });
+                return BadRequest(new { message = "TopicIds không được rỗng" });
             await _service.ActivateManyAsync(teamId, topicIds);
             return NoContent();
         }
@@ -142,7 +142,7 @@ namespace STOMS.API.Controllers
         {
             var topicIds = request?.TopicIds ?? new List<long>();
             if (topicIds.Count == 0)
-                return BadRequest(new { message = "topicIds không được rỗng" });
+                return BadRequest(new { message = "TopicIds không được rỗng" });
             await _service.DeactivateManyAsync(teamId, topicIds);
             return NoContent();
         }

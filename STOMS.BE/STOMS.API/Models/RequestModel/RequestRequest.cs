@@ -85,9 +85,11 @@ public class RequestSessionCreateItem
 {
     public int SessionNo { get; set; }
 
-    public DateTime StartAt { get; set; }
+    /// <summary>Bắt buộc khi tạo/cập nhật request; null hoặc bỏ trường sẽ bị từ chối ở service.</summary>
+    public DateTime? StartAt { get; set; }
 
-    public DateTime EndAt { get; set; }
+    /// <summary>Bắt buộc khi tạo/cập nhật request; null hoặc bỏ trường sẽ bị từ chối ở service.</summary>
+    public DateTime? EndAt { get; set; }
 
     public string? Notes { get; set; }
 
@@ -102,10 +104,6 @@ public class RequestSessionCreateItem
     public string? Location { get; set; }
 
     public bool? IsOnline { get; set; }
-
-    public long? BorrowingId { get; set; }
-
-    public long? ReservationId { get; set; }
 }
 
 public class RequestCreateRequest
@@ -116,11 +114,11 @@ public class RequestCreateRequest
 
     public long? EventId { get; set; }
 
-    public DateOnly StartDate { get; set; }
+    public DateOnly? StartDate { get; set; }
 
-    public string RequestName { get; set; } = string.Empty;
+    public string? RequestName { get; set; }
 
-    public string CustomerName { get; set; } = string.Empty;
+    public string? CustomerName { get; set; }
 
     public string? Note { get; set; }
 
@@ -128,7 +126,7 @@ public class RequestCreateRequest
     /// Sessions do FE gửi lên (Event: user chọn tự do; Subject: FE tính EndAt = StartAt + Duration).
     /// Bắt buộc có ít nhất 1 phiên.
     /// </summary>
-    public List<RequestSessionCreateItem> Sessions { get; set; } = new();
+    public List<RequestSessionCreateItem>? Sessions { get; set; }
 }
 
 

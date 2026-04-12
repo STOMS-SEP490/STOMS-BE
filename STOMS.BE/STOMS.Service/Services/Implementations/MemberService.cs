@@ -10,6 +10,8 @@ using STOMS.Service.Services.Interfaces;
 using System;
 using System.Collections.Generic;
 using System.IO;
+using System.Linq;
+using System.Text.RegularExpressions;
 using System.Threading.Tasks;
 
 namespace STOMS.Service.Services.Implementations
@@ -68,11 +70,11 @@ namespace STOMS.Service.Services.Implementations
             };
         }
 
-        public async Task<MemberBM?> UploadAvatarAsync(long memberId, Stream fileStream, string fileName, string contentType, long contentLength)
+        public async Task<MemberBM> UploadAvatarAsync(long memberId, Stream fileStream, string fileName, string contentType, long contentLength)
         {
-            var existing = await GetRepository().GetByIdAsync(memberId, trackChanges: false);
+            var existing = await UnitOfWork.MemberRepository.GetByIdAsync(memberId);
             if (existing == null)
-                return null;
+                throw new NotFoundException("Không tìm thấy thành viên.");
 
             var avatarUrl = await _imageStorageService.UploadAvatarAsync(
                 memberId,
@@ -81,14 +83,12 @@ namespace STOMS.Service.Services.Implementations
                 contentType,
                 contentLength);
 
-            existing = await GetRepository().GetByIdAsync(memberId, trackChanges: true);
-            if (existing == null)
-                return null;
             existing.AvatarUrl = avatarUrl;
             existing.UpdatedAt = VietnamTimeHelper.Now();
-            GetRepository().Update(existing);
             await UnitOfWork.SaveChangesAsync();
-            return await GetByIdAsync(memberId, includeDetails: true);
+
+            var result = await GetByIdAsync(memberId, includeDetails: true);
+            return result ?? throw new NotFoundException("Không tìm thấy thành viên.");
         }
 
 
@@ -108,9 +108,9 @@ namespace STOMS.Service.Services.Implementations
                  .Select(s => s!.Value)
                  .ToList();
 
-            if (request.Status != null && request.Status.Any() && statusList.Count != request.Status.Count)
+            if (request.Status != null && request.Status.Any() && statusList != null && statusList.Count != request.Status.Count)
             {
-                throw new ArgumentException("Có status không hợp lệ");
+                throw new ArgumentException("Có giá trị status không hợp lệ.");
             }
             var (sessions, totalItems) = await UnitOfWork.MemberRepository
             .GetMemberTeachingScheduleAsync(
@@ -180,12 +180,13 @@ namespace STOMS.Service.Services.Implementations
         public Task<bool> IsCinDuplicateAsync(long memberId, string cin) =>
             UnitOfWork.MemberRepository.IsCinDuplicateAsync(memberId, cin);
 
-        public async Task<MemberBM?> UpdateAsync(long memberId, MemberBM model, bool hasAvatarChanges = false)
+        public override async Task<MemberBM> UpdateAsync(long id, MemberBM model)
         {
-            var existing = await UnitOfWork.MemberRepository.GetByIdWithDetailsAsync(memberId);
+            // Dùng GetByIdAsync (tracked, Include User) — không dùng GetByIdWithDetailsAsync (AsNoTracking + graph lớn) khi Update.
+            var existing = await UnitOfWork.MemberRepository.GetByIdAsync(id);
 
             if (existing == null)
-                return null;
+                throw new NotFoundException("Không tìm thấy người dùng.");
 
             model.FullName = (model.FullName ?? "").Trim();
             model.Phone = (model.Phone ?? "").Trim();
@@ -194,6 +195,14 @@ namespace STOMS.Service.Services.Implementations
             model.BankCode = model.BankCode?.Trim();
             model.BankName = model.BankName?.Trim();
             model.TaxNumber = model.TaxNumber?.Trim();
+
+            ValidateMemberProfileForUpdateOrThrow(model);
+
+            if (await UnitOfWork.MemberRepository.IsPhoneDuplicateAsync(id, model.Phone))
+                throw new ConflictException("Số điện thoại đã tồn tại");
+
+            if (await UnitOfWork.MemberRepository.IsCinDuplicateAsync(id, model.Cin))
+                throw new ConflictException("CCCD đã tồn tại");
 
             // ===== NO CHANGE =====
             var hasProfileChanges =
@@ -206,12 +215,7 @@ namespace STOMS.Service.Services.Implementations
                 existing.TaxNumber != model.TaxNumber;
 
             if (!hasProfileChanges)
-            {
-                if (hasAvatarChanges)
-                    return _mapper.Map<MemberBM>(existing);
-
                 return _mapper.Map<MemberBM>(existing);
-            }
 
             await using var transaction = await UnitOfWork.BeginTransactionAsync();
 
@@ -243,18 +247,18 @@ namespace STOMS.Service.Services.Implementations
                 existing.BankName = model.BankName;
                 existing.TaxNumber = model.TaxNumber;
                 existing.UpdatedAt = VietnamTimeHelper.Now();
-                UnitOfWork.MemberRepository.Update(existing);
                 await UnitOfWork.SaveChangesAsync();
 
                 // ===== AUDIT LOG =====
 
                 var changeText = string.Join("; ", changes);
+                var actorEmail = existing.User?.Email ?? "Không xác định";
 
                 await UnitOfWork.AuditLogRepository.AddAuditLogAsync(
                     existing.UserId,
                     (short)AuditEntityType.Member,
                     "UPDATE_MEMBER",
-                    $"{existing.User.Email} đã cập nhật thông tin cá nhân. Thay đổi: {changeText}.",
+                    $"{actorEmail} đã cập nhật thông tin cá nhân. Thay đổi: {changeText}.",
                     existing.MemberId
                 );
 
@@ -268,6 +272,46 @@ namespace STOMS.Service.Services.Implementations
                 await transaction.RollbackAsync();
                 throw;
             }
+        }
+
+        /// <summary>Quy tắc nghiệp vụ hồ sơ member (đồng bộ message với API cũ).</summary>
+        private static void ValidateMemberProfileForUpdateOrThrow(MemberBM m)
+        {
+            if (string.IsNullOrWhiteSpace(m.FullName))
+                throw new ArgumentException("Họ tên không được để trống");
+
+            if (string.IsNullOrWhiteSpace(m.Phone))
+                throw new ArgumentException("Số điện thoại không được để trống");
+
+            if (string.IsNullOrWhiteSpace(m.Cin))
+                throw new ArgumentException("CCCD không được để trống");
+
+            if (m.FullName.Length > 120)
+                throw new ArgumentException("Họ tên tối đa 120 ký tự");
+
+            if (m.Phone.Length != 10)
+                throw new ArgumentException("Số điện thoại phải gồm đúng 10 chữ số");
+
+            if (!string.IsNullOrEmpty(m.Address) && m.Address.Length > 255)
+                throw new ArgumentException("Địa chỉ tối đa 255 ký tự");
+
+            if (m.Cin.Length != 12)
+                throw new ArgumentException("CCCD phải gồm đúng 12 chữ số");
+
+            if (!string.IsNullOrEmpty(m.BankCode) && m.BankCode.Length > 30)
+                throw new ArgumentException("Mã ngân hàng tối đa 30 ký tự");
+
+            if (!string.IsNullOrEmpty(m.BankName) && m.BankName.Length > 30)
+                throw new ArgumentException("Tên ngân hàng tối đa 30 ký tự");
+
+            if (!string.IsNullOrEmpty(m.TaxNumber) && m.TaxNumber.Length > 30)
+                throw new ArgumentException("Mã số thuế tối đa 30 ký tự");
+
+            if (!Regex.IsMatch(m.Phone, @"^\d{10}$"))
+                throw new ArgumentException("Số điện thoại phải gồm đúng 10 chữ số");
+
+            if (!Regex.IsMatch(m.Cin, @"^\d{12}$"))
+                throw new ArgumentException("CCCD phải gồm đúng 12 chữ số");
         }
     }
 }

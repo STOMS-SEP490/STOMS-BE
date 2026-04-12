@@ -361,5 +361,6 @@ logs/
 
 # Custom dotnet publish/build output (e.g. `dotnet build -o ./_build_verify_out`) — never commit
 **/_build*_out/
+**/_build_check/
 
 

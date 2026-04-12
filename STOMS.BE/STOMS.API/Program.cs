@@ -227,6 +227,11 @@ app.UseExceptionHandler(appError =>
             context.Response.StatusCode = StatusCodes.Status409Conflict;
             await context.Response.WriteAsJsonAsync(new { message = exception.Message });
         }
+        else if (exception is UnauthorizedAuthenticationException)
+        {
+            context.Response.StatusCode = StatusCodes.Status401Unauthorized;
+            await context.Response.WriteAsJsonAsync(new { message = exception.Message });
+        }
         else if (exception is ArgumentException)
         {
             context.Response.StatusCode = StatusCodes.Status400BadRequest;

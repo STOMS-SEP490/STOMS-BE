@@ -4,6 +4,7 @@ using Microsoft.AspNetCore.Mvc;
 using STOMS.API.Models.RequestModel;
 using STOMS.API.Models.ResponseModel;
 using STOMS.Service.BussinessModel;
+using STOMS.Service.Common;
 using STOMS.Service.Services.Interfaces;
 
 namespace STOMS.API.Controllers
@@ -68,26 +69,6 @@ namespace STOMS.API.Controllers
             var memberId = GetMemberIdFromClaims();
             if (memberId == null)
                 return Unauthorized();
-            if (request == null)
-                return BadRequest(new { message = "Vui lòng điền đầy đủ tất cả thông tin." });
-
-            if (string.IsNullOrWhiteSpace(request.SubjectCode))
-                return BadRequest(new { message = "Mã môn học không được để trống" });
-
-            if (string.IsNullOrWhiteSpace(request.SubjectName))
-                return BadRequest(new { message = "Tên môn học không được để trống" });
-
-            if (string.IsNullOrWhiteSpace(request.Description))
-                return BadRequest(new { message = "Mô tả không được để trống." });
-
-            if (request.SubjectSessions == null || request.SubjectSessions.Count == 0)
-                return BadRequest(new { message = "Danh sách buổi học là bắt buộc" });
-
-            foreach (var s in request.SubjectSessions)
-            {
-                if (!s.Duration.HasValue)
-                    return BadRequest(new { message = "Thời lượng (Duration) là bắt buộc" });
-            }
 
             try
             {
@@ -100,6 +81,10 @@ namespace STOMS.API.Controllers
                     nameof(GetById),
                     new { id = response.SubjectId },
                     response);
+            }
+            catch (ResourceNotFoundException ex)
+            {
+                return NotFound(new { message = ex.Message });
             }
             catch (ArgumentException ex)
             {
@@ -169,33 +154,25 @@ namespace STOMS.API.Controllers
         {
             try
             {
-                if (id <= 0)
-                    return BadRequest(new { message = "Id môn học không hợp lệ." });
-
                 var memberId = GetMemberIdFromClaims();
                 if (memberId == null)
                     return Unauthorized();
 
-                if (request == null)
-                    return BadRequest(new { message = "Vui lòng điền đầy đủ tất cả thông tin." });
-
-                if (string.IsNullOrWhiteSpace(request.SubjectCode))
-                    return BadRequest(new { message = "Mã môn học không được để trống" });
-
-                if (string.IsNullOrWhiteSpace(request.SubjectName))
-                    return BadRequest(new { message = "Tên môn học không được để trống" });
-
-                if (string.IsNullOrWhiteSpace(request.Description))
-                    return BadRequest(new { message = "Mô tả không được để trống." });
+                if (id <= 0)
+                    return BadRequest(new { message = "Id môn học không hợp lệ." });
 
                 var updated = await _service.UpdateAsync(
                     id,
-                    _mapper.Map<SubjectBM>(request),memberId.Value);
+                    _mapper.Map<SubjectBM>(request), memberId.Value);
 
                 if (updated == null)
                     return NotFound(new { message = "Không tìm thấy môn học" });
 
                 return Ok(_mapper.Map<SubjectResponse>(updated));
+            }
+            catch (ResourceNotFoundException ex)
+            {
+                return NotFound(new { message = ex.Message });
             }
             catch (ArgumentException ex)
             {

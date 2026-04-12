@@ -6,7 +6,7 @@ using System.Security.Claims;
 using STOMS.API.Models.RequestModel;
 using STOMS.API.Models.ResponseModel;
 using STOMS.Service.BussinessModel;
-using STOMS.Service.Services.Interfaces;
+using STOMS.Service.Common;
 using STOMS.Service.Services.Interfaces;
 
 namespace STOMS.API.Controllers
@@ -97,22 +97,25 @@ namespace STOMS.API.Controllers
         // POST: api/requests
         [HttpPost]
         [Authorize(Roles = "1,3")]
-        public async Task<ActionResult<RequestResponse>> Create(RequestCreateRequest request)
+        public async Task<ActionResult<RequestResponse>> Create(RequestCreateRequest? request)
         {
             var roleClaim = User.FindFirst("roleId")?.Value;
             var memberClaim = User.FindFirst("memberId")?.Value;
 
             if (string.IsNullOrEmpty(roleClaim) || string.IsNullOrEmpty(memberClaim))
-                return Unauthorized("Token không hợp lệ.");
+                return Unauthorized(new { message = "Token không hợp lệ." });
 
             if (roleClaim != "1" && roleClaim != "3")
                 return StatusCode(403, "Chỉ role 1 hoặc 3 mới được tạo Request.");
-
+                
             if (!long.TryParse(memberClaim, out var memberId))
-                return Unauthorized("MemberId không hợp lệ.");
+                return Unauthorized(new { message = "Id thành viên không hợp lệ." });
 
             try
             {
+                if (request == null)
+                    return BadRequest(new { message = "Vui lòng điền đầy đủ tất cả thông tin." });
+
                 var bm = _mapper.Map<RequestBM>(request);
                 bm.ProgramCoordinatorId = memberId;
 
@@ -124,6 +127,10 @@ namespace STOMS.API.Controllers
                     nameof(GetById),
                     new { id = response.RequestId },
                     response);
+            }
+            catch (ResourceNotFoundException ex)
+            {
+                return NotFound(new { message = ex.Message });
             }
             catch (ArgumentException ex)
             {
@@ -214,22 +221,25 @@ namespace STOMS.API.Controllers
             var memberClaim = User.FindFirst("memberId")?.Value;
 
             if (string.IsNullOrEmpty(roleClaim) || string.IsNullOrEmpty(memberClaim))
-                return Unauthorized("Token không hợp lệ.");
+                return Unauthorized(new { message = "Token không hợp lệ." });
 
             if (roleClaim != "1" && roleClaim != "3")
-                return StatusCode(403, "Chỉ role 1 hoặc 3 mới được sửa Request.");
-
+                return StatusCode(403, new { message = "Chỉ Quản lý và Điều phối viên mới được sửa yêu cầu." });
+                
             if (!long.TryParse(memberClaim, out var memberId))
-                return Unauthorized("MemberId không hợp lệ.");
+                return Unauthorized(new { message = "Id thành viên không hợp lệ." });
+
+            if (id <= 0)
+                return BadRequest(new { message = "Id yêu cầu không hợp lệ." });
 
             try
             {
                 var existing = await _service.GetByIdAsync(id, includeDetails: false);
                 if (existing == null)
-                    return NotFound();
+                    return NotFound(new { message = "Không tìm thấy yêu cầu." });
 
                 if (existing.ProgramCoordinatorId != memberId)
-                    return StatusCode(403, "Bạn không có quyền sửa Request của người khác.");
+                    return StatusCode(403, new { message = "Bạn không có quyền sửa yêu cầu của người khác." });
 
                 var bm = _mapper.Map<RequestBM>(request);
                 bm.ProgramCoordinatorId = memberId;
@@ -237,13 +247,17 @@ namespace STOMS.API.Controllers
                 var updated = await _service.UpdateAsync(id, bm);
 
                 if (updated == null)
-                    return NotFound();
+                    return NotFound(new { message = "Không tìm thấy yêu cầu." });
 
                 return Ok(_mapper.Map<RequestResponse>(updated));
             }
+            catch (ResourceNotFoundException ex)
+            {
+                return NotFound(new { message = ex.Message });
+            }
             catch (ArgumentException ex)
             {
-                return BadRequest(ex.Message);
+                return BadRequest(new { message = ex.Message });
             }
         }
 
