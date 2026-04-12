@@ -14,6 +14,7 @@ using System;
 using System.Collections.Generic;
 using System.ComponentModel.DataAnnotations;
 using System.Linq;
+using System.Text.RegularExpressions;
 using System.Threading.Tasks;
 
 namespace STOMS.Service.Services.Implementations
@@ -124,30 +125,41 @@ namespace STOMS.Service.Services.Implementations
         public async Task<IReadOnlyList<UserBM>> CreateBulkAsync(long roleId, IReadOnlyList<UserBulkItemBM> items, long userId)
         {
             if (items == null || items.Count == 0)
-                return Array.Empty<UserBM>();
+                throw new ArgumentException("Danh sách người dùng không được rỗng.");
 
-            var roleExists = await UnitOfWork.RoleRepository.GetByIdAsync(roleId) != null;
-            if (!roleExists)
-                throw new ArgumentException("RoleId không tồn tại");
-            var memberCreate = await UnitOfWork.UserRepository.GetByIdAsync(userId);
-            if (memberCreate == null)
-                throw new ArgumentException("Người dùng không tồn tại.");
+            if (roleId <= 0)
+                throw new ArgumentException("Vai trò không hợp lệ.");
+
+            var roleEntity = await UnitOfWork.RoleRepository.GetByIdAsync(roleId);
+            if (roleEntity == null)
+                throw new NotFoundException("Không tìm thấy vai trò.");
+
+            var actorUser = await UnitOfWork.UserRepository.GetByIdAsync(userId);
+            if (actorUser == null)
+                throw new NotFoundException("Người thực hiện không tồn tại.");
 
             await using var transaction = await UnitOfWork.BeginTransactionAsync();
             try
             {
                 var userEntities = new List<(User user, UserBulkItemBM item)>();
+                var emailsInBatch = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+                var phonesInBatch = new HashSet<string>(StringComparer.Ordinal);
+                var cinsInBatch = new HashSet<string>(StringComparer.Ordinal);
+
                 foreach (var item in items)
                 {
                     var trimmed = item.Email?.Trim();
                     if (string.IsNullOrWhiteSpace(trimmed))
-                        throw new ArgumentException("Email không được rỗng");
+                        throw new ArgumentException("Email không được để trống.");
                     if (!EmailValidator.IsValid(trimmed))
-                        throw new ArgumentException($"Email không đúng định dạng: {trimmed}");
+                        throw new ArgumentException("Email không đúng định dạng.");
+
+                    if (!emailsInBatch.Add(trimmed))
+                        throw new ConflictException($"Email bị trùng trong danh sách: {trimmed}.");
 
                     var exists = await UnitOfWork.UserRepository.IsEmailExistsAsync(trimmed);
                     if (exists)
-                        throw new ArgumentException($"Email đã tồn tại: {trimmed}");
+                        throw new ConflictException($"Email đã tồn tại: {trimmed}.");
 
                     var userEntity = new User
                     {
@@ -162,13 +174,10 @@ namespace STOMS.Service.Services.Implementations
                 }
 
                 await UnitOfWork.SaveChangesAsync();
-                // ===== AUDIT LOG CREATE USER =====
+
                 foreach (var (user, item) in userEntities)
                 {
-                    var hasMember = HasMemberInfo(item);
-
-                    var description = $"{memberCreate.Email} đã tạo user '{user.Email}' với roleId {roleId}. " +
-                    (hasMember ? $"Có thông tin member tên: {item.FullName}, TeamId: {item.TeamId}." : "Không có thông tin member.");
+                    var description = $"{actorUser.Email} đã tạo user '{user.Email}' với vai trò (roleId {roleId}) và tạo member tương ứng.";
 
                     await UnitOfWork.AuditLogRepository.AddAuditLogAsync(
                         userId,
@@ -181,8 +190,6 @@ namespace STOMS.Service.Services.Implementations
 
                 foreach (var (user, item) in userEntities)
                 {
-                    if (!HasMemberInfo(item))
-                        continue;
                     var member = new Member
                     {
                         UserId = user.UserId,
@@ -190,34 +197,78 @@ namespace STOMS.Service.Services.Implementations
                         FullName = item.FullName ?? "",
                         Phone = item.Phone ?? "",
                         Address = item.Address ?? "",
-                        AvatarUrl = item.AvatarUrl,
+                        AvatarUrl = null,
                         Cin = item.Cin ?? "",
                         BankCode = item.BankCode ?? "",
                         BankName = item.BankName ?? "",
                         TaxNumber = item.TaxNumber ?? "",
                         CreatedAt = VietnamTimeHelper.Now()
                     };
-                    if (!string.IsNullOrWhiteSpace(item.Phone))
+
+                    // Cho phép rỗng (""); chỉ validate khi có nhập.
+                    if (!string.IsNullOrWhiteSpace(member.FullName))
                     {
-                        var phone = item.Phone.Trim();
+                        member.FullName = member.FullName.Trim();
+                        if (member.FullName.Length > 120)
+                            throw new ArgumentException("Họ tên tối đa 120 ký tự.");
+                    }
 
-                        var phoneExists = await UnitOfWork.MemberRepository
-                            .IsPhoneDuplicateAsync(0, phone); // 0 vì chưa có memberId
+                    if (!string.IsNullOrWhiteSpace(member.Phone))
+                    {
+                        member.Phone = member.Phone.Trim();
+                        if (member.Phone.Length != 10 || !Regex.IsMatch(member.Phone, @"^\d{10}$"))
+                            throw new ArgumentException("Số điện thoại phải gồm đúng 10 chữ số.");
 
+                        if (!phonesInBatch.Add(member.Phone))
+                            throw new ConflictException($"Số điện thoại bị trùng trong danh sách: {member.Phone}.");
+
+                        var phoneExists = await UnitOfWork.MemberRepository.IsPhoneDuplicateAsync(0, member.Phone);
                         if (phoneExists)
-                            throw new ArgumentException($"Số điện thoại đã tồn tại: {phone}");
+                            throw new ConflictException($"Số điện thoại đã tồn tại: {member.Phone}.");
                     }
 
-                    if (!string.IsNullOrWhiteSpace(item.Cin))
+                    if (!string.IsNullOrWhiteSpace(member.Address))
                     {
-                        var cin = item.Cin.Trim();
-
-                        var cinExists = await UnitOfWork.MemberRepository
-                            .IsCinDuplicateAsync(0, cin);
-
-                        if (cinExists)
-                            throw new ArgumentException($"CCCD/CMND đã tồn tại: {cin}");
+                        member.Address = member.Address.Trim();
+                        if (member.Address.Length > 255)
+                            throw new ArgumentException("Địa chỉ tối đa 255 ký tự.");
                     }
+
+                    if (!string.IsNullOrWhiteSpace(member.Cin))
+                    {
+                        member.Cin = member.Cin.Trim();
+                        if (member.Cin.Length != 12 || !Regex.IsMatch(member.Cin, @"^\d{12}$"))
+                            throw new ArgumentException("CCCD phải gồm đúng 12 chữ số.");
+
+                        if (!cinsInBatch.Add(member.Cin))
+                            throw new ConflictException($"CCCD bị trùng trong danh sách: {member.Cin}.");
+
+                        var cinExists = await UnitOfWork.MemberRepository.IsCinDuplicateAsync(0, member.Cin);
+                        if (cinExists)
+                            throw new ConflictException($"CCCD đã tồn tại: {member.Cin}.");
+                    }
+
+                    if (!string.IsNullOrWhiteSpace(member.BankCode))
+                    {
+                        member.BankCode = member.BankCode.Trim();
+                        if (member.BankCode.Length > 30)
+                            throw new ArgumentException("Mã ngân hàng tối đa 30 ký tự.");
+                    }
+
+                    if (!string.IsNullOrWhiteSpace(member.BankName))
+                    {
+                        member.BankName = member.BankName.Trim();
+                        if (member.BankName.Length > 30)
+                            throw new ArgumentException("Tên ngân hàng tối đa 30 ký tự.");
+                    }
+
+                    if (!string.IsNullOrWhiteSpace(member.TaxNumber))
+                    {
+                        member.TaxNumber = member.TaxNumber.Trim();
+                        if (member.TaxNumber.Length > 30)
+                            throw new ArgumentException("Mã số thuế tối đa 30 ký tự.");
+                    }
+
                     await UnitOfWork.MemberRepository.AddAsync(member);
                 }
 
@@ -240,19 +291,6 @@ namespace STOMS.Service.Services.Implementations
             }
         }
 
-        private static bool HasMemberInfo(UserBulkItemBM item)
-        {
-            return !string.IsNullOrWhiteSpace(item.FullName)
-                || !string.IsNullOrWhiteSpace(item.Phone)
-                || !string.IsNullOrWhiteSpace(item.Address)
-                || item.TeamId.HasValue
-                || !string.IsNullOrWhiteSpace(item.AvatarUrl)
-                || !string.IsNullOrWhiteSpace(item.Cin)
-                || !string.IsNullOrWhiteSpace(item.BankCode)
-                || !string.IsNullOrWhiteSpace(item.BankName)
-                || !string.IsNullOrWhiteSpace(item.TaxNumber);
-        }
-
         public async Task<UserBM?> SetActiveAsync(long userId, bool isActive, long actorUserId)
         {
             // Không thể cập nhật chính mình
@@ -261,7 +299,7 @@ namespace STOMS.Service.Services.Implementations
 
             var entity = await UnitOfWork.UserRepository.GetByIdAsync(userId, trackChanges: true);
             if (entity == null)
-                return null;
+                throw new NotFoundException("Userid không tồn tại");
 
             // Nếu trạng thái đã đúng rồi thì không làm gì
             if (entity.IsActive == isActive)
@@ -273,6 +311,8 @@ namespace STOMS.Service.Services.Implementations
 
             // ===== Audit log =====
             var actor = await UnitOfWork.UserRepository.GetByIdAsync(actorUserId);
+            if (actor == null)
+                throw new NotFoundException("Người dùng không tồn tại.");
             var action = isActive ? "ACTIVATE_USER" : "DEACTIVATE_USER";
             var statusText = isActive ? "kích hoạt" : "vô hiệu hóa";
             var description = $"{actor.Email} đã {statusText} tài khoản {entity.Email}.";
@@ -294,34 +334,41 @@ namespace STOMS.Service.Services.Implementations
             if (userIds == null || userIds.Count == 0)
                 return Array.Empty<UserBM>();
 
-            var roleExists = await UnitOfWork.RoleRepository.GetByIdAsync(roleId) != null;
-            if (!roleExists)
-                throw new ArgumentException("RoleId không tồn tại");
+            var distinctUserIds = userIds.Distinct().ToList();
+
+            if (roleId <= 0)
+                throw new ArgumentException("Vai trò không hợp lệ.");
+
+            var roleEntity = await UnitOfWork.RoleRepository.GetByIdAsync(roleId);
+            if (roleEntity == null)
+                throw new NotFoundException("Không tìm thấy vai trò.");
+
             var currentUser = await UnitOfWork.UserRepository.GetByIdAsync(currentUserId);
             if (currentUser == null)
-                throw new ArgumentException("Current user không tồn tại");
+                throw new NotFoundException("Người thực hiện không tồn tại.");
             var now = VietnamTimeHelper.Now();
             var memberIdsToNotify = new List<long>();
             // Lấy tên role từ enum StaffRole
             var newRoleName = Enum.GetName(typeof(StaffRole), roleId) ?? "Unknown";
 
             await using var transaction = await UnitOfWork.BeginTransactionAsync();
+            var transactionCommitted = false;
             try
             {
                 var updated = new List<UserBM>();
-                foreach (var userId in userIds)
+                foreach (var userId in distinctUserIds)
                 {
                     // Không cho đổi role chính mình
                     if (userId == currentUserId)
-                        throw new ArgumentException("Không thể thay đổi role của chính mình");
+                        throw new ArgumentException("Không thể thay đổi vai trò của chính mình");
                     var entity = await UnitOfWork.UserRepository.GetByIdAsync(userId, trackChanges: true);
                     if (entity == null)
-                        throw new ArgumentException($"User không tồn tại: UserId = {userId}");
+                        throw new NotFoundException($"Người dùng không tồn tại: UserId = {userId}");
 
                     // Manager không được đổi role của Manager khác
                     if (entity.RoleId == (long)StaffRole.Manager)
                     {
-                        throw new ArgumentException("Không thể thay đổi role của Manager khác");
+                        throw new ArgumentException("Không thể thay đổi vai trò của Quản lý khác");
                     }
                     var oldRoleId = entity.RoleId;
 
@@ -382,10 +429,11 @@ namespace STOMS.Service.Services.Implementations
 
                 await UnitOfWork.SaveChangesAsync();
 
+                await transaction.CommitAsync();
+                transactionCommitted = true;
 
-
-                // Gửi push notification cho tất cả member vừa đổi role
-                if (memberIdsToNotify.Any())
+                // Gửi push sau khi commit để tránh user nhận thông báo khi giao dịch DB bị rollback
+                if (memberIdsToNotify.Count > 0)
                 {
                     await _notificationService.SendPushToMembersAsync(
                         memberIds: memberIdsToNotify,
@@ -395,12 +443,12 @@ namespace STOMS.Service.Services.Implementations
                     );
                 }
 
-                await transaction.CommitAsync();
                 return updated;
             }
             catch
             {
-                try { await transaction.RollbackAsync(); } catch { }
+                if (!transactionCommitted)
+                    try { await transaction.RollbackAsync(); } catch { /* bỏ qua */ }
                 throw;
             }
         }
@@ -412,7 +460,7 @@ namespace STOMS.Service.Services.Implementations
 
             var entity = await UnitOfWork.UserRepository.GetByIdAsync(userId, trackChanges: true);
             if (entity == null)
-                throw new ArgumentException("không tìm thấy tài khoản");
+                throw new NotFoundException("không tìm thấy người dùng");
 
             if (!entity.IsActive)
                 throw new ArgumentException("Tài khoản đã bị vô hiệu hóa, không thể đổi mật khẩu");

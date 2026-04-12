@@ -5,10 +5,12 @@ using STOMS.Repository.Repositories.Interfaces;
 using STOMS.Repository.UnitOfWork;
 using STOMS.Service.BussinessModel;
 using STOMS.Service.Common;
+using STOMS.Service.Services.Common;
 using STOMS.Service.Services.Helpers;
 using STOMS.Service.Services.Interfaces;
 using System;
 using System.Collections.Generic;
+using System.Globalization;
 using System.Linq;
 using System.Text;
 using System.Threading.Tasks;
@@ -31,19 +33,88 @@ namespace STOMS.Service.Services.Implementations
         protected override IEntityRepository<Borrowing> GetRepository()
             => UnitOfWork.BorrowingRepository;
 
+        public override async Task<PagedResult<BorrowingBM>> GetPagedFilteredAsync(BorrowingBM filter, int pageNumber, int pageSize)
+        {
+            // ===== Parse filter inputs (string -> typed) =====
+            if (filter != null)
+            {
+                // Status
+                if (!string.IsNullOrWhiteSpace(filter.StatusFilter))
+                {
+                    var raw = filter.StatusFilter.Trim();
+
+                    if (!string.Equals(raw, "all", StringComparison.OrdinalIgnoreCase) && raw != "0")
+                    {
+                        if (short.TryParse(raw, out var code))
+                        {
+                            if (!Enum.IsDefined(typeof(BorrowingStatus), (BorrowingStatus)code))
+                                throw new ArgumentException("Trạng thái không hợp lệ.");
+
+                            filter.Status = (BorrowingStatus)code;
+                        }
+                        else if (Enum.TryParse<BorrowingStatus>(raw, true, out var parsed))
+                        {
+                            filter.Status = parsed;
+                        }
+                        else
+                        {
+                            throw new ArgumentException("Trạng thái không hợp lệ.");
+                        }
+                    }
+                    else
+                    {
+                        // All statuses => no filter
+                        filter.Status = default;
+                    }
+                }
+                else
+                {
+                    filter.Status = default;
+                }
+
+                // ReturnedDueDate
+                if (!string.IsNullOrWhiteSpace(filter.ReturnedDueDateFilter))
+                {
+                    var raw = filter.ReturnedDueDateFilter.Trim();
+                    if (!DateTime.TryParse(raw, CultureInfo.InvariantCulture, DateTimeStyles.None, out var dt) &&
+                        !DateTime.TryParse(raw, out dt))
+                    {
+                        throw new ArgumentException("Ngày trả không hợp lệ.");
+                    }
+
+                    filter.ReturnedDueDate = dt;
+                }
+
+                // CreatedAt
+                if (!string.IsNullOrWhiteSpace(filter.CreatedAtFilter))
+                {
+                    var raw = filter.CreatedAtFilter.Trim();
+                    if (!DateTime.TryParse(raw, CultureInfo.InvariantCulture, DateTimeStyles.None, out var dt) &&
+                        !DateTime.TryParse(raw, out dt))
+                    {
+                        throw new ArgumentException("Ngày tạo không hợp lệ.");
+                    }
+
+                    filter.CreatedAt = dt;
+                }
+            }
+
+            return await base.GetPagedFilteredAsync(filter, pageNumber, pageSize);
+        }
+
         public async Task<BorrowingBM> CreateAsync(BorrowingBM model, long userId)
         {
             var now = VietnamTimeHelper.Now();
             // 1. Validate Required + Trim
 
             if (model.BorrowedByMemberId <= 0)
-                throw new ArgumentException("BorrowedByMemberId là bắt buộc");
+                throw new ArgumentException("Người mượn là bắt buộc");
 
             //if (model.LentByMemberId <= 0)
             //    throw new ArgumentException("LentByMemberId là bắt buộc");
 
             if (model.ReturnedDueDate == null)
-                throw new ArgumentException("ReturnedDueDate là bắt buộc");
+                throw new ArgumentException("Ngày trả là bắt buộc");
 
             if (model.EquipmentBorrowings == null || !model.EquipmentBorrowings.Any())
                 throw new ArgumentException("Phải có ít nhất 1 thiết bị mượn");
@@ -51,8 +122,14 @@ namespace STOMS.Service.Services.Implementations
             model.Description = model.Description?.Trim();
             model.Note = model.Note?.Trim();
 
+            if (!string.IsNullOrEmpty(model.Description) && model.Description.Length > 1000)
+                throw new ArgumentException("Mô tả tối đa 1000 ký tự.");
+
+            if (!string.IsNullOrEmpty(model.Note) && model.Note.Length > 255)
+                throw new ArgumentException("Ghi chú tối đa 255 ký tự.");
+
             if (model.ReturnedDueDate.Value <= now)
-                throw new ArgumentException("ReturnedDueDate không hợp lệ");
+                throw new ArgumentException("Ngày trả không hợp lệ");
 
             var equipmentIds = model.EquipmentBorrowings
                 .Select(x => x.EquipmentId)
@@ -66,13 +143,13 @@ namespace STOMS.Service.Services.Implementations
             var borrowedMemberExists = await UnitOfWork.MemberRepository.ExistsByIdAsync(model.BorrowedByMemberId);
 
             if (!borrowedMemberExists)
-                throw new ArgumentException("BorrowedByMember không tồn tại");
+                throw new ArgumentException("Người mượn không tồn tại");
 
             // Check người cho mượn có tồn tại không 
             var lentMemberExists = await UnitOfWork.MemberRepository.GetByUserIdAsync(userId);
 
             if (lentMemberExists == null)
-                throw new ArgumentException("LentByMember không tồn tại");
+                throw new ArgumentException("Người cho mượn không tồn tại");
 
             // Check thiết bị đó có tồn tại không?
             var existingEquipmentIds = await UnitOfWork.EquipmentRepository.GetExistingEquipmentIdsAsync(equipmentIds);
@@ -82,7 +159,7 @@ namespace STOMS.Service.Services.Implementations
             if (notFoundIds.Any())
             {
                 throw new ArgumentException(
-                    $"Thiết bị không tồn tại: {string.Join(", ", notFoundIds)}");
+                    $"Có thiết bị không tồn tại trong đơn mượn ");
             }
 
             // Check session nếu có truyền SessionId
@@ -93,7 +170,7 @@ namespace STOMS.Service.Services.Implementations
                 sessions = await UnitOfWork.SessionRepository.GetByIdsAsync(model.SessionIds);
 
                 if (sessions.Count != model.SessionIds.Count)
-                    throw new ArgumentException("Có session không tồn tại");
+                    throw new ArgumentException("Có phiên không tồn tại");
 
             }
 
@@ -104,9 +181,9 @@ namespace STOMS.Service.Services.Implementations
             if (borrowedEquipments.Any())
             {
                 var message = string.Join(", ",
-                    borrowedEquipments.Select(x => $"{x.EquipmentId} - {x.EquipmentCode} - {x.EquipmentName}"));
+                    borrowedEquipments.Select(x => $"{x.EquipmentCode}"));
 
-                throw new ArgumentException($"Thiết bị đang được mượn: {message}");
+                throw new ArgumentException($"Thiết bị có mã {message} đang được mượn ");
             }
 
             // 3. Check tình trạng thiết bị
@@ -117,9 +194,9 @@ namespace STOMS.Service.Services.Implementations
             {
                 var message = string.Join(", ",
                     invalidEquipments.Select(x =>
-                        $"{x.EquipmentId} - {x.EquipmentCode} - {x.EquipmentName} ({x.Status})"));
+                        $"{x.EquipmentCode}"));
 
-                throw new ArgumentException($"Thiết bị không khả dụng: {message}");
+                throw new ArgumentException($"Thiết bị có mã {message} không khả dụng ");
             }
 
 
@@ -152,14 +229,14 @@ namespace STOMS.Service.Services.Implementations
                 {
                     var message = string.Join("\n",
                         wrongSessionReservations.Select(x =>
-                            $"Equipment: {x.Equipment.EquipmentCode} | " +
-                            $"ReservationId: {x.ReservationId} | " +
-                            $"Sessions: {string.Join(",", x.Reservation.Sessions.Select(s => s.SessionId))} | " +
-                            $"Time: {x.Reservation.StartAt:yyyy-MM-dd HH:mm} - {x.Reservation.EndAt:yyyy-MM-dd HH:mm}"
+                            $"Thiết bị: {x.Equipment.EquipmentCode} | " +
+                            $"Mã đặt trước : {x.ReservationId} | " +
+                            $"Cho các phiên: {string.Join(",", x.Reservation.Sessions.Select(s => s.SessionId))} | " +
+                            $"Khoảng thời gian: {x.Reservation.StartAt:yyyy-MM-dd HH:mm} - {x.Reservation.EndAt:yyyy-MM-dd HH:mm}"
                         ));
 
                     throw new ArgumentException(
-                        $"Thiết bị đã được đặt cho session khác:\n{message}");
+                        $"Thiết bị đã được đặt cho phiên khác:\n{message}");
                 }
 
                 foreach (var session in sessions)
@@ -191,7 +268,7 @@ namespace STOMS.Service.Services.Implementations
                             if (conflict != null)
                             {
                                 throw new ArgumentException(
-                                    $"Thiết bị {conflict.Equipment.EquipmentCode} đã được đặt bởi Reservation {conflict.ReservationId} " +
+                                    $"Thiết bị {conflict.Equipment.EquipmentCode} đã được đặt trước ở đơn đặt có mã {conflict.ReservationId} " +
                                     $"từ {conflict.Reservation.StartAt:yyyy-MM-dd HH:mm} " +
                                     $"đến {conflict.Reservation.EndAt:yyyy-MM-dd HH:mm}");
                             }
@@ -208,7 +285,7 @@ namespace STOMS.Service.Services.Implementations
 
                             if (conflict != null)
                                 throw new ArgumentException(
-                                            $"Thiết bị {conflict.Equipment.EquipmentCode} đã có reservation {conflict.ReservationId} " +
+                                            $"Thiết bị {conflict.Equipment.EquipmentCode} đã có đơn đặt trước {conflict.ReservationId} " +
                                             $"từ {conflict.Reservation.StartAt:yyyy-MM-dd HH:mm} " +
                                             $"đến {conflict.Reservation.EndAt:yyyy-MM-dd HH:mm}");
                         }
@@ -234,8 +311,8 @@ namespace STOMS.Service.Services.Implementations
                         if (conflict.Reservation.Sessions.Any())
                         {
                                 throw new ArgumentException(
-                                $"Thiết bị {conflict.Equipment.EquipmentCode} thuộc Reservation {conflict.ReservationId} " +
-                                $"và chỉ dành cho Session: {string.Join(",", conflict.Reservation.Sessions.Select(s => s.SessionId))}");
+                                $"Thiết bị {conflict.Equipment.EquipmentCode} đã được đặt trước ở đơn đặt có mã {conflict.ReservationId} " +
+                                $"cho các phiên có mã : {string.Join(",", conflict.Reservation.Sessions.Select(s => s.SessionId))}");
                          }
 
                         // reservation không session → check time window

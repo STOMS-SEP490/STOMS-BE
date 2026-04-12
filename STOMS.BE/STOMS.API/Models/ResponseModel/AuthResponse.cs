@@ -38,3 +38,11 @@ public class ValidateTokenResponse
     public DateTime? ExpiresAt { get; set; }
 }
 
+/// <summary>Kết quả sau khi OTP hợp lệ; dùng <see cref="ResetToken"/> ở bước đặt mật khẩu.</summary>
+public class ForgotPasswordOtpVerificationResponse
+{
+    public string ResetToken { get; set; } = default!;
+
+    public DateTime ResetTokenExpiresAt { get; set; }
+}
+

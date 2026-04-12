@@ -26,25 +26,17 @@ public class ContractFilterRequest
 }
 public class ContractCreateRequest
 {
-    [Required(ErrorMessage = "SessionId là bắt buộc")]
-    [Range(1, long.MaxValue, ErrorMessage = "SessionId phải > 0")]
-    public long SessionId { get; set; }
+    // Để controller/service tự validate và trả message tiếng Việt (tránh lỗi validation mặc định của ApiController)
+    public long? SessionId { get; set; }
 
-    [Required(ErrorMessage = "Amount là bắt buộc")]
-    [Range(0, double.MaxValue, ErrorMessage = "Amount phải ≥ 0")]
-    public double Amount { get; set; }
+    public double? Amount { get; set; }
 
-    [Required(ErrorMessage = "ContractCode là bắt buộc")]
-    [StringLength(255, ErrorMessage = "ContractCode tối đa 255 ký tự")]
-    public string ContractCode { get; set; }
+    public string? ContractCode { get; set; }
 }
 public class ContractInfoUpdateRequest
 {
-    [Required(ErrorMessage = "Amount là bắt buộc")]
-    [Range(0, double.MaxValue, ErrorMessage = "Amount phải ≥ 0")]
-    public double Amount { get; set; }
+    // Để controller/service tự validate và trả message tiếng Việt (tránh lỗi validation mặc định của ApiController)
+    public double? Amount { get; set; }
 
-    [Required(ErrorMessage = "ContractCode là bắt buộc")]
-    [StringLength(255, ErrorMessage = "ContractCode tối đa 255 ký tự")]
-    public string ContractCode { get; set; }
+    public string? ContractCode { get; set; }
 }

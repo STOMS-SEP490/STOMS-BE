@@ -66,7 +66,16 @@ namespace STOMS.API.Mapping
             CreateMap<BorrowingInfoUpdateRequest, BorrowingBM>();
             CreateMap<BorrowingStatusUpdateRequest, BorrowingBM>();
 
-            CreateMap<BorrowingFilterRequest, BorrowingBM>().ReverseMap();
+            CreateMap<BorrowingFilterRequest, BorrowingBM>()
+                // Raw filter strings -> BM filter strings (service sẽ parse)
+                .ForMember(dest => dest.StatusFilter, opt => opt.MapFrom(src => src.Status))
+                .ForMember(dest => dest.ReturnedDueDateFilter, opt => opt.MapFrom(src => src.ReturnedDueDate))
+                .ForMember(dest => dest.CreatedAtFilter, opt => opt.MapFrom(src => src.CreatedAt))
+                // Prevent invalid auto-mapping (string -> enum/DateTime?)
+                .ForMember(dest => dest.Status, opt => opt.Ignore())
+                .ForMember(dest => dest.ReturnedDueDate, opt => opt.Ignore())
+                .ForMember(dest => dest.CreatedAt, opt => opt.Ignore())
+                .ReverseMap();
             CreateMap<BorrowingBM, BorrowingResponse>()
                 .ForMember(dest => dest.BorrowingEquipmentDetail,
             opt => opt.MapFrom(src => src.EquipmentBorrowings))
@@ -447,7 +456,12 @@ namespace STOMS.API.Mapping
             CreateMap<RequestBM, RequestContractItemResponse>();
 
             // Reservation
-            CreateMap<ReservationCreateRequest, ReservationBM>().ForMember(dest => dest.EquipmentReservations, opt => opt.MapFrom(src => src.Equipment));
+            CreateMap<ReservationCreateRequest, ReservationBM>()
+                .ForMember(dest => dest.EquipmentReservations, opt => opt.MapFrom(src => src.Equipment))
+                .ForMember(dest => dest.StartAt, opt => opt.Ignore())
+                .ForMember(dest => dest.EndAt, opt => opt.Ignore())
+                .ForMember(dest => dest.StartAtInput, opt => opt.MapFrom(src => src.StartAt))
+                .ForMember(dest => dest.EndAtInput, opt => opt.MapFrom(src => src.EndAt));
             CreateMap<ReservationUpdateRequest, ReservationBM>().ForMember(dest => dest.EquipmentReservations, opt => opt.MapFrom(src => src.Equipment));
             CreateMap<ReservationFilterRequest, ReservationBM>().ReverseMap();
             CreateMap<ReservationBM, ReservationResponse>().ForMember(dest => dest.CreatedByUser, opt => opt.MapFrom(src => src.CreatedByMember))

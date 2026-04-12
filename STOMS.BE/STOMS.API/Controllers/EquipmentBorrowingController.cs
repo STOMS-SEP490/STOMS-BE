@@ -99,9 +99,23 @@ namespace STOMS.API.Controllers
             if (request == null || request.Items == null || !request.Items.Any())
                 return BadRequest("Danh sách cập nhật không hợp lệ");
 
-            var result = await _service.UpdateEquipmentBorrowingsAsync(borrowingId, _mapper.Map<EquipmentBorrowingUpdateBM>(request),userId.Value);
+            try
+            {
+                var result = await _service.UpdateEquipmentBorrowingsAsync(
+                    borrowingId,
+                    _mapper.Map<EquipmentBorrowingUpdateBM>(request),
+                    userId.Value);
 
-            return Ok(_mapper.Map<BorrowingResponse>(result));
+                return Ok(_mapper.Map<BorrowingResponse>(result));
+            }
+            catch (ArgumentException ex)
+            {
+                // Map "not found" cases to 404
+                if (ex.Message.Contains("không tồn tại", StringComparison.OrdinalIgnoreCase))
+                    return NotFound(ex.Message);
+
+                return BadRequest(ex.Message);
+            }
         }
         // DELETE: api/equipment-borrowings/5
         //[HttpDelete("{id:long}")]

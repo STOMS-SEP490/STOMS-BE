@@ -341,7 +341,7 @@ namespace STOMS.Service.Services.Implementations
 
                 if (duplicateIds.Any())
                     throw new ArgumentException(
-                        $"Danh sách chứa ID trùng: {string.Join(", ", duplicateIds)}");
+                        $"Danh sách bị trùng mã mượn thiết bị : {string.Join(", ", duplicateIds)}");
 
                 // Validate EquipmentBorrowings thuộc Borrowing
                 var requestIds = request.Items
@@ -375,11 +375,11 @@ namespace STOMS.Service.Services.Implementations
 
                     var newStatus = item.Status;
                     if (!Enum.IsDefined(typeof(EquipmentBorrowingStatus), newStatus))
-                        throw new ArgumentException("Status không hợp lệ");
+                        throw new ArgumentException("Trạng thái không hợp lệ");
 
                     // Không cho set lại BORROWED
                     if (newStatus == EquipmentBorrowingStatus.Borrowed)
-                        throw new ArgumentException("Không thể cập nhật trạng thái về BORROWED");
+                        throw new ArgumentException("Không thể cập nhật trạng thái về đã mượn");
 
                     entity.Status = (short)newStatus;
                     entity.CheckinAt = now;
@@ -388,7 +388,7 @@ namespace STOMS.Service.Services.Implementations
                     // Validate Equipment đang BORROWED
                     if (entity.Equipment.Status != (short)EquipmentStatus.Borrowed)
                         throw new ArgumentException(
-                            $"Trạng thái thiết bị {entity.EquipmentId} không hợp lệ");
+                            $"Trạng thái thiết bị có mã {entity.Equipment.EquipmentCode} không hợp lệ");
 
                     // Cập nhật Equipment tương ứng
                     switch (newStatus)

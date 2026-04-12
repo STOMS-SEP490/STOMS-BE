@@ -7,11 +7,11 @@ public  class ContractBM
 
     public long CreatedByMemberId { get; set; }
 
-    public long SessionId { get; set; }
+    public long? SessionId { get; set; }
 
     public decimal? Amount { get; set; }
 
-    public string ContractCode { get; set; }
+    public string? ContractCode { get; set; }
 
     public bool? IsPaid { get; set; }
 

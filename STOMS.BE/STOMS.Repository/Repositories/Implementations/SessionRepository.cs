@@ -616,8 +616,8 @@ GetPagedWithDetailsAsync(
             return await _dbContext.Sessions
                 .AsNoTracking()
                 .Include(s => s.Request)            // include Request
-                .Include(x => x.Assignments.Where(a => a.Status == 2))        // include Assignments
-                .Where(s => s.StartAt >= today && s.StartAt < tomorrow && s.Status == 6)
+                .Include(x => x.Assignments.Where(a => a.Status == 2))        // include Assignments approved
+                .Where(s => s.StartAt >= today && s.StartAt < tomorrow && s.Status == 6) // include sesssion assigned
                 .ToListAsync();
         }
     }

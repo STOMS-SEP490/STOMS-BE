@@ -106,7 +106,7 @@ namespace STOMS.API.Controllers
                 return Unauthorized(new { message = "Token không hợp lệ." });
 
             if (roleClaim != "1" && roleClaim != "3")
-                return StatusCode(403, new { message = "Chỉ Quản lý và Điều phối viên mới được tạo yêu cầu." });
+                return StatusCode(403, "Chỉ role 1 hoặc 3 mới được tạo Request.");
                 
             if (!long.TryParse(memberClaim, out var memberId))
                 return Unauthorized(new { message = "Id thành viên không hợp lệ." });
@@ -167,7 +167,7 @@ namespace STOMS.API.Controllers
             if (memberId == null)
                 return Unauthorized();
             var reason = body?.Reason;
-            var cancelled = await _service.CancelAsync(id, memberId.Value,reason);
+            var cancelled = await _service.CancelAsync(id, memberId.Value, reason);
 
             if (cancelled == null)
                 return NotFound();
@@ -200,14 +200,14 @@ namespace STOMS.API.Controllers
             if (memberId == null)
                 return Unauthorized();
             var reason = body?.Reason;
-           
-                var rejected = await _service.RejectAsync(id, reason, memberId.Value);
 
-                if (rejected == null)
-                    return NotFound();
+            var rejected = await _service.RejectAsync(id, reason, memberId.Value);
 
-                return Ok(_mapper.Map<RequestResponse>(rejected));
-           
+            if (rejected == null)
+                return NotFound();
+
+            return Ok(_mapper.Map<RequestResponse>(rejected));
+
         }
 
         // PUT: api/requests/{id}
@@ -225,7 +225,7 @@ namespace STOMS.API.Controllers
 
             if (roleClaim != "1" && roleClaim != "3")
                 return StatusCode(403, new { message = "Chỉ Quản lý và Điều phối viên mới được sửa yêu cầu." });
-
+                
             if (!long.TryParse(memberClaim, out var memberId))
                 return Unauthorized(new { message = "Id thành viên không hợp lệ." });
 

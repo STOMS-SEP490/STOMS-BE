@@ -53,22 +53,22 @@ namespace STOMS.Service.Services.Implementations
             // Validate Required + Trim 
 
             if (model.CategoryId <= 0)
-                throw new ArgumentException("CategoryId là bắt buộc");
+                throw new ArgumentException("Mã danh mục là bắt buộc");
 
             if (string.IsNullOrWhiteSpace(model.EquipmentName))
-                throw new ArgumentException("EquipmentName là bắt buộc");
+                throw new ArgumentException("Tên thiết bị là bắt buộc");
 
             if (string.IsNullOrWhiteSpace(model.EquipmentCode))
-                throw new ArgumentException("EquipmentCode là bắt buộc");
+                throw new ArgumentException("Mã thiết bị là bắt buộc");
 
             if (string.IsNullOrWhiteSpace(model.SponsoredBy))
-                throw new ArgumentException("SponsoredBy là bắt buộc");
+                throw new ArgumentException("Người tài trợ là bắt buộc");
 
             if (handoverMinuteStream == null ||
                 !handoverMinuteContentLength.HasValue ||
                 handoverMinuteContentLength.Value <= 0)
             {
-                throw new ArgumentException("Hình ảnh biên bản bàn giao là bắt buộc");
+                throw new ArgumentException("Hình ảnh biên bản bàn giao thiết bị là bắt buộc");
             }
 
             model.EquipmentName = model.EquipmentName.Trim();
@@ -79,28 +79,30 @@ namespace STOMS.Service.Services.Implementations
             // Validate Length ≤ 255
 
             if (model.EquipmentName.Length > 255)
-                throw new ArgumentException("EquipmentName tối đa 255 ký tự");
+                throw new ArgumentException("Tên thiết bị tối đa 255 ký tự");
 
             if (model.EquipmentCode.Length > 255)
-                throw new ArgumentException("EquipmentCode tối đa 255 ký tự");
+                throw new ArgumentException("Mã thiết bị tối đa 255 ký tự");
 
             if (model.SponsoredBy.Length > 255)
-                throw new ArgumentException("SponsoredBy tối đa 255 ký tự");
+                throw new ArgumentException("Người tài trợ tối đa 255 ký tự");
 
+            if (!string.IsNullOrEmpty(model.Description) && model.Description.Length > 1000)
+                throw new ArgumentException("Mô tả tối đa 1000 ký tự.");
 
             // Validate Duplicate EquipmentCode
 
             var codeExists = await UnitOfWork.EquipmentRepository.ExistsByCodeAsync(model.EquipmentCode);
 
             if (codeExists)
-                throw new ArgumentException("EquipmentCode đã tồn tại");
+                throw new ArgumentException("Mã thiết bị đã tồn tại");
 
             // Validate FK Category tồn tại
 
             var categoryExists = await UnitOfWork.CategoryRepository.ExistsAsync(model.CategoryId);
 
             if (!categoryExists)
-                throw new ArgumentException("CategoryId không tồn tại");
+                throw new ArgumentException("Mã danh mục không tồn tại");
 
             // Default value
 
@@ -177,25 +179,28 @@ namespace STOMS.Service.Services.Implementations
             string? handoverMinuteContentType,
             long? handoverMinuteContentLength)
         {
+            if (id < 0)
+                throw new ArgumentException("Mã thiết bị không hợp lệ (phải >= 0).");
+
             // Lấy equipment hiện tại
             var existing = await UnitOfWork.EquipmentRepository.GetByIdAsync(id);
 
             if (existing == null)
-                throw new ArgumentException("Equipment không tồn tại");
+                throw new ArgumentException("Thiết bị không tồn tại");
 
             // Validate Required + Trim 
 
             if (model.CategoryId <= 0)
-                throw new ArgumentException("CategoryId là bắt buộc");
+                throw new ArgumentException("Mã danh mục là bắt buộc");
 
             if (string.IsNullOrWhiteSpace(model.EquipmentName))
-                throw new ArgumentException("EquipmentName là bắt buộc");
+                throw new ArgumentException("Tên thiết bị là bắt buộc");
 
             if (string.IsNullOrWhiteSpace(model.EquipmentCode))
-                throw new ArgumentException("EquipmentCode là bắt buộc");
+                throw new ArgumentException("Mã thiết bị là bắt buộc");
 
             if (string.IsNullOrWhiteSpace(model.SponsoredBy))
-                throw new ArgumentException("SponsoredBy là bắt buộc");
+                throw new ArgumentException("Người tài trợ là bắt buộc");
 
             model.EquipmentName = model.EquipmentName.Trim();
             model.EquipmentCode = model.EquipmentCode.Trim();
@@ -205,32 +210,35 @@ namespace STOMS.Service.Services.Implementations
             // Validate Length
 
             if (model.EquipmentName.Length > 255)
-                throw new ArgumentException("EquipmentName tối đa 255 ký tự");
+                throw new ArgumentException("Tên thiết bị tối đa 255 ký tự");
 
             if (model.EquipmentCode.Length > 255)
-                throw new ArgumentException("EquipmentCode tối đa 255 ký tự");
+                throw new ArgumentException("Mã thiết bị tối đa 255 ký tự");
 
             if (model.SponsoredBy.Length > 255)
-                throw new ArgumentException("SponsoredBy tối đa 255 ký tự");
+                throw new ArgumentException("Người tài trợ tối đa 255 ký tự");
+
+            if (!string.IsNullOrEmpty(model.Description) && model.Description.Length > 1000)
+                throw new ArgumentException("Mô tả tối đa 1000 ký tự.");
 
             // Validate Duplicate EquipmentCode (trừ chính nó)
 
             var duplicate = await UnitOfWork.EquipmentRepository.IsCodeDuplicateAsync(id, model.EquipmentCode);
 
             if (duplicate)
-                throw new ArgumentException("EquipmentCode đã tồn tại");
+                throw new ArgumentException("Mã thiết bị đã tồn tại");
 
             // Validate FK Category tồn tại
 
             var categoryExists = await UnitOfWork.CategoryRepository.ExistsAsync(model.CategoryId);
 
             if (!categoryExists)
-                throw new ArgumentException("CategoryId không tồn tại");
+                throw new ArgumentException("Mã danh mục không tồn tại");
 
             var changes = new List<string>();
 
             if (existing.CategoryId != model.CategoryId)
-                changes.Add($"Thể loại(Id): {existing.CategoryId} thành {model.CategoryId}");
+                changes.Add($"Mã danh mục: {existing.CategoryId} thành {model.CategoryId}");
 
             if (existing.EquipmentName != model.EquipmentName)
                 changes.Add($"Tên sản phẩm: \"{existing.EquipmentName}\" thành \"{model.EquipmentName}\"");
@@ -329,12 +337,12 @@ namespace STOMS.Service.Services.Implementations
             var existing = await UnitOfWork.EquipmentRepository.GetByIdAsync(id);
 
             if (existing == null)
-                throw new ArgumentException("Equipment không tồn tại");
+                throw new ArgumentException("Thiết bị không tồn tại");
 
             // ===== KHÔNG cho update nếu đang BORROWED =====
             if (existing.Status == (short)EquipmentStatus.Borrowed)
                 throw new ArgumentException(
-                    "Thiết bị đang được mượn. Vui lòng cập nhật thông qua Equipment Borrowing.");
+                    "Thiết bị đang được mượn. Vui lòng cập nhật thông qua phiếu mượn.");
 
             var member = await UnitOfWork.MemberRepository.GetByUserIdAsync(userId);
             if (member == null)
@@ -344,7 +352,7 @@ namespace STOMS.Service.Services.Implementations
             // Validate Required + Trim
 
             if (string.IsNullOrWhiteSpace(status))
-                throw new ArgumentException("Status là bắt buộc");
+                throw new ArgumentException("Trạng thái là bắt buộc");
 
             status = status.Trim();
 

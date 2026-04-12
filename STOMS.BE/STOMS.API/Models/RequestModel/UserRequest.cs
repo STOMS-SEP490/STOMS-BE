@@ -47,9 +47,9 @@ public class UserUpdateRequest
 /// <summary>Body cho PUT api/users/{id}/change-password</summary>
 public class UserChangePasswordRequest
 {
-    public string OldPassword { get; set; } = string.Empty;
-    public string NewPassword { get; set; } = string.Empty;
-    public string ConfirmPassword { get; set; } = string.Empty;
+    public string? OldPassword { get; set; } = string.Empty;
+    public string? NewPassword { get; set; } = string.Empty;
+    public string? ConfirmPassword { get; set; } = string.Empty;
 }
 
 /// <summary>Một phần tử khi tạo user bulk: email + thông tin member (tùy chọn). Nếu có bất kỳ thông tin member nào thì sẽ tạo member tương ứng.</summary>
@@ -61,7 +61,6 @@ public class UserBulkItemRequest
     public string? Phone { get; set; }
     public string? Address { get; set; }
     public long? TeamId { get; set; }
-    public string? AvatarUrl { get; set; }
     public string? Cin { get; set; }
     public string? BankCode { get; set; }
     public string? BankName { get; set; }
