@@ -420,7 +420,11 @@ namespace STOMS.API.Mapping
             CreateMap<NotificationBM, NotificationResponse>().ReverseMap();
 
             // Request
-            CreateMap<RequestSessionCreateItem, SessionBM>();
+            CreateMap<RequestSessionCreateItem, SessionBM>()
+                .ForMember(dest => dest.StartAt,
+                    opt => opt.MapFrom(src => src.StartAt ?? default))
+                .ForMember(dest => dest.EndAt,
+                    opt => opt.MapFrom(src => src.EndAt ?? default));
             CreateMap<RequestAttachmentCreateItem, AttachmentBM>()
                 .ForMember(dest => dest.RequestId, opt => opt.Ignore())
                 .ForMember(dest => dest.AttachmentId, opt => opt.Ignore())
@@ -428,9 +432,9 @@ namespace STOMS.API.Mapping
                 .ForMember(dest => dest.Request, opt => opt.Ignore())
                 .ForMember(dest => dest.UploadedByMember, opt => opt.Ignore());
             CreateMap<RequestCreateRequest, RequestBM>()
-                .ForMember(dest => dest.SessionsRequired, opt => opt.MapFrom(src => src.Sessions.Count));
+                .ForMember(dest => dest.SessionsRequired, opt => opt.MapFrom(src => src.Sessions != null ? src.Sessions.Count : 0));
             CreateMap<RequestUpdateRequest, RequestBM>()
-                .ForMember(dest => dest.SessionsRequired, opt => opt.MapFrom(src => src.Sessions.Count))
+                .ForMember(dest => dest.SessionsRequired, opt => opt.MapFrom(src => src.Sessions != null ? src.Sessions.Count : 0))
                 .ForMember(dest => dest.RequestCode, opt => opt.Ignore());
             CreateMap<RequestFilterRequest, RequestFilterBM>().ReverseMap();
             CreateMap<CourseBM, RequestCourseInfoResponse>();

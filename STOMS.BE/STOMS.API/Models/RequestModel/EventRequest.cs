@@ -52,7 +52,7 @@ public class EventCreateRequest
 
 public class EventUpdateRequest
 {
-    public string EventCode { get; set; }
-    public string EventName { get; set; }
-    public string Description { get; set; }
+    public string? EventCode { get; set; }
+    public string? EventName { get; set; }
+    public string? Description { get; set; }
 }

@@ -61,27 +61,35 @@ namespace STOMS.Service.Services.Implementations
 
         public async Task<EventBM> CreateAsync(EventBM model, long userId)
         {
+            if (model == null)
+                throw new ArgumentException("Vui lòng điền đầy đủ tất cả thông tin.");
+
             // Đồng bộ: tạo mới luôn IsActive = true
             model.IsActive = true;
 
-            // ===== VALIDATE NAME, CODE =====
-            if (string.IsNullOrWhiteSpace(model.EventName))
-                throw new ArgumentException("Tên sự kiện là bắt buộc.");
+            model.EventCode = model.EventCode?.Trim();
+            model.EventName = model.EventName?.Trim();
+            model.Description = model.Description?.Trim();
+
+            // ===== REQUIRED =====
             if (string.IsNullOrWhiteSpace(model.EventCode))
-                throw new ArgumentException("Mã sự kiện là bắt buộc.");
-            // ===== NORMALIZE DATA =====
-            var eventCode = model.EventCode.Trim();
-            var eventName = model.EventName.Trim();
+                throw new ArgumentException("Mã sự kiện không được để trống");
+            if (string.IsNullOrWhiteSpace(model.EventName))
+                throw new ArgumentException("Tên sự kiện không được để trống");
+            if (string.IsNullOrWhiteSpace(model.Description))
+                throw new ArgumentException("Mô tả không được để trống.");
+
+            // ===== LENGTH (DB) =====
+            if (model.EventCode.Length > 50)
+                throw new ArgumentException("Mã sự kiện không được vượt quá 50 ký tự");
+            if (model.EventName.Length > 50)
+                throw new ArgumentException("Tên sự kiện không được vượt quá 50 ký tự");
 
             // ===== VALIDATE EVENT CODE UNIQUE =====
-            if (await UnitOfWork.EventRepository.IsEventCodeExistAsync(eventCode))
+            if (await UnitOfWork.EventRepository.IsEventCodeExistAsync(model.EventCode))
             {
-                throw new ArgumentException("EventCode đã tồn tại.");
+                throw new ArgumentException("Mã sự kiện đã tồn tại");
             }
-
-            // gán lại value đã trim
-            model.EventCode = eventCode;
-            model.EventName = eventName;
 
             // Check user tồn tại
             var member = await UnitOfWork.MemberRepository.GetByUserIdAsync(userId);
@@ -94,6 +102,18 @@ namespace STOMS.Service.Services.Implementations
 
             foreach (var s in sessions)
             {
+                s.Title = s.Title?.Trim();
+                s.Description = s.Description?.Trim();
+
+                if (string.IsNullOrWhiteSpace(s.Description))
+                    throw new ArgumentException("Mô tả buổi sự kiện không được để trống.");
+
+                if (!string.IsNullOrWhiteSpace(s.Title) && s.Title.Length > 50)
+                    throw new ArgumentException("Tiêu đề buổi sự kiện không được vượt quá 50 ký tự");
+
+                if (s.SessionNo.HasValue && s.SessionNo.Value <= 0)
+                    throw new ArgumentException("Số thứ tự buổi (SessionNo) không hợp lệ");
+
                 if (!s.Duration.HasValue)
                     throw new ArgumentException("Thời lượng (Duration) là bắt buộc");
                 if (s.Duration.Value <= TimeSpan.Zero)
@@ -158,6 +178,9 @@ namespace STOMS.Service.Services.Implementations
 
         public async Task<EventBM> DeactivateAsync(long id, long userId)
         {
+            if (id <= 0)
+                throw new ArgumentException("Id sự kiện không hợp lệ.");
+
             // ===== CHECK USER =====
             var member = await UnitOfWork.MemberRepository.GetByUserIdAsync(userId);
             if (member == null)
@@ -165,7 +188,7 @@ namespace STOMS.Service.Services.Implementations
 
             var existing = await GetRepository().GetByIdAsync(id, trackChanges: true);
             if (existing == null)
-                throw new ArgumentException("Không tìm thấy sự kiện này");
+                return default;
 
             // ===== CHECK BUSINESS =====
             if (await UnitOfWork.RequestRepository.IsEventInUseAsync(id))
@@ -204,6 +227,9 @@ namespace STOMS.Service.Services.Implementations
 
         public async Task<EventBM> ActivateAsync(long id, long userId)
         {
+            if (id <= 0)
+                throw new ArgumentException("Id sự kiện không hợp lệ.");
+
             // ===== CHECK USER =====
             var member = await UnitOfWork.MemberRepository.GetByUserIdAsync(userId);
             if (member == null)
@@ -212,7 +238,7 @@ namespace STOMS.Service.Services.Implementations
             // ===== GET EVENT =====
             var existing = await GetRepository().GetByIdAsync(id, trackChanges: true);
             if (existing == null)
-                throw new ArgumentException("Không tìm thấy sự kiện này");
+                return default;
 
             // ===== CHECK STATUS (ANTI SPAM LOG) =====
             if (existing.IsActive == true)
@@ -245,6 +271,12 @@ namespace STOMS.Service.Services.Implementations
         }
         public async Task<EventBM> UpdateAsync(long id, EventBM model, long userId)
         {
+            if (id <= 0)
+                throw new ArgumentException("Id sự kiện không hợp lệ.");
+
+            if (model == null)
+                throw new ArgumentException("Vui lòng điền đầy đủ tất cả thông tin.");
+
             // ===== CHECK USER =====
             var member = await UnitOfWork.MemberRepository.GetByUserIdAsync(userId);
             if (member == null)
@@ -256,42 +288,48 @@ namespace STOMS.Service.Services.Implementations
 
             var existing = await GetRepository().GetByIdAsync(id, trackChanges: true);
             if (existing == null)
-                throw new ArgumentException("Không tìm thấy sự kiện này");
+                throw new ResourceNotFoundException("Không tìm thấy sự kiện.");
 
             // ===== NORMALIZE =====
             var newCode = model.EventCode?.Trim();
             var newName = model.EventName?.Trim();
+            var newDescription = model.Description?.Trim();
 
             // ===== VALIDATE =====
-            if (string.IsNullOrWhiteSpace(newName))
-                throw new ArgumentException("Tên sự kiện là bắt buộc.");
             if (string.IsNullOrWhiteSpace(newCode))
-                throw new ArgumentException("EventCode là bắt buộc.");
+                throw new ArgumentException("Mã sự kiện không được để trống");
+            if (string.IsNullOrWhiteSpace(newName))
+                throw new ArgumentException("Tên sự kiện không được để trống");
+            if (string.IsNullOrWhiteSpace(newDescription))
+                throw new ArgumentException("Mô tả không được để trống.");
+
+            if (newCode.Length > 50)
+                throw new ArgumentException("Mã sự kiện không được vượt quá 50 ký tự");
+            if (newName.Length > 50)
+                throw new ArgumentException("Tên sự kiện không được vượt quá 50 ký tự");
 
             if (await UnitOfWork.EventRepository.IsEventCodeExistAsync(newCode, id))
-            {
-                throw new ArgumentException("EventCode đã tồn tại.");
-            }
+                throw new ArgumentException("Mã sự kiện đã tồn tại");
 
             // ===== BUILD CHANGE LOG =====
             var changes = new List<string>();
 
-            if (!string.Equals(existing.EventCode, newCode))
+            if (!string.Equals(existing.EventCode, newCode, StringComparison.Ordinal))
             {
-                changes.Add($"EventCode: \"{existing.EventCode}\" thành \"{newCode}\"");
+                changes.Add($"Mã sự kiện: \"{existing.EventCode}\" thành \"{newCode}\"");
                 existing.EventCode = newCode;
             }
 
-            if (!string.Equals(existing.EventName, newName))
+            if (!string.Equals(existing.EventName, newName, StringComparison.Ordinal))
             {
-                changes.Add($"EventName: \"{existing.EventName}\" thành \"{newName}\"");
+                changes.Add($"Tên sự kiện: \"{existing.EventName}\" thành \"{newName}\"");
                 existing.EventName = newName;
             }
 
-            if (!string.Equals(existing.Description, model.Description))
+            if (!string.Equals(existing.Description ?? string.Empty, newDescription, StringComparison.Ordinal))
             {
-                changes.Add($"Description: \"{existing.Description}\" thành \"{model.Description}\"");
-                existing.Description = model.Description;
+                changes.Add($"Mô tả đã thay đổi");
+                existing.Description = newDescription;
             }
 
             // ===== ANTI SPAM LOG =====

@@ -4,6 +4,7 @@ using Microsoft.AspNetCore.Mvc;
 using STOMS.API.Models.RequestModel;
 using STOMS.API.Models.ResponseModel;
 using STOMS.Service.BussinessModel;
+using STOMS.Service.Common;
 using STOMS.Service.Services.Interfaces;
 
 namespace STOMS.API.Controllers
@@ -67,29 +68,6 @@ namespace STOMS.API.Controllers
                 if (userId == null)
                     return Unauthorized();
 
-                if (request == null)
-                    return BadRequest(new { message = "Vui lòng điền đầy đủ tất cả thông tin." });
-
-                if (string.IsNullOrWhiteSpace(request.EventCode))
-                    return BadRequest(new { message = "Mã sự kiện không được để trống" });
-
-                if (string.IsNullOrWhiteSpace(request.EventName))
-                    return BadRequest(new { message = "Tên sự kiện không được để trống" });
-
-                if (string.IsNullOrWhiteSpace(request.Description))
-                    return BadRequest(new { message = "Mô tả không được để trống." });
-
-                if (request.EventSessions == null || request.EventSessions.Count == 0)
-                    return BadRequest(new { message = "Danh sách buổi sự kiện là bắt buộc" });
-
-                foreach (var s in request.EventSessions)
-                {
-                    if (!s.Duration.HasValue)
-                        return BadRequest(new { message = "Thời lượng (Duration) là bắt buộc" });
-                    if (s.Duration.Value <= TimeSpan.Zero)
-                        return BadRequest(new { message = "Thời lượng (Duration) phải lớn hơn 00:00:00" });
-                }
-
                 var created = await _service.CreateAsync(
                     _mapper.Map<EventBM>(request), userId.Value);
 
@@ -112,15 +90,26 @@ namespace STOMS.API.Controllers
 
         public async Task<ActionResult<EventResponse>> Deactivate(long id)
         {
-            var userId = GetUserIdFromClaims();
-            if (userId == null)
-                return Unauthorized();
-            var updated = await _service.DeactivateAsync(id, userId.Value);
+            try
+            {
+                var userId = GetUserIdFromClaims();
+                if (userId == null)
+                    return Unauthorized();
+
+                if (id <= 0)
+                    return BadRequest(new { message = "Id sự kiện không hợp lệ." });
+
+                var updated = await _service.DeactivateAsync(id, userId.Value);
 
                 if (updated == null)
-                    return NotFound();
+                    return NotFound(new { message = "Không tìm thấy sự kiện" });
 
                 return Ok(_mapper.Map<EventResponse>(updated));
+            }
+            catch (ArgumentException ex)
+            {
+                return BadRequest(new { message = ex.Message });
+            }
            
         }
 
@@ -130,15 +119,26 @@ namespace STOMS.API.Controllers
 
         public async Task<ActionResult<EventResponse>> Activate(long id)
         {
-            var userId = GetUserIdFromClaims();
-            if (userId == null)
-                return Unauthorized();
-            var updated = await _service.ActivateAsync(id, userId.Value);
+            try
+            {
+                var userId = GetUserIdFromClaims();
+                if (userId == null)
+                    return Unauthorized();
 
-            if (updated == null)
-                return NotFound();
+                if (id <= 0)
+                    return BadRequest(new { message = "Id sự kiện không hợp lệ." });
 
-            return Ok(_mapper.Map<EventResponse>(updated));
+                var updated = await _service.ActivateAsync(id, userId.Value);
+
+                if (updated == null)
+                    return NotFound(new { message = "Không tìm thấy sự kiện" });
+
+                return Ok(_mapper.Map<EventResponse>(updated));
+            }
+            catch (ArgumentException ex)
+            {
+                return BadRequest(new { message = ex.Message });
+            }
         }
 
         // PUT: api/events/5
@@ -147,20 +147,34 @@ namespace STOMS.API.Controllers
 
         public async Task<ActionResult<EventResponse>> Update(
             long id,
-            EventUpdateRequest request)
+            EventUpdateRequest? request)
         {
-            var userId = GetUserIdFromClaims();
-            if (userId == null)
-                return Unauthorized();
-            var updated = await _service.UpdateAsync(
+            try
+            {
+                var userId = GetUserIdFromClaims();
+                if (userId == null)
+                    return Unauthorized();
+
+                if (id <= 0)
+                    return BadRequest(new { message = "Id sự kiện không hợp lệ." });
+
+                var updated = await _service.UpdateAsync(
                     id,
                     _mapper.Map<EventBM>(request), userId.Value);
 
-            if (updated == null)
-                return NotFound();
+                if (updated == null)
+                    return NotFound(new { message = "Không tìm thấy sự kiện" });
 
-            return Ok(_mapper.Map<EventResponse>(updated));
-
+                return Ok(_mapper.Map<EventResponse>(updated));
+            }
+            catch (ResourceNotFoundException ex)
+            {
+                return NotFound(new { message = ex.Message });
+            }
+            catch (ArgumentException ex)
+            {
+                return BadRequest(new { message = ex.Message });
+            }
         }
 
         // DELETE: api/events/5
