@@ -39,15 +39,22 @@ public class ForgotPasswordRequest
 
 }
 
-public class ForgotPasswordConfirmRequest
+/// <summary>Xác minh OTP (bước 2 luồng quên mật khẩu).</summary>
+public class ForgotPasswordOtpVerificationRequest
 {
-    public string Email { get; set; }
+    public string? Email { get; set; }
 
-    public string Otp { get; set; }
+    public string? Otp { get; set; }
+}
 
-    public string NewPassword { get; set; }
+/// <summary>Đặt lại mật khẩu bằng reset token (bước 3, sau khi verify OTP).</summary>
+public class ForgotPasswordCompletionRequest
+{
+    public string? ResetToken { get; set; }
 
-    public string ConfirmPassword { get; set; }
+    public string? NewPassword { get; set; }
+
+    public string? ConfirmPassword { get; set; }
 }
 
 public class ResetPasswordRequest

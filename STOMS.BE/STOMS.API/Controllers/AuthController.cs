@@ -144,28 +144,57 @@ namespace STOMS.API.Controllers
             return NoContent();
         }
 
-        // POST: api/auth/forgot-password/confirm
-        [HttpPost("forgot-password/confirm")]
+        // POST: api/auth/forgot-password/otp-verifications — xác minh OTP, trả reset token (một lần dùng, có hạn).
+        [HttpPost("forgot-password/otp-verifications")]
         [AllowAnonymous]
-        public async Task<IActionResult> ConfirmResetPassword(ForgotPasswordConfirmRequest request)
+        public async Task<ActionResult<ForgotPasswordOtpVerificationResponse>> VerifyForgotPasswordOtp(
+            ForgotPasswordOtpVerificationRequest request)
         {
             if (request == null)
                 return BadRequest("Request không hợp lệ");
 
-            if (string.IsNullOrWhiteSpace(request.Email) ||
-                string.IsNullOrWhiteSpace(request.Otp) ||
-                string.IsNullOrWhiteSpace(request.NewPassword) ||
+            var email = request.Email?.Trim();
+            if (string.IsNullOrWhiteSpace(email))
+                return BadRequest("Email không được rỗng");
+            if (!EmailValidator.IsValid(email))
+                return BadRequest("Email không đúng định dạng");
+            if (string.IsNullOrWhiteSpace(request.Otp))
+                return BadRequest("OTP không được rỗng");
+
+            var (resetToken, resetTokenExpiresAt) = await _authService.VerifyResetPasswordOtpAsync(
+                email,
+                request.Otp.Trim());
+            var response = new ForgotPasswordOtpVerificationResponse
+            {
+                ResetToken = resetToken,
+                ResetTokenExpiresAt = resetTokenExpiresAt
+            };
+            return Ok(response);
+        }
+
+        // POST: api/auth/forgot-password/completions — đặt lại mật khẩu bằng reset token (không dùng JWT manager).
+        [HttpPost("forgot-password/completions")]
+        [AllowAnonymous]
+        public async Task<IActionResult> CompleteForgotPasswordReset(ForgotPasswordCompletionRequest request)
+        {
+            if (request == null)
+                return BadRequest("Request không hợp lệ");
+
+            if (string.IsNullOrWhiteSpace(request.ResetToken))
+                return BadRequest("Reset token không được rỗng");
+            if (string.IsNullOrWhiteSpace(request.NewPassword) ||
                 string.IsNullOrWhiteSpace(request.ConfirmPassword))
             {
-                return BadRequest("Email, OTP và mật khẩu mới không được rỗng");
+                return BadRequest("Mật khẩu mới không được rỗng");
             }
 
             if (request.NewPassword != request.ConfirmPassword)
                 return BadRequest("Mật khẩu mới và nhập lại mật khẩu không khớp");
+            if (request.NewPassword.Length < 6)
+                return BadRequest("Mật khẩu mới tối thiểu 6 ký tự.");
 
-            await _authService.ResetPasswordWithOtpAsync(
-                request.Email,
-                request.Otp,
+            await _authService.CompleteForgotPasswordResetAsync(
+                request.ResetToken,
                 request.NewPassword);
 
             return NoContent();

@@ -266,6 +266,12 @@ public class AuthService : IAuthService
         public DateTime ExpiresAt { get; set; }
     }
 
+    private sealed class ResetPasswordSessionEntry
+    {
+        public string Email { get; set; } = default!;
+        public DateTime ExpiresAt { get; set; }
+    }
+
     public async Task RequestResetPasswordOtpAsync(string email)
     {
         // Email: API controller đã validate (400).
@@ -310,16 +316,14 @@ public class AuthService : IAuthService
         await _emailService.SendOtpEmailAsync(email, otp, 10);
     }
 
-    public async Task ResetPasswordWithOtpAsync(string email, string otp, string newPassword)
+    public Task<(string ResetToken, DateTime ResetTokenExpiresAt)> VerifyResetPasswordOtpAsync(
+        string email,
+        string otp)
     {
-        // Email / OTP / mật khẩu: API controller đã validate (400).
-
         email = email.Trim().ToLower();
 
         var cacheKey = $"resetpwd:{email}";
-        if (!_cache.TryGetValue<ResetPasswordOtpEntry>(cacheKey, out var entry))
-            throw new ArgumentException("OTP không hợp lệ hoặc đã hết hạn.");
-        if (entry == null)
+        if (!_cache.TryGetValue<ResetPasswordOtpEntry>(cacheKey, out var entry) || entry == null)
             throw new ArgumentException("OTP không hợp lệ hoặc đã hết hạn.");
 
         var now = VietnamTimeHelper.Now();
@@ -332,15 +336,54 @@ public class AuthService : IAuthService
         if (!BCrypt.Net.BCrypt.Verify(otp, entry.OtpHash))
             throw new ArgumentException("OTP không hợp lệ hoặc đã hết hạn.");
 
+        _cache.Remove(cacheKey);
+
+        var resetToken = Convert.ToHexString(RandomNumberGenerator.GetBytes(32));
+        var sessionExpiresAt = now.AddMinutes(15);
+        var sessionKey = $"resetpwd_session:{resetToken}";
+        var session = new ResetPasswordSessionEntry
+        {
+            Email = email,
+            ExpiresAt = sessionExpiresAt
+        };
+        _cache.Set(sessionKey, session, sessionExpiresAt - now);
+
+        return Task.FromResult((resetToken, sessionExpiresAt));
+    }
+
+    public async Task CompleteForgotPasswordResetAsync(string resetToken, string newPassword)
+    {
+        if (string.IsNullOrWhiteSpace(resetToken))
+            throw new ArgumentException("Reset token không được rỗng.");
+
+        resetToken = resetToken.Trim();
+        var sessionKey = $"resetpwd_session:{resetToken}";
+        if (!_cache.TryGetValue<ResetPasswordSessionEntry>(sessionKey, out var session) || session == null)
+            throw new ArgumentException("Yêu cầu đặt lại mật khẩu đã hết hạn.");
+
+        var now = VietnamTimeHelper.Now();
+        if (session.ExpiresAt <= now)
+        {
+            _cache.Remove(sessionKey);
+            throw new ArgumentException("Yêu cầu đặt lại mật khẩu đã hết hạn.");
+        }
+
+        var email = session.Email;
         var user = await _unitOfWork.UserRepository.GetByEmailAsync(email);
 
         if (user == null)
             throw new NotFoundException("Không tìm thấy người dùng với email này.");
 
+        if (string.IsNullOrWhiteSpace(newPassword) || newPassword.Length < 6)
+            throw new ArgumentException("Mật khẩu mới tối thiểu 6 ký tự.");
+
+        if (BCrypt.Net.BCrypt.Verify(newPassword, user.PasswordHash))
+            throw new ArgumentException("Mật khẩu mới không được trùng mật khẩu hiện tại.");
+
         user.PasswordHash = BCrypt.Net.BCrypt.HashPassword(newPassword);
         user.UpdatedAt = now;
         _unitOfWork.UserRepository.Update(user);
-        // ===== Audit log =====
+
         var description = $"Người dùng '{email}' đã đặt lại mật khẩu thành công.";
         await _unitOfWork.AuditLogRepository.AddAuditLogAsync(
             userId: user.UserId,
@@ -351,8 +394,7 @@ public class AuthService : IAuthService
         );
 
         await _unitOfWork.SaveChangesAsync();
-        // Remove OTP khỏi cache sau khi dùng
-        _cache.Remove(cacheKey);
+        _cache.Remove(sessionKey);
     }
 
     private async Task<long?> GetMemberIdForUserAsync(long userId)
