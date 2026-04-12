@@ -120,7 +120,7 @@ namespace STOMS.Repository.Repositories.Implementations
                 .Where(b =>
                     equipmentIds.Contains(b.EquipmentId) &&
                     b.Status == 1 &&
-                    b.CheckinAt < endAt &&
+                    b.CheckoutAt < endAt &&
                     b.Borrowing.ReturnedDueDate > startAt)
                 .ToListAsync();
         }
