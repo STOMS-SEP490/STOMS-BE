@@ -75,7 +75,7 @@ namespace STOMS.API.Controllers
             if (request == null)
                 return BadRequest("Request không hợp lệ");
             if (request.Users == null || request.Users.Count == 0)
-                return BadRequest("Users không được rỗng");
+                return BadRequest("Danh sách người dùng không được rỗng.");
 
             var items = request.Users.Select(_mapper.Map<UserBulkItemBM>).ToList();
             var created = await _service.CreateBulkAsync(request.RoleId, items, userId.Value);
@@ -145,8 +145,6 @@ namespace STOMS.API.Controllers
                 return Unauthorized("Token không hợp lệ");
 
             var updated = await _service.SetActiveAsync(id, isActive: true,tokenUserId.Value);
-            if (updated == null)
-                return NotFound();
             return Ok(_mapper.Map<UserResponse>(updated));
         }
 
@@ -159,8 +157,6 @@ namespace STOMS.API.Controllers
             if (tokenUserId == null)
                 return Unauthorized("Token không hợp lệ");
             var updated = await _service.SetActiveAsync(id, isActive: false,tokenUserId.Value);
-            if (updated == null)
-                return NotFound();
             return Ok(_mapper.Map<UserResponse>(updated));
         }
 
@@ -171,6 +167,8 @@ namespace STOMS.API.Controllers
         {
             if (request == null || request.UserIds == null || request.UserIds.Count == 0)
                 return BadRequest("UserIds không được rỗng");
+            if (request.RoleId <= 0)
+                return BadRequest("Mã vai trò không hợp lệ");
             var tokenUserId = GetUserIdFromClaims();
             if (tokenUserId == null)
                 return Unauthorized("Token không hợp lệ");

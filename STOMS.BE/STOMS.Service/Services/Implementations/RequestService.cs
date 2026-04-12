@@ -399,7 +399,7 @@ namespace STOMS.Service.Services.Implementations
             if (id <= 0)
                 throw new ArgumentException("Mã yêu cầu không hợp lệ");
             if (request == null)
-                throw new ArgumentException("Không tìm thấy yêu cầu này");
+                throw new NotFoundException("Không tìm thấy yêu cầu này");
            
 
             if (memberId <= 0)
@@ -876,7 +876,7 @@ namespace STOMS.Service.Services.Implementations
             var entity = await UnitOfWork.RequestRepository
                 .GetForApprovalAsync(id);
             if (entity == null)
-                throw new ArgumentException("Không tìm thấy yêu cầu này");
+                throw new NotFoundException("Không tìm thấy yêu cầu này");
             if (entity.Status != (short)RequestStatus.Pending)
                 throw new ArgumentException("Chỉ có thể duyệt yêu cầu đang ở trạng thái Chờ duyệt.");
             var pcMemberId = entity.ProgramCoordinatorId;
@@ -1020,7 +1020,7 @@ namespace STOMS.Service.Services.Implementations
             var entity = await UnitOfWork.RequestRepository.GetForRejectAsync(id);
 
             if (entity == null)
-                throw new ArgumentException("Không tìm thấy yêu cầu này");
+                throw new NotFoundException("Không tìm thấy yêu cầu này");
 
             if (string.IsNullOrWhiteSpace(reason))
                 throw new ArgumentException("Lý do từ chối là bắt buộc và không được để trống");

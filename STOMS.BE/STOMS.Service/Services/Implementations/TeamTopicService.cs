@@ -4,6 +4,7 @@ using STOMS.Repository.Models;
 using STOMS.Repository.Repositories.Interfaces;
 using STOMS.Repository.UnitOfWork;
 using STOMS.Service.BussinessModel;
+using STOMS.Service.Common;
 using STOMS.Service.Services.Helpers;
 using STOMS.Service.Services.Interfaces;
 using System;
@@ -36,23 +37,17 @@ namespace STOMS.Service.Services.Implementations
 
         public override async Task<TeamTopicBM> CreateAsync(TeamTopicBM model)
         {
-            var teamExists = await UnitOfWork.DbContext.Teams
-                .AsNoTracking()
-                .AnyAsync(t => t.TeamId == model.TeamId);
+            var teamExists = await UnitOfWork.TeamRepository.ExistsAsync(model.TeamId);
             if (!teamExists)
-                throw new System.ArgumentException($"Team với Id {model.TeamId} không tồn tại.");
+                throw new NotFoundException($"Nhóm với Id {model.TeamId} không tồn tại.");
 
-            var topicExists = await UnitOfWork.DbContext.Topics
-                .AsNoTracking()
-                .AnyAsync(t => t.TopicId == model.TopicId);
+            var topicExists = await UnitOfWork.TopicRepository.GetByIdAsync(model.TopicId, trackChanges: false) != null;
             if (!topicExists)
-                throw new System.ArgumentException($"Topic với Id {model.TopicId} không tồn tại.");
+                throw new NotFoundException($"Chủ đề với Id {model.TopicId} không tồn tại.");
 
-            var duplicate = await UnitOfWork.DbContext.TeamTopics
-                .AsNoTracking()
-                .AnyAsync(tt => tt.TeamId == model.TeamId && tt.TopicId == model.TopicId);
-            if (duplicate)
-                throw new System.ArgumentException("Gán topic cho team này đã tồn tại.");
+            var duplicate = await TeamTopicRepo.GetByCompositeKeyAsync(model.TeamId, model.TopicId, trackChanges: false);
+            if (duplicate != null)
+                throw new ConflictException("Gán chủ đề cho nhóm này đã tồn tại.");
 
             await using var transaction =
                 await UnitOfWork.BeginTransactionAsync();
@@ -79,29 +74,24 @@ namespace STOMS.Service.Services.Implementations
             if (topicIdList.Count == 0)
                 return Array.Empty<TeamTopicBM>();
 
-            var teamExists = await UnitOfWork.DbContext.Teams
-                .AsNoTracking()
-                .AnyAsync(t => t.TeamId == teamId);
+            var teamExists = await UnitOfWork.TeamRepository.ExistsAsync(teamId);
             if (!teamExists)
-                throw new ArgumentException($"Team với Id {teamId} không tồn tại.");
+                throw new NotFoundException($"Nhóm không tồn tại.");
 
             await using var transaction =
-                await UnitOfWork.DbContext.Database.BeginTransactionAsync();
+                await UnitOfWork.BeginTransactionAsync();
 
             try
             {
                 foreach (var topicId in topicIdList)
                 {
-                    var topicExists = await UnitOfWork.DbContext.Topics
-                        .AsNoTracking()
-                        .AnyAsync(t => t.TopicId == topicId);
-                    if (!topicExists)
-                        throw new ArgumentException($"Topic với Id {topicId} không tồn tại.");
+                    var topicExists = await UnitOfWork.TopicRepository.GetByIdAsync(topicId, trackChanges: false) != null;
+                    if (!topicExists) 
+                        throw new NotFoundException($"Chủ đề với Id {topicId} không tồn tại.");
 
-                    var alreadyExists = await UnitOfWork.DbContext.TeamTopics
-                        .AnyAsync(tt => tt.TeamId == teamId && tt.TopicId == topicId);
-                    if (alreadyExists)
-                        throw new ArgumentException($"Team đã có TopicId {topicId}");
+                    var alreadyExists = await TeamTopicRepo.GetByCompositeKeyAsync(teamId, topicId, trackChanges: false);
+                    if (alreadyExists != null)
+                        throw new ConflictException($"Nhóm đã có chủ đề (Id: {topicId})");
 
                     var entity = new TeamTopic
                     {
@@ -116,14 +106,14 @@ namespace STOMS.Service.Services.Implementations
                 await UnitOfWork.SaveChangesAsync();
                 await transaction.CommitAsync();
 
-                var created = await UnitOfWork.DbContext.TeamTopics
-                    .AsNoTracking()
-                    .Include(x => x.Team)
-                    .Include(x => x.Topic)
-                    .Where(x => x.TeamId == teamId && x.IsActive && topicIdList.Contains(x.TopicId))
-                    .ToListAsync();
-
-                return created.Select(_mapper.Map<TeamTopicBM>).ToList();
+                var created = new List<TeamTopicBM>();
+                foreach (var topicId in topicIdList)
+                {
+                    var item = await GetByCompositeKeyAsync(teamId, topicId);
+                    if (item != null)
+                        created.Add(item);
+                }
+                return created;
             }
             catch
             {
@@ -138,20 +128,16 @@ namespace STOMS.Service.Services.Implementations
             if (topicIdList.Count == 0)
                 return 0;
 
-            var teamExists = await UnitOfWork.DbContext.Teams
-                .AsNoTracking()
-                .AnyAsync(t => t.TeamId == teamId);
+            var teamExists = await UnitOfWork.TeamRepository.ExistsAsync(teamId);
             if (!teamExists)
-                throw new ArgumentException($"Team với Id {teamId} không tồn tại.");
+                throw new NotFoundException($"Nhóm với Id {teamId} không tồn tại.");
 
             await using var transaction =
-                await UnitOfWork.DbContext.Database.BeginTransactionAsync();
+                await UnitOfWork.BeginTransactionAsync();
 
             try
             {
-                var toDeactivate = await UnitOfWork.DbContext.TeamTopics
-                    .Where(tt => tt.TeamId == teamId && topicIdList.Contains(tt.TopicId))
-                    .ToListAsync();
+                var toDeactivate = await TeamTopicRepo.GetManyAsync(teamId, topicIdList, trackChanges: true);
 
                 if (toDeactivate.Count > 0)
                 {
@@ -199,10 +185,7 @@ namespace STOMS.Service.Services.Implementations
 
         public async Task<TeamTopicBM?> ReactivateByCompositeKeyAsync(long teamId, long topicId)
         {
-            var entity = await UnitOfWork.DbContext.TeamTopics
-                .Include(x => x.Team)
-                .Include(x => x.Topic)
-                .FirstOrDefaultAsync(tt => tt.TeamId == teamId && tt.TopicId == topicId && !tt.IsActive);
+            var entity = await TeamTopicRepo.GetInactiveByCompositeKeyAsync(teamId, topicId, trackChanges: true);
 
             if (entity == null)
                 return null;
@@ -230,9 +213,7 @@ namespace STOMS.Service.Services.Implementations
             var idList = topicIds?.Distinct().ToList() ?? new List<long>();
             if (idList.Count == 0)
                 return;
-            var entities = await UnitOfWork.DbContext.TeamTopics
-                .Where(tt => tt.TeamId == teamId && idList.Contains(tt.TopicId))
-                .ToListAsync();
+            var entities = await TeamTopicRepo.GetManyAsync(teamId, idList, trackChanges: true);
             foreach (var e in entities)
             {
                 e.IsActive = true;
@@ -244,13 +225,22 @@ namespace STOMS.Service.Services.Implementations
 
         public async Task DeactivateManyAsync(long teamId, IEnumerable<long> topicIds)
         {
+            if (teamId <= 0)
+                throw new ArgumentException("TeamId không hợp lệ.");
+
             var idList = topicIds?.Distinct().ToList() ?? new List<long>();
             if (idList.Count == 0)
                 return;
-            var entities = await UnitOfWork.DbContext.TeamTopics
-                .Where(tt => tt.TeamId == teamId && idList.Contains(tt.TopicId))
-                .ToListAsync();
-            foreach (var e in entities)
+
+            if (idList.Any(x => x <= 0))
+                throw new ArgumentException("TopicIds không hợp lệ.");
+
+            var teamExists = await UnitOfWork.TeamRepository.ExistsAsync(teamId);
+            if (!teamExists)
+                throw new NotFoundException($"Nhóm với Id {teamId} không tồn tại.");
+
+            var entities = await TeamTopicRepo.GetManyAsync(teamId, idList, trackChanges: true);
+            foreach (var e in entities.Where(x => x.IsActive))
             {
                 e.IsActive = false;
                 TeamTopicRepo.Update(e);

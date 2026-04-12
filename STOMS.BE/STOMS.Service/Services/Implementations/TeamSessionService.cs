@@ -3,6 +3,7 @@ using STOMS.Repository.Models;
 using STOMS.Repository.Repositories.Interfaces;
 using STOMS.Repository.UnitOfWork;
 using STOMS.Service.BussinessModel;
+using STOMS.Service.Common;
 using STOMS.Service.Services.Interfaces;
 using System;
 using System.Collections.Generic;
@@ -97,8 +98,7 @@ namespace STOMS.Service.Services.Implementations
             var invalidIds = teamIds.Except(existingIds).ToList();
 
             if (invalidIds.Any())
-                throw new ArgumentException("Có đội không tồn tại trong hệ thống.");
-
+                throw new NotFoundException("Có đội không tồn tại trong hệ thống.");
             // 5. Validate số lượng
             if (items.Any(x =>
              (x.TeachersRequired ?? 0) < 0 ||
@@ -108,9 +108,6 @@ namespace STOMS.Service.Services.Implementations
                 throw new ArgumentException(
                     "Mỗi đội phải có ít nhất 1 giảng viên hoặc trợ giảng và số lượng giảng viên hoặc trợ giảng không được âm.");
             }
-
-           
-            
 
             var teamMemberCounts = await UnitOfWork.TeamRepository.GetTeamMemberCountsAsync(teamIds);
 
@@ -216,7 +213,7 @@ namespace STOMS.Service.Services.Implementations
             var invalidIds = teamIds.Except(existingIds).ToList();
 
             if (invalidIds.Any())
-                throw new ArgumentException("Có đội không tồn tại trong hệ thống.");
+                throw new NotFoundException("Có đội không tồn tại trong hệ thống.");
 
             // 5. Validate số lượng
             if (items.Any(x =>

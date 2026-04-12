@@ -227,6 +227,11 @@ app.UseExceptionHandler(appError =>
             context.Response.StatusCode = StatusCodes.Status409Conflict;
             await context.Response.WriteAsJsonAsync(new { message = exception.Message });
         }
+        else if (exception is UnauthorizedAuthenticationException)
+        {
+            context.Response.StatusCode = StatusCodes.Status401Unauthorized;
+            await context.Response.WriteAsJsonAsync(new { message = exception.Message });
+        }
         else if (exception is ArgumentException)
         {
             context.Response.StatusCode = StatusCodes.Status400BadRequest;
@@ -285,5 +290,9 @@ RecurringJob.AddOrUpdate<IBackgroundJobService>(
     svc => svc.NotifySessionsAndReservationsTodayAsync(),
     "0 0 * * *"   // 0 phút, 0 giờ → 12:00 đêm mỗi ngày
 );
+//RecurringJob.AddOrUpdate<IBackgroundJobService>(
+//    "sessions-and-reservations-daily",
+//    svc => svc.NotifySessionsAndReservationsTodayAsync(),
+//    "*/30 8-21 * * *");
 
 app.Run();
