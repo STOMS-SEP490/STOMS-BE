@@ -30,12 +30,15 @@ namespace STOMS.Service.Services.Implementations
 
         public async Task<CourseBM> CreateAsync(CourseBM model, long CurrentUserId)
         {
+            if (model == null)
+                throw new ArgumentException("Vui lòng điền đầy đủ tất cả thông tin.");
+
             var courseSubjects = model.CourseSubjects?.ToList();
             model.CourseSubjects = null;
             // Đồng bộ: tạo mới luôn IsActive = true
             model.IsActive = true;
-            model.CourseCode = model.CourseCode.Trim();
-            model.CourseName = model.CourseName.Trim();
+            model.CourseCode = model.CourseCode?.Trim();
+            model.CourseName = model.CourseName?.Trim();
             model.Description = model.Description?.Trim();
             if (string.IsNullOrWhiteSpace(model.CourseCode))
                 throw new ArgumentException("Mã khóa học không được để trống");
@@ -221,6 +224,16 @@ namespace STOMS.Service.Services.Implementations
             if (id <= 0)
                 throw new ArgumentException("Id khóa học không hợp lệ.");
 
+            if (model == null)
+                throw new ArgumentException("Vui lòng điền đầy đủ tất cả thông tin.");
+
+            var existing = await GetRepository().GetByIdAsync(id, trackChanges: true);
+            if (existing == null)
+                throw new ResourceNotFoundException("Không tìm thấy khóa học.");
+
+            if (await UnitOfWork.RequestRepository.ExistsByCourseIdAsync(id))
+                throw new ArgumentException("Khóa học đã được thực hiện ở các yêu cầu. Vui lòng tạo khóa học mới.");
+
             model.CourseCode = model.CourseCode?.Trim();
             model.CourseName = model.CourseName?.Trim();
             model.Description = model.Description?.Trim();
@@ -241,13 +254,6 @@ namespace STOMS.Service.Services.Implementations
             // Theo DB: CourseName max length = 200
             if (model.CourseName.Length > 200)
                 throw new ArgumentException("Tên khóa học không được vượt quá 200 ký tự");
-
-            if (await UnitOfWork.RequestRepository.ExistsByCourseIdAsync(id))
-                throw new ArgumentException("Khóa học đã được thực hiện ở các yêu cầu. Vui lòng tạo khóa học mới.");
-
-            var existing = await GetRepository().GetByIdAsync(id, trackChanges: true);
-            if (existing == null)
-                return default;
 
             if (await UnitOfWork.CourseRepository.IsCourseCodeDuplicateAsync(model.CourseCode, id))
             {

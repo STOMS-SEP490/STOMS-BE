@@ -165,5 +165,18 @@ namespace STOMS.Repository.Repositories.Implementations
                 .AsNoTracking()
                 .CountAsync(cs => cs.SubjectId == subjectId);
         }
+
+        public async Task<IReadOnlyList<long>> GetActiveSubjectIdsByCourseIdAsync(long courseId)
+        {
+            if (courseId <= 0)
+                return Array.Empty<long>();
+
+            return await _dbContext.CourseSubjects
+                .AsNoTracking()
+                .Where(cs => cs.CourseId == courseId && cs.IsActive)
+                .Select(cs => cs.SubjectId)
+                .Distinct()
+                .ToListAsync();
+        }
     }
 }

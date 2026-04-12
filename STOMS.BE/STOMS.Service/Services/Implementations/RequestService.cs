@@ -199,8 +199,19 @@ namespace STOMS.Service.Services.Implementations
             return prefix + (count + 1).ToString("D6");
         }
 
-        public override async Task<RequestBM> CreateAsync(RequestBM model)
+        private async Task ValidateRequestBusinessRulesForCreateOrUpdateAsync(RequestBM model)
         {
+            model.RequestName = model.RequestName?.Trim();
+            model.CustomerName = model.CustomerName?.Trim();
+            model.Note = model.Note?.Trim();
+
+            if (model.SubjectId.HasValue && model.SubjectId.Value <= 0)
+                throw new ArgumentException("Id môn học không hợp lệ.");
+            if (model.CourseId.HasValue && model.CourseId.Value <= 0)
+                throw new ArgumentException("Id khóa học không hợp lệ.");
+            if (model.EventId.HasValue && model.EventId.Value <= 0)
+                throw new ArgumentException("Id sự kiện không hợp lệ.");
+
             var typeCount = (model.SubjectId.HasValue ? 1 : 0)
                 + (model.CourseId.HasValue ? 1 : 0)
                 + (model.EventId.HasValue ? 1 : 0);
@@ -216,10 +227,98 @@ namespace STOMS.Service.Services.Implementations
             var programCoordinator = await UnitOfWork.MemberRepository
                 .GetByIdAsync(model.ProgramCoordinatorId.Value);
             if (programCoordinator == null)
-                throw new ArgumentException($"Member (Program Coordinator) với Id {model.ProgramCoordinatorId} không tồn tại.");
+                throw new ResourceNotFoundException($"Member (Program Coordinator) với Id {model.ProgramCoordinatorId} không tồn tại.");
 
             if (model.Sessions == null || !model.Sessions.Any())
                 throw new ArgumentException("Phải có ít nhất một phiên.");
+
+            if (model.StartDate == default)
+                throw new ArgumentException("Ngày bắt đầu là bắt buộc.");
+
+            var nowVn = VietnamTimeHelper.Now();
+            var todayVn = DateOnly.FromDateTime(nowVn);
+            if (model.StartDate < todayVn)
+                throw new ArgumentException("Ngày bắt đầu không được chọn trong quá khứ.");
+
+            if (string.IsNullOrWhiteSpace(model.RequestName))
+                throw new ArgumentException("Tên yêu cầu không được để trống.");
+            if (model.RequestName.Length > 50)
+                throw new ArgumentException("Tên yêu cầu không được vượt quá 50 ký tự.");
+
+            if (string.IsNullOrWhiteSpace(model.CustomerName))
+                throw new ArgumentException("Tên khách hàng không được để trống.");
+            if (model.CustomerName.Length > 50)
+                throw new ArgumentException("Tên khách hàng không được vượt quá 50 ký tự.");
+
+            var seenSessionNos = new HashSet<int>();
+            foreach (var s in model.Sessions)
+            {
+                // Normalize common FE behavior: 0 means "not provided"
+                if (s.SubjectSessionId == 0) s.SubjectSessionId = null;
+                if (s.EventSessionId == 0) s.EventSessionId = null;
+                s.Location = s.Location?.Trim();
+
+                if (s.SessionNo <= 0)
+                    throw new ArgumentException("Số thứ tự phiên (SessionNo) không hợp lệ.");
+                if (!seenSessionNos.Add(s.SessionNo))
+                    throw new ArgumentException($"Phiên {s.SessionNo}: SessionNo bị trùng.");
+
+                if (s.StartAt == default(DateTime))
+                    throw new ArgumentException($"Phiên {s.SessionNo}: Giờ bắt đầu (StartAt) là bắt buộc.");
+                if (s.EndAt == default(DateTime))
+                    throw new ArgumentException($"Phiên {s.SessionNo}: Giờ kết thúc (EndAt) là bắt buộc.");
+
+                if (s.EndAt <= s.StartAt)
+                    throw new ArgumentException($"Phiên {s.SessionNo}: Giờ kết thúc phải sau giờ bắt đầu.");
+
+                if (s.StartAt < nowVn)
+                    throw new ArgumentException($"Phiên {s.SessionNo}: Giờ bắt đầu (StartAt) không được chọn trong quá khứ.");
+
+                if (!s.TeachersRequired.HasValue || s.TeachersRequired.Value < 1)
+                    throw new ArgumentException($"Phiên {s.SessionNo}: Số giáo viên yêu cầu phải lớn hơn hoặc bằng 1.");
+                if (!s.TasRequired.HasValue || s.TasRequired.Value < 1)
+                    throw new ArgumentException($"Phiên {s.SessionNo}: Số trợ giảng yêu cầu phải lớn hơn hoặc bằng 1.");
+
+                // Location required when offline; DB max length = 500
+                if (!s.IsOnline.HasValue)
+                    throw new ArgumentException($"Phiên {s.SessionNo}: Hình thức học (IsOnline) là bắt buộc.");
+
+                if (s.IsOnline == false)
+                {
+                    if (string.IsNullOrWhiteSpace(s.Location))
+                        throw new ArgumentException($"Phiên {s.SessionNo}: Địa điểm là bắt buộc khi không học online.");
+                    if (s.Location.Length > 500)
+                        throw new ArgumentException($"Phiên {s.SessionNo}: Địa điểm không được vượt quá 500 ký tự.");
+                }
+                else
+                {
+                    if (!string.IsNullOrWhiteSpace(s.Location) && s.Location.Length > 500)
+                        throw new ArgumentException($"Phiên {s.SessionNo}: Địa điểm không được vượt quá 500 ký tự.");
+                }
+
+                // session link must match selected request type
+                if (model.SubjectId.HasValue)
+                {
+                    if (!s.SubjectSessionId.HasValue || s.SubjectSessionId.Value <= 0)
+                        throw new ArgumentException($"Phiên {s.SessionNo}: SubjectSessionId là bắt buộc.");
+                    if (s.EventSessionId.HasValue)
+                        throw new ArgumentException($"Phiên {s.SessionNo}: Không được nhập EventSessionId khi tạo yêu cầu theo môn học.");
+                }
+                else if (model.EventId.HasValue)
+                {
+                    if (!s.EventSessionId.HasValue || s.EventSessionId.Value <= 0)
+                        throw new ArgumentException($"Phiên {s.SessionNo}: EventSessionId là bắt buộc.");
+                    if (s.SubjectSessionId.HasValue)
+                        throw new ArgumentException($"Phiên {s.SessionNo}: Không được nhập SubjectSessionId khi tạo yêu cầu theo sự kiện.");
+                }
+                else if (model.CourseId.HasValue)
+                {
+                    if (!s.SubjectSessionId.HasValue || s.SubjectSessionId.Value <= 0)
+                        throw new ArgumentException($"Phiên {s.SessionNo}: SubjectSessionId là bắt buộc.");
+                    if (s.EventSessionId.HasValue)
+                        throw new ArgumentException($"Phiên {s.SessionNo}: Không được nhập EventSessionId khi tạo yêu cầu theo khóa học.");
+                }
+            }
 
             // Validate số lượng phiên và duration theo Subject, Course hoặc Event
             if (model.SubjectId.HasValue)
@@ -227,7 +326,7 @@ namespace STOMS.Service.Services.Implementations
                 var subject = await UnitOfWork.SubjectRepository
                     .GetByIdAsync(model.SubjectId.Value);
                 if (subject == null)
-                    throw new ArgumentException($"Môn học với Id {model.SubjectId} không tồn tại.");
+                    throw new ResourceNotFoundException($"Môn học với Id {model.SubjectId} không tồn tại.");
 
                 if (model.Sessions.Count != subject.NumberOfSession)
                     throw new ArgumentException(
@@ -236,8 +335,43 @@ namespace STOMS.Service.Services.Implementations
                 var subjectSessions = await UnitOfWork.SubjectSessionRepository
                     .GetBySubjectOrderedAsync(model.SubjectId.Value);
 
+                // Validate subjectSessionId must match exactly the configured sessions
+                var expectedSubjectSessionIds = subjectSessions
+                    .Select(ss => ss.SubjectSessionId)
+                    .ToHashSet();
+
+                var providedSubjectSessionIds = model.Sessions
+                    .Select(s => s.SubjectSessionId)
+                    .ToList();
+
+                if (providedSubjectSessionIds.Any(x => !x.HasValue || x.Value <= 0))
+                    throw new ArgumentException("SubjectSessionId là bắt buộc.");
+
+                var providedSet = providedSubjectSessionIds
+                    .Select(x => x!.Value)
+                    .ToHashSet();
+
+                if (providedSubjectSessionIds.Count != providedSet.Count)
+                    throw new ArgumentException("Danh sách buổi học của môn không hợp lệ (trùng SubjectSessionId).");
+
+                // missing / extra
+                var missing = expectedSubjectSessionIds.Except(providedSet).ToList();
+                if (missing.Count > 0)
+                    throw new ArgumentException("Danh sách buổi học của môn không hợp lệ (thiếu buổi).");
+
+                var extra = providedSet.Except(expectedSubjectSessionIds).ToList();
+                if (extra.Count > 0)
+                    throw new ArgumentException("Danh sách buổi học của môn không hợp lệ (sai buổi).");
+
                 foreach (var s in model.Sessions)
                 {
+                    // Ensure SessionNo matches SubjectSessionId
+                    var ss = subjectSessions.FirstOrDefault(x => x.SubjectSessionId == s.SubjectSessionId!.Value);
+                    if (ss == null)
+                        throw new ArgumentException($"Phiên {s.SessionNo}: SubjectSessionId không hợp lệ.");
+                    if (ss.SessionNo != s.SessionNo)
+                        throw new ArgumentException($"Phiên {s.SessionNo}: SessionNo không khớp với SubjectSessionId.");
+
                     var expectedDuration = subjectSessions
                         .FirstOrDefault(ss => ss.SessionNo == s.SessionNo)?.Duration
                         ?? subject.Duration;
@@ -253,30 +387,74 @@ namespace STOMS.Service.Services.Implementations
                 var course = await UnitOfWork.CourseRepository
                     .GetByIdAsync(model.CourseId.Value);
                 if (course == null)
-                    throw new ArgumentException($"Khóa học với Id {model.CourseId} không tồn tại.");
+                    throw new ResourceNotFoundException($"Khóa học với Id {model.CourseId} không tồn tại.");
 
+                // Course = nhiều Subject. Validate dựa trên SubjectSessionIds thuộc course.
+                var subjectIds = await UnitOfWork.CourseSubjectRepository
+                    .GetActiveSubjectIdsByCourseIdAsync(model.CourseId.Value);
+
+                if (subjectIds == null || subjectIds.Count == 0)
+                    throw new ArgumentException("Khóa học chưa có môn học nào.");
+
+                var expectedSessions = new List<SubjectSession>();
+                foreach (var sid in subjectIds)
+                {
+                    var ss = await UnitOfWork.SubjectSessionRepository.GetBySubjectOrderedAsync(sid);
+                    if (ss != null && ss.Count > 0)
+                        expectedSessions.AddRange(ss);
+                }
+
+                var expectedSubjectSessionIds = expectedSessions
+                    .Select(x => x.SubjectSessionId)
+                    .ToHashSet();
+
+                if (expectedSubjectSessionIds.Count == 0)
+                    throw new ArgumentException("Khóa học chưa có buổi học nào.");
+
+                // provided set
+                var providedSubjectSessionIds = model.Sessions.Select(s => s.SubjectSessionId).ToList();
+                if (providedSubjectSessionIds.Any(x => !x.HasValue || x.Value <= 0))
+                    throw new ArgumentException("SubjectSessionId là bắt buộc.");
+
+                var providedSet = providedSubjectSessionIds.Select(x => x!.Value).ToHashSet();
+
+                if (providedSubjectSessionIds.Count != providedSet.Count)
+                    throw new ArgumentException("Danh sách buổi học của khóa học không hợp lệ (trùng SubjectSessionId).");
+
+                var missing = expectedSubjectSessionIds.Except(providedSet).ToList();
+                if (missing.Count > 0)
+                    throw new ArgumentException("Danh sách buổi học của khóa học không hợp lệ (thiếu buổi).");
+
+                var extra = providedSet.Except(expectedSubjectSessionIds).ToList();
+                if (extra.Count > 0)
+                    throw new ArgumentException("Danh sách buổi học của khóa học không hợp lệ (sai buổi).");
+
+                // Keep existing count rule (DB/course view), but now it must align with expected set
                 if (model.Sessions.Count != course.NumberOfSession)
                     throw new ArgumentException(
                         $"Số lượng phiên phải bằng {course.NumberOfSession} theo khóa học đã chọn (hiện gửi {model.Sessions.Count} phiên).");
 
-                // Course.Duration là tổng thời lượng của cả khóa, không phải từng phiên.
-                // Vì Course không có bảng cấu hình duration theo SessionNo (như SubjectSession/EventSession),
-                // nên validate theo tổng duration của các phiên.
-                var expectedTotalDuration = course.Duration;
-                var actualTotalDuration = TimeSpan.FromMinutes(
-                    model.Sessions.Sum(s => (s.EndAt - s.StartAt).TotalMinutes));
+                // Validate duration per session using the SubjectSession config matched by SubjectSessionId
+                foreach (var s in model.Sessions)
+                {
+                    var ss = expectedSessions.FirstOrDefault(x => x.SubjectSessionId == s.SubjectSessionId!.Value);
+                    if (ss == null)
+                        throw new ArgumentException($"Phiên {s.SessionNo}: SubjectSessionId không hợp lệ.");
 
-                var diffMinutes = Math.Abs((actualTotalDuration - expectedTotalDuration).TotalMinutes);
-                if (diffMinutes > 1)
-                    throw new ArgumentException(
-                        $"Tổng thời lượng các phiên (đã gửi {actualTotalDuration.TotalMinutes:F0} phút) không đúng với khóa học. Thời lượng theo cấu hình: {expectedTotalDuration.TotalMinutes:F0} phút.");
+                    var expectedDuration = ss.Duration ?? course.Duration;
+                    var actualDuration = s.EndAt - s.StartAt;
+                    var diffMinutes = Math.Abs((actualDuration - expectedDuration).TotalMinutes);
+                    if (diffMinutes > 1)
+                        throw new ArgumentException(
+                            $"Phiên {s.SessionNo}: Thời lượng phiên (từ {s.StartAt:HH:mm} đến {s.EndAt:HH:mm}) không đúng với khóa học. Thời lượng theo cấu hình: {expectedDuration.TotalMinutes:F0} phút.");
+                }
             }
             else if (model.EventId.HasValue)
             {
                 var ev = await UnitOfWork.EventRepository
                     .GetByIdAsync(model.EventId.Value);
                 if (ev == null)
-                    throw new ArgumentException($"Sự kiện với Id {model.EventId} không tồn tại.");
+                    throw new ResourceNotFoundException($"Sự kiện với Id {model.EventId} không tồn tại.");
 
                 if (model.Sessions.Count != ev.NumberOfSession)
                     throw new ArgumentException(
@@ -285,8 +463,42 @@ namespace STOMS.Service.Services.Implementations
                 var eventSessions = await UnitOfWork.EventSessionRepository
                     .GetByEventOrderedAsync(model.EventId.Value);
 
+                // Validate eventSessionId must match exactly the configured sessions
+                var expectedEventSessionIds = eventSessions
+                    .Select(es => es.EventSessionId)
+                    .ToHashSet();
+
+                var providedEventSessionIds = model.Sessions
+                    .Select(s => s.EventSessionId)
+                    .ToList();
+
+                if (providedEventSessionIds.Any(x => !x.HasValue || x.Value <= 0))
+                    throw new ArgumentException("EventSessionId là bắt buộc.");
+
+                var providedSet = providedEventSessionIds
+                    .Select(x => x!.Value)
+                    .ToHashSet();
+
+                if (providedEventSessionIds.Count != providedSet.Count)
+                    throw new ArgumentException("Danh sách buổi của sự kiện không hợp lệ (trùng EventSessionId).");
+
+                var missing = expectedEventSessionIds.Except(providedSet).ToList();
+                if (missing.Count > 0)
+                    throw new ArgumentException("Danh sách buổi của sự kiện không hợp lệ (thiếu buổi).");
+
+                var extra = providedSet.Except(expectedEventSessionIds).ToList();
+                if (extra.Count > 0)
+                    throw new ArgumentException("Danh sách buổi của sự kiện không hợp lệ (sai buổi).");
+
                 foreach (var s in model.Sessions)
                 {
+                    // Ensure SessionNo matches EventSessionId
+                    var es = eventSessions.FirstOrDefault(x => x.EventSessionId == s.EventSessionId!.Value);
+                    if (es == null)
+                        throw new ArgumentException($"Phiên {s.SessionNo}: EventSessionId không hợp lệ.");
+                    if (es.SessionNo != s.SessionNo)
+                        throw new ArgumentException($"Phiên {s.SessionNo}: SessionNo không khớp với EventSessionId.");
+
                     var expectedDuration = eventSessions
                         .FirstOrDefault(es => es.SessionNo == s.SessionNo)?.Duration
                         ?? ev.Duration;
@@ -297,6 +509,11 @@ namespace STOMS.Service.Services.Implementations
                             $"Phiên {s.SessionNo}: Thời lượng phiên (từ {s.StartAt:HH:mm} đến {s.EndAt:HH:mm}) không đúng với sự kiện. Thời lượng theo cấu hình: {expectedDuration.TotalMinutes:F0} phút.");
                 }
             }
+        }
+
+        public override async Task<RequestBM> CreateAsync(RequestBM model)
+        {
+            await ValidateRequestBusinessRulesForCreateOrUpdateAsync(model);
 
             // Attachments hiện được upload qua API riêng (multipart) để backend đẩy lên Cloudinary
             // rồi mới lưu FileUrl xuống DB. Vì vậy CreateRequest không còn tạo attachment tại đây.
@@ -309,9 +526,6 @@ namespace STOMS.Service.Services.Implementations
 
             foreach (var s in model.Sessions)
             {
-                if (s.EndAt <= s.StartAt)
-                    throw new ArgumentException($"Phiên {s.SessionNo}: Giờ kết thúc phải sau giờ bắt đầu.");
-
                 entity.Sessions.Add(new Session
                 {
                     SessionNo = s.SessionNo,
@@ -325,8 +539,8 @@ namespace STOMS.Service.Services.Implementations
                     TasRequired = s.TasRequired ?? 0,
                     Location = s.Location,
                     IsOnline = s.IsOnline,
-                    BorrowingId = s.BorrowingId,
-                    ReservationId = s.ReservationId
+                    BorrowingId = null,
+                    ReservationId = null
                 });
             }
 
@@ -641,6 +855,9 @@ namespace STOMS.Service.Services.Implementations
 
         public override async Task<RequestBM> UpdateAsync(long id, RequestBM model)
         {
+            if (id <= 0)
+                throw new ArgumentException("Id yêu cầu không hợp lệ.");
+
             var entity = await UnitOfWork.RequestRepository
                 .GetForUpdateAsync(id);
 
@@ -650,86 +867,9 @@ namespace STOMS.Service.Services.Implementations
             var allowedStatuses = new[] { (short)RequestStatus.Pending, (short)RequestStatus.Rejected };
             if (!allowedStatuses.Contains(entity.Status))
                 throw new ArgumentException(
-                    "Chỉ có thể chỉnh sửa yêu cầu đang ở trạng thái Pending hoặc Rejected.");
+                    "Chỉ có thể chỉnh sửa yêu cầu đang ở trạng thái Chờ duyệt hoặc Từ chối.");
 
-            // Validate giống Create
-            var typeCount = (model.SubjectId.HasValue ? 1 : 0)
-                + (model.CourseId.HasValue ? 1 : 0)
-                + (model.EventId.HasValue ? 1 : 0);
-
-            if (typeCount == 0)
-                throw new ArgumentException("Phải chọn đúng một trong: Môn học, Khóa học hoặc Sự kiện.");
-            if (typeCount > 1)
-                throw new ArgumentException("Chỉ được chọn một trong: Môn học, Khóa học hoặc Sự kiện, không chọn nhiều loại cùng lúc.");
-
-            if (!model.ProgramCoordinatorId.HasValue || model.ProgramCoordinatorId <= 0)
-                throw new ArgumentException("ProgramCoordinatorId (người tạo yêu cầu) là bắt buộc và phải hợp lệ.");
-
-            var programCoordinator = await UnitOfWork.MemberRepository
-                .GetByIdAsync(model.ProgramCoordinatorId.Value);
-            if (programCoordinator == null)
-                throw new ArgumentException($"Member (Program Coordinator) với Id {model.ProgramCoordinatorId} không tồn tại.");
-
-            if (model.Sessions == null || !model.Sessions.Any())
-                throw new ArgumentException("Phải có ít nhất một phiên.");
-
-            if (model.SubjectId.HasValue)
-            {
-                var subject = await UnitOfWork.SubjectRepository
-                    .GetByIdAsync(model.SubjectId.Value);
-                if (subject == null)
-                    throw new ArgumentException($"Môn học với Id {model.SubjectId} không tồn tại.");
-                if (model.Sessions.Count != subject.NumberOfSession)
-                    throw new ArgumentException(
-                        $"Số lượng phiên phải bằng {subject.NumberOfSession} theo môn học đã chọn (hiện gửi {model.Sessions.Count} phiên).");
-                var subjectSessions = await UnitOfWork.SubjectSessionRepository
-                    .GetBySubjectOrderedAsync(model.SubjectId.Value);
-                foreach (var s in model.Sessions)
-                {
-                    var expectedDuration = subjectSessions.FirstOrDefault(ss => ss.SessionNo == s.SessionNo)?.Duration ?? subject.Duration;
-                    var actualDuration = s.EndAt - s.StartAt;
-                    if (Math.Abs((actualDuration - expectedDuration).TotalMinutes) > 1)
-                        throw new ArgumentException(
-                            $"Phiên {s.SessionNo}: Thời lượng phiên không đúng với môn học. Thời lượng theo cấu hình: {expectedDuration.TotalMinutes:F0} phút.");
-                }
-            }
-            else if (model.CourseId.HasValue)
-            {
-                var course = await UnitOfWork.CourseRepository
-                    .GetByIdAsync(model.CourseId.Value);
-                if (course == null)
-                    throw new ArgumentException($"Khóa học với Id {model.CourseId} không tồn tại.");
-                if (model.Sessions.Count != course.NumberOfSession)
-                    throw new ArgumentException(
-                        $"Số lượng phiên phải bằng {course.NumberOfSession} theo khóa học đã chọn (hiện gửi {model.Sessions.Count} phiên).");
-                foreach (var s in model.Sessions)
-                {
-                    var actualDuration = s.EndAt - s.StartAt;
-                    if (Math.Abs((actualDuration - course.Duration).TotalMinutes) > 1)
-                        throw new ArgumentException(
-                            $"Phiên {s.SessionNo}: Thời lượng phiên không đúng với khóa học. Thời lượng theo cấu hình: {course.Duration.TotalMinutes:F0} phút.");
-                }
-            }
-            else if (model.EventId.HasValue)
-            {
-                var ev = await UnitOfWork.EventRepository
-                    .GetByIdAsync(model.EventId.Value);
-                if (ev == null)
-                    throw new ArgumentException($"Sự kiện với Id {model.EventId} không tồn tại.");
-                if (model.Sessions.Count != ev.NumberOfSession)
-                    throw new ArgumentException(
-                        $"Số lượng phiên phải bằng {ev.NumberOfSession} theo sự kiện đã chọn (hiện gửi {model.Sessions.Count} phiên).");
-                var eventSessions = await UnitOfWork.EventSessionRepository
-                    .GetByEventOrderedAsync(model.EventId.Value);
-                foreach (var s in model.Sessions)
-                {
-                    var expectedDuration = eventSessions.FirstOrDefault(es => es.SessionNo == s.SessionNo)?.Duration ?? ev.Duration;
-                    var actualDuration = s.EndAt - s.StartAt;
-                    if (Math.Abs((actualDuration - expectedDuration).TotalMinutes) > 1)
-                        throw new ArgumentException(
-                            $"Phiên {s.SessionNo}: Thời lượng phiên không đúng với sự kiện. Thời lượng theo cấu hình: {expectedDuration.TotalMinutes:F0} phút.");
-                }
-            }
+            await ValidateRequestBusinessRulesForCreateOrUpdateAsync(model);
 
             // Attachment không cập nhật qua Update request — dùng API attachments (POST/PUT).
 
@@ -747,13 +887,6 @@ namespace STOMS.Service.Services.Implementations
             entity.ApprovedAt = null;
             entity.ApprovedByMemberId = null;
             entity.UpdatedAt = VietnamTimeHelper.Now();
-
-            // Validate EndAt > StartAt cho từng session
-            foreach (var s in model.Sessions)
-            {
-                if (s.EndAt <= s.StartAt)
-                    throw new ArgumentException($"Phiên {s.SessionNo}: Giờ kết thúc phải sau giờ bắt đầu.");
-            }
 
             await using var transaction = await UnitOfWork.BeginTransactionAsync();
 
@@ -1039,6 +1172,13 @@ namespace STOMS.Service.Services.Implementations
             foreach (var session in entity.Sessions ?? Enumerable.Empty<Session>())
             {
                 session.Status = (short)SessionStatus.Rejected;
+
+                var equipmentReservations = session.Reservation?.EquipmentReservations ?? Enumerable.Empty<EquipmentReservation>();
+
+                foreach (var er in equipmentReservations)
+                {
+                    er.IsTemporarilyCancelled = true; // hoặc field bạn đang dùng
+                }
             }
 
             // Tìm số lần từ chối cao nhất trong reason hiện có (vd: "Từ chối lần 3" -> 3)

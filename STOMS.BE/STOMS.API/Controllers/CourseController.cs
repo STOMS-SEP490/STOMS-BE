@@ -4,6 +4,7 @@ using Microsoft.AspNetCore.Mvc;
 using STOMS.API.Models.RequestModel;
 using STOMS.API.Models.ResponseModel;
 using STOMS.Service.BussinessModel;
+using STOMS.Service.Common;
 using STOMS.Service.Services.Interfaces;
 
 namespace STOMS.API.Controllers
@@ -66,20 +67,6 @@ namespace STOMS.API.Controllers
             var userId = GetUserIdFromClaims();
             if (userId == null)
                 return Unauthorized(new { message = "Unauthorized" });
-            if (request == null)
-                return BadRequest(new { message = "Vui lòng điền đầy đủ tất cả thông tin." });
-
-            if (string.IsNullOrWhiteSpace(request.CourseCode))
-                return BadRequest(new { message = "Mã khóa học không được để trống" });
-
-            if (string.IsNullOrWhiteSpace(request.CourseName))
-                return BadRequest(new { message = "Tên khóa học không được để trống" });
-
-            if (string.IsNullOrWhiteSpace(request.Description))
-                return BadRequest(new { message = "Mô tả không được để trống." });
-
-            if (request.CourseSubjects == null || request.CourseSubjects.Count == 0)
-                return BadRequest(new { message = "Danh sách môn học là bắt buộc" });
 
             try
             {
@@ -91,6 +78,10 @@ namespace STOMS.API.Controllers
                     nameof(GetById),
                     new { id = response.CourseId },
                     response);
+            }
+            catch (ResourceNotFoundException ex)
+            {
+                return NotFound(new { message = ex.Message });
             }
             catch (ArgumentException ex)
             {
@@ -150,24 +141,12 @@ namespace STOMS.API.Controllers
         {
             try
             {
-                if (id <= 0)
-                    return BadRequest(new { message = "Id khóa học không hợp lệ." });
-
                 var userId = GetUserIdFromClaims();
                 if (userId == null)
                     return Unauthorized();
 
-                if (request == null)
-                    return BadRequest(new { message = "Vui lòng điền đầy đủ tất cả thông tin." });
-
-                if (string.IsNullOrWhiteSpace(request.CourseCode))
-                    return BadRequest(new { message = "Mã khóa học không được để trống" });
-
-                if (string.IsNullOrWhiteSpace(request.CourseName))
-                    return BadRequest(new { message = "Tên khóa học không được để trống" });
-
-                if (string.IsNullOrWhiteSpace(request.Description))
-                    return BadRequest(new { message = "Mô tả không được để trống." });
+                if (id <= 0)
+                    return BadRequest(new { message = "Id khóa học không hợp lệ." });
 
                 var updated = await _service.UpdateAsync(
                     id,
@@ -178,14 +157,14 @@ namespace STOMS.API.Controllers
 
                 return Ok(_mapper.Map<CourseResponse>(updated));
             }
+            catch (ResourceNotFoundException ex)
+            {
+                return NotFound(new { message = ex.Message });
+            }
             catch (ArgumentException ex)
             {
-                if (ex.Message == "Không tìm thấy khóa học")
-                    return NotFound(new { message = ex.Message });
                 return BadRequest(new { message = ex.Message });
             }
-
-
         }
 
         // DELETE: api/courses/5
