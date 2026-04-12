@@ -442,6 +442,8 @@ namespace STOMS.Repository.Repositories.Implementations
         {
             return await _dbContext.Requests
                 .Include(r => r.Sessions)
+                .ThenInclude(r => r.Reservation)
+                .ThenInclude(r => r.EquipmentReservations)
                 .FirstOrDefaultAsync(r => r.RequestId == id);
         }
 
