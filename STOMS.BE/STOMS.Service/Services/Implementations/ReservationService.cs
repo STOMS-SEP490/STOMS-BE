@@ -474,19 +474,21 @@ namespace STOMS.Service.Services.Implementations
             // 1. Validate Required
 
             if (!model.StartAt.HasValue)
-                throw new ArgumentException("StartAt là bắt buộc. Vui lòng truyền thời gian bắt đầu đặt thiết bị.");
+                throw new ArgumentException("Thời gian bắt đầu không được để trống.");
 
             if (!model.EndAt.HasValue)
-                throw new ArgumentException("EndAt là bắt buộc. Vui lòng truyền thời gian kết thúc đặt thiết bị.");
+                throw new ArgumentException("Thời gian kết thúc không được để trống.");
 
             if (model.StartAt.Value < now)
-                throw new ArgumentException($"StartAt ({model.StartAt:dd/MM/yyyy HH:mm}) phải >= thời điểm hiện tại ({now:dd/MM/yyyy HH:mm}). Không thể đặt thiết bị cho thời gian đã qua.");
+                throw new ArgumentException(
+                    $"Thời gian bắt đầu ({model.StartAt:dd/MM/yyyy HH:mm}) phải lớn hơn hoặc bằng thời điểm hiện tại ({now:dd/MM/yyyy HH:mm}).");
 
             if (model.EndAt.Value <= model.StartAt.Value)
-                throw new ArgumentException($"EndAt ({model.EndAt:dd/MM/yyyy HH:mm}) phải > StartAt ({model.StartAt:dd/MM/yyyy HH:mm}).");
+                throw new ArgumentException(
+                    $"Thời gian kết thúc ({model.EndAt:dd/MM/yyyy HH:mm}) phải lớn hơn thời gian bắt đầu ({model.StartAt:dd/MM/yyyy HH:mm}).");
 
             if (model.EquipmentReservations == null || !model.EquipmentReservations.Any())
-                throw new ArgumentException("Phải có ít nhất 1 thiết bị trong danh sách EquipmentReservations.");
+                throw new ArgumentException("Danh sách thiết bị không được để trống.");
 
             var equipmentIds = model.EquipmentReservations
                 .Select(x => x.EquipmentId)
@@ -495,7 +497,8 @@ namespace STOMS.Service.Services.Implementations
             // Không được trùng
             var duplicateEquipmentIds = equipmentIds.GroupBy(x => x).Where(g => g.Count() > 1).Select(g => g.Key).ToList();
             if (duplicateEquipmentIds.Any())
-                throw new ArgumentException($"Danh sách thiết bị chứa ID trùng lặp: {string.Join(", ", duplicateEquipmentIds)}. Mỗi thiết bị chỉ được đặt 1 lần.");
+                throw new ArgumentException(
+                    $"Danh sách thiết bị bị trùng gồm các mã thiết bị: {string.Join(", ", duplicateEquipmentIds)}. Mỗi thiết bị chỉ được đặt 1 lần.");
 
 
             // 2. Check reservation tồn tại
@@ -503,19 +506,20 @@ namespace STOMS.Service.Services.Implementations
             var reservation = await UnitOfWork.ReservationRepository.GetReservationWithEquipmentsAsync(id);
 
             if (reservation == null)
-                throw new ArgumentException($"Reservation với Id {id} không tồn tại trong hệ thống.");
+                throw new ArgumentException("Đơn đặt trước không tồn tại.");
 
             var createdByMember = await UnitOfWork.MemberRepository.GetByUserIdAsync(userId);
 
             if (createdByMember == null)
-                throw new ArgumentException("CreatedByMemberId không tồn tại.");
+                throw new ArgumentException("Người tạo đơn đặt trước không tồn tại.");
 
             if (reservation.CreatedByMemberId != createdByMember.MemberId)
-                throw new ArgumentException($"Bạn không phải là người tạo đơn đặt này nên không thể cập nhật");
+                throw new ArgumentException("Bạn không phải là người tạo đơn đặt trước này nên không thể cập nhật.");
 
             // Nếu reservation đã kết thúc thành không cho chỉnh sửa gì
             if (reservation.EndAt <= now)
-                throw new ArgumentException($"Reservation Id {id} đã kết thúc lúc {reservation.EndAt:dd/MM/yyyy HH:mm}. Không thể chỉnh sửa reservation đã kết thúc.");
+                throw new ArgumentException(
+                    $"Đơn đặt trước đã kết thúc lúc {reservation.EndAt:dd/MM/yyyy HH:mm}. Không thể chỉnh sửa đơn đặt trước đã kết thúc.");
 
             // Nếu reservation đã bắt đầu thành không cho chỉnh sửa thời gian
             bool isStarted = reservation.StartAt <= now;
@@ -523,7 +527,8 @@ namespace STOMS.Service.Services.Implementations
             if (isStarted)
             {
                 if (model.StartAt != reservation.StartAt || model.EndAt != reservation.EndAt)
-                    throw new ArgumentException($"Reservation Id {id} đã bắt đầu lúc {reservation.StartAt:dd/MM/yyyy HH:mm}. Không thể thay đổi thời gian StartAt/EndAt khi reservation đã bắt đầu.");
+                    throw new ArgumentException(
+                        $"Đơn đặt trước đã bắt đầu lúc {reservation.StartAt:dd/MM/yyyy HH:mm}. Không thể thay đổi thời gian khi đơn đặt trước đã bắt đầu.");
             }
 
             // Check session tồn tại
@@ -535,7 +540,7 @@ namespace STOMS.Service.Services.Implementations
 
                 var notFoundSessionIds = model.SessionIds.Except(sessions.Select(s => s.SessionId)).ToList();
                 if (notFoundSessionIds.Any())
-                    throw new ArgumentException($"Session Id {string.Join(", ", notFoundSessionIds)} không tồn tại trong hệ thống.");
+                    throw new ArgumentException($"Các phiên không tồn tại có mã là: {string.Join(", ", notFoundSessionIds)}.");
             }
 
             // 3. Check equipment tồn tại
@@ -544,7 +549,7 @@ namespace STOMS.Service.Services.Implementations
             var notFound = equipmentIds.Except(existingEquipmentIds).ToList();
 
             if (notFound.Any())
-                throw new ArgumentException($"Thiết bị Id {string.Join(", ", notFound)} không tồn tại trong hệ thống.");
+                throw new ArgumentException($"Các thiết bị không tồn tại có mã là: {string.Join(", ", notFound)}.");
 
             // 4. Check Status
 
@@ -554,8 +559,9 @@ namespace STOMS.Service.Services.Implementations
             {
                 var message = string.Join("; ",
                     invalidEquipments.Select(x =>
-                        $"{x.EquipmentCode} - {x.EquipmentName} (Id: {x.EquipmentId}, trạng thái: {GetEquipmentStatusVi(x.Status)})"));
-                throw new ArgumentException($"Thiết bị có trạng thái không khả dụng. Chỉ thiết bị AVAILABLE hoặc BORROWED mới được đặt: {message}");
+                        $"{x.EquipmentCode} (Trạng thái: {GetEquipmentStatusVi(x.Status)})"));
+                throw new ArgumentException(
+                    $"Thiết bị không khả dụng. Chỉ thiết bị \"Sẵn sàng\" hoặc \"Đang mượn\" mới được đặt. Các thiết bị không khả dụng có mã là: {message}");
             }
 
             // 5. Borrowing overlap
@@ -566,8 +572,9 @@ namespace STOMS.Service.Services.Implementations
             {
                 var message = string.Join("; ",
                     borrowingConflicts.Select(x =>
-                        $"{x.Equipment.EquipmentCode} - {x.Equipment.EquipmentName} (Id: {x.EquipmentId})"));
-                throw new ArgumentException($"Thiết bị đang được mượn trong khoảng thời gian {model.StartAt:dd/MM/yyyy HH:mm} - {model.EndAt:dd/MM/yyyy HH:mm}: {message}");
+                        $"Mã thiết bị: {x.Equipment.EquipmentCode} - Tên thiết bị: {x.Equipment.EquipmentName}"));
+                throw new ArgumentException(
+                    $"Các thiết bị đang được mượn trong khoảng thời gian {model.StartAt:dd/MM/yyyy HH:mm} - {model.EndAt:dd/MM/yyyy HH:mm}: {message}");
             }
 
             // 6. Reservation overlap (exclude itself)
@@ -578,8 +585,9 @@ namespace STOMS.Service.Services.Implementations
             {
                 var message = string.Join("; ",
                     reservationConflicts.Select(x =>
-                        $"{x.Equipment.EquipmentCode} (Id: {x.EquipmentId}) - Reservation Id {x.ReservationId} ({x.Reservation.StartAt:dd/MM/yyyy HH:mm}-{x.Reservation.EndAt:dd/MM/yyyy HH:mm})"));
-                throw new ArgumentException($"Thiết bị đã có lịch đặt khác trùng thời gian {model.StartAt:dd/MM/yyyy HH:mm} - {model.EndAt:dd/MM/yyyy HH:mm}: {message}");
+                        $"Mã thiết bị: {x.Equipment.EquipmentCode} - Mã đơn đặt trước: {x.ReservationId} ({x.Reservation.StartAt:dd/MM/yyyy HH:mm}-{x.Reservation.EndAt:dd/MM/yyyy HH:mm})"));
+                throw new ArgumentException(
+                    $"Thiết bị đã có lịch đặt khác trùng thời gian {model.StartAt:dd/MM/yyyy HH:mm} - {model.EndAt:dd/MM/yyyy HH:mm}: {message}");
             }
 
 
