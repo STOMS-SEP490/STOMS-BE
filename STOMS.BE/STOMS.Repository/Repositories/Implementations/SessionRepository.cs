@@ -620,5 +620,23 @@ GetPagedWithDetailsAsync(
                 .Where(s => s.StartAt >= today && s.StartAt < tomorrow && s.Status == 6) // include sesssion assigned
                 .ToListAsync();
         }
+
+        public async Task<bool> AreAllSessionsAssigningOrCancelledAsync(long requestId)
+        {
+            var statuses = await _dbContext.Sessions
+      .Where(s => s.RequestId == requestId)
+      .Select(s => s.Status)
+      .ToListAsync();
+
+            if (!statuses.Any())
+                return false;
+
+            var anyAssigning = statuses.Any(s => s == 4);
+
+            var anyApproved = statuses.Any(s => s == 2);
+
+            //  Rule của bạn
+            return anyAssigning && !anyApproved;
+        }
     }
 }

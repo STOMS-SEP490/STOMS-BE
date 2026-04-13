@@ -60,5 +60,7 @@ namespace STOMS.Repository.Repositories.Interfaces
         Task<Session?> GetByIdWithFullDetailsAsync(long id);
         Task<List<Session>> GetOngoingSessionsToCompleteAsync(DateTime now);
         Task<IReadOnlyList<Session>> GetSessionsWithDetailsForTodayAsync(DateTime today);
+
+        Task<bool> AreAllSessionsAssigningOrCancelledAsync(long requestId);
     }
 }
