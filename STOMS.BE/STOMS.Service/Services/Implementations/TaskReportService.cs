@@ -262,7 +262,7 @@ namespace STOMS.Service.Services.Implementations
                                 title: "Khoản chi cần duyệt",
                                 message:
                                     $"{actorName} đã tạo {expenseCount} khoản chi ({totalAmount:N0} VNĐ) " +
-                                    $"trong task report \"{taskReport.Title}\"" +
+                                    $"trong báo cáo công việc với tiêu đề \"{taskReport.Title}\"" +
                                     (contextText != null ? $" ({contextText})" : "") +
                                     ". Vui lòng vào xem chi tiết và xử lý."
                             );
