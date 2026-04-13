@@ -25,7 +25,7 @@ namespace STOMS.API.Controllers
 
         // GET: api/reservations/filter
         [HttpGet("filter")]
-        [Authorize(Roles = "1,6")]
+        [Authorize]
 
         public async Task<ActionResult<PagedResponse<ReservationResponse>>> GetFilter([FromQuery] ReservationFilterRequest request)
         {
@@ -41,7 +41,7 @@ namespace STOMS.API.Controllers
 
         // GET: api/reservations/1
         [HttpGet("{id:long}")]
-        [Authorize(Roles = "1,6")]
+        [Authorize]
 
         public async Task<ActionResult<ReservationResponse>> GetById(long id)
         {
@@ -55,7 +55,7 @@ namespace STOMS.API.Controllers
 
         // GET: api/reservations/availability
         [HttpGet("availability")]
-        [Authorize(Roles = "1,6")]
+        [Authorize]
 
         public async Task<ActionResult<PagedResponse<EquipmentResponse>>>
         GetAvailability([FromQuery] CheckAvailabilityRequest request)
