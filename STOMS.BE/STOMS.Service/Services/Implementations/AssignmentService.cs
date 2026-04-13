@@ -227,10 +227,8 @@ namespace STOMS.Service.Services.Implementations
                     // Chỉ chuyển request sang ASSIGNING (4) nếu trước đó đang ở trạng thái APPROVED (3)
                     if (request != null && request.Status == (short)RequestStatus.Approved)
                     {
-                        var allSessionsAssigning = await UnitOfWork.SessionRepository
-                            .AreAllSessionsAssigningForRequestAsync(
-                                sessionEntity.RequestId,
-                                (short)SessionStatus.Assigning);
+                        
+                        var allSessionsAssigning = await UnitOfWork.SessionRepository.AreAllSessionsAssigningOrCancelledAsync(sessionEntity.RequestId);
 
                         if (allSessionsAssigning)
                         {
