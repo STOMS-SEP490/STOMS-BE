@@ -602,22 +602,49 @@ namespace STOMS.Service.Services.Implementations
 
                     if (requestEntity == null) continue;
 
-                    var futureSessions = requestEntity.Sessions
-                    .Where(x => x.StartAt > now && x.Status != (short)SessionStatus.Cancelled)
-                    .ToList();
+                    var sessionsOfRequest = requestEntity.Sessions;
 
-                    var hasStartedSession = requestEntity.Sessions.Any(s =>
-                         s.Status == (short)SessionStatus.Ongoing ||
-                         s.Status == (short)SessionStatus.Completed
-                    );
+                    // ===== LOGIC CŨ (GIỮ NGUYÊN) =====
+                    var futureSessions = sessionsOfRequest
+                        .Where(x => x.StartAt > now && x.Status != (short)SessionStatus.Cancelled)
+                        .ToList();
 
+                    var hasStartedSession = sessionsOfRequest.Any(s =>
+                        s.Status == (short)SessionStatus.Ongoing ||
+                        s.Status == (short)SessionStatus.Completed);
+                    // ===== APPLY =====
                     if (!futureSessions.Any())
                     {
+                        //  GIỮ NGUYÊN LOGIC CŨ
                         requestEntity.Status = hasStartedSession
                             ? (short)RequestStatus.Completed
                             : (short)RequestStatus.Cancelled;
+
                         requestEntity.UpdatedAt = now;
                         cancelledRequestIds.Add(requestEntity.RequestId);
+                    }
+                    else
+                    {
+                        var allSessions = sessionsOfRequest;
+
+                        var allAssignedOrCancelled = allSessions.All(s =>
+                            s.Status == (short)SessionStatus.Assigned ||
+                            s.Status == (short)SessionStatus.Cancelled);
+
+                        var allAssigningOrCancelled = allSessions.All(s =>
+                            s.Status == (short)SessionStatus.Assigning ||
+                            s.Status == (short)SessionStatus.Cancelled);
+
+                        if (allAssignedOrCancelled)
+                        {
+                            requestEntity.Status = (short)RequestStatus.Published;
+                            requestEntity.UpdatedAt = now;
+                        }
+                        else if (allAssigningOrCancelled)
+                        {
+                            requestEntity.Status = (short)RequestStatus.Assigning;
+                            requestEntity.UpdatedAt = now;
+                        }
                     }
                 }
 
