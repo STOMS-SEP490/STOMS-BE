@@ -503,7 +503,7 @@ public class ExpenseService : CrudService<Expense, ExpenseBM>, IExpenseService
                  title: "Khoản chi cần duyệt",
                  message:
                      $"{member?.FullName ?? "Một thành viên"} đã tạo khoản chi {amount:N0} VNĐ " +
-                     $"cho \"{taskTitle}\"" +
+                     $"cho công việc với tiêu đề \"{taskTitle}\"" +
                      (contextText != null ? $" ({contextText})" : "") +
                      ". Vui lòng vào xem chi tiết và xử lý."
          );
