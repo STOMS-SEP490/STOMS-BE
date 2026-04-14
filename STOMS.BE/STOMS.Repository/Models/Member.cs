@@ -11,6 +11,8 @@ public partial class Member
 
     public long UserId { get; set; }
 
+    public long? RoleId { get; set; }
+
     public long? TeamId { get; set; }
 
     public string AvatarUrl { get; set; }
@@ -66,6 +68,8 @@ public partial class Member
     public virtual ICollection<Request> RequestProgramCoordinators { get; set; } = new List<Request>();
 
     public virtual ICollection<Reservation> Reservations { get; set; } = new List<Reservation>();
+
+    public virtual Role Role { get; set; }
 
     public virtual ICollection<TaskReport> TaskReports { get; set; } = new List<TaskReport>();
 

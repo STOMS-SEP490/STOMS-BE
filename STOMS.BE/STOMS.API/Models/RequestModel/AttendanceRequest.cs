@@ -1,4 +1,4 @@
-
+using Microsoft.AspNetCore.Http;
 
 namespace STOMS.API.Models.RequestModel;
 
@@ -76,12 +76,15 @@ public class AttendanceCheckItemRequest
     public string? Note { get; set; }
 }
 
-/// <summary>Check-in hàng loạt: SessionId + danh sách MemberId (và Note từng người). Member đã check-in rồi thì bỏ qua.</summary>
+/// <summary>Check-in hàng loạt: SessionId + danh sách MemberId (và Note từng người) + ảnh chụp. Member đã check-in rồi thì bỏ qua.</summary>
 public class AttendanceCheckInBatchRequest
 {
     public long SessionId { get; set; }
 
     public List<AttendanceCheckItemRequest> Items { get; set; } = new();
+
+    /// <summary>Ảnh chụp lúc check-in (bắt buộc). Upload qua multipart/form-data.</summary>
+    public IFormFile? Image { get; set; }
 }
 
 /// <summary>Check-out hàng loạt. Member chưa check-in thì không check-out, trả về trong NotCheckedInMemberIds.</summary>
@@ -90,4 +93,7 @@ public class AttendanceCheckOutBatchRequest
     public long SessionId { get; set; }
 
     public List<AttendanceCheckItemRequest> Items { get; set; } = new();
+
+    /// <summary>Ảnh chụp lúc check-out (bắt buộc). Upload qua multipart/form-data.</summary>
+    public IFormFile? Image { get; set; }
 }

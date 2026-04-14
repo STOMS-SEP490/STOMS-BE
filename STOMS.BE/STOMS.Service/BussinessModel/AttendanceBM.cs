@@ -1,4 +1,4 @@
-﻿
+
 
 namespace STOMS.Service.BussinessModel;
 
@@ -13,6 +13,10 @@ public  class AttendanceBM
     public DateTime? CheckinAt { get; set; }
 
     public DateTime? CheckoutAt { get; set; }
+
+    public string Imgcheckin { get; set; }
+
+    public string Imgcheckout { get; set; }
 
     public long? AttendanceByMemberId { get; set; }
 

@@ -17,6 +17,10 @@ public partial class Attendance
 
     public DateTime? CheckoutAt { get; set; }
 
+    public string Imgcheckin { get; set; }
+
+    public string Imgcheckout { get; set; }
+
     public long? AttendanceByMemberId { get; set; }
 
     public string Note { get; set; }

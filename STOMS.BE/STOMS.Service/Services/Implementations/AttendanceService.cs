@@ -246,7 +246,8 @@ namespace STOMS.Service.Services.Implementations
         public async Task<(IReadOnlyList<AttendanceBM> CheckedIn, IReadOnlyList<long> SkippedMemberIds)> CheckInBatchAsync(
             long sessionId,
             IReadOnlyList<(long MemberId, string? Note)> items,
-            long actingMemberId)
+            long actingMemberId,
+            string? imgCheckinUrl = null)
         {
           
             if (sessionId <= 0)
@@ -365,6 +366,8 @@ namespace STOMS.Service.Services.Implementations
                 attendance.CheckinAt = now;
                 if (!string.IsNullOrWhiteSpace(note))
                     attendance.Note = note;
+                if (!string.IsNullOrWhiteSpace(imgCheckinUrl))
+                    attendance.Imgcheckin = imgCheckinUrl;
                 UnitOfWork.AttendanceRepository.Update(attendance);
                 checkedIn.Add(_mapper.Map<AttendanceBM>(attendance));
             }
@@ -390,7 +393,8 @@ namespace STOMS.Service.Services.Implementations
         public async Task<(IReadOnlyList<AttendanceBM> CheckedOut, IReadOnlyList<long> NotCheckedInMemberIds)> CheckOutBatchAsync(
             long sessionId,
             IReadOnlyList<(long MemberId, string? Note)> items,
-            long actingMemberId)
+            long actingMemberId,
+            string? imgCheckoutUrl = null)
         {
             if (sessionId <= 0)
                 throw new ArgumentException("Buổi điểm danh không hợp lệ");
@@ -498,6 +502,8 @@ namespace STOMS.Service.Services.Implementations
                 attendance.CheckoutAt = now;
                 if (!string.IsNullOrWhiteSpace(note))
                     attendance.Note = note;
+                if (!string.IsNullOrWhiteSpace(imgCheckoutUrl))
+                    attendance.Imgcheckout = imgCheckoutUrl;
                 UnitOfWork.AttendanceRepository.Update(attendance);
                 checkedOut.Add(_mapper.Map<AttendanceBM>(attendance));
             }

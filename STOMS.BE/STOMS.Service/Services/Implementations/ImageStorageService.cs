@@ -185,6 +185,26 @@ public class ImageStorageService : IImageStorageService
         }
     }
 
+    public Task<string> UploadAttendanceImageAsync(
+        long sessionId,
+        long actingMemberId,
+        string checkType,
+        Stream fileStream,
+        string fileName,
+        string contentType,
+        long contentLength)
+    {
+        return UploadImageInternalAsync(
+            fileStream,
+            fileName,
+            contentType,
+            contentLength,
+            MaxPaymentImgSizeBytes,
+            "Kích thước ảnh điểm danh tối đa 10 MB.",
+            "attendances",
+            $"attendance_{checkType}_s{sessionId}_m{actingMemberId}_{Guid.NewGuid():N}");
+    }
+
     private async Task<string> UploadImageInternalAsync(
         Stream fileStream,
         string fileName,

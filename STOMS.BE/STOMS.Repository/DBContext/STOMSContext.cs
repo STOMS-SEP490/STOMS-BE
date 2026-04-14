@@ -196,6 +196,12 @@ public partial class STOMSContext : DbContext
             entity.Property(e => e.CheckoutAt)
                 .HasColumnType("timestamp without time zone")
                 .HasColumnName("checkout_at");
+            entity.Property(e => e.Imgcheckin)
+                .HasMaxLength(1000)
+                .HasColumnName("imgcheckin");
+            entity.Property(e => e.Imgcheckout)
+                .HasMaxLength(1000)
+                .HasColumnName("imgcheckout");
             entity.Property(e => e.MemberId).HasColumnName("member_id");
             entity.Property(e => e.Note).HasColumnName("note");
             entity.Property(e => e.SessionId).HasColumnName("session_id");
@@ -779,6 +785,7 @@ public partial class STOMSContext : DbContext
             entity.Property(e => e.Phone)
                 .HasMaxLength(30)
                 .HasColumnName("phone");
+            entity.Property(e => e.RoleId).HasColumnName("role_id");
             entity.Property(e => e.TaxNumber)
                 .HasMaxLength(30)
                 .HasColumnName("tax_number");
@@ -788,6 +795,11 @@ public partial class STOMSContext : DbContext
                 .HasColumnType("timestamp without time zone")
                 .HasColumnName("updated_at");
             entity.Property(e => e.UserId).HasColumnName("user_id");
+
+            entity.HasOne(d => d.Role).WithMany(p => p.Members)
+                .HasForeignKey(d => d.RoleId)
+                .OnDelete(DeleteBehavior.Restrict)
+                .HasConstraintName("members_role_id_fkey");
 
             entity.HasOne(d => d.Team).WithMany(p => p.Members)
                 .HasForeignKey(d => d.TeamId)

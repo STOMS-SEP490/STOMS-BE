@@ -53,5 +53,14 @@ public interface IImageStorageService
         string fileName,
         string contentType,
         long contentLength);
+
+    Task<string> UploadAttendanceImageAsync(
+        long sessionId,
+        long actingMemberId,
+        string checkType,
+        Stream fileStream,
+        string fileName,
+        string contentType,
+        long contentLength);
 }
 

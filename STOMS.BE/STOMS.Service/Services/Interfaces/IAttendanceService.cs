@@ -16,12 +16,14 @@ namespace STOMS.Service.Services.Interfaces
         Task<(IReadOnlyList<AttendanceBM> CheckedIn, IReadOnlyList<long> SkippedMemberIds)> CheckInBatchAsync(
             long sessionId,
             IReadOnlyList<(long MemberId, string? Note)> items,
-            long actingMemberId);
+            long actingMemberId,
+            string? imgCheckinUrl = null);
 
         /// <summary>Check-out hàng loạt. Member chưa check-in thì không check-out, trả về trong NotCheckedInMemberIds.</summary>
         Task<(IReadOnlyList<AttendanceBM> CheckedOut, IReadOnlyList<long> NotCheckedInMemberIds)> CheckOutBatchAsync(
             long sessionId,
             IReadOnlyList<(long MemberId, string? Note)> items,
-            long actingMemberId);
+            long actingMemberId,
+            string? imgCheckoutUrl = null);
     }
 }

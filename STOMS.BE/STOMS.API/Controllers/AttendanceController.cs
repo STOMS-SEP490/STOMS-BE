@@ -14,13 +14,16 @@ namespace STOMS.API.Controllers
     {
         private readonly IAttendanceService _service;
         private readonly IMapper _mapper;
+        private readonly IImageStorageService _imageStorage;
 
         public AttendanceController(
             IAttendanceService service,
-            IMapper mapper)
+            IMapper mapper,
+            IImageStorageService imageStorage)
         {
             _service = service;
             _mapper = mapper;
+            _imageStorage = imageStorage;
         }
 
         // GET: api/attendances/filter
@@ -119,26 +122,38 @@ namespace STOMS.API.Controllers
 
         }
 
-        // POST: /api/attendance/checkin
+        // POST: /api/attendances/checkin
         [HttpPost("/api/attendances/checkin")]
         [Authorize]
-        public async Task<ActionResult<AttendanceCheckInBatchResponse>> CheckIn(AttendanceCheckInBatchRequest request)
+        public async Task<ActionResult<AttendanceCheckInBatchResponse>> CheckIn([FromForm] AttendanceCheckInBatchRequest request)
         {
-
-
             var memberId = GetMemberIdFromClaims();
             if (memberId == null)
                 return Unauthorized();
 
+            if (request.Image == null || request.Image.Length == 0)
+                return BadRequest(new { message = "Vui lòng chọn ảnh xác nhận tham gia." });
+
             try
             {
+                using var checkinStream = request.Image.OpenReadStream();
+                var imgCheckinUrl = await _imageStorage.UploadAttendanceImageAsync(
+                    request.SessionId,
+                    memberId.Value,
+                    "checkin",
+                    checkinStream,
+                    request.Image.FileName,
+                    request.Image.ContentType,
+                    request.Image.Length);
+
                 var items = request.Items
                     .Select(x => (x.MemberId, x.Note))
                     .ToList();
                 var (checkedIn, skippedMemberIds) = await _service.CheckInBatchAsync(
                     request.SessionId,
                     items,
-                    memberId.Value);
+                    memberId.Value,
+                    imgCheckinUrl);
                 return Ok(new AttendanceCheckInBatchResponse
                 {
                     CheckedIn = _mapper.Map<List<AttendanceResponse>>(checkedIn),
@@ -149,28 +164,40 @@ namespace STOMS.API.Controllers
             {
                 return StatusCode(403, new { message = ex.Message });
             }
-
         }
 
-        // POST: /api/attendance/checkout
+        // POST: /api/attendances/checkout
         [HttpPost("/api/attendances/checkout")]
         [Authorize]
-        public async Task<ActionResult<AttendanceCheckOutBatchResponse>> CheckOut(AttendanceCheckOutBatchRequest request)
+        public async Task<ActionResult<AttendanceCheckOutBatchResponse>> CheckOut([FromForm] AttendanceCheckOutBatchRequest request)
         {
-
             var memberId = GetMemberIdFromClaims();
             if (memberId == null)
                 return Unauthorized();
 
+            if (request.Image == null || request.Image.Length == 0)
+                return BadRequest(new { message = "Vui lòng chọn ảnh xác nhận kết thúc." });
+
             try
             {
+                using var checkoutStream = request.Image.OpenReadStream();
+                var imgCheckoutUrl = await _imageStorage.UploadAttendanceImageAsync(
+                    request.SessionId,
+                    memberId.Value,
+                    "checkout",
+                    checkoutStream,
+                    request.Image.FileName,
+                    request.Image.ContentType,
+                    request.Image.Length);
+
                 var items = request.Items
                     .Select(x => (x.MemberId, x.Note))
                     .ToList();
                 var (checkedOut, notCheckedInMemberIds) = await _service.CheckOutBatchAsync(
                     request.SessionId,
                     items,
-                    memberId.Value);
+                    memberId.Value,
+                    imgCheckoutUrl);
 
                 var message = notCheckedInMemberIds.Count > 0
                     ? "Có thành viên chưa check-in nên không thể check-out"

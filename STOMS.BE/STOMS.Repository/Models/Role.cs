@@ -11,5 +11,7 @@ public partial class Role
 
     public string RoleName { get; set; }
 
+    public virtual ICollection<Member> Members { get; set; } = new List<Member>();
+
     public virtual ICollection<User> Users { get; set; } = new List<User>();
 }
