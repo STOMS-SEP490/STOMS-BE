@@ -47,5 +47,11 @@ namespace STOMS.Repository.Repositories.Interfaces
             long sessionId,
             long assignedByMemberId,
             IReadOnlyList<short> statuses);
+
+        Task ReassignAssignedByMemberForTeamAsync(
+            long teamId,
+            long oldAssignedByMemberId,
+            long? newAssignedByMemberId,
+            IReadOnlyList<short> statuses);
     }
 }

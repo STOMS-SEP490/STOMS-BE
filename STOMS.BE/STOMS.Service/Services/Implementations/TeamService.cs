@@ -383,15 +383,24 @@ namespace STOMS.Service.Services.Implementations
                 if (leader != null)
                 {
                     // Nếu member đang là leader team khác, set team cũ LeaderMemberId = null
+                    // và chuyển các assignment (status 1, 3) do leader này tạo sang assigned_by = null
                     if (leader.TeamId.HasValue)
                     {
-                        var oldTeam = await UnitOfWork.TeamRepository.GetByIdAsync(leader.TeamId.Value, trackChanges: true);
+                        var oldTeamId = leader.TeamId.Value;
+                        var oldTeam = await UnitOfWork.TeamRepository.GetByIdAsync(oldTeamId, trackChanges: true);
                         if (oldTeam != null && oldTeam.LeaderMemberId == leader.MemberId)
                         {
                             oldTeam.LeaderMemberId = null;
                             oldTeam.UpdatedAt = now;
                             UnitOfWork.TeamRepository.Update(oldTeam);
                         }
+
+                        // Reassign các assignment của team cũ do leader tạo (status 1, 3) → null
+                        await UnitOfWork.AssignmentRepository.ReassignAssignedByMemberForTeamAsync(
+                            oldTeamId,
+                            leader.MemberId,
+                            newAssignedByMemberId: null,
+                            new short[] { 1, 3 });
                     }
                     leader.TeamId = team.TeamId;
                     leader.UpdatedAt = now;
@@ -529,7 +538,6 @@ namespace STOMS.Service.Services.Implementations
                 // set leader mới
                 if (newLeader != null)
                 {
-
                     // Nếu member này đang là leader của team khác, xoá leader cũ
                     if (newLeader.TeamId.HasValue && newLeader.TeamId != teamId)
                     {
@@ -548,6 +556,15 @@ namespace STOMS.Service.Services.Implementations
 
                     team.LeaderMemberId = newLeader.MemberId;
 
+                    // ===== REASSIGN ASSIGNMENTS: assignment của team hiện tại do leader cũ tạo (status 1, 3) → chuyển sang leader mới =====
+                    if (oldLeaderId.HasValue)
+                    {
+                        await UnitOfWork.AssignmentRepository.ReassignAssignedByMemberForTeamAsync(
+                            teamId,
+                            oldLeaderId.Value,
+                            newLeader.MemberId,
+                            new short[] { 1, 3 });
+                    }
                 }
                 else
                 {

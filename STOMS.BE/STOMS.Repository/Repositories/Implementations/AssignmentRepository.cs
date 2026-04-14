@@ -297,5 +297,37 @@ namespace STOMS.Repository.Repositories.Implementations
                     a.AssignedByMemberId == assignedByMemberId &&
                     statuses.Contains(a.Status));
         }
+
+        public async Task ReassignAssignedByMemberForTeamAsync(
+            long teamId,
+            long oldAssignedByMemberId,
+            long? newAssignedByMemberId,
+            IReadOnlyList<short> statuses)
+        {
+            if (statuses == null || statuses.Count == 0)
+                return;
+
+            // Lấy danh sách SessionId thuộc team thông qua TeamSession
+            var sessionIds = await _dbContext.TeamSessions
+                .Where(ts => ts.TeamId == teamId)
+                .Select(ts => ts.SessionId)
+                .ToListAsync();
+
+            if (sessionIds.Count == 0)
+                return;
+
+            var assignments = await _dbContext.Assignments
+                .Where(a =>
+                    sessionIds.Contains(a.SessionId) &&
+                    a.AssignedByMemberId == oldAssignedByMemberId &&
+                    statuses.Contains(a.Status))
+                .ToListAsync();
+
+            if (assignments.Count == 0)
+                return;
+
+            foreach (var a in assignments)
+                a.AssignedByMemberId = newAssignedByMemberId;
+        }
     }
 }
