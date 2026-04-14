@@ -40,7 +40,11 @@ namespace STOMS.API.Controllers
                 request.PageSize);
 
             var response = _mapper.Map<PagedResponse<TaskReportResponse>>(paged);
-
+            foreach (var item in response.Items)
+            {
+                item.Session = null;
+                item.Request = null;
+            }
             return Ok(response);
         }
 

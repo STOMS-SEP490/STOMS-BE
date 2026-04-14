@@ -35,6 +35,9 @@ public class TaskReportResponse
 
     /// <summary>approved_by_member_id — tổng hợp từ expense gần nhất có người duyệt (theo approved_at).</summary>
     public long? ApprovedByMemberId { get; set; }
+    public string SessionTitle { get; set; }
+
+    public string RequestName { get; set; }
 
     public TaskReportMemberBasicResponse ApprovedByMember { get; set; }
 
