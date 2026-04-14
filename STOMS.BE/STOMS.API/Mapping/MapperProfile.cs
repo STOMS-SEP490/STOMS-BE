@@ -418,7 +418,21 @@ namespace STOMS.API.Mapping
             CreateMap<TaskReportBM, TaskReportResponse>()
                 .ForMember(dest => dest.ApprovedByMemberId,
                     opt => opt.MapFrom(src =>
-                        src.ApprovedByMember != null ? (long?)src.ApprovedByMember.MemberId : null));
+                        src.ApprovedByMember != null ? (long?)src.ApprovedByMember.MemberId : null))
+                .ForMember(dest => dest.SessionTitle, opt => opt.MapFrom(src =>
+                    src.Session != null
+                        ? (src.Session.SubjectSession != null
+                            ? src.Session.SubjectSession.Title
+                            : src.Session.EventSession != null
+                                ? src.Session.EventSession.Title
+                                : null)
+                        : null
+                ))
+                .ForMember(dest => dest.RequestName, opt => opt.MapFrom(src =>
+                    src.Request != null
+                        ? src.Request.RequestName
+                        : null
+                ));
             CreateMap<TaskReportResponse, TaskReportBM>()
                 .ForMember(dest => dest.ApprovedByMember, opt => opt.Ignore());
 
