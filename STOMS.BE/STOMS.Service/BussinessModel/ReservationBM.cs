@@ -24,7 +24,7 @@ public class ReservationBM
     public MemberBM CreatedByMember { get; set; }
     public int? TotalEquipments { get; set; }
 
-    public IReadOnlyList<EquipmentReservationBM> EquipmentReservations { get; set; }
+    public IReadOnlyList<EquipmentReservationBM> EquipmentReservations { get; set; }    
 
     public IReadOnlyList<SessionBM> Sessions { get; set; }
 }
@@ -40,5 +40,5 @@ public class CheckAvailabilityBM
     public DateTime? StartAt { get; set; }
 
     public DateTime? EndAt { get; set; }
-    public bool? IsAvailable { get; set; }
+    public List<string>? Statuses { get; set; }
 }

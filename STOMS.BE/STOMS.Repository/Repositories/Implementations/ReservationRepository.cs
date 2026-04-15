@@ -107,6 +107,10 @@ GetPagedWithDetailsAsync(
         {
             return await _dbContext.Reservations
                 .Include(r => r.EquipmentReservations)
+                  .Include(r => r.EquipmentReservations)
+                    .ThenInclude(er => er.Equipment) 
+                .Include(r => r.Sessions)
+                    .ThenInclude(s => s.Request)
                 .FirstOrDefaultAsync(r => r.ReservationId == reservationId);
         }
 

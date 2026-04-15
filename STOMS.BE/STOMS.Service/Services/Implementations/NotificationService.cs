@@ -77,6 +77,15 @@ namespace STOMS.Service.Services.Implementations
             return _mapper.Map<NotificationBM>(notification);
         }
 
+        public async Task<int> MarkAllAsReadAsync(long memberId)
+        {
+            if (memberId <= 0)
+                throw new ArgumentException("MemberId không hợp lệ.");
+            var now = VietnamTimeHelper.Now();
+            return await UnitOfWork.NotificationRepository
+                .MarkAllAsReadAsync(memberId, now);
+        }
+
         public async Task SendPushToMembersAsync(
             IReadOnlyList<long> memberIds,
             string type,

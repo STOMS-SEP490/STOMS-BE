@@ -24,6 +24,7 @@ namespace STOMS.Service.Services.Interfaces
             string title,
             string message);
 
+        Task<int> MarkAllAsReadAsync(long memberId);
         Task NotifyManagersSessionCannotBeAssignedAsync(
             long sessionId,
             string reason,

@@ -230,7 +230,7 @@ namespace STOMS.Service.Services.Implementations
                     var message = string.Join("\n",
                         wrongSessionReservations.Select(x =>
                             $"Thiết bị: {x.Equipment.EquipmentCode} | " +
-                            $"Mã đặt trước : {x.ReservationId} | " +
+                            $"Mã yêu cầu thiết bị : {x.ReservationId} | " +
                             $"Cho các phiên: {string.Join(",", x.Reservation.Sessions.Select(s => s.SessionId))} | " +
                             $"Khoảng thời gian: {x.Reservation.StartAt:yyyy-MM-dd HH:mm} - {x.Reservation.EndAt:yyyy-MM-dd HH:mm}"
                         ));
@@ -268,7 +268,7 @@ namespace STOMS.Service.Services.Implementations
                             if (conflict != null)
                             {
                                 throw new ArgumentException(
-                                    $"Thiết bị {conflict.Equipment.EquipmentCode} đã được đặt trước ở đơn đặt có mã {conflict.ReservationId} " +
+                                    $"Thiết bị {conflict.Equipment.EquipmentCode} đã được yêu cầu thiết bị ở đơn đặt có mã {conflict.ReservationId} " +
                                     $"từ {conflict.Reservation.StartAt:yyyy-MM-dd HH:mm} " +
                                     $"đến {conflict.Reservation.EndAt:yyyy-MM-dd HH:mm}");
                             }
@@ -285,7 +285,7 @@ namespace STOMS.Service.Services.Implementations
 
                             if (conflict != null)
                                 throw new ArgumentException(
-                                            $"Thiết bị {conflict.Equipment.EquipmentCode} đã có đơn đặt trước {conflict.ReservationId} " +
+                                            $"Thiết bị {conflict.Equipment.EquipmentCode} đã có đơn yêu cầu thiết bị {conflict.ReservationId} " +
                                             $"từ {conflict.Reservation.StartAt:yyyy-MM-dd HH:mm} " +
                                             $"đến {conflict.Reservation.EndAt:yyyy-MM-dd HH:mm}");
                         }
@@ -311,7 +311,7 @@ namespace STOMS.Service.Services.Implementations
                         if (conflict.Reservation.Sessions.Any())
                         {
                                 throw new ArgumentException(
-                                $"Thiết bị {conflict.Equipment.EquipmentCode} đã được đặt trước ở đơn đặt có mã {conflict.ReservationId} " +
+                                $"Thiết bị {conflict.Equipment.EquipmentCode} đã được yêu cầu thiết bị ở đơn đặt có mã {conflict.ReservationId} " +
                                 $"cho các phiên có mã : {string.Join(",", conflict.Reservation.Sessions.Select(s => s.SessionId))}");
                          }
 
