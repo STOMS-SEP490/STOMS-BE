@@ -716,7 +716,7 @@ namespace STOMS.Service.Services.Implementations
                                 member.UserId,
                                 (short)AuditEntityType.Reservation,
                                 "CANCEL_RESERVATION",
-                                $"{actorName} đã huỷ lịch đặt thiết bị (Equipment Code: {equipment.Equipment.EquipmentCode}) do session \"Buổi {session.SessionNo}\" bị huỷ (Request: {session.Request?.RequestCode})",
+                                $"{actorName} đã huỷ lịch đơn yêu cầu thiết bị (Equipment Code: {equipment.Equipment.EquipmentCode}) do session \"Buổi {session.SessionNo}\" bị huỷ (Request: {session.Request?.RequestCode})",
                                 equipment.ReservationId
                             );
                         }
@@ -824,7 +824,7 @@ namespace STOMS.Service.Services.Implementations
                         title = "Yêu cầu đã bị huỷ";
 
                         message = $"Yêu cầu {request.RequestCode} đã bị huỷ bởi {actorName}. " +
-                                  $"Toàn bộ các {sessionTypePlural} chưa diễn ra, phân công nhân sự và lịch đặt thiết bị liên quan đã được huỷ. " +
+                                  $"Toàn bộ các {sessionTypePlural} chưa diễn ra, phân công nhân sự và đơn yêu cầu thiết bị liên quan đã được huỷ. " +
                                   $"Vui lòng kiểm tra lại các nhiệm vụ, lịch làm việc hoặc tài nguyên bạn phụ trách!";
                     }
                     else // Completed

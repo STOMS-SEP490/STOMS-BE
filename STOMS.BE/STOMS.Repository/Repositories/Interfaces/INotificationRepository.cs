@@ -10,5 +10,7 @@ namespace STOMS.Repository.Repositories.Interfaces
     public interface INotificationRepository : IEntityRepository<Notification>
     {
     Task<bool> ExistsByTypeAndMemberIdsAsync(string type, IReadOnlyList<long> memberIds);
+        Task<int> MarkAllAsReadAsync(long memberId, DateTime? now);
+
     }
 }

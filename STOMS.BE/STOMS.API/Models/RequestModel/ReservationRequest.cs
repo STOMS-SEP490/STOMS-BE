@@ -39,7 +39,7 @@ public class CheckAvailabilityRequest
 
     public DateTime? EndAt { get; set; }
 
-    public bool? IsAvailable { get; set; }
+    public List<string>? Statuses { get; set; }
     public int PageNumber { get; set; } = 1;
 
     public int PageSize { get; set; } = 10;

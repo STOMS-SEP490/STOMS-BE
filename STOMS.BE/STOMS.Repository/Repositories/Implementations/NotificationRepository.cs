@@ -99,6 +99,15 @@ GetPagedWithDetailsAsync(
                 .AsNoTracking()
                 .AnyAsync(n => n.Type == type && memberIds.Contains(n.MemberId));
         }
+        public async Task<int> MarkAllAsReadAsync(long memberId, DateTime? now)
+        {
+          
+            var affectedRows = await _dbContext.Notifications
+                .Where(x => x.MemberId == memberId && x.ReadAt == null)
+                .ExecuteUpdateAsync(setters => setters
+                    .SetProperty(n => n.ReadAt, now));
 
+            return affectedRows;
+        }
     }
 }
