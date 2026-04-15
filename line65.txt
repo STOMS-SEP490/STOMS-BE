@@ -1,0 +1,1 @@
+'                throw new ArgumentException("SubjectCode \u0111\xe3 t\u1ed3n t\u1ea1i");'

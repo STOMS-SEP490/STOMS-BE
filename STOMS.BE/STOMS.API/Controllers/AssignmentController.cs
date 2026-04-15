@@ -121,7 +121,7 @@ namespace STOMS.API.Controllers
 
         // GET: api/assignments/5/suggest-staff
         [HttpGet("{assignmentId:long}/suggest-staff")]
-        [Authorize(Roles = "2")]
+        [Authorize(Roles = "1,2")]
         public async Task<ActionResult<IReadOnlyList<SuggestedStaffResponse>>> SuggestStaff(long assignmentId)
         {
             var memberId = GetMemberIdFromClaims();

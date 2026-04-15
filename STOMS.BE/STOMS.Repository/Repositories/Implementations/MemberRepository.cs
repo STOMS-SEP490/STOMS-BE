@@ -172,6 +172,20 @@ GetPagedWithDetailsAsync(
                 .ToListAsync();
         }
 
+        public async Task<IReadOnlyList<Member>> GetMembersWithSkillsByRoleAsync(long roleId)
+        {
+            return await _dbContext.Members
+                .AsNoTracking()
+                .Include(m => m.User)
+                    .ThenInclude(u => u.Role)
+                .Include(m => m.MemberSkills)
+                    .ThenInclude(ms => ms.Skill)
+                .Where(m => m.User != null
+                            && m.User.RoleId == roleId
+                            && m.User.IsActive)
+                .ToListAsync();
+        }
+
 
         public async Task<(List<Session> Sessions, int TotalItems)> GetMemberTeachingScheduleAsync(
                  long memberId,
