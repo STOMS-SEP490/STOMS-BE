@@ -76,24 +76,32 @@ public class AttendanceCheckItemRequest
     public string? Note { get; set; }
 }
 
-/// <summary>Check-in hàng loạt: SessionId + danh sách MemberId (và Note từng người) + ảnh chụp. Member đã check-in rồi thì bỏ qua.</summary>
+/// <summary>
+/// Check-in hàng loạt qua multipart/form-data.
+/// Items và Images ghép với nhau theo index (Items[0] tương ứng Images[0]).
+/// Các ảnh có cùng tên file sẽ chỉ upload Cloudinary 1 lần và dùng chung URL.
+/// </summary>
 public class AttendanceCheckInBatchRequest
 {
     public long SessionId { get; set; }
 
     public List<AttendanceCheckItemRequest> Items { get; set; } = new();
 
-    /// <summary>Ảnh chụp lúc check-in (bắt buộc). Upload qua multipart/form-data.</summary>
-    public IFormFile? Image { get; set; }
+    /// <summary>Danh sách ảnh tương ứng theo index với Items. Phải có đủ số lượng bằng Items.</summary>
+    public List<IFormFile> Images { get; set; } = new();
 }
 
-/// <summary>Check-out hàng loạt. Member chưa check-in thì không check-out, trả về trong NotCheckedInMemberIds.</summary>
+/// <summary>
+/// Check-out hàng loạt qua multipart/form-data.
+/// Items và Images ghép với nhau theo index (Items[0] tương ứng Images[0]).
+/// Các ảnh có cùng tên file sẽ chỉ upload Cloudinary 1 lần và dùng chung URL.
+/// </summary>
 public class AttendanceCheckOutBatchRequest
 {
     public long SessionId { get; set; }
 
     public List<AttendanceCheckItemRequest> Items { get; set; } = new();
 
-    /// <summary>Ảnh chụp lúc check-out (bắt buộc). Upload qua multipart/form-data.</summary>
-    public IFormFile? Image { get; set; }
+    /// <summary>Danh sách ảnh tương ứng theo index với Items. Phải có đủ số lượng bằng Items.</summary>
+    public List<IFormFile> Images { get; set; } = new();
 }
