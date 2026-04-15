@@ -12,18 +12,16 @@ namespace STOMS.Service.Services.Interfaces
     {
         Task DelegateAttendanceAsync(long sessionId, long delegateToMemberId, long actingMemberId);
 
-        /// <summary>Check-in hàng loạt. Member đã check-in rồi thì bỏ qua.</summary>
+        /// <summary>Check-in hàng loạt. Member đã check-in rồi thì bỏ qua. ImgUrl per-item (null = không có ảnh).</summary>
         Task<(IReadOnlyList<AttendanceBM> CheckedIn, IReadOnlyList<long> SkippedMemberIds)> CheckInBatchAsync(
             long sessionId,
-            IReadOnlyList<(long MemberId, string? Note)> items,
-            long actingMemberId,
-            string? imgCheckinUrl = null);
+            IReadOnlyList<(long MemberId, string? Note, string? ImgUrl)> items,
+            long actingMemberId);
 
-        /// <summary>Check-out hàng loạt. Member chưa check-in thì không check-out, trả về trong NotCheckedInMemberIds.</summary>
+        /// <summary>Check-out hàng loạt. Member chưa check-in thì không check-out, trả về trong NotCheckedInMemberIds. ImgUrl per-item (null = không có ảnh).</summary>
         Task<(IReadOnlyList<AttendanceBM> CheckedOut, IReadOnlyList<long> NotCheckedInMemberIds)> CheckOutBatchAsync(
             long sessionId,
-            IReadOnlyList<(long MemberId, string? Note)> items,
-            long actingMemberId,
-            string? imgCheckoutUrl = null);
+            IReadOnlyList<(long MemberId, string? Note, string? ImgUrl)> items,
+            long actingMemberId);
     }
 }
