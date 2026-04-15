@@ -1,7 +1,7 @@
 -- =========================================================
 --  STOMS - Sample Data Insert Script (v6)
---  Ngày hiện tại: 29/03/2026
---  Phạm vi thời gian: ±2 tuần (15/03/2026 ~ 12/04/2026)
+--  Ngày tham chiếu mới: 16/04/2026 (lấy ngày mai làm mốc)
+--  Phạm vi thời gian: ±1 tuần (09/04/2026 ~ 23/04/2026)
 --
 --  REQUEST CASES:
 --  REQ-001 (id=1): COMPLETED   — 3 sessions COMPLETED, task_report, expense
@@ -9,16 +9,16 @@
 --  REQ-003 (id=3): PUBLISHED   — 3 sessions ASSIGNED, session 3 có 2 team
 --  REQ-004 (id=4): ASSIGNING   — session 1 Assigning, session 2 AssignmentRejected
 --  REQ-005 (id=5): APPROVED    — sessions Approved, TL chưa phân công
---  REQ-006 (id=6): ASSIGNING   — 1 session ONGOING (đang diễn ra hôm nay 01/04)
+--  REQ-006 (id=6): ASSIGNING   — 1 session ONGOING (đang diễn ra vào ngày mốc 16/04)
 --  REQ-007 (id=7): PENDING     — Bị Reject Lần 1+2 → PC sửa → Pending lại
 --  REQ-008 (id=8): PENDING     — Vừa tạo, chưa duyệt
 --  REQ-009 (id=9): COMPLETED   — Mix: 2 sessions COMPLETED + 1 session CANCELLED
 --
 --  BORROWING CASES:
---  BOR-001: RETURNED (Tello#3 đã trả)
---  BOR-002: BORROWED (Dobot#3 đang mượn, chưa đến hạn)
---  BOR-003: OVERDUE  (RPi#2 quá hạn + báo LOST)
---  BOR-004: RETURNED nhưng 1 item DAMAGED (uArm#2 bị hỏng)
+--  BOR-001: RETURNED (VR Meta Quest 3 da tra)
+--  BOR-002: BORROWED (Frog Can Talk dang muon, chua den han)
+--  BOR-003: OVERDUE  (UKit qua han + bao LOST)
+--  BOR-004: RETURNED nhung 1 item DAMAGED (Tay robot danh co bi hong)
 -- =========================================================
 
 -- =========================
@@ -102,32 +102,32 @@ INSERT INTO teams (team_name) VALUES
 --   - NULL cho manager / equipment manager / program coordinator / team leader
 --   - 4 = teacher neu users.role_id = teacher
 --   - 5 = ta neu users.role_id = ta
-INSERT INTO members (user_id, role_id, team_id, full_name, phone, address, cin, bank_code, bank_name, tax_number) VALUES
-  (1,  NULL, NULL, 'Nguyen Van Minh',    '0901000001', '1 Le Duan, Q1, TP.HCM',            '079201000001', 'VCB',  'Vietcombank', NULL),
-  (2,  NULL, NULL, 'Tran Quoc Bao',      '0901000002', '5 Nguyen Hue, Q1, TP.HCM',         '079201000002', 'VCB',  'Vietcombank', NULL),
-  (3,  NULL, NULL, 'Nguyen Lan Anh',     '0901000003', '10 Dong Khoi, Q1, TP.HCM',         '079201000003', 'TCB',  'Techcombank', NULL),
-  (4,  NULL, NULL, 'Nguyen Thi Hoa',     '0901111003', '56 Tran Hung Dao, Q1, TP.HCM',     '079201010003', 'VCB',  'Vietcombank', NULL),
-  (5,  NULL, NULL, 'Tran Minh Duc',      '0901111004', '78 Dinh Tien Hoang, BT, TP.HCM',   '079201010004', 'ACB',  'ACB',         NULL),
-  (6,  NULL, 1,    'Le Anh Khoa',        '0901111001', '12 Nguyen Van Cu, Q5, TP.HCM',     '079201010001', 'VCB',  'Vietcombank', NULL),
-  (7,  NULL, 2,    'Pham Thi Ngoc',      '0901111002', '34 Ly Thuong Kiet, Q10, TP.HCM',   '079201010002', 'TCB',  'Techcombank', NULL),
-  (8,  4, 1,    'Vu Hoang Long',      '0901111005', '90 Cach Mang Thang 8, Q3, TP.HCM', '079201010005', 'MB',   'MB Bank',     '8201110001'),
-  (9,  4, 1,    'Dang Thi Mai',       '0901111006', '11 Hoang Dieu, Q4, TP.HCM',        '079201010006', 'BIDV', 'BIDV',        '8201110002'),
-  (10, 4, 1,    'Bui Van Hung',       '0901111007', '22 Phan Dang Luu, BT, TP.HCM',     '079201010007', 'VCB',  'Vietcombank', '8201110003'),
-  (11, 4, 1,    'Ngo Thi Lan',        '0901111008', '33 Truong Chinh, Tan Binh, TP.HCM','079201010008', 'TCB',  'Techcombank', '8201110004'),
-  (12, 4, 2,    'Trinh Van Nam',      '0901111009', '44 Le Van Sy, Q3, TP.HCM',         '079201010009', 'ACB',  'ACB',         '8201110005'),
-  (13, 4, 2,    'Hoang Thi Yen',      '0901111010', '55 Nguyen Dinh Chieu, Q3, TP.HCM', '079201010010', 'VCB',  'Vietcombank', '8201110006'),
-  (14, 4, 2,    'Ly Minh Tuan',       '0901111011', '66 Vo Van Tan, Q3, TP.HCM',        '079201010011', 'MB',   'MB Bank',     '8201110007'),
-  (15, 4, 2,    'Cao Thi Diem',       '0901111012', '77 No Trang Long, BT, TP.HCM',     '079201010012', 'TCB',  'Techcombank', '8201110008'),
-  (16, 5, 1,    'Phan Van An',        '0901111013', '88 Dinh Bo Linh, BT, TP.HCM',      '079201010013', 'VCB',  'Vietcombank', NULL),
-  (17, 5, 1,    'Dinh Thi Bich',      '0901111014', '99 Bach Dang, Binh Thanh, TP.HCM', '079201010014', 'ACB',  'ACB',         NULL),
-  (18, 5, 1,    'To Minh Cuong',      '0901111015', '10 Xo Viet Nghe Tinh, BT, TP.HCM', '079201010015', 'BIDV', 'BIDV',        NULL),
-  (19, 5, 1,    'Nguyen Thi Dung',    '0901111016', '21 Phan Van Tri, GV, TP.HCM',      '079201010016', 'VCB',  'Vietcombank', NULL),
-  (20, 5, 1,    'Luu Van Em',         '0901111017', '32 Le Quang Dinh, BT, TP.HCM',     '079201010017', 'TCB',  'Techcombank', NULL),
-  (21, 5, 2,    'Mai Thi Phuong',     '0901111018', '43 Nguyen Xi, BT, TP.HCM',         '079201010018', 'MB',   'MB Bank',     NULL),
-  (22, 5, 2,    'Duong Van Quan',     '0901111019', '54 Bui Dinh Tuy, BT, TP.HCM',      '079201010019', 'VCB',  'Vietcombank', NULL),
-  (23, 5, 2,    'Huynh Thi Ry',       '0901111020', '65 Chu Van An, BT, TP.HCM',        '079201010020', 'ACB',  'ACB',         NULL),
-  (24, 5, 2,    'Tran Van Son',       '0901111021', '76 Ung Van Khiem, BT, TP.HCM',     '079201010021', 'TCB',  'Techcombank', NULL),
-  (25, 5, 2,    'Vo Thi Tam',         '0901111022', '87 Pham Van Dong, GV, TP.HCM',     '079201010022', 'VCB',  'Vietcombank', NULL);
+INSERT INTO members (user_id, role_id, team_id,avatar_url, full_name, phone, address, cin, bank_code, bank_name, tax_number) VALUES
+  (1,  NULL, NULL,'https://tudienwiki.com/wp-content/uploads/2015/12/Son-Tung-MTP1.jpg', 'Nguyen Van Minh',    '0901000001', '1 Le Duan, Q1, TP.HCM',            '079201000001', 'VCB',  'Vietcombank', NULL),
+  (2,  NULL, NULL,'https://tudienwiki.com/wp-content/uploads/2015/12/Son-Tung-MTP1.jpg', 'Tran Quoc Bao',      '0901000002', '5 Nguyen Hue, Q1, TP.HCM',         '079201000002', 'VCB',  'Vietcombank', NULL),
+  (3,  NULL, NULL,'https://tudienwiki.com/wp-content/uploads/2015/12/Son-Tung-MTP1.jpg', 'Nguyen Lan Anh',     '0901000003', '10 Dong Khoi, Q1, TP.HCM',         '079201000003', 'TCB',  'Techcombank', NULL),
+  (4,  NULL, NULL,'https://tudienwiki.com/wp-content/uploads/2015/12/Son-Tung-MTP1.jpg', 'Nguyen Thi Hoa',     '0901111003', '56 Tran Hung Dao, Q1, TP.HCM',     '079201010003', 'VCB',  'Vietcombank', NULL),
+  (5,  NULL, NULL,'https://tudienwiki.com/wp-content/uploads/2015/12/Son-Tung-MTP1.jpg', 'Tran Minh Duc',      '0901111004', '78 Dinh Tien Hoang, BT, TP.HCM',   '079201010004', 'ACB',  'ACB',         NULL),
+  (6,  NULL, 1,'https://tudienwiki.com/wp-content/uploads/2015/12/Son-Tung-MTP1.jpg',    'Le Anh Khoa',        '0901111001', '12 Nguyen Van Cu, Q5, TP.HCM',     '079201010001', 'VCB',  'Vietcombank', NULL),
+  (7,  NULL, 2,'https://tudienwiki.com/wp-content/uploads/2015/12/Son-Tung-MTP1.jpg',    'Pham Thi Ngoc',      '0901111002', '34 Ly Thuong Kiet, Q10, TP.HCM',   '079201010002', 'TCB',  'Techcombank', NULL),
+  (8,  4, 1,'https://tudienwiki.com/wp-content/uploads/2015/12/Son-Tung-MTP1.jpg',    'Vu Hoang Long',      '0901111005', '90 Cach Mang Thang 8, Q3, TP.HCM', '079201010005', 'MB',   'MB Bank',     '8201110001'),
+  (9,  4, 1,'https://tudienwiki.com/wp-content/uploads/2015/12/Son-Tung-MTP1.jpg',    'Dang Thi Mai',       '0901111006', '11 Hoang Dieu, Q4, TP.HCM',        '079201010006', 'BIDV', 'BIDV',        '8201110002'),
+  (10, 4, 1,'https://tudienwiki.com/wp-content/uploads/2015/12/Son-Tung-MTP1.jpg',    'Bui Van Hung',       '0901111007', '22 Phan Dang Luu, BT, TP.HCM',     '079201010007', 'VCB',  'Vietcombank', '8201110003'),
+  (11, 4, 1,'https://tudienwiki.com/wp-content/uploads/2015/12/Son-Tung-MTP1.jpg',    'Ngo Thi Lan',        '0901111008', '33 Truong Chinh, Tan Binh, TP.HCM','079201010008', 'TCB',  'Techcombank', '8201110004'),
+  (12, 4, 2,'https://tudienwiki.com/wp-content/uploads/2015/12/Son-Tung-MTP1.jpg',    'Trinh Van Nam',      '0901111009', '44 Le Van Sy, Q3, TP.HCM',         '079201010009', 'ACB',  'ACB',         '8201110005'),
+  (13, 4, 2,'https://photo-zmp3.zadn.vn/avatars/a/d/f/8/adf88c50c6c1b87a24063a6541a14849.jpg',    'Hoang Thi Yen',      '0901111010', '55 Nguyen Dinh Chieu, Q3, TP.HCM', '079201010010', 'VCB',  'Vietcombank', '8201110006'),
+  (14, 4, 2,'https://photo-zmp3.zadn.vn/avatars/a/d/f/8/adf88c50c6c1b87a24063a6541a14849.jpg',    'Ly Minh Tuan',       '0901111011', '66 Vo Van Tan, Q3, TP.HCM',        '079201010011', 'MB',   'MB Bank',     '8201110007'),
+  (15, 4, 2,'https://photo-zmp3.zadn.vn/avatars/a/d/f/8/adf88c50c6c1b87a24063a6541a14849.jpg',    'Cao Thi Diem',       '0901111012', '77 No Trang Long, BT, TP.HCM',     '079201010012', 'TCB',  'Techcombank', '8201110008'),
+  (16, 5, 1,'https://photo-zmp3.zadn.vn/avatars/a/d/f/8/adf88c50c6c1b87a24063a6541a14849.jpg',    'Phan Van An',        '0901111013', '88 Dinh Bo Linh, BT, TP.HCM',      '079201010013', 'VCB',  'Vietcombank', NULL),
+  (17, 5, 1,'https://photo-zmp3.zadn.vn/avatars/a/d/f/8/adf88c50c6c1b87a24063a6541a14849.jpg',    'Dinh Thi Bich',      '0901111014', '99 Bach Dang, Binh Thanh, TP.HCM', '079201010014', 'ACB',  'ACB',         NULL),
+  (18, 5, 1,'https://photo-zmp3.zadn.vn/avatars/a/d/f/8/adf88c50c6c1b87a24063a6541a14849.jpg',    'To Minh Cuong',      '0901111015', '10 Xo Viet Nghe Tinh, BT, TP.HCM', '079201010015', 'BIDV', 'BIDV',        NULL),
+  (19, 5, 1,'https://photo-zmp3.zadn.vn/avatars/a/d/f/8/adf88c50c6c1b87a24063a6541a14849.jpg',    'Nguyen Thi Dung',    '0901111016', '21 Phan Van Tri, GV, TP.HCM',      '079201010016', 'VCB',  'Vietcombank', NULL),
+  (20, 5, 1,'https://photo-zmp3.zadn.vn/avatars/a/d/f/8/adf88c50c6c1b87a24063a6541a14849.jpg',    'Luu Van Em',         '0901111017', '32 Le Quang Dinh, BT, TP.HCM',     '079201010017', 'TCB',  'Techcombank', NULL),
+  (21, 5, 2,'https://photo-zmp3.zadn.vn/avatars/a/d/f/8/adf88c50c6c1b87a24063a6541a14849.jpg',    'Mai Thi Phuong',     '0901111018', '43 Nguyen Xi, BT, TP.HCM',         '079201010018', 'MB',   'MB Bank',     NULL),
+  (22, 5, 2,'https://photo-zmp3.zadn.vn/avatars/a/d/f/8/adf88c50c6c1b87a24063a6541a14849.jpg',    'Duong Van Quan',     '0901111019', '54 Bui Dinh Tuy, BT, TP.HCM',      '079201010019', 'VCB',  'Vietcombank', NULL),
+  (23, 5, 2,'https://image.starnewskorea.com/21/2026/03/2026030308291050403_1.jpg',    'Huynh Thi Ry',       '0901111020', '65 Chu Van An, BT, TP.HCM',        '079201010020', 'ACB',  'ACB',         NULL),
+  (24, 5, 2,'https://image.starnewskorea.com/21/2026/03/2026030308291050403_1.jpg',    'Tran Van Son',       '0901111021', '76 Ung Van Khiem, BT, TP.HCM',     '079201010021', 'TCB',  'Techcombank', NULL),
+  (25, 5, 2,'https://image.starnewskorea.com/21/2026/03/2026030308291050403_1.jpg',    'Vo Thi Tam',         '0901111022', '87 Pham Van Dong, GV, TP.HCM',     '079201010022', 'VCB',  'Vietcombank', NULL);
 
 UPDATE teams SET leader_member_id = 6 WHERE team_id = 1;
 UPDATE teams SET leader_member_id = 7 WHERE team_id = 2;
@@ -135,68 +135,66 @@ UPDATE teams SET leader_member_id = 7 WHERE team_id = 2;
 -- =========================
 -- E) TOPICS
 INSERT INTO topics (topic_name, description, is_active) VALUES
-  ('AI in Education',           'Ung dung tri tue nhan tao trong day hoc va thiet ke bai giang.', true),
-  ('Machine Learning Basics',   'Lam quen voi mo hinh AI co ban va huan luyen bang cong cu truc quan.', true),
-  ('Data Analysis',             'Thu thap, lam sach, phan tich va trinh bay du lieu giao duc.', true),
-  ('AI App Development',        'Xay dung ung dung di dong don gian co tich hop AI.', true),
-  ('IoT with Microbit',         'Lap trinh micro:bit, cam bien va ket noi thiet bi.', true),
-  ('FPTU AI For Highschool',    'Lo trinh AI phan tang danh cho hoc sinh THPT.', true);
+  ('AI trong giáo dục',                  'Ung dung AI trong giang day, tao hoc lieu va thiet ke hoat dong hoc tap.', true),
+  ('Machine Learning trực quan',         'Lam quen voi machine learning qua cac cong cu truc quan nhu Teachable Machine.', true),
+  ('Phân tích dữ liệu',                  'Thu thap, lam sach, phan tich va trinh bay du lieu trong hoc tap va du an.', true),
+  ('Phát triển ứng dụng AI',             'Xay dung ung dung va nguyen mau san pham co tich hop tinh nang AI.', true),
+  ('IoT và lập trình STEM',              'Lap trinh micro:bit, cam bien, dieu khien va to chuc hoat dong STEM thuc hanh.', true),
+  ('Hướng nghiệp và tư vấn tuyển sinh công nghệ', 'Noi dung dinh huong nghe nghiep, gioi thieu nganh hoc va tu van tuyen sinh khoi cong nghe.', true),
+  ('Robot, drone và trình diễn công nghệ', 'To chuc demo robot, drone, thiet bi thong minh va cac khu trai nghiem cong nghe.', true);
 
 -- =========================
 -- F) SKILLS
 INSERT INTO skills (skill_name, description, is_active) VALUES
-  ('Ung dung AI trong day hoc',          'Su dung cong cu AI de ho tro day hoc va tao hoc lieu.', true),
-  ('Thiet ke hoat dong hoc voi AI',      'Thiet ke bai tap, rubric va hoat dong lop hoc co AI.', true),
-  ('Teachable Machine',                  'Huan luyen mo hinh hinh anh, am thanh va cu chi truc quan.', true),
-  ('Thu thap va lam sach du lieu',       'Nhap lieu, lam sach du lieu va to chuc bo du lieu.', true),
-  ('Truc quan hoa du lieu',              'Bieu do, dashboard va trinh bay insight.', true),
-  ('AI App Builder',                     'Dung cong cu no-code/low-code de tao AI app.', true),
-  ('Thiet ke giao dien mobile',          'Xay dung giao dien co ban cho ung dung hoc tap.', true),
-  ('Lap trinh Microbit',                 'Lap trinh micro:bit voi block va Python.', true),
-  ('Cam bien va IoT',                    'Ket noi cam bien, thu thap du lieu va tao kich ban IoT.', true),
-  ('Noi dung AI cho THPT',               'Phan tang noi dung AI theo level cho hoc sinh THPT.', true),
-  ('Quan ly lop hoc STEM',               'Quan ly hoc sinh va hoat dong thuc hanh tren lop.', true),
-  ('Thuyet trinh va demo cong nghe',     'Trinh bay san pham, demo cong nghe va hoat nao.', true);
+  ('Ứng dụng AI trong giảng dạy',            'Su dung cong cu AI de ho tro day hoc, tao hoc lieu va thiet ke bai hoc.', true),
+  ('Thiết kế hoạt động học với AI',          'Thiet ke bai tap, rubric va hoat dong lop hoc co ung dung AI.', true),
+  ('Teachable Machine & ML trực quan',       'Huong dan hoc vien huan luyen mo hinh AI truc quan voi hinh anh, am thanh va cu chi.', true),
+  ('Thu thập và làm sạch dữ liệu',           'Nhap lieu, lam sach du lieu va chuan bi du lieu cho phan tich.', true),
+  ('Trực quan hóa dữ liệu',                  'Xay dung bieu do, dashboard va trinh bay insight tu du lieu.', true),
+  ('Thiết kế ứng dụng AI',                   'Xac dinh bai toan, thiet ke tinh nang va luong xu ly cho ung dung co AI.', true),
+  ('Thiết kế giao diện & nguyên mẫu app',    'Xay dung giao dien, wireframe va nguyen mau co ban cho ung dung hoc tap.', true),
+  ('Lập trình Microbit cơ bản',              'Lap trinh micro:bit bang block/Python va dieu khien thiet bi co ban.', true),
+  ('Cảm biến, IoT & STEM kit',               'Ket noi cam bien, doc du lieu va to chuc bai hoc STEM voi bo kit.', true),
+  ('Tư vấn tuyển sinh công nghệ',            'Tu van nganh hoc, lo trinh hoc tap va co hoi nghe nghiep khoi cong nghe.', true),
+  ('Tổ chức lớp học trải nghiệm STEM',       'Dieu phoi lop hoc, huong dan trai nghiem va quan ly hoat dong thuc hanh.', true),
+  ('Demo robot, drone & thiết bị công nghệ', 'Trinh bay, demo va huong dan trai nghiem voi robot, drone va thiet bi cong nghe.', true);
 
 -- =========================
 -- G) MEMBER_SKILLS
 INSERT INTO member_skills (member_id, skill_id, is_active) VALUES
   (6,  1, true),(6,  2, true),(6, 10, true),(6, 11, true),(6, 12, true),
-  (7,  4, true),(7,  5, true),(7,  8, true),(7,  9, true),(7, 11, true),
-  (8,  1, true),(8,  2, true),(8,  3, true),(8, 12, true),
-  (9,  1, true),(9,  3, true),(9, 10, true),(9, 12, true),
-  (10, 4, true),(10, 5, true),(10, 12, true),
-  (11, 1, true),(11, 2, true),(11,  6, true),(11, 7, true),
-  (12, 6, true),(12, 7, true),(12,  8, true),(12, 9, true),
-  (13, 4, true),(13, 5, true),(13,  8, true),(13, 9, true),
-  (14, 8, true),(14, 9, true),(14, 10, true),(14, 11, true),
-  (15, 1, true),(15, 6, true),(15, 10, true),(15, 12, true),
-  (16, 2, true),(16, 3, true),(16, 11, true),
-  (17, 1, true),(17, 4, true),(17, 11, true),
-  (18, 5, true),(18, 8, true),(18, 11, true),
-  (19, 6, true),(19, 9, true),(19, 11, true),
-  (20, 2, true),(20,10, true),(20, 12, true),
-  (21, 8, true),(21, 9, true),(21, 11, true),
-  (22, 4, true),(22, 5, true),(22, 11, true),
-  (23, 3, true),(23, 6, true),(23, 11, true),
-  (24, 8, true),(24,12, true),(24, 11, true),
-  (25, 1, true),(25,10, true),(25, 12, true);
+  (7,  5, true),(7,  8, true),(7,  9, true),(7, 11, true),(7, 12, true),
+  (8,  1, true),(8,  2, true),(8,  3, true),(8, 11, true),
+  (9,  1, true),(9,  2, true),(9,  3, true),(9, 12, true),
+  (10, 4, true),(10, 5, true),(10, 11, true),
+  (11, 6, true),(11, 7, true),(11, 10, true),(11, 11, true),
+  (12, 8, true),(12, 9, true),(12, 11, true),(12, 12, true),
+  (13, 4, true),(13, 5, true),(13, 10, true),(13, 11, true),
+  (14, 8, true),(14, 9, true),(14, 11, true),(14, 12, true),
+  (15, 1, true),(15,  6, true),(15, 10, true),(15, 12, true),
+  (16, 2, true),(16,  3, true),(16, 11, true),
+  (17, 1, true),(17, 10, true),(17, 11, true),
+  (18, 5, true),(18,  8, true),(18, 11, true),
+  (19, 6, true),(19,  9, true),(19, 11, true),
+  (20, 2, true),(20, 12, true),(20, 11, true),
+  (21, 8, true),(21,  9, true),(21, 11, true),
+  (22, 4, true),(22, 10, true),(22, 11, true),
+  (23, 3, true),(23, 12, true),(23, 11, true),
+  (24, 8, true),(24, 12, true),(24, 11, true),
+  (25, 1, true),(25, 10, true),(25, 12, true);
 
 -- =========================
 -- H) TEAM_TOPICS
 INSERT INTO team_topics (team_id, topic_id, is_active) VALUES
-  (1,1,true),(1,2,true),(1,4,true),(1,6,true),
-  (2,3,true),(2,4,true),(2,5,true),(2,6,true);
+  (1,1,true),(1,2,true),(1,4,true),(1,6,true),(1,7,true),
+  (2,3,true),(2,5,true),(2,6,true),(2,7,true);
 
 -- =========================
 -- I) COURSES
 INSERT INTO courses (course_code, course_name, description, is_active) VALUES
-  ('CRS-AI-FIRST',      'AI First',                      'Ung dung tri tue nhan tao trong giang day cho giao vien va tro giang.', true),
-  ('CRS-TEACHABLE',     'Teachable Machine',            'Chuoi buoi hoc kham pha suc manh AI qua Teachable Machine.', true),
-  ('CRS-DATAVIZ',       'Phan Tich Du Lieu',            'Phan tich va truc quan hoa du lieu de ra quyet dinh giao duc.', true),
-  ('CRS-AI-APP',        'AI App Builder',               'Xay dung ung dung dien thoai di dong co tich hop AI.', true),
-  ('CRS-MICROBIT',      'Microbit IoT Program',         'Lo trinh Micro:bit online va offline cho IoT giao duc.', true),
-  ('CRS-FPTU-AI-HS',    'FPTU AI For Highschool',       'Lo trinh AI phan tang danh cho hoc sinh THPT.', true);
+  ('CRS-AI-FOUNDATION',   'Nen tang AI & Du lieu',             'Lo trinh tong hop ve AI, Teachable Machine va phan tich du lieu trong giao duc.', true),
+  ('CRS-AI-APPLICATION',  'Ung dung AI & Robot thong minh',    'Lo trinh thuc hanh ve AI App Builder va FPTU AI For Highschool.', true),
+  ('CRS-IOT-STEM',        'IoT & STEM thuc hanh',             'Lo trinh Micro:bit online va offline, ket hop bo kit STEM va thuc hanh cam bien.', true);
 
 -- =========================
 -- J) SUBJECTS
@@ -207,36 +205,33 @@ INSERT INTO subjects (subject_code, subject_name, is_active, description, topic_
   ('SUB-AI-04','AI App Builder - Xây dựng ứng dụng điện thoại di động với AI', true,'Mon hoc thiet ke va xay dung AI app tren mobile bang cong cu no-code/low-code.', 4),
   ('SUB-IOT-01','Micro:bit - Khám Phá Thế Giới IoT (Online)', true,'Lo trinh online lam quen micro:bit, lap trinh co ban va ket noi IoT.', 5),
   ('SUB-IOT-02','Micro:bit - Khám Phá Thế Giới IoT (Offline)', true,'Lo trinh offline co bo KIT STEM va thuc hanh truc tiep voi micro:bit va cam bien.', 5),
-  ('SUB-AI-05','FPTU AI For Highschool', true,'Mot subject duy nhat, level duoc the hien o title cua tung subject session.', 6);
+  ('SUB-AI-05','FPTU AI For Highschool', true,'Mon hoc dinh huong AI phan tang cho hoc sinh THPT, ket hop ly thuyet, thuc hanh va mini project.', 6);
 
 -- =========================
 -- K) COURSE_SUBJECTS
 INSERT INTO course_subjects (course_id, subject_id, is_active) VALUES
-  (1,1,true),
-  (2,2,true),
-  (3,3,true),
-  (4,4,true),
-  (5,5,true),(5,6,true),
-  (6,7,true);
+  (1,1,true),(1,2,true),(1,3,true),
+  (2,4,true),(2,7,true),
+  (3,5,true),(3,6,true);
 
 -- =========================
 -- L) SUBJECT_SKILLS
 INSERT INTO subject_skills (subject_id, skill_id, is_active) VALUES
-  (1,1,true),(1,2,true),(1,12,true),
-  (2,2,true),(2,3,true),(2,12,true),
-  (3,4,true),(3,5,true),(3,12,true),
-  (4,6,true),(4,7,true),(4,12,true),
+  (1,1,true),(1,2,true),(1,11,true),
+  (2,2,true),(2,3,true),(2,11,true),
+  (3,4,true),(3,5,true),(3,11,true),
+  (4,6,true),(4,7,true),(4,11,true),
   (5,8,true),(5,9,true),(5,11,true),
   (6,8,true),(6,9,true),(6,11,true),
-  (7,1,true),(7,10,true),(7,12,true);
+  (7,1,true),(7,3,true),(7,10,true);
 
 -- =========================
 -- M) EVENTS
 -- =========================
 INSERT INTO events (event_code, event_name, is_active, description) VALUES
-  ('EVT-DRONECON-2026','Drone Racing & Show 2026', true,'Cuoc thi drone racing va bieu dien doi hinh cho hoc sinh THPT toan TP.HCM.'),
-  ('EVT-ARMBOT-2026',  'Robot Arm Challenge 2026', true,'Cuoc thi lap trinh canh tay robot: pick-and-place chinh xac nhat.'),
-  ('EVT-STEMFEST-2026','STEM Festival 2026',        true,'Le hoi STEM cuoi nam: trien lam drone va robot, trao giai sang tao.');
+  ('EVT-TECHDAY-2026',  'Ngày hội trải nghiệm công nghệ 2026', true,'Ngay hoi trai nghiem cong nghe voi cac khu demo robot, drone, VR va lop hoc thu danh cho hoc sinh.'),
+  ('EVT-STEMDAY-2026',  'Ngày hội STEM sáng tạo 2026',         true,'Ngay hoi STEM ket hop workshop, thuc hanh bo kit, in 3D va trinh dien san pham sang tao.'),
+  ('EVT-ADMISSION-2026','Ngày hội tư vấn tuyển sinh công nghệ 2026', true,'Su kien gioi thieu nganh hoc cong nghe, trai nghiem mon hoc mau va tu van tuyen sinh 1-1.');
 
 -- =========================
 -- N) SUBJECT_SESSIONS
@@ -301,76 +296,83 @@ INSERT INTO subject_sessions (title, description, subject_id, duration, session_
 -- O) EVENT_SESSIONS
 -- =========================
 INSERT INTO event_sessions (title, description, event_id, duration, session_no) VALUES
-  ('Drone Con - Khai mac',              'Gioi thieu luat thi dua drone racing, check-in doi thi',             1,'1 hour', 1),
-  ('Drone Con - Vong loai',             'Cac doi dua drone qua cong, tinh gio vong loai',                    1,'3 hours',2),
-  ('Drone Con - Chung ket & Trao giai', 'Top 6 chung ket, bieu dien doi hinh drone show, trao giai',         1,'2 hours',3),
-  ('Robot Arm - Khai mac',              'Gioi thieu luat thi: gap vat theo mau, thoi gian, chinh xac',       2,'1 hour', 1),
-  ('Robot Arm - Vong loai',             'Cac doi lap trinh canh tay robot hoan thanh thu thach gap vat',      2,'3 hours',2),
-  ('Robot Arm - Chung ket & Trao giai', 'Top 6 chung ket, trao giai nhat nhi ba va giai sang tao',            2,'2 hours',3),
-  ('STEM Fest - Trien lam Drone',       'Hoc sinh trung bay du an drone, demo bay tu dong',                  3,'2 hours',1),
-  ('STEM Fest - Trien lam Robot Arm',   'Hoc sinh trung bay canh tay robot, demo pick-and-place thong minh', 3,'2 hours',2);
+  ('Tech Day - Khai mạc & demo robot',           'Khai mac su kien va trinh dien cac robot giao duc, robot humanoid va tay robot tuong tac.', 1, '1 hour 30 minutes', 1),
+  ('Tech Day - Trải nghiệm drone, VR',           'Khach tham du trai nghiem drone lap trinh, soccer drone va khong gian VR Meta Quest 3.', 1, '2 hours', 2),
+  ('Tech Day - Lớp học thử AI & Microbit',       'To chuc cac lop hoc thu ngan ve AI, Teachable Machine va Microbit cho hoc sinh.', 1, '2 hours', 3),
+  ('STEM Day - Trình diễn robot và drone',       'Trinh dien mBot2, Alpha Mini, Yanshee, tay robot danh co va cac bai demo drone cong nghe.', 2, '2 hours', 1),
+  ('STEM Day - Workshop trải nghiệm STEM',       'Workshop trai nghiem lap trinh micro:bit, bo kit STEM, cam bien va mo hinh tuong tac.', 2, '2 hours 30 minutes', 2),
+  ('STEM Day - Showcase in 3D & sản phẩm học sinh', 'Trung bay may in 3D, mo hinh in mau va san pham STEM/AI do hoc sinh thuc hien.', 2, '2 hours', 3),
+  ('Admission Day - Giới thiệu ngành công nghệ', 'Gioi thieu chuong trinh hoc, nganh hoc cong nghe va lo trinh phat trien nang luc cho hoc sinh.', 3, '1 hour 30 minutes', 1),
+  ('Admission Day - Trải nghiệm lớp học công nghệ', 'Hoc sinh tham gia trai nghiem lop hoc mau ve AI App Builder, du lieu va robot giao duc.', 3, '2 hours', 2),
+  ('Admission Day - Tư vấn tuyển sinh 1-1',      'Khu tu van 1-1 giai dap ve nganh hoc, hoc bong, co hoi nghe nghiep va dinh huong phu huynh-hoc sinh.', 3, '2 hours', 3);
 
 INSERT INTO event_session_topics (event_session_id, topic_id, is_active) VALUES
-  (1,1,true),(2,1,true),(2,2,true),(3,1,true),
-  (4,4,true),(5,4,true),(5,6,true),(6,4,true),
-  (7,1,true),(7,2,true),(8,4,true),(8,6,true);
+  (1,7,true),(2,7,true),(3,1,true),(3,5,true),
+  (4,7,true),(5,5,true),(6,3,true),
+  (7,6,true),(8,4,true),(8,7,true),(9,6,true);
 
 INSERT INTO event_session_skills (event_session_id, skill_id, is_active) VALUES
-  (2,6,true),(2,4,true),(3,6,true),(3,12,true),
-  (5,8,true),(5,1,true),(6,8,true),(6,12,true),
-  (7,4,true),(7,9,true),(8,8,true),(8,9,true);
+  (1,12,true),(2,12,true),(3,1,true),(3,8,true),
+  (4,12,true),(5,9,true),(5,11,true),(6,5,true),
+  (7,10,true),(8,6,true),(8,12,true),(9,10,true);
 
 -- =========================
 -- P) CATEGORIES & EQUIPMENT
 -- equipment status: 1=AVAILABLE, 2=BORROWED, 3=DAMAGED, 4=LOST, 5=UNAVAILABLE
--- eq_id: 1=Tello#1, 2=Tello#2, 3=Tello#3, 4=Tello#4
---        5=Race#1, 6=Race#2(unavail), 7=Race#3
---        8=Dobot#1, 9=Dobot#2, 10=Dobot#3(borrowed), 11=uArm#1, 12=uArm#2(damaged)
---        13=RPi#1, 14=RPi#2(lost), 15=Arduino#1
---        16=Bat#1, 17=Bat#2, 18=Charger, 19=TV#1, 20=TV#2
+-- eq_id: 1=Robot Yanshee, 2=VR Meta Quest 3, 3=Robot Alpha 1S, 4=Robot Alpha Mini, 5=Robot trống tích hợp AI
+--        6=mBot2 - Makeblock, 7=Máy in 3D, 8=Drone lập trình, 9=Frog Can Talk
+--        10=Soccer Drone, 11=Tay robot đánh cờ, 12=Stemifi Strawbee, 13=UKit, 14=Ottobit
 -- =========================
-INSERT INTO categories (category_name, description) VALUES
-  ('Drone & UAV',          'May bay khong nguoi lai phuc vu khoa hoc va su kien'),
-  ('Canh tay Robot',       'Canh tay robot cong nghiep va giao duc'),
-  ('Thiet bi Dien tu',     'Arduino, Raspberry Pi, cam bien va linh kien dien tu'),
-  ('Phu kien Drone',       'Pin LiPo, canh quat, ESC, sac drone'),
-  ('Thiet bi Trinh chieu', 'Man hinh, may chieu, smart TV cho phong hoc STEM');
+INSERT INTO categories (category_id, category_name, description) VALUES
+(1, 'Robot giáo dục', 'Các loại robot phục vụ giảng dạy và trình diễn công nghệ'),
+(2, 'Thiết bị thực tế ảo (VR/AR)', 'Thiết bị thực tế ảo hỗ trợ trải nghiệm học tập'),
+(3, 'Drone & điều khiển bay', 'Thiết bị bay và mô hình điều khiển drone'),
+(4, 'Công nghệ in 3D', 'Thiết bị in 3D phục vụ thiết kế và chế tạo'),
+(5, 'Nền tảng & bộ kit STEM', 'Các nền tảng và bộ kit hỗ trợ học tập STEM');
 
 INSERT INTO equipment (category_id, sponsored_by, equipment_name, equipment_code, handover_minute, status, description, img_link) VALUES
-  (1,'DJI Vietnam',     'DJI Tello EDU #1',          'EQ-TELLO-001','https://cdn.thuvienphapluat.vn/uploads/khoinghiep/2025/10/27/ban-giao.png',1,'Drone DJI Tello EDU lap trinh Python SDK','https://vn.borunte.net/uploads/202333708/small-type-articulated-robot-arm0291aa05-29de-4077-a052-11582254a403.png'),
-  (1,'DJI Vietnam',     'DJI Tello EDU #2',          'EQ-TELLO-002','https://cdn.thuvienphapluat.vn/uploads/khoinghiep/2025/10/27/ban-giao.png',1,'Drone DJI Tello EDU - chiec so 2','https://vn.borunte.net/uploads/202333708/small-type-articulated-robot-arm0291aa05-29de-4077-a052-11582254a403.png'),
-  (1,'DJI Vietnam',     'DJI Tello EDU #3',          'EQ-TELLO-003','https://cdn.thuvienphapluat.vn/uploads/khoinghiep/2025/10/27/ban-giao.png',1,'Drone DJI Tello EDU - chiec so 3','https://vn.borunte.net/uploads/202333708/small-type-articulated-robot-arm0291aa05-29de-4077-a052-11582254a403.png'),
-  (1,'DJI Vietnam',     'DJI Tello EDU #4',          'EQ-TELLO-004','https://cdn.thuvienphapluat.vn/uploads/khoinghiep/2025/10/27/ban-giao.png',1,'Drone DJI Tello EDU - chiec so 4','https://vn.borunte.net/uploads/202333708/small-type-articulated-robot-arm0291aa05-29de-4077-a052-11582254a403.png'),
-  (1,'FSTEM Foundation','Drone dua Eachine E010 #1', 'EQ-RACE-001', 'https://cdn.thuvienphapluat.vn/uploads/khoinghiep/2025/10/27/ban-giao.png',1,'Drone dua mini cho hoc sinh moi hoc dieu khien tay','https://vn.borunte.net/uploads/202333708/small-type-articulated-robot-arm0291aa05-29de-4077-a052-11582254a403.png'),
-  (1,'FSTEM Foundation','Drone dua Eachine E010 #2', 'EQ-RACE-002', 'https://cdn.thuvienphapluat.vn/uploads/khoinghiep/2025/10/27/ban-giao.png',5,'Dang bao tri, khong su dung duoc','https://vn.borunte.net/uploads/202333708/small-type-articulated-robot-arm0291aa05-29de-4077-a052-11582254a403.png'),
-  (1,'FSTEM Foundation','Drone dua Eachine E010 #3', 'EQ-RACE-003', 'https://cdn.thuvienphapluat.vn/uploads/khoinghiep/2025/10/27/ban-giao.png',1,'Drone dua mini - chiec so 3','https://vn.borunte.net/uploads/202333708/small-type-articulated-robot-arm0291aa05-29de-4077-a052-11582254a403.png'),
-  (2,'ABB Vietnam',     'Dobot Magician #1',          'EQ-DOBOT-001','https://website-assets.studocu.com/img/document_thumbnails/8b099a2cd7f95ab35c1ec611a4c89a2c/thumb_1200_1553.png',1,'Dobot Magician 4DOF, chinh xac 0.2mm','https://vn.borunte.net/uploads/202333708/small-type-articulated-robot-arm0291aa05-29de-4077-a052-11582254a403.png'),
-  (2,'ABB Vietnam',     'Dobot Magician #2',          'EQ-DOBOT-002','https://website-assets.studocu.com/img/document_thumbnails/8b099a2cd7f95ab35c1ec611a4c89a2c/thumb_1200_1553.png',1,'Dobot Magician - chiec so 2','https://vn.borunte.net/uploads/202333708/small-type-articulated-robot-arm0291aa05-29de-4077-a052-11582254a403.png'),
-  (2,'ABB Vietnam',     'Dobot Magician #3',          'EQ-DOBOT-003','https://website-assets.studocu.com/img/document_thumbnails/8b099a2cd7f95ab35c1ec611a4c89a2c/thumb_1200_1553.png',2,'Dang cho muon - chua tra','https://vn.borunte.net/uploads/202333708/small-type-articulated-robot-arm0291aa05-29de-4077-a052-11582254a403.png'),
-  (2,'ABB Vietnam',     'uArm Swift Pro #1',          'EQ-UARM-001', 'https://website-assets.studocu.com/img/document_thumbnails/8b099a2cd7f95ab35c1ec611a4c89a2c/thumb_1200_1553.png',1,'Canh tay robot 4DOF uArm Swift Pro', 'https://vn.borunte.net/uploads/202333708/small-type-articulated-robot-arm0291aa05-29de-4077-a052-11582254a403.png'),
-  (2,'ABB Vietnam',     'uArm Swift Pro #2',          'EQ-UARM-002', 'https://website-assets.studocu.com/img/document_thumbnails/8b099a2cd7f95ab35c1ec611a4c89a2c/thumb_1200_1553.png',3,'Bi hu sau su co - dang cho sua chua',              NULL),
-  (3,'FSTEM Foundation','Raspberry Pi 4B 8GB #1',     'EQ-RPI-001',  'https://f.hoatieu.vn/data/image/2021/02/01/mau-bien-ban-ban-giao-may-moc-thiet-bi-1.png',1,'Raspberry Pi 4B 8GB, SD 64GB, case tan nhiet',    NULL),
-  (3,'FSTEM Foundation','Raspberry Pi 4B 8GB #2',     'EQ-RPI-002',  'https://f.hoatieu.vn/data/image/2021/02/01/mau-bien-ban-ban-giao-may-moc-thiet-bi-1.png',4,'Da bao cao mat - qua han tra 12 ngay',            NULL),
-  (3,'FSTEM Foundation','Arduino Kit #1',              'EQ-ARD-001',  'https://thiquocgia.vn/wp-content/uploads/mau-bien-ban-ban-giao-vat-tu-thiet-bi-day-hoc.jpg',1,'Arduino UNO R3 + cam bien 37 mon + breadboard',  NULL),
-  (4,'DJI Vietnam',     'Pin LiPo Tello 1100mAh #1',  'EQ-BAT-001',  'https://thiquocgia.vn/wp-content/uploads/mau-bien-ban-ban-giao-vat-tu-thiet-bi-day-hoc.jpg', 1,'Pin du phong cho DJI Tello EDU',                  NULL),
-  (4,'DJI Vietnam',     'Pin LiPo Tello 1100mAh #2',  'EQ-BAT-002',  'https://thiquocgia.vn/wp-content/uploads/mau-bien-ban-ban-giao-vat-tu-thiet-bi-day-hoc.jpg', 1,'Pin du phong Tello - chiec so 2',                 NULL),
-  (4,'DJI Vietnam',     'Sac da nang Tello (4 cong)', 'EQ-CHG-001',  'https://thiquocgia.vn/wp-content/uploads/mau-bien-ban-ban-giao-vat-tu-thiet-bi-day-hoc.jpg', 1,'Sac 4 pin Tello dong thoi',                       NULL),
-  (5,'Samsung Vietnam', 'Smart TV Samsung 65in #1',   'EQ-TV-001',   'https://cdn.thuvienphapluat.vn/uploads/khoinghiep/2025/10/27/ban-giao.png',1,'Smart TV 65 inch 4K phong hoc STEM A',             NULL),
-  (5,'Samsung Vietnam', 'Smart TV Samsung 65in #2',   'EQ-TV-002',   'https://cdn.thuvienphapluat.vn/uploads/khoinghiep/2025/10/27/ban-giao.png',1,'Smart TV 65 inch 4K phong hoc STEM B',             NULL);
+(1,'FPTU','Robot Yanshee','EQ-002','https://cdn.thuvienphapluat.vn/uploads/khoinghiep/2025/10/27/ban-giao.png',1,'Robot humanoid giáo dục tích hợp AI','https://res.cloudinary.com/dx3fdlq2p/image/upload/v1776267912/UBTECH-Yanshee_jt9tdp.jpg'),
+(2,'FPTU','VR Meta Quest 3','EQ-003','https://cdn.thuvienphapluat.vn/uploads/khoinghiep/2025/10/27/ban-giao.png',1,'Thiết bị VR trải nghiệm hệ mặt trời','https://res.cloudinary.com/dx3fdlq2p/image/upload/v1776268216/IMG_1372_zc6bek.jpg'),
+(1,'FPTU','Robot Alpha 1S','EQ-004','https://cdn.thuvienphapluat.vn/uploads/khoinghiep/2025/10/27/ban-giao.png',1,'Robot học lập trình và AI','https://res.cloudinary.com/dx3fdlq2p/image/upload/v1776273128/IMG_1394_1_og23tq.jpg'),
+(1,'FPTU','Robot Alpha Mini','EQ-005','https://cdn.thuvienphapluat.vn/uploads/khoinghiep/2025/10/27/ban-giao.png',1,'Robot học lập trình IoT và AI','https://res.cloudinary.com/dx3fdlq2p/image/upload/v1776268216/IMG_1549_q4inw9.jpg'),
+(1,'FPTU','Robot trống tích hợp AI','EQ-006','https://cdn.thuvienphapluat.vn/uploads/khoinghiep/2025/10/27/ban-giao.png',1,'Robot tích hợp AI trình diễn','https://res.cloudinary.com/dx3fdlq2p/image/upload/v1776268214/99e05347-42ae-47a4-92a7-69fa78b0d339_nr0uhd.jpg'),
+(1,'FPTU','mBot2 - Makeblock','EQ-007','https://cdn.thuvienphapluat.vn/uploads/khoinghiep/2025/10/27/ban-giao.png',1,'Robot STEM cho học sinh','https://res.cloudinary.com/dx3fdlq2p/image/upload/v1776273253/IMG_1577_1_qbzew3.jpg'),
+(4,'FPTU','Máy in 3D','EQ-008','https://cdn.thuvienphapluat.vn/uploads/khoinghiep/2025/10/27/ban-giao.png',1,'Thiết bị in mô hình 3D','https://res.cloudinary.com/dx3fdlq2p/image/upload/v1776268213/20250925_131111_pbpqj3.jp'),
+(3,'FPTU','Drone lập trình','EQ-009','https://cdn.thuvienphapluat.vn/uploads/khoinghiep/2025/10/27/ban-giao.png',1,'Drone học lập trình và cảm biến','https://res.cloudinary.com/dx3fdlq2p/image/upload/v1776273287/IMG_2296_1_ht9opc.png'),
+(5,'FPTU','Frog Can Talk','EQ-010','https://cdn.thuvienphapluat.vn/uploads/khoinghiep/2025/10/27/ban-giao.png',1,'Thiết bị STEM tương tác âm thanh','https://res.cloudinary.com/dx3fdlq2p/image/upload/v1776273403/IMG_2313_1_ekgsxm.png'),
+(3,'FPTU','Soccer Drone','EQ-011','https://cdn.thuvienphapluat.vn/uploads/khoinghiep/2025/10/27/ban-giao.png',1,'Drone mô phỏng thi đấu bóng đá','https://res.cloudinary.com/dx3fdlq2p/image/upload/v1776268214/dronesoccer2_rpznwf.webp'),
+(1,'FPTU','Tay robot đánh cờ','EQ-012','https://cdn.thuvienphapluat.vn/uploads/khoinghiep/2025/10/27/ban-giao.png',1,'Robot chơi cờ bằng AI',NULL),
+(5,'FPTU','Stemifi Strawbee','EQ-013','https://cdn.thuvienphapluat.vn/uploads/khoinghiep/2025/10/27/ban-giao.png',1,'Nền tảng STEM mô phỏng 3D','https://res.cloudinary.com/dx3fdlq2p/image/upload/v1776273572/Untitled-1_1_1_svb9eu.png'),
+(5,'FPTU','UKit','EQ-014','https://cdn.thuvienphapluat.vn/uploads/khoinghiep/2025/10/27/ban-giao.png',1,'Bộ kit robot lắp ráp','https://res.cloudinary.com/dx3fdlq2p/image/upload/v1776268214/images_mpokfe.jpg'),
+(5,'FPTU','Ottobit','EQ-015','https://cdn.thuvienphapluat.vn/uploads/khoinghiep/2025/10/27/ban-giao.png',1,'Nền tảng STEM lập trình đa ngôn ngữ','https://res.cloudinary.com/dx3fdlq2p/image/upload/v1776268215/z7217815033032_0a8bba0f47810992f3bafb5e8f9a15cf_f13psh.jpg');
+
+-- NOTE:
+-- EQ-001 (Planbook) has been removed completely.
+-- Ensure no foreign key references exist before running this script.
+
 
 -- =========================================================
 -- Q) REQUESTS
--- Ngày hiện tại: 29/03/2026
+-- Ngày tham chiếu mới: 16/04/2026
 --
--- REQ-001 (id=1): COMPLETED   | PC1 | CRS-AI-FIRST    | 3 sessions, all COMPLETED
--- REQ-002 (id=2): CANCELLED   | PC2 | CRS-DATAVIZ     | Manager cancel sau Published
--- REQ-003 (id=3): PUBLISHED   | PC1 | CRS-TEACHABLE   | 3 sessions ASSIGNED
--- REQ-004 (id=4): ASSIGNING   | PC2 | CRS-AI-APP      | s1=ASSIGNING, s2=ASSIGN_REJECTED
--- REQ-005 (id=5): APPROVED    | PC1 | CRS-MICROBIT    | sessions Approved, TL chưa phân công
--- REQ-006 (id=6): ASSIGNING   | PC2 | CRS-AI-FIRST    | 1 session ONGOING
--- REQ-007 (id=7): PENDING     | PC1 | CRS-FPTU-AI-HS  | Reject 2 lan -> Pending lai
+-- REQ-001 (id=1): COMPLETED   | PC1 | CRS-AI-FOUNDATION   | 3 sessions, all COMPLETED
+-- REQ-002 (id=2): CANCELLED   | PC2 | CRS-AI-FOUNDATION   | Manager cancel sau Published
+-- REQ-003 (id=3): PUBLISHED   | PC1 | CRS-AI-FOUNDATION   | 3 sessions ASSIGNED
+-- REQ-004 (id=4): ASSIGNING   | PC2 | CRS-AI-APPLICATION  | s1=ASSIGNING, s2=ASSIGN_REJECTED
+-- REQ-005 (id=5): APPROVED    | PC1 | CRS-IOT-STEM        | sessions Approved, TL chua phan cong
+-- REQ-006 (id=6): ASSIGNING   | PC2 | CRS-AI-FOUNDATION   | 1 session ONGOING
+-- REQ-007 (id=7): PENDING     | PC1 | CRS-AI-APPLICATION  | Reject 2 lan -> Pending lai
+-- REQ-008 (id=8): PENDING     | PC2 | EVENT               | Vua tao, chua duyet
+-- REQ-009 (id=9): COMPLETED   | PC1 | CRS-AI-FOUNDATION   | 2 COMPLETED + 1 CANCELLED
+-- REQ-001 (id=1): COMPLETED   | PC1 | CRS-AI-FOUNDATION    | 3 sessions, all COMPLETED
+-- REQ-002 (id=2): CANCELLED   | PC2 | CRS-AI-FOUNDATION     | Manager cancel sau Published
+-- REQ-003 (id=3): PUBLISHED   | PC1 | CRS-AI-FOUNDATION   | 3 sessions ASSIGNED
+-- REQ-004 (id=4): ASSIGNING   | PC2 | CRS-AI-APPLICATION      | s1=ASSIGNING, s2=ASSIGN_REJECTED
+-- REQ-005 (id=5): APPROVED    | PC1 | CRS-IOT-STEM    | sessions Approved, TL chưa phân công
+-- REQ-006 (id=6): ASSIGNING   | PC2 | CRS-AI-FOUNDATION    | 1 session ONGOING
+-- REQ-007 (id=7): PENDING     | PC1 | CRS-AI-APPLICATION  | Reject 2 lan -> Pending lai
 -- REQ-008 (id=8): PENDING     | PC2 | EVENT           | Vua tao, chua duyet
--- REQ-009 (id=9): COMPLETED   | PC1 | CRS-TEACHABLE   | 2 COMPLETED + 1 CANCELLED
+-- REQ-009 (id=9): COMPLETED   | PC1 | CRS-AI-FOUNDATION   | 2 COMPLETED + 1 CANCELLED
 INSERT INTO requests (
   program_coordinator_id, subject_id, course_id, event_id,
   start_date, sessions_required, request_code, request_name,
@@ -378,70 +380,69 @@ INSERT INTO requests (
   approved_at, approved_by_member_id,
   created_at, updated_at
 ) VALUES
-  (4, NULL, 1, NULL, '2026-03-18', 3,
+  (4, NULL, 1, NULL, '2026-04-09', 3,
    'REQ-2026-001','AI First - THPT Le Quy Don','THPT Le Quy Don Q3',
    'Chuoi boi duong AI co ban cho giao vien va tro giang.',
    NULL, 6,
-   '2026-03-13 09:00:00', 1,
-   '2026-03-11 10:00:00', '2026-03-22 11:00:00'),
+   '2026-04-07 09:00:00', 1,
+   '2026-04-05 10:00:00', '2026-04-13 11:00:00'),
 
-  (5, NULL, 3, NULL, '2026-03-25', 2,
+  (5, NULL, 1, NULL, '2026-04-10', 2,
    'REQ-2026-002','Data Viz - THPT Tran Dai Nghia','THPT Tran Dai Nghia',
    'Lop chuyen can bo mon muon hoc phan tich du lieu giao duc.',
-   'Manager huy do truong yeu cau doi lich sang thang 4.', 7,
-   '2026-03-18 10:00:00', 1,
-   '2026-03-16 09:00:00', '2026-03-27 15:00:00'),
+   'Manager huy do truong yeu cau doi lich sang dot sau.', 7,
+   '2026-04-08 10:00:00', 1,
+   '2026-04-06 09:00:00', '2026-04-12 15:00:00'),
 
-  (4, NULL, 2, NULL, '2026-03-26', 3,
+  (4, NULL, 1, NULL, '2026-04-17', 3,
    'REQ-2026-003','Teachable Machine - Minh Khai','THPT Nguyen Thi Minh Khai',
    'Hoc vien da co ky nang digital co ban, can hoc mo hinh AI truc quan.',
    NULL, 5,
-   '2026-03-19 09:00:00', 1,
-   '2026-03-17 14:00:00', '2026-03-24 10:00:00'),
+   '2026-04-10 09:00:00', 1,
+   '2026-04-08 14:00:00', '2026-04-15 10:00:00'),
 
-  (5, NULL, 4, NULL, '2026-03-27', 2,
+  (5, NULL, 2, NULL, '2026-04-18', 2,
    'REQ-2026-004','AI App Builder - THPT Gia Dinh','THPT Gia Dinh',
    'Nhom hoc vien muon tu xay dung ung dung dien thoai co AI.',
    NULL, 4,
-   '2026-03-19 14:00:00', 1,
-   '2026-03-18 10:00:00', '2026-03-24 10:00:00'),
+   '2026-04-11 14:00:00', 1,
+   '2026-04-09 10:00:00', '2026-04-15 10:00:00'),
 
-  (4, NULL, 5, NULL, '2026-04-02', 2,
+  (4, NULL, 3, NULL, '2026-04-22', 2,
    'REQ-2026-005','Microbit Offline - THCS Nguyen Du','THCS Nguyen Du',
    'Lop trai nghiem bo KIT STEM va micro:bit offline.',
    NULL, 3,
-   '2026-03-26 09:00:00', 1,
-   '2026-03-24 11:00:00', '2026-03-26 09:05:00'),
+   '2026-04-14 09:00:00', 1,
+   '2026-04-12 11:00:00', '2026-04-14 09:05:00'),
 
-  (5, NULL, 1, NULL, '2026-03-29', 2,
+  (5, NULL, 1, NULL, '2026-04-16', 2,
    'REQ-2026-006','AI First - THPT Binh Thanh','THPT Binh Thanh',
    'Chuoi khai giang AI First cho giao vien va tro giang.',
    NULL, 4,
-   '2026-03-23 09:00:00', 1,
-   '2026-03-21 14:00:00', '2026-03-29 08:05:00'),
+   '2026-04-13 09:00:00', 1,
+   '2026-04-11 14:00:00', '2026-04-16 08:05:00'),
 
-  (4, NULL, 6, NULL, '2026-04-07', 3,
+  (4, NULL, 2, NULL, '2026-04-21', 3,
    'REQ-2026-007','FPTU AI For Highschool','Truong Quoc Te BIS',
    '40 hoc sinh THPT; da dieu chinh lich va so luong TA sau 2 lan reject.',
-   E'Lan 1: Trung lich noi bo.
-Lan 2: So luong TA yeu cau vuot qua kha nang cung ung hien tai.',
+   E'Lan 1: Trung lich noi bo.\nLan 2: So luong TA yeu cau vuot qua kha nang cung ung hien tai.',
    1,
    NULL, NULL,
-   '2026-03-20 09:00:00', '2026-03-29 09:00:00'),
+   '2026-04-10 09:00:00', '2026-04-16 09:00:00'),
 
-  (5, NULL, NULL, 1, '2026-04-15', 1,
+  (5, NULL, NULL, 1, '2026-04-16', 1,
    'REQ-2026-008','AI Education Day 2026','FSTEM Internal Event',
    'Su kien noi bo trinh dien cac san pham AI giao duc va micro:bit.',
    NULL, 1,
    NULL, NULL,
-   '2026-03-29 08:30:00', '2026-03-29 08:30:00'),
+   '2026-04-15 08:30:00', '2026-04-15 08:30:00'),
 
-  (4, NULL, 2, NULL, '2026-03-18', 3,
+  (4, NULL, 1, NULL, '2026-04-10', 3,
    'REQ-2026-009','Teachable Machine - Phan Dang Luu','THPT Phan Dang Luu',
    'Lop hoc vien da quen voi cong cu so, can hoc nhanh theo huong project.',
    NULL, 6,
-   '2026-03-13 14:00:00', 1,
-   '2026-03-11 14:00:00', '2026-03-25 16:00:00');
+   '2026-04-07 14:00:00', 1,
+   '2026-04-05 14:00:00', '2026-04-14 16:00:00');
 
 -- =========================================================
 -- R) SESSIONS
@@ -452,118 +453,118 @@ INSERT INTO sessions (
   location, is_online, created_at, updated_at
 ) VALUES
   -- REQ-001: AI First - 3 sessions COMPLETED
-  (1,1,'2026-03-18 08:00:00','2026-03-18 10:00:00',
+  (1,1,'2026-04-09 08:00:00','2026-04-09 10:00:00',
    'AI First buoi 1 - tong quan AI trong day hoc',9,
    1,NULL,1,1,'THPT Le Quy Don - Phong STEM 101',false,
-   '2026-03-11 10:00:00','2026-03-18 10:05:00'),
+   '2026-04-05 10:00:00','2026-04-09 10:05:00'),
 
-  (1,2,'2026-03-20 08:00:00','2026-03-20 10:00:00',
+  (1,2,'2026-04-11 08:00:00','2026-04-11 10:00:00',
    'AI First buoi 2 - prompt va thiet ke hoat dong hoc',9,
    2,NULL,1,1,'THPT Le Quy Don - Phong STEM 101',false,
-   '2026-03-11 10:00:00','2026-03-20 10:05:00'),
+   '2026-04-05 10:00:00','2026-04-11 10:05:00'),
 
-  (1,3,'2026-03-22 08:00:00','2026-03-22 10:00:00',
+  (1,3,'2026-04-13 08:00:00','2026-04-13 10:00:00',
    'AI First buoi 3 - mini lesson plan tich hop AI',9,
    3,NULL,1,1,'THPT Le Quy Don - Phong STEM 101',false,
-   '2026-03-11 10:00:00','2026-03-22 10:05:00'),
+   '2026-04-05 10:00:00','2026-04-13 10:05:00'),
 
   -- REQ-002: Data Viz - CANCELLED
-  (2,1,'2026-03-25 08:00:00','2026-03-25 10:00:00',
+  (2,1,'2026-04-10 08:00:00','2026-04-10 10:00:00',
    'Data Viz buoi 1 - thu thap va lam sach du lieu',7,
    8,NULL,1,1,'THPT Tran Dai Nghia - Phong Tin hoc',false,
-   '2026-03-16 09:00:00','2026-03-27 15:00:00'),
+   '2026-04-06 09:00:00','2026-04-12 15:00:00'),
 
-  (2,2,'2026-03-27 08:00:00','2026-03-27 10:00:00',
+  (2,2,'2026-04-12 08:00:00','2026-04-12 10:00:00',
    'Data Viz buoi 2 - phan tich va tim insight',7,
    9,NULL,1,1,'THPT Tran Dai Nghia - Phong Tin hoc',false,
-   '2026-03-16 09:00:00','2026-03-27 15:00:00'),
+   '2026-04-06 09:00:00','2026-04-12 15:00:00'),
 
   -- REQ-003: Teachable Machine - ASSIGNED
-  (3,1,'2026-03-26 13:30:00','2026-03-26 15:30:00',
+  (3,1,'2026-04-17 13:30:00','2026-04-17 15:30:00',
    'Teachable Machine buoi 1 - gioi thieu va du lieu dau vao',6,
    4,NULL,1,1,'THPT Nguyen Thi Minh Khai - Lab 203',false,
-   '2026-03-17 14:00:00','2026-03-24 10:00:00'),
+   '2026-04-08 14:00:00','2026-04-15 10:00:00'),
 
-  (3,2,'2026-03-29 13:30:00','2026-03-29 15:30:00',
+  (3,2,'2026-04-19 13:30:00','2026-04-19 15:30:00',
    'Teachable Machine buoi 2 - huan luyen mo hinh hinh anh',6,
    5,NULL,1,1,'THPT Nguyen Thi Minh Khai - Lab 203',false,
-   '2026-03-17 14:00:00','2026-03-24 10:00:00'),
+   '2026-04-08 14:00:00','2026-04-15 10:00:00'),
 
-  (3,3,'2026-04-02 13:30:00','2026-04-02 15:30:00',
+  (3,3,'2026-04-22 13:30:00','2026-04-22 15:30:00',
    'Teachable Machine buoi 3 - mo rong am thanh va mini project',6,
    6,NULL,2,2,'THPT Nguyen Thi Minh Khai - Lab 203',false,
-   '2026-03-17 14:00:00','2026-03-24 10:00:00'),
+   '2026-04-08 14:00:00','2026-04-15 10:00:00'),
 
   -- REQ-004: AI App Builder
-  (4,1,'2026-03-27 08:00:00','2026-03-27 10:00:00',
+  (4,1,'2026-04-18 08:00:00','2026-04-18 10:00:00',
    'AI App Builder buoi 1 - tong quan va len y tuong app',4,
    12,NULL,1,1,'THPT Gia Dinh - Phong Thuc hanh',false,
-   '2026-03-18 10:00:00','2026-03-24 10:00:00'),
+   '2026-04-09 10:00:00','2026-04-15 10:00:00'),
 
-  (4,2,'2026-03-31 08:00:00','2026-03-31 10:00:00',
+  (4,2,'2026-04-21 08:00:00','2026-04-21 10:00:00',
    'AI App Builder buoi 2 - thiet ke giao dien va luong xu ly',5,
    13,NULL,1,1,'THPT Gia Dinh - Phong Thuc hanh',false,
-   '2026-03-18 10:00:00','2026-03-24 10:00:00'),
+   '2026-04-09 10:00:00','2026-04-15 10:00:00'),
 
   -- REQ-005: Microbit Offline APPROVED
-  (5,1,'2026-04-02 08:00:00','2026-04-02 10:30:00',
+  (5,1,'2026-04-22 08:00:00','2026-04-22 10:30:00',
    'Microbit Offline buoi 1 - le trao KIT STEM',2,
    19,NULL,1,1,'THCS Nguyen Du - Phong Khoa hoc',false,
-   '2026-03-24 11:00:00','2026-03-26 09:05:00'),
+   '2026-04-12 11:00:00','2026-04-14 09:05:00'),
 
-  (5,2,'2026-04-04 08:00:00','2026-04-04 11:00:00',
+  (5,2,'2026-04-23 08:00:00','2026-04-23 11:00:00',
    'Microbit Offline buoi 2 - thuc hanh voi kit',2,
    20,NULL,1,1,'THCS Nguyen Du - Phong Khoa hoc',false,
-   '2026-03-24 11:00:00','2026-03-26 09:05:00'),
+   '2026-04-12 11:00:00','2026-04-14 09:05:00'),
 
   -- REQ-006: AI First - session 1 ONGOING
-  (6,1,'2026-03-29 08:00:00','2026-03-29 10:00:00',
+  (6,1,'2026-04-16 08:00:00','2026-04-16 10:00:00',
    'AI First khai giang tai Binh Thanh - dang dien ra',8,
    1,NULL,1,1,'THPT Binh Thanh - Phong Tin hoc 101',false,
-   '2026-03-21 14:00:00','2026-03-29 08:05:00'),
+   '2026-04-11 14:00:00','2026-04-16 08:05:00'),
 
-  (6,2,'2026-04-01 08:00:00','2026-04-01 10:00:00',
+  (6,2,'2026-04-18 08:00:00','2026-04-18 10:00:00',
    'AI First buoi 2 - thuc hanh prompt va lesson plan',6,
    2,NULL,1,1,'THPT Binh Thanh - Phong Tin hoc 101',false,
-   '2026-03-21 14:00:00','2026-03-24 10:00:00'),
+   '2026-04-11 14:00:00','2026-04-15 10:00:00'),
 
   -- REQ-007: FPTU AI For Highschool - PENDING
-  (7,1,'2026-04-07 08:00:00','2026-04-07 10:00:00',
+  (7,1,'2026-04-21 08:00:00','2026-04-21 10:00:00',
    'FPTU AI For Highschool L1 - Buoi 1',1,
    21,NULL,1,3,'Truong Quoc Te BIS - Hall A',false,
-   '2026-03-20 09:00:00','2026-03-29 09:00:00'),
+   '2026-04-10 09:00:00','2026-04-16 09:00:00'),
 
-  (7,2,'2026-04-08 08:00:00','2026-04-08 10:00:00',
+  (7,2,'2026-04-22 08:00:00','2026-04-22 10:00:00',
    'FPTU AI For Highschool L1 - Buoi 2',1,
    22,NULL,1,3,'Truong Quoc Te BIS - Lab 1',false,
-   '2026-03-20 09:00:00','2026-03-29 09:00:00'),
+   '2026-04-10 09:00:00','2026-04-16 09:00:00'),
 
-  (7,3,'2026-04-09 08:00:00','2026-04-09 10:00:00',
+  (7,3,'2026-04-23 08:00:00','2026-04-23 10:00:00',
    'FPTU AI For Highschool L1 - Buoi 3',1,
    23,NULL,1,3,'Truong Quoc Te BIS - Lab 2',false,
-   '2026-03-20 09:00:00','2026-03-29 09:00:00'),
+   '2026-04-10 09:00:00','2026-04-16 09:00:00'),
 
   -- REQ-008: Event
-  (8,1,'2026-04-15 07:00:00','2026-04-15 18:00:00',
+  (8,1,'2026-04-16 07:00:00','2026-04-16 18:00:00',
    'Su kien AI Education Day 2026 ca ngay',1,
    NULL,1,2,2,'FSTEM HQ - San ngoai troi',false,
-   '2026-03-29 08:30:00','2026-03-29 08:30:00'),
+   '2026-04-15 08:30:00','2026-04-15 08:30:00'),
 
   -- REQ-009: Teachable Machine mix COMPLETED + CANCELLED
-  (9,1,'2026-03-18 13:30:00','2026-03-18 15:30:00',
+  (9,1,'2026-04-10 13:30:00','2026-04-10 15:30:00',
    'Teachable Machine buoi 2 - huan luyen mo hinh hinh anh',9,
    5,NULL,1,1,'THPT Phan Dang Luu - Lab STEM',false,
-   '2026-03-11 14:00:00','2026-03-18 15:35:00'),
+   '2026-04-05 14:00:00','2026-04-10 15:35:00'),
 
-  (9,2,'2026-03-20 13:30:00','2026-03-20 15:30:00',
+  (9,2,'2026-04-12 13:30:00','2026-04-12 15:30:00',
    'Teachable Machine buoi 3 - mo rong du lieu va toi uu mo hinh',9,
    6,NULL,1,1,'THPT Phan Dang Luu - Lab STEM',false,
-   '2026-03-11 14:00:00','2026-03-20 15:35:00'),
+   '2026-04-05 14:00:00','2026-04-12 15:35:00'),
 
-  (9,3,'2026-03-25 13:30:00','2026-03-25 15:30:00',
+  (9,3,'2026-04-14 13:30:00','2026-04-14 15:30:00',
    'Teachable Machine buoi 4 - mini project bi huy do truong co su kien rieng',7,
    7,NULL,1,1,'THPT Phan Dang Luu - Lab STEM',false,
-   '2026-03-11 14:00:00','2026-03-24 10:00:00');
+   '2026-04-05 14:00:00','2026-04-15 10:00:00');
 
 -- =========================================================
 -- S) TEAM_SESSIONS
@@ -611,7 +612,7 @@ INSERT INTO equipment_reservations (reservation_id, equipment_id, is_temporarily
   (3,1,false),
   (4,1,false),(4,2,false),
   (5,1,false),(5,2,false),
-  (6,1,false),(6,2,false),(6,8,false),
+  (6,1,false),(6,2,false),(6,7,false),
   (7,3,false),(7,4,false),
   (8,3,false),(8,4,false),
   (9,1,false),(9,2,false),
@@ -795,43 +796,43 @@ INSERT INTO attendance (member_id, session_id, checkin_at, checkout_at, attendan
 -- =========================================================
 -- W) BORROWINGS & EQUIPMENT_BORROWINGS
 -- =========================================================
--- BOR-001: RETURNED - Tello#3 (eq=3) đã trả đầy đủ
--- BOR-002: BORROWED  - Dobot#3 (eq=10) đang mượn chưa hạn
--- BOR-003: OVERDUE   - RPi#2 (eq=14) quá hạn + báo LOST
--- BOR-004: RETURNED  - uArm#2 (eq=12) đã trả nhưng bị DAMAGED
+-- BOR-001: RETURNED - VR Meta Quest 3 (eq=2) da tra day du
+-- BOR-002: BORROWED  - Frog Can Talk (eq=9) dang muon chua han
+-- BOR-003: OVERDUE   - UKit (eq=13) qua han + bao LOST
+-- BOR-004: RETURNED  - Tay robot danh co (eq=11) da tra nhung bi DAMAGED
 INSERT INTO borrowings (
   status, description, note,
   borrowed_by_member_id, lent_by_member_id,
   returned_due_date, created_at
 ) VALUES
-  (3,'Muon Tello EDU #3 cho thuc hanh khoa Drone CB REQ-001',
-   'Da tra dung han, tinh trang tot',
+  (3,'Muon VR Meta Quest 3 cho buoi trai nghiem khong gian 3D REQ-001',
+   'Da tra dung han, thiet bi hoat dong on dinh',
    8, 2, '2026-03-21 17:00:00','2026-03-18 07:00:00'),
 
-  (1,'Muon Dobot Magician #3 cho su kien Robot Arm Challenge',
-   'GV Trinh Van Nam muon cho demo, han tra 02/04',
+  (1,'Muon Frog Can Talk cho hoat dong STEM tuong tac',
+   'GV Trinh Van Nam muon de demo cam bien va am thanh, han tra 05/04',
    12, 2, '2026-04-05 17:00:00','2026-03-27 09:00:00'),
 
-  (4,'Muon Raspberry Pi #2 cho du an Computer Vision drone REQ-009',
-   'Qua han 12 ngay. Nguoi muon bao mat thiet bi ngay 29/03.',
+  (4,'Muon UKit cho chuoi hoc lap rap va dieu khien robot REQ-009',
+   'Qua han 12 ngay. Nguoi muon bao mat bo kit ngay 29/03.',
    10, 3, '2026-03-20 17:00:00','2026-03-18 13:00:00'),
 
-  (3,'Muon uArm Swift Pro #2 cho bu khoa ArmBot CB',
-   'Da tra nhung thiet bi bi hu trong qua trinh su dung.',
+  (3,'Muon Tay robot danh co cho buoi trinh dien AI thi dau',
+   'Da tra nhung thiet bi bi hong sau qua trinh trinh dien.',
    12, 2, '2026-03-30 17:00:00','2026-03-25 09:00:00');
 
 INSERT INTO equipment_borrowings (
   borrowing_id, equipment_id, status,
   checkout_at, checkin_at, received_by_member_id
 ) VALUES
-  -- BOR-001: Tello#3 RETURNED
-  (1, 3,  2, '2026-03-18 07:00:00','2026-03-21 16:30:00', 2),
-  -- BOR-002: Dobot#3 BORROWED
-  (2, 10, 1, '2026-03-27 09:00:00', NULL, NULL),
-  -- BOR-003: RPi#2 LOST
-  (3, 14, 4, '2026-03-18 13:00:00', NULL, NULL),
-  -- BOR-004: uArm#2 DAMAGED (trả về nhưng bị hỏng)
-  (4, 12, 3, '2026-03-25 09:00:00','2026-03-29 10:00:00', 2);
+  -- BOR-001: VR Meta Quest 3 RETURNED
+  (1, 2,  2, '2026-03-18 07:00:00','2026-03-21 16:30:00', 2),
+  -- BOR-002: Frog Can Talk BORROWED
+  (2, 9, 1, '2026-03-27 09:00:00', NULL, NULL),
+  -- BOR-003: UKit LOST
+  (3, 13, 4, '2026-03-18 13:00:00', NULL, NULL),
+  -- BOR-004: Tay robot danh co DAMAGED (tra ve nhung bi hong)
+  (4, 11, 3, '2026-03-25 09:00:00','2026-03-29 10:00:00', 2);
 
 -- =========================================================
 -- X) WALLETS
