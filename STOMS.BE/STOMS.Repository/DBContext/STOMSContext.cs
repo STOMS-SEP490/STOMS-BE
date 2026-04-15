@@ -890,6 +890,9 @@ public partial class STOMSContext : DbContext
                 .HasMaxLength(50)
                 .HasColumnName("customer_name");
             entity.Property(e => e.EventId).HasColumnName("event_id");
+            entity.Property(e => e.IsContinuous)
+                .HasDefaultValue(false)
+                .HasColumnName("is_continuous");
             entity.Property(e => e.Note).HasColumnName("note");
             entity.Property(e => e.ProgramCoordinatorId).HasColumnName("program_coordinator_id");
             entity.Property(e => e.Reason).HasColumnName("reason");

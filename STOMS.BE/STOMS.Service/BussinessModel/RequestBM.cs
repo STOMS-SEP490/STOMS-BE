@@ -19,6 +19,8 @@ public  class RequestBM
 
     public int SessionsRequired { get; set; }
 
+    public bool IsContinuous { get; set; }
+
     public string RequestCode { get; set; }
 
     public string RequestName { get; set; }

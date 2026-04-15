@@ -116,6 +116,8 @@ public class RequestCreateRequest
 
     public DateOnly? StartDate { get; set; }
 
+    public bool IsContinuous { get; set; }
+
     public string? RequestName { get; set; }
 
     public string? CustomerName { get; set; }
@@ -144,6 +146,8 @@ public class RequestUpdateRequest
     public long? EventId { get; set; }
 
     public DateOnly StartDate { get; set; }
+
+    public bool IsContinuous { get; set; }
 
     public string RequestName { get; set; } = string.Empty;
 

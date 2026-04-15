@@ -21,6 +21,8 @@ public partial class Request
 
     public int SessionsRequired { get; set; }
 
+    public bool IsContinuous { get; set; }
+
     public string RequestCode { get; set; }
 
     public string RequestName { get; set; }

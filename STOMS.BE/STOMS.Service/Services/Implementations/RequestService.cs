@@ -879,6 +879,7 @@ namespace STOMS.Service.Services.Implementations
             entity.CourseId = model.CourseId;
             entity.EventId = model.EventId;
             entity.StartDate = model.StartDate;
+            entity.IsContinuous = model.IsContinuous;
             entity.RequestName = model.RequestName ?? string.Empty;
             entity.CustomerName = model.CustomerName ?? string.Empty;
             entity.Note = model.Note;
