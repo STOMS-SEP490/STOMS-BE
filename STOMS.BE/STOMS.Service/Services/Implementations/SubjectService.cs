@@ -41,28 +41,28 @@ namespace STOMS.Service.Services.Implementations
 
             // ===== REQUIRED =====
             if (string.IsNullOrWhiteSpace(model.SubjectCode))
-                throw new ArgumentException("SubjectCode không được để trống");
+                throw new ArgumentException("Mã môn học không được để trống");
 
             if (string.IsNullOrWhiteSpace(model.SubjectName))
-                throw new ArgumentException("SubjectName không được để trống");
+                throw new ArgumentException("Tên môn học không được để trống");
 
             if (string.IsNullOrWhiteSpace(model.Description))
-                throw new ArgumentException("Description không được để trống.");
+                throw new ArgumentException("Mô tả không được để trống.");
 
             // ===== LENGTH VALIDATION =====
             if (model.SubjectCode.Length > 50)
-                throw new ArgumentException("SubjectCode không được vượt quá 50 ký tự");
+                throw new ArgumentException("Mã môn học không được vượt quá 50 ký tự");
 
             if (model.SubjectName.Length > 200)
-                throw new ArgumentException("SubjectName không được vượt quá 200 ký tự");
+                throw new ArgumentException("Tên môn học không được vượt quá 200 ký tự");
 
             if (model.Description.Length > 200)
-                throw new ArgumentException("Description không được vượt quá 200 ký tự");
+                throw new ArgumentException("Mô tả không được vượt quá 200 ký tự");
             // Đồng bộ: tạo mới luôn IsActive = true
             model.IsActive = true;
             if (await UnitOfWork.SubjectRepository.IsSubjectCodeExistsAsync(model.SubjectCode))
             {
-                throw new ArgumentException("SubjectCode đã tồn tại");
+                throw new ArgumentException("Mã môn học đã tồn tại");
             }
 
             if (model.TopicId is 0 or null)
@@ -81,9 +81,9 @@ namespace STOMS.Service.Services.Implementations
             // model.NumberOfSession = subjectSessions.Count;
             foreach (var s in subjectSessions) { 
                 if (!s.Duration.HasValue)
-                    throw new ArgumentException("Thời lượng (Duration) là bắt buộc");
+                    throw new ArgumentException("Thời lượng buổi học là bắt buộc.");
                 if (s.Duration.Value <= TimeSpan.Zero)
-                    throw new ArgumentException("Thời lượng (Duration) phải lớn hơn 00:00:00");
+                    throw new ArgumentException("Thời lượng buổi học phải lớn hơn 00:00:00.");
             }
             await using var transaction = await UnitOfWork.BeginTransactionAsync();
             try
@@ -204,7 +204,7 @@ namespace STOMS.Service.Services.Implementations
             if (!string.IsNullOrWhiteSpace(model.SubjectCode) &&
                 model.SubjectCode != existing.SubjectCode)
             {
-                changes.Add($"SubjectCode: \"{existing.SubjectCode}\" → \"{model.SubjectCode}\"");
+                changes.Add($"Mã môn học: \"{existing.SubjectCode}\" thành \"{model.SubjectCode}\"");
                 existing.SubjectCode = model.SubjectCode;
             }
 
@@ -212,14 +212,14 @@ namespace STOMS.Service.Services.Implementations
             if (!string.IsNullOrWhiteSpace(model.SubjectName) &&
                 model.SubjectName != existing.SubjectName)
             {
-                changes.Add($"SubjectName: \"{existing.SubjectName}\" → \"{model.SubjectName}\"");
+                changes.Add($"Tên môn học: \"{existing.SubjectName}\" thành \"{model.SubjectName}\"");
                 existing.SubjectName = model.SubjectName;
             }
 
             // Description
             if (model.Description != existing.Description)
             {
-                changes.Add($"Description thay đổi");
+                changes.Add("Mô tả đã thay đổi");
                 existing.Description = model.Description;
             }
 
@@ -228,7 +228,7 @@ namespace STOMS.Service.Services.Implementations
             {
                 if (existing.TopicId != null)
                 {
-                    changes.Add($"TopicId: \"{existing.TopicId}\" → null");
+                    changes.Add($"Chủ đề: từ \"{existing.TopicId}\" thành không chọn");
                     existing.TopicId = null;
                 }
             }
@@ -240,7 +240,7 @@ namespace STOMS.Service.Services.Implementations
 
                 if (existing.TopicId != model.TopicId)
                 {
-                    changes.Add($"TopicId: \"{existing.TopicId}\" → \"{model.TopicId}\"");
+                    changes.Add($"Chủ đề: từ \"{existing.TopicId}\" thành \"{model.TopicId}\"");
                     existing.TopicId = model.TopicId;
                 }
             }
@@ -262,7 +262,7 @@ namespace STOMS.Service.Services.Implementations
                 member.UserId,
                 (short)AuditEntityType.Subject,
                 "UPDATE_SUBJECT",
-                $"{actorName} đã cập nhật subject ID {id}: {string.Join(", ", changes)}",
+                $"{actorName} đã cập nhật môn học (Id: {id}): {string.Join("; ", changes)}",
                 id
             );
 
@@ -372,7 +372,7 @@ namespace STOMS.Service.Services.Implementations
             try
             {
                 if (await UnitOfWork.RequestRepository.ExistsBySubjectIdAsync(id))
-                    throw new ArgumentException("Subject đang được sử dụng. Không thể xóa.");
+                    throw new ArgumentException("Môn học đang được sử dụng. Không thể xóa.");
 
                 var existing = await GetRepository().GetByIdAsync(id, trackChanges: true);
                 if (existing == null)

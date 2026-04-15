@@ -131,29 +131,35 @@ namespace STOMS.API.Controllers
             if (memberId == null)
                 return Unauthorized();
 
-            if (request.Image == null || request.Image.Length == 0)
-                return BadRequest(new { message = "Vui lòng chọn ảnh xác nhận tham gia." });
+            if (request.Items == null || request.Items.Count == 0)
+                return BadRequest(new { message = "Danh sách điểm danh không được rỗng." });
+
+            if (request.Images == null || request.Images.Count == 0)
+                return BadRequest(new { message = "Vui lòng upload ảnh check-in." });
+
+            if (request.Images.Count != request.Items.Count)
+                return BadRequest(new { message = $"Số ảnh ({request.Images.Count}) phải bằng số thành viên ({request.Items.Count})." });
 
             try
             {
-                using var checkinStream = request.Image.OpenReadStream();
-                var imgCheckinUrl = await _imageStorage.UploadAttendanceImageAsync(
-                    request.SessionId,
-                    memberId.Value,
-                    "checkin",
-                    checkinStream,
-                    request.Image.FileName,
-                    request.Image.ContentType,
-                    request.Image.Length);
+                // Upload 1 lần cho mỗi filename trùng nhau, ghép ảnh với item theo index
+                var filenameToUrl = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
+                foreach (var group in request.Images.GroupBy(f => f.FileName, StringComparer.OrdinalIgnoreCase))
+                {
+                    var file = group.First();
+                    using var stream = file.OpenReadStream();
+                    filenameToUrl[group.Key] = await _imageStorage.UploadAttendanceImageAsync(
+                        request.SessionId, memberId.Value, "checkin",
+                        stream, file.FileName, file.ContentType, file.Length);
+                }
 
                 var items = request.Items
-                    .Select(x => (x.MemberId, x.Note))
-                    .ToList();
+                    .Select((x, i) => (x.MemberId, x.Note, filenameToUrl.GetValueOrDefault(request.Images[i].FileName)))
+                    .ToList<(long MemberId, string? Note, string? ImgUrl)>();
+
                 var (checkedIn, skippedMemberIds) = await _service.CheckInBatchAsync(
-                    request.SessionId,
-                    items,
-                    memberId.Value,
-                    imgCheckinUrl);
+                    request.SessionId, items, memberId.Value);
+
                 return Ok(new AttendanceCheckInBatchResponse
                 {
                     CheckedIn = _mapper.Map<List<AttendanceResponse>>(checkedIn),
@@ -175,29 +181,34 @@ namespace STOMS.API.Controllers
             if (memberId == null)
                 return Unauthorized();
 
-            if (request.Image == null || request.Image.Length == 0)
-                return BadRequest(new { message = "Vui lòng chọn ảnh xác nhận kết thúc." });
+            if (request.Items == null || request.Items.Count == 0)
+                return BadRequest(new { message = "Danh sách điểm danh không được rỗng." });
+
+            if (request.Images == null || request.Images.Count == 0)
+                return BadRequest(new { message = "Vui lòng upload ảnh check-out." });
+
+            if (request.Images.Count != request.Items.Count)
+                return BadRequest(new { message = $"Số ảnh ({request.Images.Count}) phải bằng số thành viên ({request.Items.Count})." });
 
             try
             {
-                using var checkoutStream = request.Image.OpenReadStream();
-                var imgCheckoutUrl = await _imageStorage.UploadAttendanceImageAsync(
-                    request.SessionId,
-                    memberId.Value,
-                    "checkout",
-                    checkoutStream,
-                    request.Image.FileName,
-                    request.Image.ContentType,
-                    request.Image.Length);
+                // Upload 1 lần cho mỗi filename trùng nhau, ghép ảnh với item theo index
+                var filenameToUrl = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
+                foreach (var group in request.Images.GroupBy(f => f.FileName, StringComparer.OrdinalIgnoreCase))
+                {
+                    var file = group.First();
+                    using var stream = file.OpenReadStream();
+                    filenameToUrl[group.Key] = await _imageStorage.UploadAttendanceImageAsync(
+                        request.SessionId, memberId.Value, "checkout",
+                        stream, file.FileName, file.ContentType, file.Length);
+                }
 
                 var items = request.Items
-                    .Select(x => (x.MemberId, x.Note))
-                    .ToList();
+                    .Select((x, i) => (x.MemberId, x.Note, filenameToUrl.GetValueOrDefault(request.Images[i].FileName)))
+                    .ToList<(long MemberId, string? Note, string? ImgUrl)>();
+
                 var (checkedOut, notCheckedInMemberIds) = await _service.CheckOutBatchAsync(
-                    request.SessionId,
-                    items,
-                    memberId.Value,
-                    imgCheckoutUrl);
+                    request.SessionId, items, memberId.Value);
 
                 var message = notCheckedInMemberIds.Count > 0
                     ? "Có thành viên chưa check-in nên không thể check-out"

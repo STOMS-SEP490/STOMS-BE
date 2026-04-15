@@ -191,6 +191,28 @@ namespace STOMS.API.Controllers
             return Ok(_mapper.Map<RequestResponse>(approved));
         }
 
+        // PUT: api/requests/{id}/prepare-team-assignments
+        [HttpPut("{id:long}/prepare-team-assignments")]
+        [Authorize(Roles = "1,3")]
+        public async Task<ActionResult<RequestResponse>> PrepareTeamAssignments(long id)
+        {
+            try
+            {
+                var result = await _service.PrepareTeamAssignmentsAsync(id);
+                if (result == null)
+                    return NotFound();
+                return Ok(_mapper.Map<RequestResponse>(result));
+            }
+            catch (NotFoundException ex)
+            {
+                return NotFound(new { message = ex.Message });
+            }
+            catch (ArgumentException ex)
+            {
+                return BadRequest(new { message = ex.Message });
+            }
+        }
+
         // PUT: api/requests/{id}/reject
         [HttpPut("{id:long}/reject")]
         [Authorize(Roles = "1")]
