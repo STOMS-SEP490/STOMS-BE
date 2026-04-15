@@ -175,6 +175,30 @@ namespace STOMS.API.Controllers
             }
         }
 
+        // PUT: api/notifications/read-all - member đánh dấu đã đọc
+        [HttpPut("read-all")]
+        [Authorize]
+        public async Task<IActionResult> MarkAllAsRead()
+        {
+            var memberId = GetMemberIdFromClaims();
+            if (memberId == null)
+                return Unauthorized();
+
+            try
+            {
+                var updatedCount = await _service.MarkAllAsReadAsync(memberId.Value);
+
+                return Ok(new
+                {
+                    message = "Đã đánh dấu tất cả thông báo là đã đọc.",
+                    updatedCount
+                });
+            }
+            catch (ArgumentException ex)
+            {
+                return BadRequest(ex.Message);
+            }
+        }
         private long? GetMemberIdFromClaims()
         {
             var memberClaim = User.FindFirst("memberId");

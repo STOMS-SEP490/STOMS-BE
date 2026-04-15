@@ -421,7 +421,7 @@ namespace STOMS.Service.Services.Implementations
                             userId,
                             (short)AuditEntityType.Reservation,
                             "CANCEL_RESERVATION",
-                            $"{actorName} đã huỷ lịch đặt thiết bị (Equipment Code: {existing.EquipmentCode}) do {reasonText}",
+                            $"{actorName} đã huỷ đơn yêu cầu thiết bị (Equipment Code: {existing.EquipmentCode}) do {reasonText}",
                             er.ReservationId
                         );
 
@@ -443,10 +443,10 @@ namespace STOMS.Service.Services.Implementations
                                 await _notificationService.SendPushToMembersAsync(
                                     memberIds: new List<long> { managerId.Value },
                                     type: "RESERVATION",
-                                    title: "Lịch đặt thiết bị bị huỷ",
+                                    title: "Đơn yêu cầu thiết bị đã bị huỷ",
                                     message:
-                                        $"Lịch đặt thiết bị ({sessionInfo}) đã bị huỷ do {reasonText}. " +
-                                        $"Thiết bị: {existing.EquipmentCode}. Vui lòng kiểm tra và đặt lại nếu cần."
+                                        $"Đơn yêu cầu thiết bị ({sessionInfo}) đã bị huỷ do {reasonText}. " +
+                                        $"Thiết bị: {existing.EquipmentCode}. Vui lòng kiểm tra và yêu cầu lại nếu cần."
                                 );
                             }
                         }
@@ -473,7 +473,7 @@ namespace STOMS.Service.Services.Implementations
                 {
                     if (cancelledCount > 0)
                     {
-                        description += $" Hệ thống đã tạm huỷ {cancelledCount} lịch đặt trong tương lai.";
+                        description += $" Hệ thống đã tạm huỷ {cancelledCount} đơn yêu cầu thiết bị trong tương lai.";
                     }
                 }
                 await UnitOfWork.AuditLogRepository.AddAuditLogAsync(

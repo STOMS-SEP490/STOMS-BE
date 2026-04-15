@@ -424,7 +424,7 @@ namespace STOMS.Service.Services.Implementations
                                 userId,
                                 (short)AuditEntityType.Reservation,
                                 "CANCEL_RESERVATION",
-                                $"{actorName} đã huỷ lịch đặt thiết bị (Equipment Code: {entity.Equipment.EquipmentCode}) do {reasonText} trong phiếu mượn (Id: {borrowing.BorrowingId})",
+                                $"{actorName} đã huỷ đơn yêu cầu thiết bị (Equipment Code: {entity.Equipment.EquipmentCode}) do {reasonText} trong phiếu mượn (Id: {borrowing.BorrowingId})",
                                 er.ReservationId
                             );
 
@@ -446,10 +446,10 @@ namespace STOMS.Service.Services.Implementations
                                     await _notificationService.SendPushToMembersAsync(
                                     memberIds: new List<long> { managerId.Value },
                                     type: "RESERVATION",
-                                    title: "Lịch đặt thiết bị bị huỷ",
+                                    title: "Đơn yêu cầu thiết bị đã bị huỷ",
                                     message:
-                                        $"Lịch đặt thiết bị ({sessionInfo}) đã bị huỷ do {reasonText}. " +
-                                        $"Thiết bị: {entity.Equipment.EquipmentCode}. Vui lòng kiểm tra và đặt lại nếu cần."
+                                        $"Đơn yêu cầu thiết bị ({sessionInfo}) đã bị huỷ do {reasonText}. " +
+                                        $"Thiết bị: {entity.Equipment.EquipmentCode}. Vui lòng kiểm tra và yêu c lại nếu cần."
                                 );
                                 }
                             }

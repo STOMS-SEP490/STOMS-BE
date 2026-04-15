@@ -631,7 +631,7 @@ public class BackgroundJobService : IBackgroundJobService
             await _notificationService.SendPushToMembersAsync(
                 equipmentManagerIds.ToList(),
                 "EQUIPMENT",
-                "Thiết bị đặt trước hôm nay",
+                "Đơn yêu cầu thiết bị hôm nay",
                 reservationMessage
             );
         }

@@ -716,7 +716,7 @@ namespace STOMS.Service.Services.Implementations
                                 member.UserId,
                                 (short)AuditEntityType.Reservation,
                                 "CANCEL_RESERVATION",
-                                $"{actorName} đã huỷ lịch đặt thiết bị (Equipment Code: {equipment.Equipment.EquipmentCode}) do session \"Buổi {session.SessionNo}\" bị huỷ (Request: {session.Request?.RequestCode})",
+                                $"{actorName} đã huỷ lịch đơn yêu cầu thiết bị (Equipment Code: {equipment.Equipment.EquipmentCode}) do session \"Buổi {session.SessionNo}\" bị huỷ (Request: {session.Request?.RequestCode})",
                                 equipment.ReservationId
                             );
                         }
@@ -824,7 +824,7 @@ namespace STOMS.Service.Services.Implementations
                         title = "Yêu cầu đã bị huỷ";
 
                         message = $"Yêu cầu {request.RequestCode} đã bị huỷ bởi {actorName}. " +
-                                  $"Toàn bộ các {sessionTypePlural} chưa diễn ra, phân công nhân sự và lịch đặt thiết bị liên quan đã được huỷ. " +
+                                  $"Toàn bộ các {sessionTypePlural} chưa diễn ra, phân công nhân sự và đơn yêu cầu thiết bị liên quan đã được huỷ. " +
                                   $"Vui lòng kiểm tra lại các nhiệm vụ, lịch làm việc hoặc tài nguyên bạn phụ trách!";
                     }
                     else // Completed
@@ -1007,49 +1007,131 @@ namespace STOMS.Service.Services.Implementations
         {
             if (id <= 0)
                 throw new ArgumentException("Mã yêu cầu không hợp lệ");
-            var entity = await UnitOfWork.RequestRepository
-                .GetForApprovalAsync(id);
+
+            var entity = await UnitOfWork.RequestRepository.GetForApprovalAsync(id);
             if (entity == null)
                 throw new NotFoundException("Không tìm thấy yêu cầu này");
             if (entity.Status != (short)RequestStatus.Pending)
                 throw new ArgumentException("Chỉ có thể duyệt yêu cầu đang ở trạng thái Chờ duyệt.");
-            var pcMemberId = entity.ProgramCoordinatorId;
-            var sessionWithoutTeam = entity.Sessions?
-                .FirstOrDefault(s => s.TeamSessions == null || !s.TeamSessions.Any());
 
-            if (sessionWithoutTeam != null)
-                throw new ArgumentException(
-                    "Phải gán đội cho tất cả các phiên trước khi duyệt.");
+            Member? manager = null;
+            if (approvedByMemberId.HasValue)
+            {
+                manager = await UnitOfWork.MemberRepository.GetByIdAsync(approvedByMemberId.Value);
+                if (manager == null)
+                    throw new ArgumentException($"Member với Id {approvedByMemberId} không tồn tại.");
+            }
 
             await using var transaction = await UnitOfWork.BeginTransactionAsync();
-
             try
             {
-                // Tạo các Assignment trống theo cấu hình TeamSession của từng session
+                // Cập nhật trạng thái request
+                entity.Status = (short)RequestStatus.Approved;
+                entity.ApprovedAt = VietnamTimeHelper.Now();
+                entity.ApprovedByMemberId = approvedByMemberId;
+                entity.UpdatedAt = VietnamTimeHelper.Now();
+
+                // Tạo đủ Assignment Teacher rỗng theo TeachersRequired (giống logic TA ở PrepareTeamAssignments)
                 foreach (var session in entity.Sessions ?? Enumerable.Empty<Session>())
                 {
-                    // Nếu session đã có assignment (do tạo trước đó) thì bỏ qua để tránh nhân đôi
-                    if (session.Assignments != null && session.Assignments.Any())
-                        continue;
+                    var teachersRequired = session.TeachersRequired ?? 1;
+                    if (teachersRequired < 1)
+                    {
+                        teachersRequired = 1;
+                    }
+
+                    var existingTeacherCount = session.Assignments?
+                        .Count(a => a.StaffRole == StaffRole.Teacher.ToString()) ?? 0;
+
+                    for (var i = existingTeacherCount; i < teachersRequired; i++)
+                    {
+                        await UnitOfWork.AssignmentRepository.AddAsync(new Assignment
+                        {
+                            SessionId = session.SessionId,
+                            StaffRole = StaffRole.Teacher.ToString(),
+                            Status = (short)AssignmentStatus.Pending,
+                            AssignedByMemberId = approvedByMemberId
+                        });
+                    }
+                }
+
+                UnitOfWork.RequestRepository.Update(entity);
+                await UnitOfWork.SaveChangesAsync();
+
+                // Audit log
+                if (manager != null)
+                {
+                    await UnitOfWork.AuditLogRepository.AddAuditLogAsync(
+                        manager.UserId,
+                        (short)AuditEntityType.Request,
+                        "APPROVE_REQUEST",
+                        $"Manager {manager.FullName} đã duyệt request {entity.RequestCode} (RequestId: {entity.RequestId}).",
+                        entity.RequestId
+                    );
+                    await UnitOfWork.SaveChangesAsync();
+                }
+
+                // Thông báo cho Program Coordinator
+                string sessionTypePlural = entity.SubjectId.HasValue
+                    ? "buổi học"
+                    : entity.EventId.HasValue ? "buổi sự kiện" : "buổi";
+
+                if (entity.ProgramCoordinatorId.HasValue)
+                {
+                    await _notificationService.SendPushToMembersAsync(
+                        memberIds: new List<long> { entity.ProgramCoordinatorId.Value },
+                        type: "REQUEST",
+                        title: "Yêu cầu đã được duyệt",
+                        message: $"Yêu cầu {entity.RequestCode} đã được duyệt. Các {sessionTypePlural} đã sẵn sàng để phân công."
+                    );
+                }
+
+                await transaction.CommitAsync();
+                return _mapper.Map<RequestBM>(entity);
+            }
+            catch
+            {
+                await transaction.RollbackAsync();
+                throw;
+            }
+        }
+
+        public async Task<RequestBM?> PrepareTeamAssignmentsAsync(long id)
+        {
+            if (id <= 0)
+                throw new ArgumentException("Mã yêu cầu không hợp lệ");
+
+            var entity = await UnitOfWork.RequestRepository.GetForApprovalAsync(id);
+            if (entity == null)
+                throw new NotFoundException("Không tìm thấy yêu cầu này");
+            if (entity.Status != (short)RequestStatus.Approved)
+                throw new ArgumentException("Chỉ có thể chuẩn bị phân công cho yêu cầu đã được duyệt.");
+
+            // Tất cả session phải được gán đội trước
+            var sessionWithoutTeam = entity.Sessions?
+                .FirstOrDefault(s => s.TeamSessions == null || !s.TeamSessions.Any());
+            if (sessionWithoutTeam != null)
+                throw new ArgumentException("Phải gán đội cho tất cả các phiên trước khi chuẩn bị phân công.");
+
+            await using var transaction = await UnitOfWork.BeginTransactionAsync();
+            try
+            {
+                foreach (var session in entity.Sessions ?? Enumerable.Empty<Session>())
+                {
+                    // Cập nhật trạng thái session
+                    session.Status = (short)SessionStatus.Approved;
 
                     foreach (var teamSession in session.TeamSessions ?? Enumerable.Empty<TeamSession>())
                     {
                         var leaderId = teamSession.Team?.LeaderMemberId;
-                        var teachersRequired = teamSession.TeachersRequired ?? 0;
                         var tasRequired = teamSession.TasRequired ?? 0;
 
-                        for (var i = 0; i < teachersRequired; i++)
-                        {
-                            await UnitOfWork.AssignmentRepository.AddAsync(new Assignment
-                            {
-                                SessionId = session.SessionId,
-                                StaffRole = StaffRole.Teacher.ToString(),
-                                Status = (short)AssignmentStatus.Pending,
-                                AssignedByMemberId = leaderId
-                            });
-                        }
+                        // Tạo TA assignment rỗng theo số slot của team, chưa có thì mới tạo
+                        var existingTaCount = session.Assignments?
+                            .Count(a => a.StaffRole == StaffRole.Ta.ToString()
+                                     && a.AssignedByMemberId == leaderId) ?? 0;
 
-                        for (var i = 0; i < tasRequired; i++)
+                        for (var i = existingTaCount; i < tasRequired; i++)
                         {
                             await UnitOfWork.AssignmentRepository.AddAsync(new Assignment
                             {
@@ -1062,71 +1144,21 @@ namespace STOMS.Service.Services.Implementations
                     }
                 }
 
-            entity.Status = (short)RequestStatus.Approved;
-            entity.ApprovedAt = VietnamTimeHelper.Now();
-
-            foreach (var session in entity.Sessions ?? Enumerable.Empty<Session>())
-            {
-                session.Status = (short)SessionStatus.Approved;
-            }
-
-            if (approvedByMemberId.HasValue)
-            {
-                var member = await UnitOfWork.MemberRepository
-                    .GetByIdAsync(approvedByMemberId.Value);
-                if (member == null)
-                    throw new ArgumentException($"Member với Id {approvedByMemberId} không tồn tại.");
-            }
-            entity.ApprovedByMemberId = approvedByMemberId;
-            entity.UpdatedAt = VietnamTimeHelper.Now();
-
-                UnitOfWork.RequestRepository.Update(entity);
                 await UnitOfWork.SaveChangesAsync();
 
-                if (approvedByMemberId.HasValue)
-                {
-                    var manager = await UnitOfWork.MemberRepository.GetByIdAsync(approvedByMemberId.Value);
-
-                    await UnitOfWork.AuditLogRepository.AddAuditLogAsync(
-                        manager.UserId,
-                        (short)AuditEntityType.Request,
-                        "APPROVE_REQUEST",
-                        $"Manager {manager.FullName} đã duyệt request {entity.RequestCode} (RequestId: {entity.RequestId}). " +
-                        $"Tất cả session đã được chuyển sang Approved.",
-                        entity.RequestId
-                    );
-                }
-                await UnitOfWork.SaveChangesAsync();
-
-                // ===== LẤY LEADER IDS =====
+                // Thông báo cho từng Team Leader
                 var leaderIds = entity.Sessions?
                     .SelectMany(s => s.TeamSessions ?? Enumerable.Empty<TeamSession>())
                     .Select(ts => ts.Team?.LeaderMemberId)
-                    .Where(id => id.HasValue)
-                    .Select(id => id.Value)
+                    .Where(lid => lid.HasValue)
+                    .Select(lid => lid!.Value)
                     .Distinct()
                     .ToList() ?? new List<long>();
 
-                // ===== NOTIFICATION =====
-
                 string sessionTypePlural = entity.SubjectId.HasValue
-                ? "buổi học"
-                : entity.EventId.HasValue
-                    ? "buổi sự kiện"
-                    : "buổi";
+                    ? "buổi học"
+                    : entity.EventId.HasValue ? "buổi sự kiện" : "buổi";
 
-                // PC
-                if (entity.ProgramCoordinatorId.HasValue)
-                {
-                    await _notificationService.SendPushToMembersAsync(
-                        memberIds: new List<long> { entity.ProgramCoordinatorId.Value },
-                        type: "REQUEST",
-                        title: "Yêu cầu đã được duyệt",
-                        message: $"Yêu cầu {entity.RequestCode} đã được duyệt. Các {sessionTypePlural} đã sẵn sàng để phân công."
-                    );
-                }
-
-                // Leader
                 if (leaderIds.Any())
                 {
                     await _notificationService.SendPushToMembersAsync(
@@ -1136,6 +1168,7 @@ namespace STOMS.Service.Services.Implementations
                         message: $"Bạn được giao quản lý các {sessionTypePlural} của yêu cầu {entity.RequestCode}. Vui lòng tiến hành phân công nhân sự."
                     );
                 }
+
                 await transaction.CommitAsync();
                 return _mapper.Map<RequestBM>(entity);
             }

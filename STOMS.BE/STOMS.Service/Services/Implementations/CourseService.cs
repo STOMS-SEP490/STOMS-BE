@@ -41,10 +41,10 @@ namespace STOMS.Service.Services.Implementations
             model.CourseName = model.CourseName?.Trim();
             model.Description = model.Description?.Trim();
             if (string.IsNullOrWhiteSpace(model.CourseCode))
-                throw new ArgumentException("Mã khóa học không được để trống");
+                throw new ArgumentException("Mã khung chương trình không được để trống");
 
             if (string.IsNullOrWhiteSpace(model.CourseName))
-                throw new ArgumentException("Tên khóa học không được để trống");
+                throw new ArgumentException("Tên khung chương trình không được để trống");
 
             if (string.IsNullOrWhiteSpace(model.Description))
                 throw new ArgumentException("Mô tả không được để trống.");
@@ -52,18 +52,18 @@ namespace STOMS.Service.Services.Implementations
             // ===== LENGTH VALIDATION =====
             // Theo DB: CourseCode varchar(50)
             if (model.CourseCode.Length > 50)
-                throw new ArgumentException("Mã khóa học không được vượt quá 50 ký tự");
+                throw new ArgumentException("Mã khung chương trình không được vượt quá 50 ký tự");
 
             // Theo bảng test: CourseName max length = 200
             if (model.CourseName.Length > 200)
-                throw new ArgumentException("Tên khóa học không được vượt quá 200 ký tự");
+                throw new ArgumentException("Tên khung chương trình không được vượt quá 200 ký tự");
 
             if (courseSubjects == null || courseSubjects.Count == 0)
                 throw new ArgumentException("Danh sách môn học là bắt buộc");
 
             if (await UnitOfWork.CourseRepository.IsCourseCodeDuplicateAsync(model.CourseCode))
             {
-                throw new ArgumentException("Mã khóa học đã tồn tại");
+                throw new ArgumentException("Mã khung chương trình đã tồn tại");
             }
 
             await using var transaction = await UnitOfWork.DbContext.Database.BeginTransactionAsync();
@@ -105,7 +105,7 @@ namespace STOMS.Service.Services.Implementations
                     CurrentUserId,
                     (short)AuditEntityType.Course,
                     "CREATE_COURSE",
-                    $"{actorName} đã tạo khóa học \"{created.CourseName}\" " +
+                    $"{actorName} đã tạo khung chương trình \"{created.CourseName}\" " +
                     $"(Code: {created.CourseCode}). " +
                     $"SubjectIds: {subjectText}. ",
                     created.CourseId
@@ -127,11 +127,11 @@ namespace STOMS.Service.Services.Implementations
                 throw new ArgumentException("CourseId không hợp lệ");
 
             if (await UnitOfWork.RequestRepository.IsCourseInUseAsync(id))
-                throw new ArgumentException("Khóa học đang được sử dụng. Không thể chuyển trạng thái.");
+                throw new ArgumentException("Khung chương trình đang được sử dụng. Không thể chuyển trạng thái.");
 
             var existing = await GetRepository().GetByIdAsync(id, trackChanges: true);
             if (existing == null)
-                throw new ArgumentException("Không tìm thấy khóa học");
+                throw new ArgumentException("Không tìm thấy khung chương trình");
             if (!existing.IsActive)
                 return await GetByIdAsync(id, includeDetails: true);
 
@@ -157,7 +157,7 @@ namespace STOMS.Service.Services.Implementations
                     CurrentUserId,
                     (short)AuditEntityType.Course,
                     "DEACTIVATE_COURSE",
-                    $"{actorName} đã đổi trạng thái hoạt động khóa học \"{existing.CourseName}\" " +
+                    $"{actorName} đã đổi trạng thái hoạt động khung chương trình \"{existing.CourseName}\" " +
                     $"(Code: {existing.CourseCode}). Trạng thái: Hoạt động thành Không hoạt động.",
                     existing.CourseId
                 );
@@ -178,7 +178,7 @@ namespace STOMS.Service.Services.Implementations
         {
             var existing = await GetRepository().GetByIdAsync(id, trackChanges: true);
             if (existing == null)
-                throw new ArgumentException("Không tìm thấy khóa học");
+                throw new ArgumentException("Không tìm thấy khung chương trình");
             if (existing.IsActive)
                 return await GetByIdAsync(id, includeDetails: true);
             await using var tran = await UnitOfWork.BeginTransactionAsync();
@@ -202,7 +202,7 @@ namespace STOMS.Service.Services.Implementations
                     CurrentUserId,
                     (short)AuditEntityType.Course,
                     "ACTIVATE_COURSE",
-                    $"{actorName} đã đổi trạng thái hoạt động khóa học \"{existing.CourseName}\" " +
+                    $"{actorName} đã đổi trạng thái hoạt động khung chương trình \"{existing.CourseName}\" " +
                     $"(Code: {existing.CourseCode}). Trạng thái: không hoạt động thành hoạt động. ",
                     existing.CourseId
                 );
@@ -222,42 +222,42 @@ namespace STOMS.Service.Services.Implementations
         public async Task<CourseBM> UpdateAsync(long id, CourseBM model, long CurrentUserId)
         {
             if (id <= 0)
-                throw new ArgumentException("Id khóa học không hợp lệ.");
+                throw new ArgumentException("Id khung chương trình không hợp lệ.");
 
             if (model == null)
                 throw new ArgumentException("Vui lòng điền đầy đủ tất cả thông tin.");
 
             var existing = await GetRepository().GetByIdAsync(id, trackChanges: true);
             if (existing == null)
-                throw new ResourceNotFoundException("Không tìm thấy khóa học.");
+                throw new ResourceNotFoundException("Không tìm thấy khung chương trình.");
 
             if (await UnitOfWork.RequestRepository.ExistsByCourseIdAsync(id))
-                throw new ArgumentException("Khóa học đã được thực hiện ở các yêu cầu. Vui lòng tạo khóa học mới.");
+                throw new ArgumentException("Khung chương trình đã được thực hiện ở các yêu cầu. Vui lòng tạo khung chương trình mới.");
 
             model.CourseCode = model.CourseCode?.Trim();
             model.CourseName = model.CourseName?.Trim();
             model.Description = model.Description?.Trim();
 
             if (string.IsNullOrWhiteSpace(model.CourseCode))
-                throw new ArgumentException("Mã khóa học không được để trống");
+                throw new ArgumentException("Mã khung chương trình không được để trống");
 
             if (string.IsNullOrWhiteSpace(model.CourseName))
-                throw new ArgumentException("Tên khóa học không được để trống");
+                throw new ArgumentException("Tên khung chương trình không được để trống");
 
             if (string.IsNullOrWhiteSpace(model.Description))
                 throw new ArgumentException("Mô tả không được để trống.");
 
             // Theo DB: CourseCode varchar(50)
             if (model.CourseCode.Length > 50)
-                throw new ArgumentException("Mã khóa học không được vượt quá 50 ký tự");
+                throw new ArgumentException("Mã khung chương trình không được vượt quá 50 ký tự");
 
             // Theo DB: CourseName max length = 200
             if (model.CourseName.Length > 200)
-                throw new ArgumentException("Tên khóa học không được vượt quá 200 ký tự");
+                throw new ArgumentException("Tên khung chương trình không được vượt quá 200 ký tự");
 
             if (await UnitOfWork.CourseRepository.IsCourseCodeDuplicateAsync(model.CourseCode, id))
             {
-                throw new ArgumentException("Mã khóa học đã tồn tại");
+                throw new ArgumentException("Mã khung chương trình đã tồn tại");
             }
             // Lưu giá trị cũ
             var oldCode = existing.CourseCode;
@@ -303,7 +303,7 @@ namespace STOMS.Service.Services.Implementations
                     CurrentUserId,
                     (short)AuditEntityType.Course,
                     "UPDATE_COURSE",
-                    $"{actorName} đã cập nhật thông tin khóa học \"{existing.CourseName}\" " +
+                    $"{actorName} đã cập nhật thông tin khung chương trình \"{existing.CourseName}\" " +
                     $"(Code: {existing.CourseCode}). Thay đổi: {changeText}.",
                     existing.CourseId
                 );
@@ -339,7 +339,7 @@ namespace STOMS.Service.Services.Implementations
             var isUsed = await UnitOfWork.RequestRepository.ExistsByCourseIdAsync(courseId);
 
             if (isUsed)
-                throw new ArgumentException($"Khóa học {courseId} đã được sử dụng. Không thể xóa.");
+                throw new ArgumentException($"Khung chương trình {courseId} đã được sử dụng. Không thể xóa.");
 
             // 5. Transaction
             await using var transaction = await UnitOfWork.BeginTransactionAsync();
@@ -357,7 +357,7 @@ namespace STOMS.Service.Services.Implementations
 
                 // 7. Audit log
                 var description =
-                    $"{actorName} đã xóa khóa học \"{courseName}\" (CourseId: {courseId}).";
+                    $"{actorName} đã xóa khung chương trình \"{courseName}\" (CourseId: {courseId}).";
 
                 await UnitOfWork.AuditLogRepository.AddAuditLogAsync(
                     userId,
