@@ -115,9 +115,9 @@ namespace STOMS.Service.Services.Implementations
                     throw new ArgumentException("Số thứ tự buổi (SessionNo) không hợp lệ");
 
                 if (!s.Duration.HasValue)
-                    throw new ArgumentException("Thời lượng (Duration) là bắt buộc");
+                    throw new ArgumentException("Thời lượng buổi sự kiện là bắt buộc.");
                 if (s.Duration.Value <= TimeSpan.Zero)
-                    throw new ArgumentException("Thời lượng (Duration) phải lớn hơn 00:00:00");
+                    throw new ArgumentException("Thời lượng buổi sự kiện phải lớn hơn 00:00:00.");
             }
 
             await using var transaction = await UnitOfWork.BeginTransactionAsync();

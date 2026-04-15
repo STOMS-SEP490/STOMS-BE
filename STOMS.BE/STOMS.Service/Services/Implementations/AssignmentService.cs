@@ -311,27 +311,60 @@ namespace STOMS.Service.Services.Implementations
             if (assignment.Session == null)
                 throw new ArgumentException("Phân công này chưa có buổi hợp lệ.");
 
-
-            if (assignment.AssignedByMemberId != currentMemberId)
+            var currentMember = await UnitOfWork.MemberRepository.GetByIdAsync(currentMemberId);
+            if (currentMember?.User == null)
                 throw new UnauthorizedAccessException("Bạn không có quyền xem gợi ý cho phân công này.");
 
+            var isManager = currentMember.User.RoleId == (long)StaffRole.Manager;
+            var isTeamLeader = currentMember.User.RoleId == (long)StaffRole.TeamLeader;
 
-            var leader = assignment.AssignedByMember;
-            if (leader?.TeamId == null)
-                throw new ArgumentException("Trưởng nhóm chưa thuộc nhóm nào.");
+            if (!isManager && !isTeamLeader)
+                throw new UnauthorizedAccessException("Bạn không có quyền xem gợi ý cho phân công này.");
+
+            if (isManager)
+            {
+                if (!string.Equals(assignment.StaffRole, StaffRole.Teacher.ToString(), StringComparison.OrdinalIgnoreCase))
+                    throw new UnauthorizedAccessException("Quản lý chỉ được xem gợi ý cho phân công giảng viên.");
+            }
+
+            if (isTeamLeader)
+            {
+                // Team Leader chỉ được xem gợi ý cho TA + chỉ được xem assignment do chính mình tạo/giao
+                if (!string.Equals(assignment.StaffRole, StaffRole.Ta.ToString(), StringComparison.OrdinalIgnoreCase))
+                    throw new UnauthorizedAccessException("Trưởng nhóm chỉ được xem gợi ý cho phân công trợ giảng.");
+
+                if (assignment.AssignedByMemberId != currentMemberId)
+                    throw new UnauthorizedAccessException("Bạn không có quyền xem gợi ý cho phân công này.");
+            }
 
             var targetRoleId = MapAssignmentStaffRoleToRoleId(assignment.StaffRole);
             var requiredSkillIds = ExtractSessionSkillIds(assignment.Session);
-            var candidateMembers = await UnitOfWork.MemberRepository
-                .GetTeamMembersWithSkillsAsync(leader.TeamId.Value, targetRoleId);
 
-            // Thêm team leader vào danh sách gợi ý cho cả 2 loại staff_role (Teacher/Ta).
-            // Team leader có role = TeamLeader nên query theo role teacher/ta sẽ không trả về họ.
-            var candidates = (candidateMembers?.ToList()) ?? new List<Member>();
-            if (leader != null && leader.MemberId > 0 &&
-                !candidates.Any(m => m.MemberId == leader.MemberId))
+            List<Member> candidates;
+            if (isManager)
             {
-                candidates.Add(leader);
+                // Manager xem suggest cho Teacher: lấy toàn bộ teacher (active) kèm skills
+                var teachers = await UnitOfWork.MemberRepository.GetMembersWithSkillsByRoleAsync(targetRoleId);
+                candidates = teachers?.ToList() ?? new List<Member>();
+            }
+            else
+            {
+                // Team Leader: suggest trong team của mình
+                var leader = assignment.AssignedByMember;
+                if (leader?.TeamId == null)
+                    throw new ArgumentException("Trưởng nhóm chưa thuộc nhóm nào.");
+
+                var teamMembers = await UnitOfWork.MemberRepository
+                    .GetTeamMembersWithSkillsAsync(leader.TeamId.Value, targetRoleId);
+
+                candidates = teamMembers?.ToList() ?? new List<Member>();
+
+                // Thêm team leader vào danh sách gợi ý (TL có role = TeamLeader nên query theo role TA sẽ không trả về họ)
+                if (leader != null && leader.MemberId > 0 &&
+                    !candidates.Any(m => m.MemberId == leader.MemberId))
+                {
+                    candidates.Add(leader);
+                }
             }
 
             if (candidates.Count == 0)
