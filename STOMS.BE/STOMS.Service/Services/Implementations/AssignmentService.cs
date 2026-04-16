@@ -84,6 +84,7 @@ namespace STOMS.Service.Services.Implementations
                 .Distinct()
                 .ToList();
             var leader = await UnitOfWork.MemberRepository.GetByIdAsync(currentMemberId);
+            var isManager = leader?.User?.RoleId == (long)StaffRole.Manager;
             bool isNotifyAssignmentComplete = false;
             if (items.Any(x => x.AssignmentId <= 0))
                 throw new ArgumentException("Có mã phân công không hợp lệ.");
@@ -117,7 +118,7 @@ namespace STOMS.Service.Services.Implementations
                 (short)SessionStatus.AssignmentRejected
             };
             if (!allowedStatuses.Contains(session.Status))
-                throw new ArgumentException("Chỉ có thể phân công khi buổi ở trạng thái Chờ duyệt, Đã duyệt, Duyệt phân công hoặc Từ chối phân công.");
+                throw new ArgumentException("Chỉ có thể phân công khi buổi ở trạng thái Đã duyệt, Duyệt phân công hoặc Từ chối phân công.");
 
             // Lấy tất cả assignment của session để kiểm tra trùng và sử dụng lại
             var allAssignments = await assignmentRepo.GetBySessionIdAsync(sessionId);
@@ -135,7 +136,7 @@ namespace STOMS.Service.Services.Implementations
                 if (assignment.SessionId != sessionId)
                     throw new ArgumentException("Các phân công phải thuộc cùng một buổi. Không thể phân công.");
 
-                if (assignment.AssignedByMemberId != currentMemberId)
+                if (!isManager && assignment.AssignedByMemberId != currentMemberId)
                     throw new UnauthorizedAccessException("Chỉ được phân công thuộc phạm vi nhóm của bạn.");
 
                 // Chỉ xử lý assignment đang ở trạng thái Pending (1) hoặc Rejected (3).
@@ -157,7 +158,7 @@ namespace STOMS.Service.Services.Implementations
                 // TeamLeader được phép phân công thay thế cho cả Teacher/Ta
                 var teamLeaderRoleId = (long)StaffRole.TeamLeader;
                 if (member.User == null ||
-                    (member.User.RoleId != targetRoleId && member.User.RoleId != teamLeaderRoleId))
+                    (member.RoleId != targetRoleId && member.User.RoleId != teamLeaderRoleId))
                     throw new ArgumentException($"Thành viên {member.FullName} không có vai trò phù hợp với vai trò yêu cầu của phân công.");
 
                 // Kiểm tra trùng lịch với các assignment khác của cùng staff
@@ -331,7 +332,7 @@ namespace STOMS.Service.Services.Implementations
             {
                 // Team Leader chỉ được xem gợi ý cho TA + chỉ được xem assignment do chính mình tạo/giao
                 if (!string.Equals(assignment.StaffRole, StaffRole.Ta.ToString(), StringComparison.OrdinalIgnoreCase))
-                    throw new UnauthorizedAccessException("Trưởng nhóm chỉ được xem gợi ý cho phân công trợ giảng.");
+                    throw new UnauthorizedAccessException("Trưởng nhóm chỉ được xem gợi ý cho phân công sinh viên.");
 
                 if (assignment.AssignedByMemberId != currentMemberId)
                     throw new UnauthorizedAccessException("Bạn không có quyền xem gợi ý cho phân công này.");
@@ -936,7 +937,7 @@ namespace STOMS.Service.Services.Implementations
             {
                 StaffRole.Teacher => (long)StaffRole.Teacher,
                 StaffRole.Ta => (long)StaffRole.Ta,
-                _ => throw new ArgumentException("Chỉ hỗ trợ gợi ý cho phân công với vai trò giảng viên và trợ giảng")
+                _ => throw new ArgumentException("Chỉ hỗ trợ gợi ý cho phân công với vai trò giảng viên và sinh viên")
             };
         }
 

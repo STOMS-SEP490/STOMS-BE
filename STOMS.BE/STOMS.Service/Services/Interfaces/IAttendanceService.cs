@@ -23,5 +23,13 @@ namespace STOMS.Service.Services.Interfaces
             long sessionId,
             IReadOnlyList<(long MemberId, string? Note, string? ImgUrl)> items,
             long actingMemberId);
+
+        /// <summary>
+        /// Huỷ check-in hoặc check-out của một attendance.
+        /// isCheckIn = true: reset checkinAt, imgcheckin (và cả checkoutAt, imgcheckout nếu đã checkout).
+        /// isCheckIn = false: reset checkoutAt, imgcheckout.
+        /// Chỉ người có AttendanceByMemberId khớp với actingMemberId mới được phép.
+        /// </summary>
+        Task<AttendanceBM> ResetAttendanceAsync(long attendanceId, bool isCheckIn, string? note, long actingMemberId);
     }
 }

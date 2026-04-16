@@ -86,9 +86,12 @@ namespace STOMS.Service.Services.Implementations
                     session.EndAt,
                     teamIds);
 
-            var teacherRoleId = (long)StaffRole.Teacher;
+            // NOTE(2026-04): TẠM THỜI TẮT LUỒNG GỢI Ý GIẢNG VIÊN (Teacher).
+            // API team-suggestions hiện chỉ gợi ý TA. Giữ lại code teacher để dễ bật lại sau.
+            //
+            // var teacherRoleId = (long)StaffRole.Teacher;
             var taRoleId = (long)StaffRole.Ta;
-            var requiredTeachers = session.TeachersRequired ?? 0;
+            // var requiredTeachers = session.TeachersRequired ?? 0;
             var requiredTas = session.TasRequired ?? 0;
             var occupancyByTeamId = BuildTeamOccupancyMap(overlappingSessions);
 
@@ -99,20 +102,23 @@ namespace STOMS.Service.Services.Implementations
                 occupancyByTeamId.TryGetValue(team.TeamId, out var occupancy);
                 occupancy ??= new TeamOccupancySummary();
 
-                var totalTeacherCount = CountMembersByRole(rosterMembers, teacherRoleId);
+                // ===== TEACHER (TẮT TẠM THỜI) =====
+                // var totalTeacherCount = CountMembersByRole(rosterMembers, teacherRoleId);
                 var totalTaCount = CountMembersByRole(rosterMembers, taRoleId);
-                var availableTeacherCount = Math.Max(totalTeacherCount - occupancy.ReservedTeacherCount, 0);
+                // var availableTeacherCount = Math.Max(totalTeacherCount - occupancy.ReservedTeacherCount, 0);
                 var availableTaCount = Math.Max(totalTaCount - occupancy.ReservedTaCount, 0);
                 var conflictedMemberIds = occupancy.ConflictSessionsByMemberId.Keys.ToHashSet();
 
-                var matchingSkillTeacherCount = Math.Min(
-                    CountMatchingMembersByRole(rosterMembers, requiredSkillSet, teacherRoleId, conflictedMemberIds),
-                    availableTeacherCount);
+                // var matchingSkillTeacherCount = Math.Min(
+                //     CountMatchingMembersByRole(rosterMembers, requiredSkillSet, teacherRoleId, conflictedMemberIds),
+                //     availableTeacherCount);
                 var matchingSkillTaCount = Math.Min(
                     CountMatchingMembersByRole(rosterMembers, requiredSkillSet, taRoleId, conflictedMemberIds),
                     availableTaCount);
 
                 var memberItems = rosterMembers
+                    // TA-only: chỉ lấy member role TA
+                    .Where(member => member.User?.RoleId == taRoleId)
                     .Where(member => team.LeaderMember == null || member.MemberId != team.LeaderMember.MemberId)
                     .Select(member => BuildMemberSuggestionItem(member, occupancy))
                     .ToList();
@@ -120,7 +126,9 @@ namespace STOMS.Service.Services.Implementations
                 var leaderItem = team.LeaderMember == null
                     ? null
                     : memberItems.FirstOrDefault(m => m.MemberId == team.LeaderMember.MemberId)
-                        ?? BuildMemberSuggestionItem(team.LeaderMember, occupancy);
+                        ?? (team.LeaderMember.User?.RoleId == taRoleId
+                            ? BuildMemberSuggestionItem(team.LeaderMember, occupancy)
+                            : null);
 
                 result.Add(new SuitableTeamSuggestionBM
                 {
@@ -131,11 +139,8 @@ namespace STOMS.Service.Services.Implementations
                     UpdatedAt = team.UpdatedAt,
                     Leader = leaderItem,
                     Members = memberItems,
-                    TotalTeacherCount = totalTeacherCount,
                     TotalTaCount = totalTaCount,
-                    AvailableTeacherCount = availableTeacherCount,
                     AvailableTaCount = availableTaCount,
-                    MatchingSkillTeacherCount = matchingSkillTeacherCount,
                     MatchingSkillTaCount = matchingSkillTaCount,
                     Topics = team.TeamTopics?
                             .Select(t => new TeamTopicItemBM
@@ -148,11 +153,21 @@ namespace STOMS.Service.Services.Implementations
                 });
             }
 
+            /*
+            // ===== SORT CŨ (TEACHER + TA) — TẮT TẠM THỜI =====
             return result
                 .OrderByDescending(x => x.AvailableTeacherCount >= requiredTeachers)
                 .ThenByDescending(x => x.AvailableTaCount >= requiredTas)
                 .ThenByDescending(x => x.MatchingSkillTeacherCount + x.MatchingSkillTaCount)
                 .ThenByDescending(x => x.AvailableTeacherCount + x.AvailableTaCount)
+                .ToList();
+            */
+
+            // ===== SORT TA-ONLY =====
+            return result
+                .OrderByDescending(x => x.AvailableTaCount >= requiredTas)
+                .ThenByDescending(x => x.MatchingSkillTaCount)
+                .ThenByDescending(x => x.AvailableTaCount)
                 .ToList();
         }
 
@@ -301,7 +316,7 @@ namespace STOMS.Service.Services.Implementations
 
         private static int CountMembersByRole(IEnumerable<Member> members, long roleId)
         {
-            return members.Count(member => member.User?.RoleId == roleId);
+            return members.Count(member => member.RoleId == roleId);
         }
 
         private static int CountMatchingMembersByRole(
@@ -314,7 +329,7 @@ namespace STOMS.Service.Services.Implementations
 
             foreach (var member in members)
             {
-                if (member.User?.RoleId != roleId)
+                if (member.RoleId != roleId)
                     continue;
 
                 if (conflictedMemberIds.Contains(member.MemberId))

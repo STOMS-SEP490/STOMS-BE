@@ -598,7 +598,7 @@ namespace STOMS.API.Mapping
                 .ForMember(dest => dest.UserLockedAt,
                     opt => opt.MapFrom(src => src.User != null ? src.User.LockedAt : null))
                 .ForMember(dest => dest.RoleId,
-                    opt => opt.MapFrom(src => src.User != null ? src.User.RoleId : 0))
+                    opt => opt.MapFrom(src => src.RoleId))
                 .ForMember(dest => dest.Skills, opt => opt.MapFrom(src => src.MemberSkills))
                 .ReverseMap()
                 .ForMember(dest => dest.User, opt => opt.Ignore());

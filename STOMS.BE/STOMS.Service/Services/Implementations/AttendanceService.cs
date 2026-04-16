@@ -336,6 +336,60 @@ namespace STOMS.Service.Services.Implementations
             return (checkedOut, notCheckedInMemberIds);
         }
 
+        public async Task<AttendanceBM> ResetAttendanceAsync(long attendanceId, bool isCheckIn, string? note, long actingMemberId)
+        {
+            if (attendanceId <= 0)
+                throw new ArgumentException("Mã điểm danh không hợp lệ.");
+
+            var attendance = await UnitOfWork.AttendanceRepository.GetByIdAsync(attendanceId);
+            if (attendance == null)
+                throw new NotFoundException("Bản ghi điểm danh không tồn tại.");
+
+            if (attendance.AttendanceByMemberId != actingMemberId)
+                throw new UnauthorizedAccessException("Bạn không có quyền huỷ điểm danh này.");
+
+            string actionLog;
+
+            if (isCheckIn)
+            {
+                if (!attendance.CheckinAt.HasValue)
+                    throw new ArgumentException("Bản ghi này chưa được check-in.");
+
+                attendance.CheckinAt = null;
+                attendance.Imgcheckin = null;
+                attendance.CheckoutAt = null;
+                attendance.Imgcheckout = null;
+                actionLog = "RESET_CHECKIN";
+            }
+            else
+            {
+                if (!attendance.CheckoutAt.HasValue)
+                    throw new ArgumentException("Bản ghi này chưa được check-out.");
+
+                attendance.CheckoutAt = null;
+                attendance.Imgcheckout = null;
+                actionLog = "RESET_CHECKOUT";
+            }
+
+            if (note != null)
+                attendance.Note = note;
+
+            UnitOfWork.AttendanceRepository.Update(attendance);
+
+            var actingMember = await UnitOfWork.MemberRepository.GetByIdAsync(actingMemberId);
+            var actionLabel = isCheckIn ? "check-in" : "check-out";
+            await UnitOfWork.AuditLogRepository.AddAuditLogAsync(
+                actingMember.UserId,
+                (short)AuditEntityType.Attendance,
+                actionLog,
+                $"{actingMember?.FullName ?? "Unknown"} đã huỷ {actionLabel} " +
+                $"(AttendanceId: {attendanceId}) tại buổi {attendance.SessionId}",
+                attendance.SessionId);
+
+            await UnitOfWork.SaveChangesAsync();
+            return _mapper.Map<AttendanceBM>(attendance);
+        }
+
         /// <summary>
         /// Validate chung cho cả CheckIn và CheckOut: kiểm tra session, items, quyền điểm danh.
         /// Trả về session và danh sách attendance của session.

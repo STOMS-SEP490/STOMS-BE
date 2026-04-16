@@ -64,6 +64,11 @@ GetPagedWithDetailsAsync(
                         x.TeamId == filter.TeamId);
                 }
 
+                if (filter.RoleId > 0)
+                {
+                    query = query.Where(x => x.RoleId == filter.RoleId);
+                }
+
                 // ===== String contains =====
                 if (!string.IsNullOrWhiteSpace(filter.FullName))
                 {
@@ -164,7 +169,7 @@ GetPagedWithDetailsAsync(
         {
             return await _dbContext.Members
                 .AsNoTracking()
-                .Where(m => m.TeamId == teamId && m.User != null && m.User.RoleId == roleId)
+                .Where(m => m.TeamId == teamId && m.RoleId == roleId && m.User != null && m.User.IsActive)
                 .Include(m => m.User)
                     .ThenInclude(u => u.Role)
                 .Include(m => m.MemberSkills)
@@ -180,8 +185,8 @@ GetPagedWithDetailsAsync(
                     .ThenInclude(u => u.Role)
                 .Include(m => m.MemberSkills)
                     .ThenInclude(ms => ms.Skill)
-                .Where(m => m.User != null
-                            && m.User.RoleId == roleId
+                .Where(m => m.RoleId == roleId
+                            && m.User != null
                             && m.User.IsActive)
                 .ToListAsync();
         }

@@ -666,7 +666,7 @@ namespace STOMS.Service.Services.Implementations
             }
 
             var filteredMembers = team.Members
-                .Where(m => m.User != null && roleEnums.Contains(m.User.RoleId))
+                .Where(m => m.RoleId.HasValue && roleEnums.Contains(m.RoleId.Value))
                 .ToList();
 
             var teamBM = _mapper.Map<TeamBM>(team);
