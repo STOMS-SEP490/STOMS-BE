@@ -101,12 +101,11 @@ namespace STOMS.Service.Services.Implementations
                 throw new NotFoundException("Có đội không tồn tại trong hệ thống.");
             // 5. Validate số lượng
             if (items.Any(x =>
-             (x.TeachersRequired ?? 0) < 0 ||
              (x.TasRequired ?? 0) < 0 ||
-             ((x.TeachersRequired ?? 0) == 0 && (x.TasRequired ?? 0) == 0)))
+             (x.TasRequired ?? 0) == 0))
             {
                 throw new ArgumentException(
-                    "Mỗi đội phải có ít nhất 1 giảng viên hoặc trợ giảng và số lượng giảng viên hoặc trợ giảng không được âm.");
+                    "Mỗi đội phải có ít nhất 1 sinh viên.");
             }
 
             var teamMemberCounts = await UnitOfWork.TeamRepository.GetTeamMemberCountsAsync(teamIds);
@@ -115,16 +114,11 @@ namespace STOMS.Service.Services.Implementations
             {
                 var team = teamMemberCounts[item.TeamId];
 
-                var requiredTeachers = item.TeachersRequired ?? 0;
                 var requiredTas = item.TasRequired ?? 0;
-
-                if (team.Teachers < requiredTeachers)
-                    throw new ArgumentException(
-                        $"Đội {item.TeamId} không đủ giảng viên. Yêu cầu: {requiredTeachers}, hiện có: {team.Teachers}");
 
                 if (team.Tas < requiredTas)
                     throw new ArgumentException(
-                        $"Đội {item.TeamId} không đủ trợ giảng. Yêu cầu: {requiredTas}, hiện có: {team.Tas}");
+                        $"Đội {item.TeamId} không đủ sinh viên. Yêu cầu: {requiredTas}, hiện có: {team.Tas}");
             }
 
             // 1. Validate session
@@ -144,22 +138,20 @@ namespace STOMS.Service.Services.Implementations
                 throw new ArgumentException(
                     "Buổi này đã có đội được phân công. Vui lòng cập nhật hoặc xóa trước khi gán lại.");
 
-            // 6. Validate tổng số lượng
-            var sessionTeachersRequired = session.TeachersRequired ?? 0;
+            // 6. Validate tổng số lượng TA
             var sessionTasRequired = session.TasRequired ?? 0;
 
-            var totalTeachers = items.Sum(x => x.TeachersRequired ?? 0);
             var totalTas = items.Sum(x => x.TasRequired ?? 0);
 
-            if (totalTeachers != sessionTeachersRequired || totalTas != sessionTasRequired)
+            if (totalTas != sessionTasRequired)
                 throw new ArgumentException(
-                    $"Tổng số giảng viên ({totalTeachers}) và trợ giảng ({totalTas}) của các đội phải bằng tổng số giảng viên và trợ giảng được yêu cầu cho buổi này (Số giảng viên được yêu cầu: {sessionTeachersRequired}, trợ giảng được yêu cầu: {sessionTasRequired}).");
+                    $"Tổng số sinh viên ({totalTas}) của các đội phải bằng tổng số sinh viên được yêu cầu cho buổi này ({sessionTasRequired}).");
 
             var entities = items.Select(x => new TeamSession
             {
                 TeamId = x.TeamId,
                 SessionId = sessionId,
-                TeachersRequired = x.TeachersRequired ?? 0,
+                TeachersRequired = 0,
                 TasRequired = x.TasRequired ?? 0
             }).ToList();
 
@@ -217,12 +209,11 @@ namespace STOMS.Service.Services.Implementations
 
             // 5. Validate số lượng
             if (items.Any(x =>
-             (x.TeachersRequired ?? 0) < 0 ||
              (x.TasRequired ?? 0) < 0 ||
-             ((x.TeachersRequired ?? 0) == 0 && (x.TasRequired ?? 0) == 0)))
+             (x.TasRequired ?? 0) == 0))
             {
                 throw new ArgumentException(
-                    "Mỗi đội phải có ít nhất 1 giảng viên hoặc trợ giảng và số lượng giảng viên hoặc trợ giảng không được âm.");
+                    "Mỗi đội phải có ít nhất 1 sinh viên và số lượng sinh viên không được âm.");
             }
 
 
@@ -234,16 +225,11 @@ namespace STOMS.Service.Services.Implementations
             {
                 var team = teamMemberCounts[item.TeamId];
 
-                var requiredTeachers = item.TeachersRequired ?? 0;
                 var requiredTas = item.TasRequired ?? 0;
-
-                if (team.Teachers < requiredTeachers)
-                    throw new ArgumentException(
-                        $"Đội {item.TeamId} không đủ giảng viên. Yêu cầu: {requiredTeachers}, hiện có: {team.Teachers}");
 
                 if (team.Tas < requiredTas)
                     throw new ArgumentException(
-                        $"Đội {item.TeamId} không đủ trợ giảng. Yêu cầu: {requiredTas}, hiện có: {team.Tas}");
+                        $"Đội {item.TeamId} không đủ sinh viên. Yêu cầu: {requiredTas}, hiện có: {team.Tas}");
             }
 
             // 1. Validate session
@@ -263,15 +249,13 @@ namespace STOMS.Service.Services.Implementations
                 throw new ArgumentException(
                     "Buổi này đã có đội được phân công. Vui lòng cập nhật hoặc xóa trước khi gán lại.");
 
-            var sessionTeachersRequired = session.TeachersRequired ?? 0;
             var sessionTasRequired = session.TasRequired ?? 0;
 
-            var totalTeachers = items.Sum(x => x.TeachersRequired ?? 0);
             var totalTas = items.Sum(x => x.TasRequired ?? 0);
 
-            if (totalTeachers != sessionTeachersRequired || totalTas != sessionTasRequired)
+            if (totalTas != sessionTasRequired)
                 throw new ArgumentException(
-                    $"Tổng số giảng viên ({totalTeachers}) và trợ giảng ({totalTas}) của các đội phải bằng tổng số giảng viên và trợ giảng được yêu cầu cho buổi này (Số giảng viên được yêu cầu: {sessionTeachersRequired}, trợ giảng được yêu cầu: {sessionTasRequired}).");
+                    $"Tổng số sinh viên ({totalTas}) của các đội phải bằng tổng số sinh viên được yêu cầu cho buổi này ({sessionTasRequired}).");
 
             var existingTeamSessions = await UnitOfWork.TeamSessionRepository
                 .GetBySessionAsync(sessionId);
@@ -280,7 +264,7 @@ namespace STOMS.Service.Services.Implementations
             {
                 TeamId = x.TeamId,
                 SessionId = sessionId,
-                TeachersRequired = x.TeachersRequired ?? 0,
+                TeachersRequired = 0,
                 TasRequired = x.TasRequired ?? 0
             }).ToList();
 

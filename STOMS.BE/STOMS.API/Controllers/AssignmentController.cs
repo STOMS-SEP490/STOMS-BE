@@ -104,10 +104,22 @@ namespace STOMS.API.Controllers
             var memberId = GetMemberIdFromClaims();
             if (memberId == null)
                 return Unauthorized();
+            
+            var roleId = GetRoleIdFromClaims();
+            var isManager = roleId == 1;
+            
             try
             {
                 var items = _mapper.Map<IReadOnlyList<AssignMemberItemBM>>(request.Items);
                 var result = await _service.AssignMembersAsync(items, memberId.Value);
+                
+                // Nếu là Manager (roleId = 1) thì tự động approve luôn
+                if (isManager && result.Any())
+                {
+                    var assignmentIds = result.Select(a => a.AssignmentId).ToList();
+                    result = await _service.ApproveAssignmentsAsync(assignmentIds, memberId.Value);
+                }
+                
                 return Ok(_mapper.Map<List<AssignmentResponse>>(result));
             }
             catch (UnauthorizedAccessException ex)
@@ -216,6 +228,15 @@ namespace STOMS.API.Controllers
                 return null;
 
             return long.TryParse(memberClaim.Value, out var id) ? id : null;
+        }
+
+        private long? GetRoleIdFromClaims()
+        {
+            var claim = User.FindFirst("roleId");
+            if (claim == null)
+                return null;
+
+            return long.TryParse(claim.Value, out var id) ? id : null;
         }
 
         // GET: api/assignments/members/5/sessions

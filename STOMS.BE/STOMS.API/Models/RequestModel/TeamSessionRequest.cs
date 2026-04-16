@@ -43,8 +43,6 @@ public class TeamSessionBulkItemRequest
 {
     public long TeamId { get; set; }
 
-    public int TeachersRequired { get; set; }
-
     public int TasRequired { get; set; }
 }
 
