@@ -520,5 +520,24 @@ namespace STOMS.Repository.Repositories.Implementations
                             .ThenInclude(r => r.Equipment)
                 .FirstOrDefaultAsync(r => r.RequestId == requestId);
         }
+
+        public async Task<List<Request>> GetRequestsForExportAsync(DateTime? startAt, DateTime? endAt)
+        {
+            var query = _dbContext.Requests
+                .AsNoTracking()
+                .Include(x => x.ProgramCoordinator)
+                .Include(x => x.ApprovedByMember)
+                .Include(x => x.Sessions)
+                .OrderByDescending(x => x.RequestId)
+                .AsQueryable();
+
+            if (startAt.HasValue)
+                query = query.Where(x => x.CreatedAt >= startAt.Value);
+
+            if (endAt.HasValue)
+                query = query.Where(x => x.CreatedAt <= endAt.Value);
+
+            return await query.ToListAsync();
+        }
     }
 }

@@ -329,5 +329,45 @@ namespace STOMS.Repository.Repositories.Implementations
             foreach (var a in assignments)
                 a.AssignedByMemberId = newAssignedByMemberId;
         }
+
+        public async Task<List<Assignment>> GetAssignmentsForExportAsync(DateTime? startAt, DateTime? endAt)
+        {
+            var query = _dbContext.Assignments
+                .AsNoTracking()
+                .Include(x => x.StaffMember)
+                                .ThenInclude(x => x.User)
+                .Include(x => x.AssignedByMember)
+                .Include(x => x.ApprovedByMember)
+
+                .Include(x => x.Session)
+                    .ThenInclude(s => s.Request)
+
+                .Include(x => x.Session)
+                    .ThenInclude(s => s.SubjectSession)
+                    .ThenInclude(ss => ss.Subject)
+                    .ThenInclude(su => su.Topic)
+
+                .Include(x => x.Session)
+                    .ThenInclude(s => s.EventSession)
+                    .ThenInclude(es => es.EventSessionTopics)
+                    .ThenInclude(est => est.Topic)
+
+                .Include(x => x.Session)
+                    .ThenInclude(s => s.TeamSessions)
+                    .ThenInclude(ts => ts.Team)
+
+                .OrderBy(x => x.Session!.Request!.RequestCode)
+                    .ThenBy(x => x.Session!.SessionNo)
+                    .ThenBy(x => x.AssignedAt)
+                .AsQueryable();
+
+            if (startAt.HasValue)
+                query = query.Where(x => x.AssignedAt >= startAt.Value);
+
+            if (endAt.HasValue)
+                query = query.Where(x => x.AssignedAt < endAt.Value.AddDays(1));
+
+            return await query.ToListAsync();
+        }
     }
 }

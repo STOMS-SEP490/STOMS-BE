@@ -162,5 +162,31 @@ namespace STOMS.Repository.Repositories.Implementations
             return (items, total);
         }
 
+        public async Task<List<TaskReport>> GetTaskReportsForExportAsync(DateTime? startAt, DateTime? endAt)
+        {
+            var query = _dbContext.TaskReports
+                .AsNoTracking()
+                .Include(x => x.Member)
+                    .ThenInclude(m => m.User)
+                    .ThenInclude(u => u.Role)
+                .Include(x => x.Member)
+                    .ThenInclude(m => m.Team)
+                .Include(x => x.Request)
+                .Include(x => x.Session)
+                .Include(x => x.Expenses)
+                    .ThenInclude(e => e.ApprovedByMember)
+                .OrderBy(x => x.Request.RequestCode)
+                    .ThenBy(x => x.SessionId)
+                    .ThenBy(x => x.CreatedAt)
+                .AsQueryable();
+
+            if (startAt.HasValue)
+                query = query.Where(x => x.CreatedAt >= startAt.Value);
+
+            if (endAt.HasValue)
+                query = query.Where(x => x.CreatedAt < endAt.Value.AddDays(1));
+
+            return await query.ToListAsync();
+        }
     }
 }

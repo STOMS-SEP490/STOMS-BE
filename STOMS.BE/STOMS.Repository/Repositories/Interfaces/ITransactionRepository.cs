@@ -15,5 +15,8 @@ namespace STOMS.Repository.Repositories.Interfaces
             DateTime? endAt,
             int pageNumber,
             int pageSize);
+
+        Task<List<Transaction>> GetTransactionsForExportAsync(DateTime? startAt, DateTime? endAt);
+        Task<List<Wallet>> GetAllWalletsWithStatsAsync();
     }
 }
