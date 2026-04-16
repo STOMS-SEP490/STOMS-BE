@@ -9,6 +9,8 @@ public  class MemberBM
 
     public long TeamId { get; set; }
 
+    public long? RoleId { get; set; }
+
     public string AvatarUrl { get; set; }
 
     public string FullName { get; set; }
