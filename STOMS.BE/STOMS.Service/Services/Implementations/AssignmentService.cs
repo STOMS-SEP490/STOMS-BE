@@ -118,7 +118,7 @@ namespace STOMS.Service.Services.Implementations
                 (short)SessionStatus.AssignmentRejected
             };
             if (!allowedStatuses.Contains(session.Status))
-                throw new ArgumentException("Chỉ có thể phân công khi buổi ở trạng thái Chờ duyệt, Đã duyệt, Duyệt phân công hoặc Từ chối phân công.");
+                throw new ArgumentException("Chỉ có thể phân công khi buổi ở trạng thái Đã duyệt, Duyệt phân công hoặc Từ chối phân công.");
 
             // Lấy tất cả assignment của session để kiểm tra trùng và sử dụng lại
             var allAssignments = await assignmentRepo.GetBySessionIdAsync(sessionId);
