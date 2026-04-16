@@ -12,11 +12,13 @@ public class SuitableTeamSuggestionBM
     public DateTime? UpdatedAt { get; set; }
     public MemberSuggestionItemBM Leader { get; set; }
     public IReadOnlyList<MemberSuggestionItemBM> Members { get; set; }
-    public int TotalTeacherCount { get; set; }
+    // NOTE(2026-04): TẠM THỜI TẮT LUỒNG GỢI Ý GIẢNG VIÊN (Teacher) trong API team-suggestions.
+    // Giữ comment để sau này bật lại có thể dùng.
+    // public int TotalTeacherCount { get; set; }
     public int TotalTaCount { get; set; }
-    public int AvailableTeacherCount { get; set; }
+    // public int AvailableTeacherCount { get; set; }
     public int AvailableTaCount { get; set; }
-    public int MatchingSkillTeacherCount { get; set; }
+    // public int MatchingSkillTeacherCount { get; set; }
     public int MatchingSkillTaCount { get; set; }
     public List<TeamTopicItemBM> Topics { get; set; }
 
