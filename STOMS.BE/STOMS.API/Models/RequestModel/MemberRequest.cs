@@ -76,3 +76,8 @@ public class MemberUpdateRequest
 
     public string? TaxNumber { get; set; }
 }
+
+public class MemberAssignRoleRequest
+{
+    public long RoleId { get; set; }
+}

@@ -968,8 +968,11 @@ namespace STOMS.Service.Services.Implementations
                             Email = x.CreatedByMember.User.Email,
                         }
                     },
-                    // nếu muốn biết reservation này có equipment bị cancel hay không
-                    IsTemporarilyCancelled = x.EquipmentReservations.Any(er => er.IsTemporarilyCancelled == true),
+                    IsTemporarilyCancelled = x.EquipmentReservations.Any(er => er.IsTemporarilyCancelled == true)
+                        ? true
+                        : x.EquipmentReservations.Any(er => er.IsTemporarilyCancelled == null)
+                            ? (bool?)null
+                            : false,
                     TotalEquipments = x.EquipmentReservations.Count(),
                 })
                 .ToListAsync();
@@ -1127,10 +1130,10 @@ namespace STOMS.Service.Services.Implementations
                 throw new ArgumentException($"Thiết bị đã có đơn khác trùng thời gian {reservation.StartAt:dd/MM/yyyy HH:mm} - {reservation.EndAt:dd/MM/yyyy HH:mm}: {message}");
             }
 
-            // 6. Update IsTemporarilyCancelled = null (default: not cancelled)
+            // 6. Update IsTemporarilyCancelled = false (confirmed by equipment manager)
             foreach (var er in reservation.EquipmentReservations.Where(er => toUncancel.Contains(er.EquipmentId)))
             {
-                er.IsTemporarilyCancelled = null;
+                er.IsTemporarilyCancelled = false;
             }
 
             await UnitOfWork.SaveChangesAsync();

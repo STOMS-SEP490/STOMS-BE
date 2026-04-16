@@ -181,6 +181,40 @@ namespace STOMS.Service.Services.Implementations
         public Task<bool> IsCinDuplicateAsync(long memberId, string cin) =>
             UnitOfWork.MemberRepository.IsCinDuplicateAsync(memberId, cin);
 
+        public async Task<MemberBM> AssignMemberRoleAsync(long memberId, long roleId, long currentUserId)
+        {
+            if (memberId <= 0)
+                throw new ArgumentException("Mã thành viên không hợp lệ.");
+
+            var allowedRoleIds = new HashSet<long>
+            {
+                (long)StaffRole.Teacher,
+                (long)StaffRole.Ta
+            };
+
+            if (!allowedRoleIds.Contains(roleId))
+                throw new ArgumentException("Vai trò chỉ được phép là Giảng viên hoặc Sinh viên.");
+
+            var existing = await UnitOfWork.MemberRepository.GetByIdAsync(memberId);
+            if (existing == null)
+                throw new NotFoundException("Không tìm thấy thành viên.");
+
+            // No change
+            if (existing.RoleId == roleId)
+            {
+                var unchanged = await GetByIdAsync(memberId, includeDetails: true);
+                return unchanged ?? throw new NotFoundException("Không tìm thấy thành viên.");
+            }
+
+            existing.RoleId = roleId;
+            existing.UpdatedAt = VietnamTimeHelper.Now();
+
+            await UnitOfWork.SaveChangesAsync();
+
+            var result = await GetByIdAsync(memberId, includeDetails: true);
+            return result ?? throw new NotFoundException("Không tìm thấy thành viên.");
+        }
+
         public override async Task<MemberBM> UpdateAsync(long id, MemberBM model)
         {
             // Dùng GetByIdAsync (tracked, Include User) — không dùng GetByIdWithDetailsAsync (AsNoTracking + graph lớn) khi Update.

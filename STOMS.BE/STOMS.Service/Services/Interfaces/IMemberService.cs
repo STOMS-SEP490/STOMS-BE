@@ -20,5 +20,10 @@ namespace STOMS.Service.Services.Interfaces
         Task<bool> IsPhoneDuplicateAsync(long memberId, string phone);
 
         Task<bool> IsCinDuplicateAsync(long memberId, string cin);
+
+        /// <summary>
+        /// Manager gán vai trò (Teacher/TA) cho member.
+        /// </summary>
+        Task<MemberBM> AssignMemberRoleAsync(long memberId, long roleId, long currentUserId);
     }
 }

@@ -4,6 +4,7 @@ using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using STOMS.API.Models.RequestModel;
 using STOMS.API.Models.ResponseModel;
+using STOMS.Service.Common;
 using STOMS.Service.BussinessModel;
 using STOMS.Service.Services.Common;
 using STOMS.Service.Services.Interfaces;
@@ -155,12 +156,56 @@ namespace STOMS.API.Controllers
 
             return Ok(response);
         }
+
+        // PUT: api/members/{memberId}/role
+        // Manager assign role (Teacher/TA) for a member
+        [HttpPut("{memberId:long}/role")]
+        [Authorize(Roles = "1")]
+        public async Task<ActionResult<MemberResponse>> AssignMemberRole(
+            long memberId,
+            [FromBody] MemberAssignRoleRequest request)
+        {
+            var userId = GetUserIdFromClaims();
+            if (userId == null)
+                return Unauthorized("Token không chứa thông tin user");
+
+            if (request == null)
+                return BadRequest("Request không hợp lệ");
+
+            if (memberId <= 0)
+                return BadRequest("Mã thành viên không hợp lệ");
+
+            if (request.RoleId <= 0)
+                return BadRequest("Mã vai trò không hợp lệ");
+
+            var allowedRoleIds = new HashSet<long>
+            {
+                (long)StaffRole.Teacher,
+                (long)StaffRole.Ta
+            };
+
+            if (!allowedRoleIds.Contains(request.RoleId))
+                return BadRequest("Vai trò chỉ được phép là Teacher hoặc TA");
+
+            var updated = await _service.AssignMemberRoleAsync(memberId, request.RoleId, userId.Value);
+
+            return Ok(_mapper.Map<MemberResponse>(updated));
+        }
+
         private long? GetMemberIdFromClaims()
         {
             var memberClaim = User.FindFirst("memberId");
             if (memberClaim == null)
                 return null;
             return long.TryParse(memberClaim.Value, out var id) ? id : null;
+        }
+
+        private long? GetUserIdFromClaims()
+        {
+            var userClaim = User.FindFirst("userId");
+            if (userClaim == null)
+                return null;
+            return long.TryParse(userClaim.Value, out var id) ? id : null;
         }
     }
 }
