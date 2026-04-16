@@ -53,5 +53,8 @@ namespace STOMS.Repository.Repositories.Interfaces
             long oldAssignedByMemberId,
             long? newAssignedByMemberId,
             IReadOnlyList<short> statuses);
+
+        Task<List<Assignment>> GetAssignmentsForExportAsync(DateTime? startAt, DateTime? endAt);
+
     }
 }

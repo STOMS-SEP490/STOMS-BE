@@ -41,6 +41,7 @@ namespace STOMS.Service.Services.Implementations
                 MemberId = filter.MemberId,
                 UserId = filter.UserId,
                 TeamId = filter.TeamId,
+                RoleId = filter.RoleId,
                 FullName = filter.FullName,
                 Phone = filter.Phone,
                 Address = filter.Address,

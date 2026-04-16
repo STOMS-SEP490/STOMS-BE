@@ -78,6 +78,7 @@ public interface IDashboardService
     Task<List<DashboardWalletTopContributorsResultBM>>GetWalletTopContributorsAsync(DashboardWalletTopContributorsBM request);
     Task<DashboardRequestSummaryBM> GetRequestSummaryAsync(DashboardSessionRequestBM request);
     Task<DashboardSessionSummaryBM> GetSessionSummaryAsync(DashboardSessionRequestBM request);
-        
+    Task<byte[]> ExportDashboardAsync(long exportedByMemberId, DateTime? startAt, DateTime? endAt, IReadOnlyCollection<int> sheetTypes);
+    
  }
 

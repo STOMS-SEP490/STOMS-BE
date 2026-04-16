@@ -16,5 +16,7 @@ namespace STOMS.Repository.Repositories.Interfaces
     DateTime? end,
     int pageNumber,
     int pageSize);
+
+        Task<List<TaskReport>> GetTaskReportsForExportAsync(DateTime? startAt, DateTime? endAt);
     }
 }

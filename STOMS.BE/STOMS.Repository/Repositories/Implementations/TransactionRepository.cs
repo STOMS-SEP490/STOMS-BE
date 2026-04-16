@@ -114,6 +114,53 @@ public class TransactionRepository : EntityRepository<Transaction>, ITransaction
         return (items, total);
     }
 
+    public async Task<List<Transaction>> GetTransactionsForExportAsync(DateTime? startAt, DateTime? endAt)
+    {
+        var query = _dbContext.Transactions
+            .AsNoTracking()
+            .Include(x => x.Wallet)
+            .Include(x => x.CreatedByNavigation)
+                .ThenInclude(m => m.User)
+                .ThenInclude(u => u.Role)
+            .Include(x => x.CreatedByNavigation)
+                .ThenInclude(m => m.Team)
+            // Expense → TaskReport → Session → Request (cho MÃ YÊU CẦU, BUỔI, TIÊU ĐỀ CÔNG VIỆC)
+            .Include(x => x.Expenses)
+                .ThenInclude(e => e.TaskReport)
+                    .ThenInclude(tr => tr.Session)
+                        .ThenInclude(s => s.Request)
+            .Include(x => x.Expenses)
+                .ThenInclude(e => e.TaskReport)
+            // Contribution → Member (cho TÊN THÀNH VIÊN)
+            .Include(x => x.Contributions)
+                .ThenInclude(c => c.Member)
+                    .ThenInclude(m => m.User)
+                    .ThenInclude(u => u.Role)
+            .Include(x => x.Contributions)
+                .ThenInclude(c => c.Member)
+                    .ThenInclude(m => m.Team)
+            .OrderBy(x => x.Wallet.WalletName)
+                .ThenByDescending(x => x.TransactionDate)
+            .AsQueryable();
+
+        if (startAt.HasValue)
+            query = query.Where(x => x.TransactionDate >= startAt.Value);
+        if (endAt.HasValue)
+            query = query.Where(x => x.TransactionDate < endAt.Value.AddDays(1));
+
+        return await query.ToListAsync();
+    }
+
+    public async Task<List<Wallet>> GetAllWalletsWithStatsAsync()
+    {
+        return await _dbContext.Wallets
+            .AsNoTracking()
+            .Include(w => w.Transactions)
+                .ThenInclude(t => t.Contributions)
+            .OrderBy(w => w.WalletName)
+            .ToListAsync();
+    }
+
     public async Task<(IReadOnlyList<Transaction> Items, int Total)> GetPagedWithDetailsByTransactionDateRangeAsync(
         Transaction? filter,
         DateTime? startAt,

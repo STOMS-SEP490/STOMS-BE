@@ -22,6 +22,29 @@ public class ContributionRepository : EntityRepository<Contribution>, IContribut
             .FirstOrDefaultAsync(x => x.ContributionId == id);
     }
 
+    public async Task<List<Contribution>> GetContributionsForExportAsync(DateTime? startAt, DateTime? endAt)
+    {
+        var query = _dbContext.Contributions
+            .AsNoTracking()
+            .Include(x => x.Member)
+                .ThenInclude(m => m.User)
+                .ThenInclude(u => u.Role)
+            .Include(x => x.Member)
+                .ThenInclude(m => m.Team)
+            .Include(x => x.Transaction)
+                .ThenInclude(t => t.Wallet)
+            .OrderByDescending(x => x.Transaction.TransactionDate)
+            .AsQueryable();
+
+        if (startAt.HasValue)
+            query = query.Where(x => x.Transaction.TransactionDate >= startAt.Value);
+
+        if (endAt.HasValue)
+            query = query.Where(x => x.Transaction.TransactionDate < endAt.Value.AddDays(1));
+
+        return await query.ToListAsync();
+    }
+
     public override async Task<(IReadOnlyList<Contribution> Items, int Total)> GetPagedWithDetailsAsync(
         Contribution? filter,
         int pageNumber,

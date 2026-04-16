@@ -62,5 +62,8 @@ namespace STOMS.Repository.Repositories.Interfaces
         Task<IReadOnlyList<Session>> GetSessionsWithDetailsForTodayAsync(DateTime today);
 
         Task<bool> AreAllSessionsAssigningOrCancelledAsync(long requestId);
+
+        Task<List<Session>> GetSessionsForExportAsync(DateTime? startAt, DateTime? endAt);
+
     }
 }
