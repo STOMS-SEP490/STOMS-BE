@@ -227,6 +227,28 @@ namespace STOMS.API.Controllers
             }
         }
 
+        // POST: /api/attendances/{attendanceId}/reset
+        [HttpPost("/api/attendances/{attendanceId:long}/reset")]
+        [Authorize]
+        public async Task<ActionResult<AttendanceResponse>> ResetAttendance(
+            long attendanceId,
+            [FromBody] AttendanceResetRequest request)
+        {
+            var memberId = GetMemberIdFromClaims();
+            if (memberId == null)
+                return Unauthorized();
+
+            try
+            {
+                var result = await _service.ResetAttendanceAsync(attendanceId, request.IsCheckIn, request.Note, memberId.Value);
+                return Ok(_mapper.Map<AttendanceResponse>(result));
+            }
+            catch (UnauthorizedAccessException ex)
+            {
+                return StatusCode(403, new { message = ex.Message });
+            }
+        }
+
         private long? GetMemberIdFromClaims()
         {
             var memberClaim = User.FindFirst("memberId");

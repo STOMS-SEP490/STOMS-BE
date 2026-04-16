@@ -97,7 +97,7 @@ namespace STOMS.API.Controllers
 
         // PUT: api/assignments/assign-members
         [HttpPut("assign-members")]
-        [Authorize(Roles = "2")]
+        [Authorize(Roles = "1,2")]
         public async Task<ActionResult<List<AssignmentResponse>>> AssignMembers(
             [FromBody] AssignMembersRequest request)
         {

@@ -105,3 +105,16 @@ public class AttendanceCheckOutBatchRequest
     /// <summary>Danh sách ảnh tương ứng theo index với Items. Phải có đủ số lượng bằng Items.</summary>
     public List<IFormFile> Images { get; set; } = new();
 }
+
+/// <summary>
+/// Huỷ check-in hoặc check-out của một bản ghi điểm danh.
+/// IsCheckIn = true → reset checkin (và cả checkout nếu đã có); false → reset checkout.
+/// </summary>
+public class AttendanceResetRequest
+{
+    /// <summary>true = huỷ check-in (reset cả checkout nếu đã có); false = huỷ check-out.</summary>
+    public bool IsCheckIn { get; set; }
+
+    /// <summary>Ghi chú lý do huỷ (tuỳ chọn).</summary>
+    public string? Note { get; set; }
+}

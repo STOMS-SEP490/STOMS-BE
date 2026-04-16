@@ -301,7 +301,7 @@ namespace STOMS.Service.Services.Implementations
 
         private static int CountMembersByRole(IEnumerable<Member> members, long roleId)
         {
-            return members.Count(member => member.User?.RoleId == roleId);
+            return members.Count(member => member.RoleId == roleId);
         }
 
         private static int CountMatchingMembersByRole(
@@ -314,7 +314,7 @@ namespace STOMS.Service.Services.Implementations
 
             foreach (var member in members)
             {
-                if (member.User?.RoleId != roleId)
+                if (member.RoleId != roleId)
                     continue;
 
                 if (conflictedMemberIds.Contains(member.MemberId))
