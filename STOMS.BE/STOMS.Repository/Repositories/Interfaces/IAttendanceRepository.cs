@@ -32,5 +32,8 @@ namespace STOMS.Repository.Repositories.Interfaces
             int pageNumber,
             int pageSize,
             long? assignmentStaffTeamId);
+
+        Task<List<Attendance>> GetAttendancesForExportAsync(DateTime? startAt, DateTime? endAt);
+
     }
 }

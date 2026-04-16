@@ -638,5 +638,33 @@ GetPagedWithDetailsAsync(
             //  Rule của bạn
             return anyAssigning && !anyApproved;
         }
+
+        public async Task<List<Session>> GetSessionsForExportAsync(DateTime? startAt, DateTime? endAt)
+        {
+            var query = _dbContext.Sessions
+                .AsNoTracking()
+                .Include(x => x.Request)
+                .Include(x => x.SubjectSession)
+                .ThenInclude(x => x.Subject)
+                .ThenInclude(x => x.Topic)
+                .Include(x => x.EventSession)
+                .ThenInclude(x => x.EventSessionTopics)
+                 .ThenInclude(x => x.Topic)
+                 .Include(x => x.TeamSessions)
+                .OrderBy(x => x.Request!.RequestCode)
+                    .ThenBy(x => x.SessionNo)
+                .AsQueryable();
+
+            if (startAt.HasValue)
+                query = query.Where(x => x.StartAt >= startAt.Value);
+
+            if (endAt.HasValue)
+            {
+                var endExclusive = endAt.Value.AddDays(1); // 👈 rất quan trọng
+                query = query.Where(x => x.StartAt < endExclusive);
+            }
+
+            return await query.ToListAsync();
+        }
     }
 }

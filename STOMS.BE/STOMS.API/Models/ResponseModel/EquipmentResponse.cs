@@ -25,6 +25,7 @@ public class EquipmentResponse
     public string? ImgLink { get; set; }
 
     public DateTime? CreatedAt { get; set; }
+    public IReadOnlyList<BorrowingResponse> HistoryBorrowings { get; set; }
 
     public IReadOnlyList<EquipmentBorrowingItemResponse> CurrentBorrowings { get; set; }
 

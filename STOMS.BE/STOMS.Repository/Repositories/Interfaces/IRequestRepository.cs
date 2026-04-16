@@ -51,5 +51,8 @@ namespace STOMS.Repository.Repositories.Interfaces
         Task<bool> IsSubjectInUseAsync(long subjectId);
 
         Task<Request?> GetByIdWithSessionsAsync(long requestId);
+
+        Task<List<Request>> GetRequestsForExportAsync(DateTime? startAt, DateTime? endAt);
+
     }
 }

@@ -133,6 +133,12 @@ namespace STOMS.API.Mapping
             CreateMap<EquipmentBM, EquipmentResponse>()
                 .ForMember(dest => dest.CategoryName,
                     opt => opt.MapFrom(src => src.Category.CategoryName))
+                .ForMember(dest => dest.HistoryBorrowings,
+                    opt => opt.MapFrom(src => src.AllEquipmentBorrowings
+                        .Where(eb => eb.Borrowing != null)
+                        .Select(eb => eb.Borrowing)
+                        .DistinctBy(b => b.BorrowingId)
+                        .ToList()))
                 .ForMember(dest => dest.CurrentBorrowings,
                     opt => opt.MapFrom(src => src.EquipmentBorrowings))
                 .ForMember(dest => dest.UpcomingReservations,
@@ -206,6 +212,24 @@ namespace STOMS.API.Mapping
                 .ForMember(dest => dest.Sessions,
                     opt => opt.MapFrom(src => src.Reservation != null ? src.Reservation.Sessions : null));
             CreateMap<EquipmentReservationBM, EquipmentReservationItemResponse>();
+
+            // ReservationBM → EquipmentReservationInfoResponse (dùng cho UpcomingReservations)
+            CreateMap<ReservationBM, EquipmentReservationInfoResponse>()
+                .ForMember(dest => dest.ReservationId,
+                    opt => opt.MapFrom(src => src.ReservationId))
+                .ForMember(dest => dest.StartAt,
+                    opt => opt.MapFrom(src => src.StartAt))
+                .ForMember(dest => dest.EndAt,
+                    opt => opt.MapFrom(src => src.EndAt))
+                .ForMember(dest => dest.CreatedAt,
+                    opt => opt.MapFrom(src => src.CreatedAt))
+                .ForMember(dest => dest.CreatedByMemberId,
+                    opt => opt.MapFrom(src => src.CreatedByMemberId))
+                .ForMember(dest => dest.CreatedByMemberName,
+                    opt => opt.MapFrom(src => src.CreatedByMember != null ? src.CreatedByMember.FullName : null))
+                .ForMember(dest => dest.Sessions,
+                    opt => opt.MapFrom(src => src.Sessions));
+
             CreateMap<SessionBM, EquipmentRelatedSessionResponse>()
                 .ForMember(dest => dest.RequestCode,
                     opt => opt.MapFrom(src => src.Request != null ? src.Request.RequestCode : null))

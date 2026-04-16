@@ -28,7 +28,9 @@ public class EquipmentBM
 
     public CategoryBM Category { get; set; }
 
-    public IReadOnlyList<EquipmentBorrowingBM> EquipmentBorrowings { get; set; }
+    public IReadOnlyList<EquipmentBorrowingBM> EquipmentBorrowings { get; set; }  // Đang mượn (status = Borrowed)
+
+    public IReadOnlyList<EquipmentBorrowingBM> AllEquipmentBorrowings { get; set; } // Toàn bộ lịch sử
 
     public IReadOnlyList<EquipmentReservationBM> EquipmentReservations { get; set; }
     public ICollection<ReservationBM> UpcomingReservations { get; set; }
