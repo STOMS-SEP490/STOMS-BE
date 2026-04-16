@@ -68,7 +68,7 @@ namespace STOMS.API.Controllers
         // POST: api/team-sessions/bulk
         [HttpPost("bulk")]
         [Authorize(Roles = "1")]
-        public async Task<ActionResult<IReadOnlyList<TeamSessionResponse>>> BulkCreate(TeamSessionBulkCreateRequest request)
+        public async Task<ActionResult<IReadOnlyList<TeamSessionBulkResponse>>> BulkCreate(TeamSessionBulkCreateRequest request)
         {
            
 
@@ -77,13 +77,17 @@ namespace STOMS.API.Controllers
                 {
                     TeamId = i.TeamId,
                     SessionId = request.SessionId,
-                    TeachersRequired = i.TeachersRequired,
                     TasRequired = i.TasRequired
                 })
                 .ToList();
 
             var created = await _service.BulkCreateAsync(request.SessionId, itemsBm);
-            var response = _mapper.Map<IReadOnlyList<TeamSessionResponse>>(created);
+            var response = created.Select(x => new TeamSessionBulkResponse
+            {
+                TeamId = x.TeamId,
+                SessionId = x.SessionId,
+                TasRequired = x.TasRequired
+            }).ToList();
             return Ok(response);
 
         }
@@ -91,7 +95,7 @@ namespace STOMS.API.Controllers
         // PUT: api/team-sessions/bulk
         [HttpPut("bulk")]
         [Authorize(Roles = "1")]
-        public async Task<ActionResult<IReadOnlyList<TeamSessionResponse>>> ReplaceForSession(TeamSessionBulkCreateRequest request)
+        public async Task<ActionResult<IReadOnlyList<TeamSessionBulkResponse>>> ReplaceForSession(TeamSessionBulkCreateRequest request)
         {
             if (request.Items == null || request.Items.Count == 0)
                 return BadRequest("Danh sách team cho phiên không được để trống.");
@@ -101,7 +105,6 @@ namespace STOMS.API.Controllers
                 {
                     TeamId = i.TeamId,
                     SessionId = request.SessionId,
-                    TeachersRequired = i.TeachersRequired,
                     TasRequired = i.TasRequired
                 })
                 .ToList();
@@ -109,7 +112,12 @@ namespace STOMS.API.Controllers
             try
             {
                 var replaced = await _service.ReplaceForSessionAsync(request.SessionId, itemsBm);
-                var response = _mapper.Map<IReadOnlyList<TeamSessionResponse>>(replaced);
+                var response = replaced.Select(x => new TeamSessionBulkResponse
+                {
+                    TeamId = x.TeamId,
+                    SessionId = x.SessionId,
+                    TasRequired = x.TasRequired
+                }).ToList();
                 return Ok(response);
             }
             catch (ArgumentException ex)
