@@ -1031,6 +1031,12 @@ namespace STOMS.Service.Services.Implementations
                 entity.ApprovedByMemberId = approvedByMemberId;
                 entity.UpdatedAt = VietnamTimeHelper.Now();
 
+                // Cập nhật trạng thái session khi duyệt request
+                foreach (var session in entity.Sessions ?? Enumerable.Empty<Session>())
+                {
+                    session.Status = (short)SessionStatus.Approved;
+                }
+
                 // Tạo đủ Assignment Teacher rỗng theo TeachersRequired (giống logic TA ở PrepareTeamAssignments)
                 foreach (var session in entity.Sessions ?? Enumerable.Empty<Session>())
                 {
@@ -1118,9 +1124,6 @@ namespace STOMS.Service.Services.Implementations
             {
                 foreach (var session in entity.Sessions ?? Enumerable.Empty<Session>())
                 {
-                    // Cập nhật trạng thái session
-                    session.Status = (short)SessionStatus.Approved;
-
                     foreach (var teamSession in session.TeamSessions ?? Enumerable.Empty<TeamSession>())
                     {
                         var leaderId = teamSession.Team?.LeaderMemberId;
