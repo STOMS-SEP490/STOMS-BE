@@ -410,7 +410,7 @@ namespace STOMS.Service.Services.Implementations
 
                     foreach (var er in futureReservations)
                     {
-                        if (er.IsTemporarilyCancelled)
+                        if (er.IsTemporarilyCancelled == true)
                             continue;
 
                         er.IsTemporarilyCancelled = true;

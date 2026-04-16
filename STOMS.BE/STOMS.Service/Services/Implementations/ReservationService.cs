@@ -102,7 +102,7 @@ namespace STOMS.Service.Services.Implementations
             // RESERVATION OVERLAP
             query = query.Where(e =>
                 !e.EquipmentReservations.Any(er =>
-                    !er.IsTemporarilyCancelled &&
+                    er.IsTemporarilyCancelled != true &&
                     er.Reservation.StartAt < filter.EndAt &&
                     er.Reservation.EndAt > filter.StartAt));
 
@@ -418,7 +418,7 @@ namespace STOMS.Service.Services.Implementations
                         entity.EquipmentReservations.Add(new EquipmentReservation
                         {
                             EquipmentId = eq.EquipmentId,
-                            IsTemporarilyCancelled = false,
+                            IsTemporarilyCancelled = null,
                             CreatedAt = now
                         });
                     }
@@ -782,7 +782,7 @@ namespace STOMS.Service.Services.Implementations
                         new EquipmentReservation
                         {
                             EquipmentId = item.EquipmentId,
-                            IsTemporarilyCancelled = false,
+                            IsTemporarilyCancelled = null,
                             CreatedAt = now
                         });
                 }
@@ -933,12 +933,12 @@ namespace STOMS.Service.Services.Implementations
                     if (filter.IsTemporarilyCancelled.Value)
                     {
                         // Lấy reservation có ít nhất 1 equipment bị cancel
-                        query = query.Where(x => x.EquipmentReservations.Any(er => er.IsTemporarilyCancelled));
+                        query = query.Where(x => x.EquipmentReservations.Any(er => er.IsTemporarilyCancelled == true));
                     }
                     else
                     {
                         // Lấy reservation mà tất cả equipment không bị cancel
-                        query = query.Where(x => x.EquipmentReservations.All(er => !er.IsTemporarilyCancelled));
+                        query = query.Where(x => x.EquipmentReservations.All(er => er.IsTemporarilyCancelled != true));
                     }
                 }
             }
@@ -969,7 +969,7 @@ namespace STOMS.Service.Services.Implementations
                         }
                     },
                     // nếu muốn biết reservation này có equipment bị cancel hay không
-                    IsTemporarilyCancelled = x.EquipmentReservations.Any(er => er.IsTemporarilyCancelled),
+                    IsTemporarilyCancelled = x.EquipmentReservations.Any(er => er.IsTemporarilyCancelled == true),
                     TotalEquipments = x.EquipmentReservations.Count(),
                 })
                 .ToListAsync();
@@ -1010,7 +1010,7 @@ namespace STOMS.Service.Services.Implementations
 
             // LẤY danh sách thực sự bị hủy (quan trọng)
             var toCancel = reservation.EquipmentReservations
-                .Where(er => equipmentIds.Contains(er.EquipmentId) && !er.IsTemporarilyCancelled)
+                .Where(er => equipmentIds.Contains(er.EquipmentId) && er.IsTemporarilyCancelled != true)
                 .ToList();
 
             if (!toCancel.Any())
@@ -1074,7 +1074,7 @@ namespace STOMS.Service.Services.Implementations
 
             // Chỉ uncancel những equipment đang IsTemporarilyCancelled = true
             var toUncancel = reservation.EquipmentReservations
-                .Where(er => equipmentIds.Contains(er.EquipmentId) && er.IsTemporarilyCancelled)
+                .Where(er => equipmentIds.Contains(er.EquipmentId) && er.IsTemporarilyCancelled == true)
                 .Select(er => er.EquipmentId)
                 .ToList();
 
@@ -1127,10 +1127,10 @@ namespace STOMS.Service.Services.Implementations
                 throw new ArgumentException($"Thiết bị đã có đơn khác trùng thời gian {reservation.StartAt:dd/MM/yyyy HH:mm} - {reservation.EndAt:dd/MM/yyyy HH:mm}: {message}");
             }
 
-            // 6. Update IsTemporarilyCancelled = false
+            // 6. Update IsTemporarilyCancelled = null (default: not cancelled)
             foreach (var er in reservation.EquipmentReservations.Where(er => toUncancel.Contains(er.EquipmentId)))
             {
-                er.IsTemporarilyCancelled = false;
+                er.IsTemporarilyCancelled = null;
             }
 
             await UnitOfWork.SaveChangesAsync();

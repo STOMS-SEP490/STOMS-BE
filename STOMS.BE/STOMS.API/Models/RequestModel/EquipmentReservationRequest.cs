@@ -1,4 +1,4 @@
-﻿
+
 
 namespace STOMS.API.Models.RequestModel;
 
@@ -8,7 +8,7 @@ public class EquipmentReservationFilterRequest
 
     public long? EquipmentId { get; set; }
 
-    public bool IsTemporarilyCancelled { get; set; }
+    public bool? IsTemporarilyCancelled { get; set; }
 
     public DateTime? CreatedAt { get; set; }
     

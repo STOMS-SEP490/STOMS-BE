@@ -36,7 +36,7 @@ namespace STOMS.Service.Services.Helpers
                             .Where(r =>
                                 r.Reservation != null &&
                                 r.Reservation.EndAt >= VietnamTimeHelper.Now() &&
-                                r.IsTemporarilyCancelled == false)
+                                r.IsTemporarilyCancelled != true)
                             .Select(r => r.Reservation)
                     ));
             CreateMap<EquipmentBM, Equipment>();
