@@ -770,19 +770,20 @@ namespace STOMS.Service.Services.Implementations
                 }
 
 
-                // remove old equipments
+                var oldStatusMap = reservation.EquipmentReservations
+                    .ToDictionary(er => er.EquipmentId, er => er.IsTemporarilyCancelled);
+
                 UnitOfWork.EquipmentReservationRepository
                     .RemoveRange(reservation.EquipmentReservations);
 
-
-                // add new equipments
                 foreach (var item in model.EquipmentReservations)
                 {
+                    oldStatusMap.TryGetValue(item.EquipmentId, out var previousStatus);
                     reservation.EquipmentReservations.Add(
                         new EquipmentReservation
                         {
                             EquipmentId = item.EquipmentId,
-                            IsTemporarilyCancelled = null,
+                            IsTemporarilyCancelled = previousStatus,
                             CreatedAt = now
                         });
                 }
@@ -1011,15 +1012,15 @@ namespace STOMS.Service.Services.Implementations
             if (notInReservation.Any())
                 throw new ArgumentException($"Thiết bị mã {string.Join(", ", notInReservation)} không thuộc đơn yêu cầu thiết bị mã {reservationId}. Danh sách thiết bị thuộc đơn yêu cầu thiết bị: {string.Join(", ", reservationEquipmentIds)}.");
 
-            // LẤY danh sách thực sự bị hủy (quan trọng)
+            var existingEquipmentIds = await UnitOfWork.EquipmentRepository.GetExistingEquipmentIdsAsync(equipmentIds);
+            var notFoundIds = equipmentIds.Except(existingEquipmentIds).ToList();
+            if (notFoundIds.Any())
+                throw new ArgumentException($"Thiết bị mã {string.Join(", ", notFoundIds)} không tồn tại trong hệ thống.");
+
             var toCancel = reservation.EquipmentReservations
-                .Where(er => equipmentIds.Contains(er.EquipmentId) && er.IsTemporarilyCancelled != true)
+                .Where(er => equipmentIds.Contains(er.EquipmentId))
                 .ToList();
 
-            if (!toCancel.Any())
-                throw new ArgumentException("Không có thiết bị nào có thể hủy cấp.");
-
-            // 2. Update IsTemporarilyCancelled = true
             foreach (var er in toCancel)
             {
                 er.IsTemporarilyCancelled = true;
@@ -1056,12 +1057,12 @@ namespace STOMS.Service.Services.Implementations
         {
             var now = VietnamTimeHelper.Now();
 
-            // 1. Validate Required
             if (equipmentIds == null || !equipmentIds.Any())
                 throw new ArgumentException("Phải có ít nhất một thiết bị");
 
-            if (equipmentIds.Count != equipmentIds.Distinct().Count())
-                throw new ArgumentException("Danh sách thiết bị bị trùng");
+            var duplicateIds = equipmentIds.GroupBy(x => x).Where(g => g.Count() > 1).Select(g => g.Key).ToList();
+            if (duplicateIds.Any())
+                throw new ArgumentException($"Danh sách thiết bị chứa mã trùng lặp: {string.Join(", ", duplicateIds)}. Mỗi thiết bị chỉ được liệt kê 1 lần.");
 
             var reservation = await UnitOfWork.ReservationRepository.GetReservationWithEquipmentsAsync(reservationId);
             if (reservation == null)
@@ -1075,42 +1076,13 @@ namespace STOMS.Service.Services.Implementations
             if (notInReservation.Any())
                 throw new ArgumentException($"Thiết bị mã {string.Join(", ", notInReservation)} không thuộc đơn yêu cầu thiết bị mã {reservationId}. Danh sách thiết bị thuộc đơn yêu cầu thiết bị: {string.Join(", ", reservationEquipmentIds)}.");
 
-            // Chỉ uncancel những equipment đang IsTemporarilyCancelled = true
-            var toUncancel = reservation.EquipmentReservations
-                .Where(er => equipmentIds.Contains(er.EquipmentId) && er.IsTemporarilyCancelled == true)
-                .Select(er => er.EquipmentId)
-                .ToList();
-
-            if (!toUncancel.Any())
-                throw new ArgumentException($"Không có thiết bị nào đang ở trạng thái hủy để khôi phục. Thiết bị mã {string.Join(", ", equipmentIds)} hoặc không thuộc đơn yêu cầu thiết bị {reservationId}, hoặc chưa bị khôi phục.");
-
-            // 2. Check thiết bị tồn tại
-            var existingEquipmentIds = await UnitOfWork.EquipmentRepository.GetExistingEquipmentIdsAsync(toUncancel);
-            var notFoundIds = toUncancel.Except(existingEquipmentIds).ToList();
+            var existingEquipmentIds = await UnitOfWork.EquipmentRepository.GetExistingEquipmentIdsAsync(equipmentIds);
+            var notFoundIds = equipmentIds.Except(existingEquipmentIds).ToList();
             if (notFoundIds.Any())
                 throw new ArgumentException($"Thiết bị mã {string.Join(", ", notFoundIds)} không tồn tại trong hệ thống.");
 
-            // 3. Check Equipment.Status = AVAILABLE || BORROWED
-            //var invalidEquipments = await UnitOfWork.EquipmentRepository.GetInvalidEquipmentsAsync(toUncancel);
-            //if (invalidEquipments.Any())
-            //{
-            //    var statusNames = new Dictionary<short, string>
-            //    {
-            //        [(short)EquipmentStatus.Available] = "AVAILABLE",
-            //        [(short)EquipmentStatus.Borrowed] = "BORROWED",
-            //        [(short)EquipmentStatus.Damaged] = "DAMAGED",
-            //        [(short)EquipmentStatus.Lost] = "LOST",
-            //        [(short)EquipmentStatus.Unavailable] = "UNAVAILABLE"
-            //    };
-            //    var message = string.Join("; ",
-            //        invalidEquipments.Select(x =>
-            //            $"{x.EquipmentCode} - {x.EquipmentName} (Id: {x.EquipmentId}, trạng thái: {statusNames.GetValueOrDefault(x.Status, x.Status.ToString())})"));
-            //    throw new ArgumentException($"Thiết bị có trạng thái không khả dụng. Chỉ thiết bị AVAILABLE hoặc BORROWED mới được uncancel: {message}");
-            //}
-
-            // 4. Check Borrowing overlap
             var borrowingConflicts = await UnitOfWork.EquipmentBorrowingRepository.GetBorrowingConflictsAsync(
-                toUncancel, reservation.StartAt!.Value, reservation.EndAt!.Value);
+                equipmentIds, reservation.StartAt!.Value, reservation.EndAt!.Value);
             if (borrowingConflicts.Any())
             {
                 var message = string.Join("; ",
@@ -1119,9 +1091,8 @@ namespace STOMS.Service.Services.Implementations
                 throw new ArgumentException($"Thiết bị đang được mượn trong khoảng thời gian {reservation.StartAt:dd/MM/yyyy HH:mm} - {reservation.EndAt:dd/MM/yyyy HH:mm}: {message}");
             }
 
-            // 5. Check Reservation overlap (exclude current reservation)
             var reservationConflicts = await UnitOfWork.EquipmentReservationRepository.GetReservationConflictsAsync(
-                toUncancel, reservationId, reservation.StartAt!.Value, reservation.EndAt!.Value);
+                equipmentIds, reservationId, reservation.StartAt!.Value, reservation.EndAt!.Value);
             if (reservationConflicts.Any())
             {
                 var message = string.Join("; ",
@@ -1130,8 +1101,11 @@ namespace STOMS.Service.Services.Implementations
                 throw new ArgumentException($"Thiết bị đã có đơn khác trùng thời gian {reservation.StartAt:dd/MM/yyyy HH:mm} - {reservation.EndAt:dd/MM/yyyy HH:mm}: {message}");
             }
 
-            // 6. Update IsTemporarilyCancelled = false (confirmed by equipment manager)
-            foreach (var er in reservation.EquipmentReservations.Where(er => toUncancel.Contains(er.EquipmentId)))
+            var toUncancel = reservation.EquipmentReservations
+                .Where(er => equipmentIds.Contains(er.EquipmentId))
+                .ToList();
+
+            foreach (var er in toUncancel)
             {
                 er.IsTemporarilyCancelled = false;
             }

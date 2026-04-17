@@ -87,5 +87,7 @@ public class ReservationUpdateRequest
 
 public class ReservationStatusRequest
 {
+    public bool IsConfirmed { get; set; }
+
     public List<long> EquipmentId { get; set; } = new();
 }

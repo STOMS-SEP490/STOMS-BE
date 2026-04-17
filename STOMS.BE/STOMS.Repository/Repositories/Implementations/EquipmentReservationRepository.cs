@@ -120,7 +120,7 @@ namespace STOMS.Repository.Repositories.Implementations
                 .Include(er => er.Reservation)
                 .Where(er =>
                     equipmentIds.Contains(er.EquipmentId) &&
-                    er.IsTemporarilyCancelled != true &&
+                    er.IsTemporarilyCancelled == false &&
                     er.Reservation.StartAt < endAt &&
                     er.Reservation.EndAt > startAt)
                 .ToListAsync();
@@ -139,7 +139,7 @@ namespace STOMS.Repository.Repositories.Implementations
                 .Where(er =>
                     equipmentIds.Contains(er.EquipmentId) &&
                     er.ReservationId != reservationId &&
-                    er.IsTemporarilyCancelled != true &&
+                    er.IsTemporarilyCancelled == false &&
                     er.Reservation.StartAt < endAt &&
                     er.Reservation.EndAt > startAt)
                 .ToListAsync();
