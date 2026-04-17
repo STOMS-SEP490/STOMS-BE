@@ -117,8 +117,38 @@ namespace STOMS.Service.Services.Implementations
                 (short)SessionStatus.Assigning,
                 (short)SessionStatus.AssignmentRejected
             };
-            if (!allowedStatuses.Contains(session.Status))
+
+            // Manager được phép đổi giảng viên (Teacher) cho đến khi session là OnGoing.
+            // Kiểm tra xem tất cả items trong request này có phải là Teacher assignment không.
+            bool allItemsAreTeacherRole = false;
+            if (isManager)
+            {
+                // Load trước để kiểm tra staffRole
+                var preloadedAssignments = await assignmentRepo.GetBySessionIdAsync(sessionId);
+                allItemsAreTeacherRole = items.All(item =>
+                {
+                    var a = preloadedAssignments.FirstOrDefault(x => x.AssignmentId == item.AssignmentId);
+                    if (a == null) return false;
+                    return Enum.TryParse<StaffRole>(a.StaffRole, ignoreCase: true, out var role)
+                           && role == StaffRole.Teacher;
+                });
+            }
+
+            // Nếu Manager đổi Teacher: cho phép khi session chưa OnGoing (< OnGoing)
+            // Ngược lại: chỉ cho phép các trạng thái allowedStatuses như cũ
+            if (isManager && allItemsAreTeacherRole)
+            {
+                if (session.Status == (short)SessionStatus.Ongoing ||
+                    session.Status == (short)SessionStatus.Completed ||
+                    session.Status == (short)SessionStatus.Cancelled)
+                {
+                    throw new ArgumentException("Không thể thay đổi giảng viên khi buổi đang diễn ra hoặc đã kết thúc.");
+                }
+            }
+            else if (!allowedStatuses.Contains(session.Status))
+            {
                 throw new ArgumentException("Chỉ có thể phân công khi buổi ở trạng thái Đã duyệt, Duyệt phân công hoặc Từ chối phân công.");
+            }
 
             // Lấy tất cả assignment của session để kiểm tra trùng và sử dụng lại
             var allAssignments = await assignmentRepo.GetBySessionIdAsync(sessionId);
@@ -140,8 +170,14 @@ namespace STOMS.Service.Services.Implementations
                     throw new UnauthorizedAccessException("Chỉ được phân công thuộc phạm vi nhóm của bạn.");
 
                 // Chỉ xử lý assignment đang ở trạng thái Pending (1) hoặc Rejected (3).
+                // Ngoại lệ: Manager đổi Teacher được phép kể cả khi assignment đã Approved/Assigned.
                 // Các trạng thái khác: bỏ qua (không throw) để tiếp tục xử lý các assignment khác trong cùng request.
-                if (assignment.Status != (short)AssignmentStatus.Pending &&
+                bool isTeacherAssignment = Enum.TryParse<StaffRole>(assignment.StaffRole, ignoreCase: true, out var assignmentRole)
+                                           && assignmentRole == StaffRole.Teacher;
+                bool canOverride = isManager && isTeacherAssignment && allItemsAreTeacherRole;
+
+                if (!canOverride &&
+                    assignment.Status != (short)AssignmentStatus.Pending &&
                     assignment.Status != (short)AssignmentStatus.Rejected)
                 {
                     continue;
@@ -175,6 +211,13 @@ namespace STOMS.Service.Services.Implementations
 
                 var isChanged = assignment.StaffMemberId != item.StaffMemberId;
 
+                // Hướng 1: Nếu đổi Teacher → xóa attendance cũ của Teacher cũ (nếu có)
+                // để tránh duplicate khi duyệt lại sau này.
+                if (isChanged && canOverride && assignment.StaffMemberId.HasValue)
+                {
+                    await UnitOfWork.AttendanceRepository.DeleteByMemberAndSessionAsync(
+                        assignment.StaffMemberId.Value, sessionId);
+                }
 
                 if (!isChanged && assignment.Status == (short)AssignmentStatus.Pending)
                 {
@@ -515,19 +558,30 @@ namespace STOMS.Service.Services.Implementations
                     );
 
                     // Tạo attendance cho staff của assignment sau khi duyệt
+                    // Hướng 2: Upsert - chỉ INSERT nếu chưa có (tránh duplicate key)
+                    // Chỉ áp dụng cho Teacher (TA không thay đổi logic)
                     if (assignment.StaffMemberId.HasValue)
                     {
-                        var attendance = new Attendance
-                        {
-                            MemberId = assignment.StaffMemberId.Value,
-                            SessionId = assignment.SessionId,
-                            CheckinAt = null,
-                            CheckoutAt = null,
-                            AttendanceByMemberId = assignment.AssignedByMemberId,
-                            Note = null
-                        };
+                        bool isTeacher = Enum.TryParse<StaffRole>(assignment.StaffRole, ignoreCase: true, out var asmRole)
+                                         && asmRole == StaffRole.Teacher;
 
-                        await attendanceRepo.AddAsync(attendance);
+                        bool alreadyExists = await attendanceRepo.HasAttendanceForMemberInSessionAsync(
+                            assignment.SessionId, assignment.StaffMemberId.Value);
+
+                        if (!alreadyExists)
+                        {
+                            var attendance = new Attendance
+                            {
+                                MemberId = assignment.StaffMemberId.Value,
+                                SessionId = assignment.SessionId,
+                                CheckinAt = null,
+                                CheckoutAt = null,
+                                AttendanceByMemberId = assignment.AssignedByMemberId,
+                                Note = null
+                            };
+                            await attendanceRepo.AddAsync(attendance);
+                        }
+                        // Nếu đã tồn tại (isTeacher đổi lại người cũ): bỏ qua, không INSERT thêm
                     }
                 }
 
