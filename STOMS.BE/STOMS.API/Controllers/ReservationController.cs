@@ -112,13 +112,13 @@ namespace STOMS.API.Controllers
         // PUT: api/reservations/equipments/unavailable
         [HttpPut("{reservationId}/equipments/unavailable")]
         [Authorize(Roles = "6")]
-        public async Task<ActionResult<ReservationResponse>> CancelEquipment(ReservationStatusRequest request)
+        public async Task<ActionResult<ReservationResponse>> CancelEquipment(long reservationId, ReservationStatusRequest request)
         {
             if (request.EquipmentId == null || !request.EquipmentId.Any())
                 return BadRequest("Phải có ít nhất một thiết bị");
 
             var result = await _service.CancelEquipmentReservationsAsync(
-                request.ReservationId,
+                reservationId,
                 request.EquipmentId);
 
             return Ok(_mapper.Map<ReservationResponse>(result));
@@ -127,13 +127,13 @@ namespace STOMS.API.Controllers
         // PUT: api/reservations/equipments/available
         [HttpPut("{reservationId}/equipments/available")]
         [Authorize(Roles = "6")]
-        public async Task<ActionResult<ReservationResponse>> UncancelEquipment(ReservationStatusRequest request)
+        public async Task<ActionResult<ReservationResponse>> UncancelEquipment(long reservationId, ReservationStatusRequest request)
         {
             if (request.EquipmentId == null || !request.EquipmentId.Any())
                 return BadRequest("Phải có ít nhất một thiết bị");
 
             var result = await _service.UncancelEquipmentReservationsAsync(
-                request.ReservationId,
+                reservationId,
                 request.EquipmentId);
 
             return Ok(_mapper.Map<ReservationResponse>(result));
@@ -143,14 +143,12 @@ namespace STOMS.API.Controllers
         // Equipment Manager confirm equipments in reservation
         [HttpPut("{reservationId}/equipments/confirm")]
         [Authorize(Roles = "6")]
-        public async Task<ActionResult<ReservationResponse>> ConfirmEquipments(ReservationStatusRequest request)
+        public async Task<ActionResult<ReservationResponse>> ConfirmEquipments(long reservationId, ReservationStatusRequest request)
         {
             if (request.EquipmentId == null || !request.EquipmentId.Any())
                 return BadRequest("Phải có ít nhất một thiết bị");
 
-            var result = await _service.UncancelEquipmentReservationsAsync(
-                request.ReservationId,
-                request.EquipmentId);
+            var result = await _service.UncancelEquipmentReservationsAsync(reservationId,request.EquipmentId);
 
             return Ok(_mapper.Map<ReservationResponse>(result));
         }
@@ -159,13 +157,13 @@ namespace STOMS.API.Controllers
         // Equipment Manager reject equipments in reservation
         [HttpPut("{reservationId}/equipments/reject")]
         [Authorize(Roles = "6")]
-        public async Task<ActionResult<ReservationResponse>> RejectEquipments(ReservationStatusRequest request)
+        public async Task<ActionResult<ReservationResponse>> RejectEquipments(long reservationId, ReservationStatusRequest request)
         {
             if (request.EquipmentId == null || !request.EquipmentId.Any())
                 return BadRequest("Phải có ít nhất một thiết bị");
 
             var result = await _service.CancelEquipmentReservationsAsync(
-                request.ReservationId,
+                reservationId,
                 request.EquipmentId);
 
             return Ok(_mapper.Map<ReservationResponse>(result));

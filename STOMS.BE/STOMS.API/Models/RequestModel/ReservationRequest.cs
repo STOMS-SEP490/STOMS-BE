@@ -87,7 +87,5 @@ public class ReservationUpdateRequest
 
 public class ReservationStatusRequest
 {
-    public long ReservationId { get; set; }
-
     public List<long> EquipmentId { get; set; } = new();
 }
