@@ -71,6 +71,7 @@ namespace STOMS.API.Mapping
                 .ForMember(dest => dest.StatusFilter, opt => opt.MapFrom(src => src.Status))
                 .ForMember(dest => dest.ReturnedDueDateFilter, opt => opt.MapFrom(src => src.ReturnedDueDate))
                 .ForMember(dest => dest.CreatedAtFilter, opt => opt.MapFrom(src => src.CreatedAt))
+                .ForMember(dest => dest.EquipmentIdFilter, opt => opt.MapFrom(src => src.EquipmentId))
                 // Prevent invalid auto-mapping (string -> enum/DateTime?)
                 .ForMember(dest => dest.Status, opt => opt.Ignore())
                 .ForMember(dest => dest.ReturnedDueDate, opt => opt.Ignore())
@@ -133,12 +134,12 @@ namespace STOMS.API.Mapping
             CreateMap<EquipmentBM, EquipmentResponse>()
                 .ForMember(dest => dest.CategoryName,
                     opt => opt.MapFrom(src => src.Category.CategoryName))
-                .ForMember(dest => dest.HistoryBorrowings,
-                    opt => opt.MapFrom(src => src.AllEquipmentBorrowings
-                        .Where(eb => eb.Borrowing != null)
-                        .Select(eb => eb.Borrowing)
-                        .DistinctBy(b => b.BorrowingId)
-                        .ToList()))
+                //.ForMember(dest => dest.HistoryBorrowings,
+                //    opt => opt.MapFrom(src => src.AllEquipmentBorrowings
+                //        .Where(eb => eb.Borrowing != null)
+                //        .Select(eb => eb.Borrowing)
+                //        .DistinctBy(b => b.BorrowingId)
+                //        .ToList()))
                 .ForMember(dest => dest.CurrentBorrowings,
                     opt => opt.MapFrom(src => src.EquipmentBorrowings))
                 .ForMember(dest => dest.UpcomingReservations,
