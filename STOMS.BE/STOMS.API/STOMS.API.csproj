@@ -26,9 +26,10 @@
 		<PackageReference Include="System.IdentityModel.Tokens.Jwt" Version="8.14.0" />
 	</ItemGroup>
 	<ItemGroup>
-		<None Include="..\..\STOMS_TemplateReports.xlsx" Link="Templates\STOMS_TemplateReports.xlsx">
+		<Content Include="Templates\STOMS_TemplateReports.xlsx">
 			<CopyToOutputDirectory>Always</CopyToOutputDirectory>
-		</None>
+			<CopyToPublishDirectory>Always</CopyToPublishDirectory>
+		</Content>
 	</ItemGroup>
 	<ItemGroup>
 	  <ProjectReference Include="..\STOMS.Repository\STOMS.Repository.csproj" />
