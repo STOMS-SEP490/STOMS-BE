@@ -190,9 +190,30 @@ namespace STOMS.Service.Services.Implementations
 
                 foreach (var (user, item) in userEntities)
                 {
+                    // Nếu email member đã tồn tại:
+                    // - member.UserId == null => gán UserId cho user vừa tạo
+                    // - member.UserId != null => báo lỗi kèm FullName
+                    var existingMember = await UnitOfWork.MemberRepository.GetByEmailAsync(user.Email, trackChanges: true);
+                    if (existingMember != null)
+                    {
+                        if (existingMember.UserId == null)
+                        {
+                            existingMember.UserId = user.UserId;
+                            existingMember.UpdatedAt = VietnamTimeHelper.Now();
+                            UnitOfWork.MemberRepository.Update(existingMember);
+                            continue;
+                        }
+
+                        var fullName = string.IsNullOrWhiteSpace(existingMember.FullName)
+                            ? "Không xác định"
+                            : existingMember.FullName;
+                        throw new ConflictException($"Email đã tồn tại ở thành viên \"{fullName}\".");
+                    }
+
                     var member = new Member
                     {
                         UserId = user.UserId,
+                        Email = user.Email,
                         TeamId = item.TeamId,
                         FullName = item.FullName ?? "",
                         Phone = item.Phone ?? "",
@@ -301,12 +322,10 @@ namespace STOMS.Service.Services.Implementations
             if (entity == null)
                 throw new NotFoundException("Userid không tồn tại");
 
-            // Nếu trạng thái đã đúng rồi thì không làm gì
-            if (entity.IsActive == isActive)
-                return _mapper.Map<UserBM>(entity);
-
-
+            // Nếu deactivate → cập nhật thời gian khóa; nếu activate → reset thời gian khóa
+            // (không early-return theo IsActive vì còn liên quan LockedAt)
             entity.IsActive = isActive;
+            entity.LockedAt = isActive ? null : VietnamTimeHelper.Now();
             UnitOfWork.UserRepository.Update(entity);
 
             // ===== Audit log =====

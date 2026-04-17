@@ -563,7 +563,7 @@ namespace STOMS.Service.Services.Implementations
 
                 // 1. Log Request
                 await UnitOfWork.AuditLogRepository.AddAuditLogAsync(
-                    member.UserId,
+                    member?.UserId ?? throw new NotFoundException("UserId không tồn tại."),
                     (short)AuditEntityType.Request,
                     "CREATE_REQUEST",
                     $"{actorName} đã tạo request Code: \"{entity.RequestCode}\" (Type: {requestType}, Sessions: {entity.SessionsRequired})",
@@ -574,7 +574,7 @@ namespace STOMS.Service.Services.Implementations
                 foreach (var s in entity.Sessions)
                 {
                     await UnitOfWork.AuditLogRepository.AddAuditLogAsync(
-                        member.UserId,
+                        member?.UserId ?? throw new NotFoundException("UserId không tồn tại."),
                         (short)AuditEntityType.Session,
                         "CREATE_SESSION",
                         $"{actorName} đã tạo session \"Buổi {s.SessionNo}\" (Time: {s.StartAt:HH:mm} - {s.EndAt:HH:mm}, Location: {s.Location}) cho request {entity.RequestCode}(Id: {entity.RequestId})",
@@ -678,7 +678,7 @@ namespace STOMS.Service.Services.Implementations
                     session.Status = (short)SessionStatus.Cancelled;
 
                     await UnitOfWork.AuditLogRepository.AddAuditLogAsync(
-                        member.UserId,
+                        member.UserId ?? throw new NotFoundException("UserId không tồn tại."),
                         (short)AuditEntityType.Session,
                         "CANCEL_SESSION",
                         $"{actorName} đã cancel session \"Buổi {session.SessionNo}\" do request bị huỷ (Request: {request.RequestCode})",
@@ -697,7 +697,7 @@ namespace STOMS.Service.Services.Implementations
                             assignment.Status = (short)AssignmentStatus.Cancelled;
 
                             await UnitOfWork.AuditLogRepository.AddAuditLogAsync(
-                                member.UserId,
+                                member.UserId ?? throw new NotFoundException("UserId không tồn tại."),
                                 (short)AuditEntityType.Assignment,
                                 "CANCEL_ASSIGNMENT",
                                 $"{actorName} đã huỷ phân công (AssignmentId: {assignment.AssignmentId}) do session \"Buổi {session.SessionNo}\" bị huỷ (Request: {session.Request?.RequestCode})",
@@ -714,7 +714,7 @@ namespace STOMS.Service.Services.Implementations
                             equipment.IsTemporarilyCancelled = true;
 
                             await UnitOfWork.AuditLogRepository.AddAuditLogAsync(
-                                member.UserId,
+                                member.UserId ?? throw new NotFoundException("UserId không tồn tại."),
                                 (short)AuditEntityType.Reservation,
                                 "CANCEL_RESERVATION",
                                 $"{actorName} đã huỷ lịch đơn yêu cầu thiết bị (Equipment Code: {equipment.Equipment.EquipmentCode}) do session \"Buổi {session.SessionNo}\" bị huỷ (Request: {session.Request?.RequestCode})",
@@ -758,7 +758,7 @@ namespace STOMS.Service.Services.Implementations
                     : $"{actorName} đã hủy yêu cầu \"{request.RequestCode}\" (Id: {request.RequestId}) và toàn bộ buổi chưa diễn ra";
 
                 await UnitOfWork.AuditLogRepository.AddAuditLogAsync(
-                    member.UserId,
+                    member.UserId ?? throw new NotFoundException("UserId không tồn tại."),
                     (short)AuditEntityType.Request,
                     action,
                     description,
@@ -966,7 +966,7 @@ namespace STOMS.Service.Services.Implementations
                 var coordinator = await UnitOfWork.MemberRepository.GetByIdAsync(model.ProgramCoordinatorId.Value);
 
                 await UnitOfWork.AuditLogRepository.AddAuditLogAsync(
-                    coordinator.UserId,
+                    coordinator.UserId ?? throw new NotFoundException("UserId không tồn tại."),
                     (short)AuditEntityType.Request,
                     "UPDATE_REQUEST",
                     $"Program Coordinator {coordinator.FullName} đã cập nhật request {entity.RequestCode} (RequestId: {entity.RequestId}). " +
@@ -1069,7 +1069,7 @@ namespace STOMS.Service.Services.Implementations
                 if (manager != null)
                 {
                     await UnitOfWork.AuditLogRepository.AddAuditLogAsync(
-                        manager.UserId,
+                        manager.UserId ?? throw new NotFoundException("UserId không tồn tại."),
                         (short)AuditEntityType.Request,
                         "APPROVE_REQUEST",
                         $"Manager {manager.FullName} đã duyệt request {entity.RequestCode} (RequestId: {entity.RequestId}).",
@@ -1262,7 +1262,7 @@ namespace STOMS.Service.Services.Implementations
                     var manager = await UnitOfWork.MemberRepository.GetByIdAsync(approvedByMemberId.Value);
 
                     await UnitOfWork.AuditLogRepository.AddAuditLogAsync(
-                        manager.UserId,
+                        manager.UserId ?? throw new NotFoundException("UserId không tồn tại."),
                         (short)AuditEntityType.Request,
                         "REJECT_REQUEST",
                         $"Manager {manager.FullName} đã từ chối request {entity.RequestCode} (RequestId: {entity.RequestId}) " +

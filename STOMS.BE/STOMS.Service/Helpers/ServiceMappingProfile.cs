@@ -81,7 +81,7 @@ namespace STOMS.Service.Services.Helpers
             CreateMap<Member, MemberBM>().ReverseMap();
             CreateMap<Member, MemberSuggestionItemBM>()
                 .ForMember(dest => dest.Email,
-                    opt => opt.MapFrom(src => src.User != null ? src.User.Email ?? string.Empty : string.Empty))
+                    opt => opt.MapFrom(src => src.Email ?? (src.User != null ? src.User.Email ?? string.Empty : string.Empty)))
                 .ForMember(dest => dest.FullName,
                     opt => opt.MapFrom(src => src.FullName ?? string.Empty))
                 .ForMember(dest => dest.RoleName,
@@ -99,7 +99,7 @@ namespace STOMS.Service.Services.Helpers
                 .ForMember(dest => dest.ConflictSessions,
                     opt => opt.MapFrom(_ => Array.Empty<MemberConflictSessionBM>()));
             CreateMap<Member, SuggestedStaffBM>()
-                .ForMember(dest => dest.Email, opt => opt.MapFrom(src => src.User != null ? src.User.Email ?? string.Empty : string.Empty))
+                .ForMember(dest => dest.Email, opt => opt.MapFrom(src => src.Email ?? (src.User != null ? src.User.Email ?? string.Empty : string.Empty)))
                 .ForMember(dest => dest.FullName, opt => opt.MapFrom(src => src.FullName ?? string.Empty))
                 .ForMember(dest => dest.RoleName, opt => opt.MapFrom(src => src.User != null && src.User.Role != null ? src.User.Role.RoleName ?? string.Empty : string.Empty))
                 .ForMember(dest => dest.AvatarUrl, opt => opt.MapFrom(src => src.AvatarUrl ?? string.Empty))

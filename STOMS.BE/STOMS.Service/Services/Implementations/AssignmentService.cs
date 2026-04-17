@@ -237,7 +237,7 @@ namespace STOMS.Service.Services.Implementations
                 updatedList.Add(assignment);
 
                 await UnitOfWork.AuditLogRepository.AddAuditLogAsync(
-                    leader.UserId,
+                    leader.UserId ?? throw new NotFoundException("UserId không tồn tại."),
                     (short)AuditEntityType.Assignment,
                     "ASSIGN_MEMBER",
                     $"Trưởng nhóm {leader.FullName} đã phân công {member.FullName}(MemberId: {member.MemberId}) dạy buổi {assignment.Session.SessionNo} - {assignment.Session.Request.RequestCode}",
@@ -550,7 +550,7 @@ namespace STOMS.Service.Services.Implementations
 
                     var manager = await UnitOfWork.MemberRepository.GetByIdAsync(approvedByMemberId);
                     await UnitOfWork.AuditLogRepository.AddAuditLogAsync(
-                        manager.UserId,
+                        manager.UserId ?? throw new NotFoundException("UserId không tồn tại."),
                         (short)AuditEntityType.Assignment,
                         "APPROVE_ASSIGNMENT",
                         $"Manager {manager.FullName} đã phê duyệt phân công {assignment.StaffMember.FullName}(MemberId: {assignment.StaffMemberId}) dạy buổi {assignment.Session.SessionNo} - {assignment.Session.Request.RequestCode}",
@@ -826,7 +826,7 @@ namespace STOMS.Service.Services.Implementations
 
             var manager = await UnitOfWork.MemberRepository.GetByIdAsync(approvedByMemberId);
             await UnitOfWork.AuditLogRepository.AddAuditLogAsync(
-                manager.UserId,
+                manager.UserId ?? throw new NotFoundException("UserId không tồn tại."),
                 (short)AuditEntityType.Assignment,
                 "REJECT_ASSIGNMENT",
                 $"Quản lý {manager.FullName} đã từ chối phân công lần {nextIndex} cho {assignment.StaffMember.FullName} (MemberId: {assignment.StaffMemberId}) " +
@@ -943,7 +943,7 @@ namespace STOMS.Service.Services.Implementations
                 var staff = await UnitOfWork.MemberRepository.GetByIdAsync(staffMemberId);
 
                 await UnitOfWork.AuditLogRepository.AddAuditLogAsync(
-                    staff.UserId,
+                    staff.UserId ?? throw new NotFoundException("UserId không tồn tại."),
                     (short)AuditEntityType.Assignment,
                     "CANCEL_ASSIGNMENT",
                     $"{staff.FullName} (MemberId: {staffMemberId}) đã báo bận assignment " +

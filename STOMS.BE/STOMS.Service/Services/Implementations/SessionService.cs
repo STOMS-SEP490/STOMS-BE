@@ -553,7 +553,7 @@ namespace STOMS.Service.Services.Implementations
                     // cancel session
                     session.Status = (short)SessionStatus.Cancelled;
                     await UnitOfWork.AuditLogRepository.AddAuditLogAsync(
-                        member.UserId,
+                        member.UserId ?? throw new NotFoundException("UserId không tồn tại."),
                         (short)AuditEntityType.Session,
                         "CANCEL_SESSION",
                         $"{actorName} đã cancel session \"Buổi {session.SessionNo}\" (Time: {session.StartAt:HH:mm}) thuộc request {session.Request?.RequestCode}(Id: {session.RequestId})",
@@ -566,7 +566,7 @@ namespace STOMS.Service.Services.Implementations
                         assignment.Status = (short)AssignmentStatus.Cancelled;
 
                         await UnitOfWork.AuditLogRepository.AddAuditLogAsync(
-                            member.UserId,
+                            member.UserId ?? throw new NotFoundException("UserId không tồn tại."),
                             (short)AuditEntityType.Assignment,
                             "CANCEL_ASSIGNMENT",
                            $"{actorName} đã huỷ phân công (AssignmentId: {assignment.AssignmentId}) do session \"Buổi {session.SessionNo}\" bị huỷ (Request: {session.Request?.RequestCode})",
@@ -582,7 +582,7 @@ namespace STOMS.Service.Services.Implementations
                             equipment.IsTemporarilyCancelled = true;
 
                             await UnitOfWork.AuditLogRepository.AddAuditLogAsync(
-                                member.UserId,
+                                member.UserId ?? throw new NotFoundException("UserId không tồn tại."),
                                 (short)AuditEntityType.Reservation,
                                 "CANCEL_RESERVATION",
                                 $"{actorName} đã huỷ đơn yêu cầu thiết bị (EquipmentId: {equipment.EquipmentId}) do session \"Buổi {session.SessionNo}\" bị huỷ (Request: {session.Request?.RequestCode})",
@@ -679,7 +679,7 @@ namespace STOMS.Service.Services.Implementations
                      : "CANCEL_REQUEST";
 
                     await UnitOfWork.AuditLogRepository.AddAuditLogAsync(
-                        member.UserId,
+                        member.UserId ?? throw new NotFoundException("UserId không tồn tại."),
                         (short)AuditEntityType.Request,
                         action,
                         req.Status == (short)RequestStatus.Completed

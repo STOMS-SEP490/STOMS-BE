@@ -118,7 +118,7 @@ namespace STOMS.Service.Services.Implementations
 
                 // 1. Log subject
                 await UnitOfWork.AuditLogRepository.AddAuditLogAsync(
-                    member.UserId,
+                    member?.UserId ?? throw new NotFoundException("UserId không tồn tại."),
                     (short)AuditEntityType.Subject,
                     "CREATE_SUBJECT",
                     $"{actorName} đã tạo subject Code: \"{created.SubjectCode}\" (Name: {created.SubjectName})",
@@ -129,7 +129,7 @@ namespace STOMS.Service.Services.Implementations
                 foreach (var s in createdSessions)
                 {
                     await UnitOfWork.AuditLogRepository.AddAuditLogAsync(
-                        member.UserId,
+                        member?.UserId ?? throw new NotFoundException("UserId không tồn tại."),
                         (short)AuditEntityType.SubjectSession,
                         "CREATE_SUBJECT_SESSION",
                         $"{actorName} đã tạo session Tilte \"{s.Title}\" (Buổi {s.SessionNo}, Duration: {s.Duration}) cho subject {created.SubjectName}(Id: {created.SubjectId})",
@@ -259,7 +259,7 @@ namespace STOMS.Service.Services.Implementations
             var actorName = member?.FullName ?? "Unknown";
 
             await UnitOfWork.AuditLogRepository.AddAuditLogAsync(
-                member.UserId,
+                member?.UserId ?? throw new NotFoundException("UserId không tồn tại."),
                 (short)AuditEntityType.Subject,
                 "UPDATE_SUBJECT",
                 $"{actorName} đã cập nhật môn học (Id: {id}): {string.Join("; ", changes)}",
@@ -299,7 +299,7 @@ namespace STOMS.Service.Services.Implementations
             var actorName = member?.FullName ?? "Unknown";
 
             await UnitOfWork.AuditLogRepository.AddAuditLogAsync(
-                member.UserId,
+                member?.UserId ?? throw new NotFoundException("UserId không tồn tại."),
                 (short)AuditEntityType.Subject,
                 "DEACTIVATE_SUBJECT",
                 $"{actorName} đã vô hiệu hóa subject \"{existing.SubjectName}\" (ID: {existing.SubjectId}), ảnh hưởng {affectedCourses} khóa học",
@@ -332,7 +332,7 @@ namespace STOMS.Service.Services.Implementations
             var actorName = member?.FullName ?? "Unknown";
 
             await UnitOfWork.AuditLogRepository.AddAuditLogAsync(
-                member.UserId,
+                member?.UserId ?? throw new NotFoundException("UserId không tồn tại."),
                 (short)AuditEntityType.Subject,
                 "ACTIVATE_SUBJECT",
                 $"{actorName} đã kích hoạt subject \"{existing.SubjectName}\" (ID: {existing.SubjectId})",
@@ -400,7 +400,7 @@ namespace STOMS.Service.Services.Implementations
                 var actorName = member?.FullName ?? "Unknown";
 
                 await UnitOfWork.AuditLogRepository.AddAuditLogAsync(
-                    member.UserId,
+                    member?.UserId ?? throw new NotFoundException("UserId không tồn tại."),
                     (short)AuditEntityType.Subject,
                     "DELETE_SUBJECT",
                     $"{actorName} đã xóa subject \"{existing.SubjectName}\" (ID: {existing.SubjectId}), " +

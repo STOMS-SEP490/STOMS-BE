@@ -140,7 +140,7 @@ namespace STOMS.Service.Services.Implementations
             var actorName = member?.FullName ?? "Unknown";
 
             await UnitOfWork.AuditLogRepository.AddAuditLogAsync(
-                member.UserId,
+                member?.UserId ?? throw new NotFoundException("UserId không tồn tại."),
                 (short)AuditEntityType.Skill,
                 "ACTIVATE_SKILL",
                 $"{actorName} đã kích hoạt skill \"{existing.SkillName}\" (ID: {existing.SkillId})",
@@ -179,7 +179,7 @@ namespace STOMS.Service.Services.Implementations
             var actorName = member?.FullName ?? "Unknown";
 
             await UnitOfWork.AuditLogRepository.AddAuditLogAsync(
-                member.UserId,
+                member?.UserId ?? throw new NotFoundException("UserId không tồn tại."),
                 (short)AuditEntityType.Skill,
                 "DEACTIVATE_SKILL",
                 $"{actorName} đã vô hiệu hóa skill \"{existing.SkillName}\" (ID: {existing.SkillId}), " +
@@ -226,7 +226,7 @@ namespace STOMS.Service.Services.Implementations
                 var actorName = member?.FullName ?? "Unknown";
 
                 await UnitOfWork.AuditLogRepository.AddAuditLogAsync(
-                    member.UserId,
+                    member?.UserId ?? throw new NotFoundException("UserId không tồn tại."),
                     (short)AuditEntityType.Skill,
                     "CREATE_SKILL",
                     $"{actorName} đã tạo skill \"{entity.SkillName}\" " +
@@ -298,7 +298,7 @@ namespace STOMS.Service.Services.Implementations
                 var changeDescription = $"{actorName} đã cập nhật skill \"{oldSkillName}\" (ID: {existing.SkillId}): {string.Join("; ", changes)}";
 
                 await UnitOfWork.AuditLogRepository.AddAuditLogAsync(
-                    member.UserId,
+                    member?.UserId ?? throw new NotFoundException("UserId không tồn tại."),
                     (short)AuditEntityType.Skill,
                     "UPDATE_SKILL",
                     changeDescription,
@@ -352,7 +352,7 @@ namespace STOMS.Service.Services.Implementations
                 var actorName = member?.FullName ?? "Unknown";
 
                 await UnitOfWork.AuditLogRepository.AddAuditLogAsync(
-                    member.UserId,
+                    member?.UserId ?? throw new NotFoundException("UserId không tồn tại."),
                     (short)AuditEntityType.Skill,
                     "DELETE_SKILL",
                     $"{actorName} đã xóa skill \"{existing.SkillName}\" (ID: {existing.SkillId})",

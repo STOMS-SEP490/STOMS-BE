@@ -211,7 +211,7 @@ namespace STOMS.Service.Services.Implementations
 
                 // ===== AUDIT LOG =====
                 await UnitOfWork.AuditLogRepository.AddAuditLogAsync(
-                    member.UserId,
+                    member?.UserId ?? throw new NotFoundException("UserId không tồn tại."),
                     (short)AuditEntityType.TaskReport,
                     "CREATE_TASK_REPORT",
                     $"{actorName} đã tạo task report \"{taskReport.Title}\" (ID: {taskReport.TaskReportId})" +
@@ -326,7 +326,7 @@ namespace STOMS.Service.Services.Implementations
 
             // ===== AUDIT LOG =====
             await UnitOfWork.AuditLogRepository.AddAuditLogAsync(
-                member.UserId,
+                member?.UserId ?? throw new NotFoundException("UserId không tồn tại."),
                 (short)AuditEntityType.TaskReport,
                 "DELETE_TASK_REPORT",
                 $"{actorName} đã xóa task report (ID: {taskReport.TaskReportId}) cùng {taskReport.Expenses?.Count ?? 0} expense",
@@ -433,7 +433,7 @@ namespace STOMS.Service.Services.Implementations
 
             // ===== AUDIT LOG =====
             await UnitOfWork.AuditLogRepository.AddAuditLogAsync(
-                member.UserId,
+                member?.UserId ?? throw new NotFoundException("UserId không tồn tại."),
                 (short)AuditEntityType.TaskReport,
                 "UPDATE_TASK_REPORT",
                 $"{actorName} đã cập nhật task report (ID: {entity.TaskReportId}). Thay đổi: {changeLog}",

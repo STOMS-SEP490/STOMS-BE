@@ -99,7 +99,7 @@ public class ContributionService : CrudService<Contribution, ContributionBM>, IC
         var actorName = memberDetail?.FullName ?? "Unknown";
 
         await UnitOfWork.AuditLogRepository.AddAuditLogAsync(
-            memberDetail.UserId,
+            memberDetail?.UserId ?? throw new NotFoundException("UserId không tồn tại."),
             (short)AuditEntityType.Transaction,
             "CREATE_TRANSACTION",
             $"{actorName} đã đóng góp {amount} vào ví \"{wallet.WalletName}\" (WalletId: {walletId}) " +

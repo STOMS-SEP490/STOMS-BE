@@ -56,7 +56,7 @@ namespace STOMS.Service.Services.Implementations
 
                 // ===== AUDIT LOG =====
                 await UnitOfWork.AuditLogRepository.AddAuditLogAsync(
-                    member.UserId,
+                    member?.UserId ?? throw new NotFoundException("UserId không tồn tại."),
                     (short)AuditEntityType.SubjectSession,
                     "CREATE_SUBJECT_SESSION",
                     $"{actorName} đã tạo session \"{created.Title}\" (Buổi {created.SessionNo}, Duration: {created.Duration}) cho subject {subject.SubjectName} (Id: {subject.SubjectId})",
@@ -123,7 +123,7 @@ namespace STOMS.Service.Services.Implementations
             var actorName = member?.FullName ?? "Unknown";
 
             await UnitOfWork.AuditLogRepository.AddAuditLogAsync(
-                member.UserId,
+                member?.UserId ?? throw new NotFoundException("UserId không tồn tại."),
                 (short)AuditEntityType.SubjectSession,
                 "UPDATE_SUBJECT_SESSION",
                 $"{actorName} đã cập nhật subject session: {string.Join(", ", changes)}",
@@ -161,7 +161,7 @@ namespace STOMS.Service.Services.Implementations
                 var actorName = member?.FullName ?? "Unknown";
 
                 await UnitOfWork.AuditLogRepository.AddAuditLogAsync(
-                    member.UserId,
+                    member?.UserId ?? throw new NotFoundException("UserId không tồn tại."),
                     (short)AuditEntityType.SubjectSession,
                     "DELETE_SUBJECT_SESSION",
                     $"{actorName} đã xóa session \"{existing.Title}\" (Buổi {existing.SessionNo}) của subjectId {existing.SubjectId}",

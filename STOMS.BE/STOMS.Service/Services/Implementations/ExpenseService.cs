@@ -103,7 +103,7 @@ public class ExpenseService : CrudService<Expense, ExpenseBM>, IExpenseService
 
                 // ===== Audit log từng expense =====
                 await UnitOfWork.AuditLogRepository.AddAuditLogAsync(
-                    member.UserId,
+                    member.UserId ?? throw new NotFoundException("UserId không tồn tại."),
                     (short)AuditEntityType.Transaction,
                     "CREATE_TRANSACTION",
                     $"{actorName} đã duyệt chí phí expense (ID: {expense.ExpenseId}) " +
@@ -592,7 +592,7 @@ public class ExpenseService : CrudService<Expense, ExpenseBM>, IExpenseService
 
             // ===== Audit log =====
             await UnitOfWork.AuditLogRepository.AddAuditLogAsync(
-                member.UserId,
+                member.UserId ?? throw new NotFoundException("UserId không tồn tại."),
                 (short)AuditEntityType.Transaction,
                 "CREATE_TRANSACTION",
                 $"{actorName} đã tạo transaction {amount} từ ví \"{wallet.WalletName}\" " +

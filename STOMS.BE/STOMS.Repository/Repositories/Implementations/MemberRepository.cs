@@ -152,6 +152,21 @@ GetPagedWithDetailsAsync(
                 .AsNoTracking()
                 .FirstOrDefaultAsync(m => m.UserId == userId);
         }
+
+        public Task<Member?> GetByEmailAsync(string email, bool trackChanges = false)
+        {
+            if (string.IsNullOrWhiteSpace(email))
+                return Task.FromResult<Member?>(null);
+
+            email = email.Trim();
+            var normalized = email.ToLower();
+
+            var query = _dbContext.Members.AsQueryable();
+            if (!trackChanges)
+                query = query.AsNoTracking();
+
+            return query.FirstOrDefaultAsync(m => m.Email.ToLower() == normalized);
+        }
         public async Task<bool> ExistsByIdAsync(long memberId)
         {
             return await _dbContext.Members
@@ -315,9 +330,10 @@ GetPagedWithDetailsAsync(
                 .Include(m => m.User)
                 .AsNoTracking()
                 .Where(m => memberIds.Contains(m.MemberId) &&
+                            m.UserId.HasValue &&
                             m.User != null &&
                             m.User.IsActive)
-                .Select(m => new ValueTuple<long, long>(m.MemberId, m.UserId))
+                .Select(m => new ValueTuple<long, long>(m.MemberId, m.UserId!.Value))
                 .ToListAsync();
         }
     }

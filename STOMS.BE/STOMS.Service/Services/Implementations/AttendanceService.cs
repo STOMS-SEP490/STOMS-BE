@@ -135,7 +135,7 @@ namespace STOMS.Service.Services.Implementations
 
                 // AUDIT
                 await UnitOfWork.AuditLogRepository.AddAuditLogAsync(
-                    actingMember.UserId,
+                    actingMember.UserId ?? throw new NotFoundException("UserId không tồn tại."),
                     (short)AuditEntityType.Attendance,
                     "DELEGATE_ATTENDANCE",
                     $"Trưởng nhóm {actingMember.FullName} đã thu hồi quyền điểm danh tại {sessionText}",
@@ -197,7 +197,7 @@ namespace STOMS.Service.Services.Implementations
 
                 //  AUDIT
                 await UnitOfWork.AuditLogRepository.AddAuditLogAsync(
-                    actingMember.UserId,
+                    actingMember.UserId ?? throw new NotFoundException("UserId không tồn tại."),
                     (short)AuditEntityType.Attendance,
                     "DELEGATE_ATTENDANCE",
                     $"Trưởng nhóm {actingMember.FullName} đã uỷ quyền điểm danh cho {delegateMember.FullName} tại {sessionText}",
@@ -273,7 +273,7 @@ namespace STOMS.Service.Services.Implementations
             {
                 var actingMember = await UnitOfWork.MemberRepository.GetByIdAsync(actingMemberId);
                 await UnitOfWork.AuditLogRepository.AddAuditLogAsync(
-                    actingMember.UserId,
+                    actingMember.UserId ?? throw new NotFoundException("UserId không tồn tại."),
                     (short)AuditEntityType.Attendance,
                     "CHECK_IN",
                     $"{actingMember?.FullName ?? "Unknown"} đã check-in {checkedIn.Count} thành viên " +
@@ -323,7 +323,7 @@ namespace STOMS.Service.Services.Implementations
             {
                 var actingMember = await UnitOfWork.MemberRepository.GetByIdAsync(actingMemberId);
                 await UnitOfWork.AuditLogRepository.AddAuditLogAsync(
-                    actingMember.UserId,
+                    actingMember.UserId ?? throw new NotFoundException("UserId không tồn tại."),
                     (short)AuditEntityType.Attendance,
                     "CHECK_OUT",
                     $"{actingMember?.FullName ?? "Unknown"} đã check-out {checkedOut.Count} thành viên " +
@@ -379,7 +379,7 @@ namespace STOMS.Service.Services.Implementations
             var actingMember = await UnitOfWork.MemberRepository.GetByIdAsync(actingMemberId);
             var actionLabel = isCheckIn ? "check-in" : "check-out";
             await UnitOfWork.AuditLogRepository.AddAuditLogAsync(
-                actingMember.UserId,
+                actingMember.UserId ?? throw new NotFoundException("UserId không tồn tại."),
                 (short)AuditEntityType.Attendance,
                 actionLog,
                 $"{actingMember?.FullName ?? "Unknown"} đã huỷ {actionLabel} " +

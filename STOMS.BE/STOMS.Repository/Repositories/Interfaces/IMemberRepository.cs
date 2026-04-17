@@ -10,6 +10,7 @@ namespace STOMS.Repository.Repositories.Interfaces
     public interface IMemberRepository : IEntityRepository<Member>
     {
         Task<Member?> GetByUserIdAsync(long userId);
+        Task<Member?> GetByEmailAsync(string email, bool trackChanges = false);
         Task<bool> ExistsByIdAsync(long memberId);
         Task<Member?> GetByIdAsync(long memberId);
         Task<IReadOnlyList<Member>> GetTeamMembersWithSkillsAsync(long teamId, long roleId);

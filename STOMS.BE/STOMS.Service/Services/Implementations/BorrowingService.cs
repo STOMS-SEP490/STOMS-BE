@@ -415,7 +415,7 @@ namespace STOMS.Service.Services.Implementations
                     : "không có buổi";
 
                 await UnitOfWork.AuditLogRepository.AddAuditLogAsync(
-                    lentMemberExists.UserId,
+                    lentMemberExists.UserId ?? throw new NotFoundException("UserId không tồn tại."),
                     (short)AuditEntityType.Borrowing,
                     "CREATE_BORROWING",
                     $"{lentMemberExists.FullName} đã tạo đơn mượn cho {borrowedMember.FullName}" +

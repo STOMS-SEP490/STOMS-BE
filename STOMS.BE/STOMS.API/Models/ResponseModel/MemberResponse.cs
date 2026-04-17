@@ -7,7 +7,7 @@ public class MemberResponse
 {
     public long MemberId { get; set; }
 
-    public long UserId { get; set; }
+    public long? UserId { get; set; }
 
     public long TeamId { get; set; }
 
@@ -36,7 +36,7 @@ public class MemberResponse
     public  TeamResponse Team { get; set; }
 
 
-    // Email lấy từ User.Email — không trả toàn bộ User object
+    // Email lấy từ Member.Email (fallback User.Email) — không trả toàn bộ User object
     public string? Email { get; set; }
 
     public bool IsActive { get; set; }

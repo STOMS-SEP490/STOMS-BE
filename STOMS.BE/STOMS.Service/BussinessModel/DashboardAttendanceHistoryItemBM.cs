@@ -1,4 +1,4 @@
-﻿using STOMS.Service.Common;
+using STOMS.Service.Common;
 using System;
 using System.Collections.Generic;
 using System.Linq;
@@ -28,9 +28,9 @@ namespace STOMS.Service.BussinessModel
     {
         public long MemberId { get; set; }
 
-        public long UserId { get; set; }
+        public long? UserId { get; set; }
 
-        public string Email { get; set; }
+        public string? Email { get; set; }
 
         public string AvatarUrl { get; set; }
 

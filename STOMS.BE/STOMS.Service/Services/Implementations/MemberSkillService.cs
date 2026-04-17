@@ -131,7 +131,7 @@ public class MemberSkillService : IMemberSkillService
             // ===== AUDIT LOG =====
             var skillsText = string.Join(", ", addedSkillsLog);
             await _unitOfWork.AuditLogRepository.AddAuditLogAsync(
-                actor.UserId,
+                actor.UserId ?? throw new NotFoundException("UserId không tồn tại."),
                 (short)AuditEntityType.Member,
                 "ADD_MEMBER_SKILLS",
                 $"{actorName} đã gán các kỹ năng [{skillsText}] cho member {memberExists.FullName} (ID: {memberId})",

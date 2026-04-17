@@ -582,14 +582,27 @@ namespace STOMS.API.Mapping
             CreateMap<ContributionBM, ContributionResponse>().ReverseMap();
 
             // Member
-            CreateMap<MemberCreateRequest, MemberBM>().ReverseMap();
+            CreateMap<MemberCreateRequest, MemberBM>()
+                .ForMember(dest => dest.UserId, opt => opt.Ignore())
+                .ForMember(dest => dest.MemberId, opt => opt.Ignore())
+                .ForMember(dest => dest.RoleId, opt => opt.MapFrom(src => src.RoleId))
+                .ForMember(dest => dest.Email, opt => opt.MapFrom(src => src.Email))
+                .ForMember(dest => dest.FullName, opt => opt.MapFrom(src => src.FullName))
+                .ForMember(dest => dest.Phone, opt => opt.MapFrom(src => src.Phone ?? string.Empty))
+                .ForMember(dest => dest.Address, opt => opt.MapFrom(src => src.Address ?? string.Empty))
+                .ForMember(dest => dest.Cin, opt => opt.MapFrom(src => src.Cin ?? string.Empty))
+                .ForMember(dest => dest.BankCode, opt => opt.MapFrom(src => src.BankCode ?? string.Empty))
+                .ForMember(dest => dest.BankName, opt => opt.MapFrom(src => src.BankName ?? string.Empty))
+                .ForMember(dest => dest.TaxNumber, opt => opt.MapFrom(src => src.TaxNumber ?? string.Empty))
+                .ForMember(dest => dest.TeamId, opt => opt.Ignore())
+                .ForMember(dest => dest.AvatarUrl, opt => opt.Ignore());
             CreateMap<MemberUpdateRequest, MemberBM>()
                 .ForMember(dest => dest.TeamId, opt => opt.Ignore())
                 .ForMember(dest => dest.AvatarUrl, opt => opt.Ignore());
             CreateMap<MemberFilterRequest, MemberBM>().ReverseMap();
             CreateMap<MemberBM, MemberResponse>()
                 .ForMember(dest => dest.Email,
-                    opt => opt.MapFrom(src => src.User != null ? src.User.Email : null))
+                    opt => opt.MapFrom(src => src.Email ?? (src.User != null ? src.User.Email : null)))
                  .ForMember(dest => dest.IsActive,
                     opt => opt.MapFrom(src => src.User != null && src.User.IsActive == true))
                 .ForMember(dest => dest.UserCreatedAt,
@@ -642,9 +655,9 @@ namespace STOMS.API.Mapping
             CreateMap<MemberSkillBM, MemberSkillResponse>().ReverseMap();
             CreateMap<MemberBM, MemberContractItemResponse>();
             CreateMap<MemberBM, MemberBorrowingResponse>()
-             .ForMember(dest => dest.Email, opt => opt.MapFrom(src => src.User.Email));
+             .ForMember(dest => dest.Email, opt => opt.MapFrom(src => src.Email ?? (src.User != null ? src.User.Email : null)));
             CreateMap<MemberBM, CreateByUserReservationResponse>()
-            .ForMember(dest => dest.Email, opt => opt.MapFrom(src => src.User.Email));
+            .ForMember(dest => dest.Email, opt => opt.MapFrom(src => src.Email ?? (src.User != null ? src.User.Email : null)));
             CreateMap<EventSessionSkillBM, EventSessionSkillResponse>()
                 .ForMember(dest => dest.SkillName,
                     opt => opt.MapFrom(src => src.Skill.SkillName))

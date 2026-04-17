@@ -396,7 +396,7 @@ public class DashboardService : IDashboardService
                             {
                                 MemberId = a.AttendanceByMember.MemberId,
                                 UserId = a.AttendanceByMember.UserId,
-                                Email = a.AttendanceByMember.User.Email,
+                                Email = a.AttendanceByMember.Email ?? a.AttendanceByMember.User?.Email,
                                 AvatarUrl = a.AttendanceByMember.AvatarUrl,
                                 FullName = a.AttendanceByMember.FullName,
                                 Phone = a.AttendanceByMember.Phone,
@@ -903,11 +903,11 @@ public class DashboardService : IDashboardService
             Member = new DashboardMemberInfoBM
             {
                 MemberId = member.MemberId,
-                UserId = member.UserId,
-                RoleId = member.User.RoleId,
+                UserId = member.UserId ?? 0,
+                RoleId = member.User?.RoleId ?? 0,
                 TeamId = member.TeamId,
                 FullName = member.FullName,
-                Email = member.User.Email,
+                Email = member.Email ?? member.User?.Email,
                 AvatarUrl = member.AvatarUrl,
                 Phone = member.Phone,
                 Address = member.Address,
@@ -1209,11 +1209,11 @@ public class DashboardService : IDashboardService
                         return new DashboardWalletContributorBM
                         {
                             MemberId = member.MemberId,
-                            UserId = member.UserId,
-                            RoleId = member.User.RoleId,
+                            UserId = member.UserId ?? 0,
+                            RoleId = member.User?.RoleId ?? 0,
                             TeamId = member.TeamId,
                             FullName = member.FullName,
-                            Email = member.User.Email,
+                            Email = member.Email ?? member.User?.Email,
                             AvatarUrl = member.AvatarUrl,
                             Phone = member.Phone,
                             Address = member.Address,

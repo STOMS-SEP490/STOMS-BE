@@ -750,6 +750,8 @@ public partial class STOMSContext : DbContext
 
             entity.HasIndex(e => e.UserId, "idx_members_user_id");
 
+            entity.HasIndex(e => e.Email, "members_email_key").IsUnique();
+
             entity.HasIndex(e => e.UserId, "members_user_id_key").IsUnique();
 
             entity.Property(e => e.MemberId).HasColumnName("member_id");
@@ -776,6 +778,10 @@ public partial class STOMSContext : DbContext
                 .HasDefaultValueSql("CURRENT_TIMESTAMP")
                 .HasColumnType("timestamp without time zone")
                 .HasColumnName("created_at");
+            entity.Property(e => e.Email)
+                .IsRequired()
+                .HasMaxLength(120)
+                .HasColumnName("email");
             entity.Property(e => e.FullName)
                 .IsRequired()
                 .HasMaxLength(120)
@@ -806,6 +812,7 @@ public partial class STOMSContext : DbContext
 
             entity.HasOne(d => d.User).WithOne(p => p.Member)
                 .HasForeignKey<Member>(d => d.UserId)
+                .OnDelete(DeleteBehavior.Cascade)
                 .HasConstraintName("members_user_id_fkey");
         });
 

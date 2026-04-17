@@ -135,7 +135,7 @@ namespace STOMS.Service.Services.Implementations
                     var membersText = string.Join(", ", addedMembersLog);
 
                     await UnitOfWork.AuditLogRepository.AddAuditLogAsync(
-                        actor.UserId,
+                        actor.UserId ?? throw new NotFoundException("UserId không tồn tại."),
                         (short)AuditEntityType.Team,
                         "ADD_TEAM_MEMBERS",
                         $"{actorName} đã thêm các thành viên [{membersText}] vào nhóm {teamName}(Id: {teamId})",
@@ -218,7 +218,7 @@ namespace STOMS.Service.Services.Implementations
 
                 // ===== AUDIT LOG =====
                 await UnitOfWork.AuditLogRepository.AddAuditLogAsync(
-                    actor.UserId,
+                    actor.UserId ?? throw new NotFoundException("UserId không tồn tại."),
                     (short)AuditEntityType.Team,
                     "REMOVE_TEAM_MEMBER",
                     $"{actorName} đã xóa thành viên {memberName}{roleText} (ID: {member.MemberId}) khỏi team (TeamId: {oldTeamId})",
@@ -252,10 +252,12 @@ namespace STOMS.Service.Services.Implementations
                 TeamId = team.TeamId,
                 TeamName = team.TeamName,
 
-                Members = team.Members.Select(m => new TeamMemberBM
+                Members = team.Members
+                .Where(m => m.UserId.HasValue && m.User != null)
+                .Select(m => new TeamMemberBM
                 {
                     MemberId = m.MemberId,
-                    UserId = m.UserId,
+                    UserId = m.UserId!.Value,
                     TeamId = m.TeamId,
                     RoleId = m.User.RoleId,
                     AvatarUrl = m.AvatarUrl,
@@ -266,7 +268,7 @@ namespace STOMS.Service.Services.Implementations
                     BankCode = m.BankCode,
                     BankName = m.BankName,
                     TaxNumber = m.TaxNumber,
-                    Email = m.User.Email
+                    Email = m.Email ?? m.User.Email
                 }).ToList(),
 
                 Topics = team.TeamTopics
@@ -309,7 +311,7 @@ namespace STOMS.Service.Services.Implementations
 
             // ===== AUDIT LOG =====
             await UnitOfWork.AuditLogRepository.AddAuditLogAsync(
-                actor.UserId,
+                actor.UserId ?? throw new NotFoundException("UserId không tồn tại."),
                 (short)AuditEntityType.Team,
                 "DELETE_TEAM",
                 $"{actorName} đã xóa team (ID: {team.TeamId}, Name: '{team.TeamName}')",
@@ -421,7 +423,7 @@ namespace STOMS.Service.Services.Implementations
                 }
 
                 await UnitOfWork.AuditLogRepository.AddAuditLogAsync(
-                    actor.UserId,
+                    actor.UserId ?? throw new NotFoundException("UserId không tồn tại."),
                     (short)AuditEntityType.Team,
                     "CREATE_TEAM",
                     description,
@@ -590,7 +592,7 @@ namespace STOMS.Service.Services.Implementations
 
             // ===== AUDIT LOG =====
             await UnitOfWork.AuditLogRepository.AddAuditLogAsync(
-                actor.UserId,
+                actor.UserId ?? throw new NotFoundException("UserId không tồn tại."),
                 (short)AuditEntityType.Team,
                 "UPDATE_TEAM",
                 $"{actorName} đã cập nhật team {model.TeamName}(ID: {team.TeamId}). Thay đổi: {changeLog}",

@@ -1,3 +1,4 @@
+using System.ComponentModel.DataAnnotations;
 using System.Security.Claims;
 using AutoMapper;
 using Microsoft.AspNetCore.Authorization;
@@ -16,6 +17,8 @@ namespace STOMS.API.Controllers
     [Route("api/members")]
     public class MemberController : ControllerBase
     {
+        private static readonly EmailAddressAttribute EmailValidator = new EmailAddressAttribute();
+
         private readonly IMemberService _service;
         private readonly IMapper _mapper;
 
@@ -57,19 +60,39 @@ namespace STOMS.API.Controllers
         }
 
         // POST: api/members
-        //[HttpPost]
-        //public async Task<ActionResult<MemberResponse>> Create(MemberCreateRequest request)
-        //{
-        //    var created = await _service.CreateAsync(
-        //        _mapper.Map<MemberBM>(request));
+        [HttpPost]
+        [Authorize(Roles = "1")]
+        public async Task<ActionResult<MemberResponse>> Create(MemberCreateRequest request)
+        {
+            if (request == null)
+                return BadRequest("Request không hợp lệ");
 
-        //    var response = _mapper.Map<MemberResponse>(created);
+            request.Email = (request.Email ?? "").Trim();
+            request.FullName = (request.FullName ?? "").Trim();
 
-        //    return CreatedAtAction(
-        //        nameof(GetById),
-        //        new { id = response.MemberId },
-        //        response);
-        //}
+            if (string.IsNullOrWhiteSpace(request.Email))
+                return BadRequest("Email không được để trống");
+
+            if (!EmailValidator.IsValid(request.Email))
+                return BadRequest("Email không đúng định dạng");
+
+            if (string.IsNullOrWhiteSpace(request.FullName))
+                return BadRequest("Họ tên không được để trống");
+
+            var allowedRoleIds = new HashSet<long> { (long)StaffRole.Teacher, (long)StaffRole.Ta };
+            if (!allowedRoleIds.Contains(request.RoleId))
+                return BadRequest("Vai trò chỉ được phép là Giảng viên hoặc Sinh viên.");
+
+            var created = await _service.CreateAsync(
+                _mapper.Map<MemberBM>(request));
+
+            var response = _mapper.Map<MemberResponse>(created);
+
+            return CreatedAtAction(
+                nameof(GetById),
+                new { id = response.MemberId },
+                response);
+        }
 
         // PUT: api/members/5
         [Authorize]

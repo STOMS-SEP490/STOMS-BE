@@ -1,3 +1,4 @@
+using System.ComponentModel.DataAnnotations;
 using AutoMapper;
 using STOMS.Repository.Models;
 using STOMS.Repository.Repositories.Interfaces;
@@ -18,6 +19,8 @@ namespace STOMS.Service.Services.Implementations
 {
     public class MemberService : CrudService<Member, MemberBM>, IMemberService
     {
+        private static readonly EmailAddressAttribute EmailValidator = new EmailAddressAttribute();
+
         private readonly IMapper _mapper;
         private readonly IImageStorageService _imageStorageService;
 
@@ -31,6 +34,66 @@ namespace STOMS.Service.Services.Implementations
         protected override IEntityRepository<Member> GetRepository()
             => UnitOfWork.MemberRepository;
 
+        public override async Task<MemberBM> CreateAsync(MemberBM model)
+        {
+            if (model == null)
+                throw new ArgumentException("Request không hợp lệ");
+
+            model.Email = (model.Email ?? "").Trim();
+            model.FullName = (model.FullName ?? "").Trim();
+
+            if (string.IsNullOrWhiteSpace(model.Email))
+                throw new ArgumentException("Email không được để trống");
+
+            if (!EmailValidator.IsValid(model.Email))
+                throw new ArgumentException("Email không đúng định dạng");
+
+            if (string.IsNullOrWhiteSpace(model.FullName))
+                throw new ArgumentException("Họ tên không được để trống");
+
+            if (!model.RoleId.HasValue)
+                throw new ArgumentException("RoleId không được để trống");
+
+            var allowedRoleIds = new HashSet<long> { (long)StaffRole.Teacher, (long)StaffRole.Ta };
+            if (!allowedRoleIds.Contains(model.RoleId.Value))
+                throw new ArgumentException($"Vai trò chỉ được phép là Giảng viên hoặc Sinh viên.");
+
+            // Email unique trong members
+            var existing = await UnitOfWork.MemberRepository.GetByEmailAsync(model.Email);
+            if (existing != null)
+            {
+                var fullName = string.IsNullOrWhiteSpace(existing.FullName) ? "Không xác định" : existing.FullName;
+                throw new ConflictException($"Email đã tồn tại ở thành viên \"{fullName}\".");
+            }
+
+            var now = VietnamTimeHelper.Now();
+
+            // Các field còn lại: nếu không truyền thì lưu rỗng (""), riêng TeamId/AvatarUrl có thể null
+            var entity = new Member
+            {
+                UserId = null,
+                Email = model.Email,
+                FullName = model.FullName,
+                RoleId = model.RoleId.Value,
+                TeamId = null,
+                AvatarUrl = null,
+                Phone = (model.Phone ?? string.Empty).Trim(),
+                Address = (model.Address ?? string.Empty).Trim(),
+                Cin = (model.Cin ?? string.Empty).Trim(),
+                BankCode = (model.BankCode ?? string.Empty).Trim(),
+                BankName = (model.BankName ?? string.Empty).Trim(),
+                TaxNumber = (model.TaxNumber ?? string.Empty).Trim(),
+                CreatedAt = now,
+                UpdatedAt = now
+            };
+
+            await UnitOfWork.MemberRepository.AddAsync(entity);
+            await UnitOfWork.SaveChangesAsync();
+
+            var created = await GetByIdAsync(entity.MemberId, includeDetails: true);
+            return created ?? _mapper.Map<MemberBM>(entity);
+        }
+
         public override async Task<PagedResult<MemberBM>> GetPagedFilteredAsync(MemberBM filter, int pageNumber, int pageSize)
         {
             var repo = UnitOfWork.MemberRepository;
@@ -40,6 +103,7 @@ namespace STOMS.Service.Services.Implementations
             {
                 MemberId = filter.MemberId,
                 UserId = filter.UserId,
+                Email = filter.Email,
                 TeamId = filter.TeamId,
                 RoleId = filter.RoleId,
                 FullName = filter.FullName,
@@ -155,7 +219,7 @@ namespace STOMS.Service.Services.Implementations
                 {
                     MemberId = a.StaffMember.MemberId,
                     UserId = a.StaffMember.UserId,
-                    Email = a.StaffMember.User?.Email,
+                    Email = a.StaffMember.Email ?? a.StaffMember.User?.Email,
                     TeamId = a.StaffMember.TeamId,
                     AvatarUrl = a.StaffMember.AvatarUrl,
                     FullName = a.StaffMember.FullName,
@@ -290,7 +354,7 @@ namespace STOMS.Service.Services.Implementations
                 var actorEmail = existing.User?.Email ?? "Không xác định";
 
                 await UnitOfWork.AuditLogRepository.AddAuditLogAsync(
-                    existing.UserId,
+                    existing.UserId ?? throw new NotFoundException("UserId không tồn tại."),
                     (short)AuditEntityType.Member,
                     "UPDATE_MEMBER",
                     $"{actorEmail} đã cập nhật thông tin cá nhân. Thay đổi: {changeText}.",
