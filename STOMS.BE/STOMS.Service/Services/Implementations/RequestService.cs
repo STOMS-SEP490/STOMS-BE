@@ -121,7 +121,8 @@ namespace STOMS.Service.Services.Implementations
                 filter.StartAt,
                 filter.EndAt,
                 pageNumber,
-                pageSize);
+                pageSize,
+                filter.RequestTypes);
 
             var items = _mapper.Map<IReadOnlyList<RequestBM>>(entities);
             var totalPages = (int)Math.Ceiling((double)total / pageSize);

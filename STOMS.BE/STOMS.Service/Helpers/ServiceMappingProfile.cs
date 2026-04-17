@@ -25,18 +25,22 @@ namespace STOMS.Service.Services.Helpers
             CreateMap<Course, CourseBM>().ReverseMap();
             CreateMap<CourseSubject, CourseSubjectBM>().ReverseMap();
             CreateMap<Equipment, EquipmentBM>()
+                .ForMember(dest => dest.AllEquipmentBorrowings,
+                    opt => opt.MapFrom(src => src.EquipmentBorrowings))
                 .ForMember(dest => dest.EquipmentBorrowings,
                     opt => opt.MapFrom(src =>
                         src.EquipmentBorrowings
                             .Where(b => b.Status == (short)STOMS.Service.Common.EquipmentBorrowingStatus.Borrowed)
                     ))
+                .ForMember(dest => dest.EquipmentReservations,
+                    opt => opt.MapFrom(src => src.EquipmentReservations))
                 .ForMember(dest => dest.UpcomingReservations,
                     opt => opt.MapFrom(src =>
                         src.EquipmentReservations
                             .Where(r =>
                                 r.Reservation != null &&
                                 r.Reservation.EndAt >= VietnamTimeHelper.Now() &&
-                                r.IsTemporarilyCancelled == false)
+                                r.IsTemporarilyCancelled != true)
                             .Select(r => r.Reservation)
                     ));
             CreateMap<EquipmentBM, Equipment>();

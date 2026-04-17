@@ -64,6 +64,11 @@ GetPagedWithDetailsAsync(
                         x.TeamId == filter.TeamId);
                 }
 
+                if (filter.RoleId > 0)
+                {
+                    query = query.Where(x => x.RoleId == filter.RoleId);
+                }
+
                 // ===== String contains =====
                 if (!string.IsNullOrWhiteSpace(filter.FullName))
                 {

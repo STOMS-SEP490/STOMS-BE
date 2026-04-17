@@ -137,7 +137,7 @@ GetPagedWithDetailsAsync(
         {
             return await _dbContext.Reservations
                 .Where(r => r.StartAt >= today && r.StartAt < tomorrow)
-                .Where(r => r.EquipmentReservations.Any(er => !er.IsTemporarilyCancelled))
+                .Where(r => r.EquipmentReservations.Any(er => er.IsTemporarilyCancelled != true))
                 .ToListAsync();
         }
     }

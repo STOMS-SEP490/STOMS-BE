@@ -558,9 +558,7 @@ public partial class STOMSContext : DbContext
                 .HasDefaultValueSql("CURRENT_TIMESTAMP")
                 .HasColumnType("timestamp without time zone")
                 .HasColumnName("created_at");
-            entity.Property(e => e.IsTemporarilyCancelled)
-                .HasDefaultValue(false)
-                .HasColumnName("is_temporarily_cancelled");
+            entity.Property(e => e.IsTemporarilyCancelled).HasColumnName("is_temporarily_cancelled");
 
             entity.HasOne(d => d.Equipment).WithMany(p => p.EquipmentReservations)
                 .HasForeignKey(d => d.EquipmentId)

@@ -47,7 +47,7 @@ public class MemberResponse
 
     public DateTime? UserLockedAt { get; set; }
 
-    public long RoleId { get; set; }
+    public long? RoleId { get; set; }
 
  public List<MemberSkillItem> Skills { get; set; } = new List<MemberSkillItem>();
 

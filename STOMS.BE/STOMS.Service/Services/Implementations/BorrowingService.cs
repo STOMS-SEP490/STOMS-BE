@@ -249,7 +249,7 @@ namespace STOMS.Service.Services.Implementations
                             .GetReservationWithEquipmentsAsync(session.ReservationId.Value);
 
                         var reservedEquipmentIds = reservation.EquipmentReservations
-                            .Where(x => !x.IsTemporarilyCancelled)
+                            .Where(x => x.IsTemporarilyCancelled != true)
                             .Select(x => x.EquipmentId)
                             .ToList();
 

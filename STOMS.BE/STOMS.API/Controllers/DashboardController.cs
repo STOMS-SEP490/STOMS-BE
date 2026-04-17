@@ -1,4 +1,5 @@
 using AutoMapper;
+using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using STOMS.API.Models.RequestModel;
 using STOMS.API.Models.ResponseModel;
@@ -25,6 +26,7 @@ public class DashboardController : ControllerBase
     // GET: api/dashboard/users
     // Trả về cả tổng quan + phân bố theo vai trò trong 1 API
     [HttpGet("users/statistics")]
+    [Authorize]
     public async Task<ActionResult<DashboardUsersOverviewResponse>> GetUsersOverview()
     {
         var data = await _dashboardService.GetUsersOverviewAsync();
@@ -33,6 +35,8 @@ public class DashboardController : ControllerBase
 
     // GET: api/dashboard/users/{memberId}/teaching-history
     [HttpGet("users/{memberId:long}/teaching-history")]
+    [Authorize]
+
     public async Task<ActionResult<PagedResponse<DashboardTeachingHistoryItemResponse>>> GetUserTeachingHistory(
         long memberId,
         [FromQuery] DashboardTeachingHistoryFilterRequest request)
@@ -53,6 +57,8 @@ public class DashboardController : ControllerBase
 
     // GET: api/dashboard/users/{memberId}/workload
     [HttpGet("users/{memberId:long}/workload")]
+    [Authorize]
+
     public async Task<ActionResult<DashboardUserWorkloadResponse>> GetUserWorkload(
         long memberId,
         [FromQuery] DashboardUserWorkloadRequest request)
@@ -63,6 +69,8 @@ public class DashboardController : ControllerBase
 
     // GET: api/dashboard/users/{memberId}/attendance-history
     [HttpGet("users/{memberId:long}/attendance-history")]
+    [Authorize]
+
     public async Task<ActionResult<PagedResponse<DashboardAttendanceHistoryItemResponse>>> GetUserAttendanceHistory(
         long memberId,
         [FromQuery] DashboardAttendanceHistoryFilterRequest request)
@@ -82,6 +90,8 @@ public class DashboardController : ControllerBase
 
     // GET: api/dashboard/teams/statistics
     [HttpGet("teams/statistics")]
+    [Authorize]
+
     public async Task<ActionResult<PagedResponse<DashboardTeamStatisticsResponse>>> GetTeamStatistics(
         [FromQuery] DashboardTeamStatisticsRequest request)
     {
@@ -97,6 +107,8 @@ public class DashboardController : ControllerBase
     }
 
     [HttpGet("team-topics/distribution")]
+    [Authorize]
+
     public async Task<IActionResult> GetTopicDistribution()
     {
         var result = await _dashboardService.GetTopicDistributionAsync();
@@ -105,6 +117,8 @@ public class DashboardController : ControllerBase
     }
 
     [HttpGet("equipments/statistics")]
+    [Authorize]
+
     public async Task<IActionResult> GetEquipmentStatistics()
     {
         var result = await _dashboardService.GetEquipmentStatisticsAsync();
@@ -115,6 +129,8 @@ public class DashboardController : ControllerBase
     }
 
     [HttpGet("equipments/category-distribution")]
+    [Authorize]
+
     public async Task<IActionResult> GetEquipmentCategoryDistribution()
     {
         var data = await _dashboardService.GetEquipmentCategoryDistributionAsync();
@@ -125,6 +141,8 @@ public class DashboardController : ControllerBase
     }
 
     [HttpGet("courses/summary")]
+    [Authorize]
+
     public async Task<IActionResult> GetCourseSummary()
     {
         var data = await _dashboardService.GetCourseSummaryAsync();
@@ -135,6 +153,8 @@ public class DashboardController : ControllerBase
     }
 
     [HttpGet("subjects/topic-distribution")]
+    [Authorize]
+
     public async Task<IActionResult> GetSubjectTopicDistribution()
     {
         var data = await _dashboardService.GetSubjectTopicDistributionAsync();
@@ -145,6 +165,8 @@ public class DashboardController : ControllerBase
     }
 
     [HttpGet("subjects/session-statistics")]
+    [Authorize]
+
     public async Task<IActionResult> GetSubjectSessionStatistics()
     {
         var data = await _dashboardService.GetSubjectSessionStatisticsAsync();
@@ -155,6 +177,8 @@ public class DashboardController : ControllerBase
     }
 
     [HttpGet("courses/popular")]
+    [Authorize]
+
     public async Task<IActionResult> GetPopularCourses()
     {
         var result = await _dashboardService.GetPopularCoursesAsync();
@@ -165,6 +189,8 @@ public class DashboardController : ControllerBase
     }
 
     [HttpGet("events/summary")]
+    [Authorize]
+
     public async Task<IActionResult> GetEventSummary()
     {
         var result = await _dashboardService.GetEventSummaryAsync();
@@ -175,6 +201,8 @@ public class DashboardController : ControllerBase
     }
 
     [HttpGet("events/status-distribution")]
+    [Authorize]
+
     public async Task<IActionResult> GetEventStatusDistribution()
     {
         var result = await _dashboardService.GetEventStatusDistributionAsync();
@@ -185,6 +213,8 @@ public class DashboardController : ControllerBase
     }
 
     [HttpGet("events/session-statistics")]
+    [Authorize]
+
     public async Task<IActionResult> GetEventSessionStatistics()
     {
         var result = await _dashboardService
@@ -196,6 +226,8 @@ public class DashboardController : ControllerBase
     }
 
     [HttpGet("events/upcoming")]
+    [Authorize]
+
     public async Task<ActionResult<PagedResponse<DashboardUpcomingEventResponse>>> GetUpcomingEvents(
     [FromQuery] string? keyword,
     [FromQuery] DateOnly? fromDate,
@@ -213,6 +245,8 @@ public class DashboardController : ControllerBase
     }
 
     [HttpGet("contracts/summary")]
+    [Authorize]
+
     public async Task<IActionResult> GetContractSummary()
     {
         var result = await _dashboardService.GetContractSummaryAsync();
@@ -223,6 +257,8 @@ public class DashboardController : ControllerBase
     }
 
     [HttpGet("contracts/value-statistics")]
+    [Authorize]
+
     public async Task<IActionResult> GetContractValueStatistics()
     {
         var result = await _dashboardService.GetContractValueStatisticsAsync();
@@ -233,6 +269,8 @@ public class DashboardController : ControllerBase
     }
 
     [HttpGet("members/{memberId:long}/contracts-statistics")]
+    [Authorize]
+
     public async Task<IActionResult> GetMemberContracts(long memberId,
     [FromQuery] DashboardMemberContractSummaryRequest request)
     {
@@ -247,6 +285,8 @@ public class DashboardController : ControllerBase
     }
 
     [HttpGet("skills/statistics")]
+    [Authorize]
+
     public async Task<IActionResult> GetSkillStatistics()
     {
         var result = await _dashboardService.GetSkillStatisticsAsync();
@@ -257,6 +297,8 @@ public class DashboardController : ControllerBase
     }
 
     [HttpGet("wallet/summary")]
+    [Authorize]
+
     public async Task<IActionResult> GetWalletSummary([FromQuery] DashboardWalletRequest request)
     {
         var result = await _dashboardService.GetWalletSummaryAsync(_mapper.Map<DashboardWalletBMRequest>(request));
@@ -267,6 +309,8 @@ public class DashboardController : ControllerBase
     }
 
     [HttpGet("wallet/metrics")]
+    [Authorize]
+
     public async Task<IActionResult> GetWalletMetrics([FromQuery] DashboardWalletRequest request)
     {
         var result = await _dashboardService
@@ -277,6 +321,8 @@ public class DashboardController : ControllerBase
     }
 
     [HttpGet("wallet/top-contributors")]
+    [Authorize]
+
     public async Task<IActionResult> GetWalletTopContributors([FromQuery] DashboardWalletTopContributorsRequest request)
     {
         var bm = _mapper.Map<DashboardWalletTopContributorsBM>(request);
@@ -289,6 +335,8 @@ public class DashboardController : ControllerBase
     }
 
     [HttpGet("request/summary")]
+    [Authorize]
+
     public async Task<IActionResult> GetRequestSummary([FromQuery] DashboardSessionRequestRequest request)
     {
         var bm = _mapper.Map<DashboardSessionRequestBM>(request);
@@ -301,6 +349,8 @@ public class DashboardController : ControllerBase
     }
 
     [HttpGet("sessions/summary")]
+    [Authorize]
+
     public async Task<IActionResult> GetSessionSummary([FromQuery] DashboardSessionRequestRequest request)
     {
         var bm = _mapper.Map<DashboardSessionRequestBM>(request);
@@ -310,6 +360,33 @@ public class DashboardController : ControllerBase
         var response = _mapper.Map<DashboardSessionSummaryResponse>(result);
 
         return Ok(response);
+    }
+
+    [HttpPost("export")]
+    [Authorize(Roles ="1")]
+    public async Task<IActionResult> ExportDashboard([FromBody] DashboardExportRequest request)
+    {
+        var memberId = GetMemberIdFromClaims();
+        if (memberId == null)
+            return Unauthorized();
+        var fileBytes = await _dashboardService.ExportDashboardAsync(
+            memberId.Value,
+            request.StartAt,
+            request.EndAt,
+            request.SheetTypes);
+
+        return File(
+            fileBytes,
+            "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+            "STOMS_Reports.xlsx");
+    }
+    private long? GetMemberIdFromClaims()
+    {
+        var memberClaim = User.FindFirst("memberId");
+        if (memberClaim == null)
+            return null;
+
+        return long.TryParse(memberClaim.Value, out var id) ? id : null;
     }
 }
 

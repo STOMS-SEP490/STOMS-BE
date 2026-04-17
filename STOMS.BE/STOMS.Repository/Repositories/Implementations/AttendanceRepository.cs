@@ -192,5 +192,43 @@ namespace STOMS.Repository.Repositories.Implementations
             return _dbContext.Attendances.AnyAsync(a =>
                 a.SessionId == sessionId && a.MemberId == memberId);
         }
+
+        public async Task<List<Attendance>> GetAttendancesForExportAsync(DateTime? startAt, DateTime? endAt)
+        {
+            var query = _dbContext.Attendances
+                .AsNoTracking()
+                .Include(x => x.Member)
+                    .ThenInclude(m => m.User)
+
+                .Include(x => x.AttendanceByMember)
+                    .ThenInclude(m => m.User)
+
+                .Include(x => x.Session)
+                    .ThenInclude(s => s.Request)
+
+                .Include(x => x.Session)
+                    .ThenInclude(s => s.SubjectSession)
+                    .ThenInclude(ss => ss.Subject)
+                    .ThenInclude(su => su.Topic)
+
+                .Include(x => x.Session)
+                    .ThenInclude(s => s.EventSession)
+                    .ThenInclude(es => es.EventSessionTopics)
+                    .ThenInclude(est => est.Topic)
+                .Include(x => x.Session)
+                     .ThenInclude(s => s.Assignments)
+                .OrderBy(x => x.Session!.Request!.RequestCode)
+                    .ThenBy(x => x.Session!.SessionNo)
+                    .ThenBy(x => x.CheckinAt)
+                .AsQueryable();
+
+            if (startAt.HasValue)
+                query = query.Where(x => x.CheckinAt >= startAt.Value);
+
+            if (endAt.HasValue)
+                query = query.Where(x => x.CheckinAt < endAt.Value.AddDays(1));
+
+            return await query.ToListAsync();
+        }
     }
 }

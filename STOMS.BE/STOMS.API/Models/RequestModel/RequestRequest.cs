@@ -35,6 +35,11 @@ public class RequestFilterRequest
     public List<string>? AssignmentStatuses { get; set; }
 
     /// <summary>
+    /// Lọc request theo loại yêu cầu. Hỗ trợ số: 1 (Subject), 2 (Course), 3 (Event).
+    /// </summary>
+    public List<int>? RequestTypes { get; set; }
+
+    /// <summary>
     /// Nếu true: chỉ lấy các request mà tồn tại ít nhất 1 session
     /// mà memberId lấy từ token chưa tạo TaskReport cho session đó.
     /// </summary>

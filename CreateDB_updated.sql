@@ -351,7 +351,7 @@ CREATE TABLE reservations (
 CREATE TABLE equipment_reservations (
   reservation_id            bigint NOT NULL REFERENCES reservations(reservation_id) ON DELETE CASCADE ON UPDATE CASCADE,
   equipment_id              bigint NOT NULL REFERENCES equipment(equipment_id) ON DELETE CASCADE ON UPDATE CASCADE,
-  is_temporarily_cancelled  boolean NOT NULL DEFAULT false,
+  is_temporarily_cancelled  boolean NULL,
   created_at                timestamp DEFAULT CURRENT_TIMESTAMP,
   PRIMARY KEY (reservation_id, equipment_id)
 );

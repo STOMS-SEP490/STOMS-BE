@@ -8,6 +8,8 @@ public class MemberFilterRequest
 
     public long? TeamId { get; set; }
 
+    public long? RoleId { get; set; }
+
     public string? AvatarUrl { get; set; }
 
     public string? FullName { get; set; }
@@ -73,4 +75,9 @@ public class MemberUpdateRequest
     public string? BankName { get; set; }
 
     public string? TaxNumber { get; set; }
+}
+
+public class MemberAssignRoleRequest
+{
+    public long RoleId { get; set; }
 }

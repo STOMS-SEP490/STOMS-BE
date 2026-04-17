@@ -1,4 +1,4 @@
-﻿using Microsoft.EntityFrameworkCore;
+using Microsoft.EntityFrameworkCore;
 using STOMS.Repository.DBContext;
 using STOMS.Repository.Models;
 using STOMS.Repository.Repositories.Interfaces;
@@ -39,8 +39,11 @@ namespace STOMS.Repository.Repositories.Implementations
                             x.ReservationId == filter.ReservationId);
                     }
 
-                    query = query.Where(x =>
-                                            x.IsTemporarilyCancelled == filter.IsTemporarilyCancelled);
+                    if (filter.IsTemporarilyCancelled.HasValue)
+                    {
+                        query = query.Where(x =>
+                            x.IsTemporarilyCancelled == filter.IsTemporarilyCancelled);
+                    }
 
                     // Filter theo EquipmentId
                     if (filter.EquipmentId > 0)
@@ -106,7 +109,7 @@ namespace STOMS.Repository.Repositories.Implementations
                 .Where(er =>
                     er.EquipmentId == equipmentId &&
                     er.Reservation.StartAt >= now &&
-                    !er.IsTemporarilyCancelled)
+                    er.IsTemporarilyCancelled != true)
                 .ToListAsync();
         }
         public async Task<List<EquipmentReservation>> GetReservationConflictsAsync( List<long> equipmentIds,  DateTime startAt, DateTime endAt)
