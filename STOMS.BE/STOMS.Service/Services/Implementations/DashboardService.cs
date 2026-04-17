@@ -1646,9 +1646,12 @@ public class DashboardService : IDashboardService
         };
     }
 
-    private static string GetAssignmentRoleText(string roleAssign)
+    private static string GetAssignmentRoleText(string? roleAssign)
     {
-        return roleAssign switch
+        if (string.IsNullOrWhiteSpace(roleAssign))
+            return "Không xác định";
+
+        return roleAssign.ToLower() switch
         {
             "ta" => "Sinh viên",
             "teacher" => "Giảng viên",
