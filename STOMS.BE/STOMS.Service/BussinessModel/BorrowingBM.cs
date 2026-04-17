@@ -13,6 +13,7 @@ public  class BorrowingBM
     public string? StatusFilter { get; set; }
     public string? ReturnedDueDateFilter { get; set; }
     public string? CreatedAtFilter { get; set; }
+    public long? EquipmentIdFilter { get; set; }
 
     public List<long> SessionIds { get; set; }
 

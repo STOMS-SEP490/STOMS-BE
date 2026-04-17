@@ -21,6 +21,8 @@ public class BorrowingFilterRequest
     // Nhận raw string để tránh lỗi binding mặc định; parse + validate trong service
     public string? CreatedAt { get; set; }
 
+    public long? EquipmentId { get; set; }
+
     public int PageNumber { get; set; } = 1;
     public int PageSize { get; set; } = 10;
 }

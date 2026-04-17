@@ -99,7 +99,22 @@ namespace STOMS.Service.Services.Implementations
                 }
             }
 
-            return await base.GetPagedFilteredAsync(filter, pageNumber, pageSize);
+            var repoFilter = _mapper.Map<Borrowing>(filter);
+            var (entities, total) = await UnitOfWork.BorrowingRepository.GetPagedWithDetailsAsync(
+                repoFilter,
+                filter?.EquipmentIdFilter,
+                pageNumber,
+                pageSize);
+
+            var items = _mapper.Map<IReadOnlyList<BorrowingBM>>(entities);
+            return new PagedResult<BorrowingBM>
+            {
+                PageNumber = pageNumber,
+                PageSize = pageSize,
+                TotalItems = total,
+                TotalPages = (int)Math.Ceiling((double)total / pageSize),
+                Items = items
+            };
         }
 
         public async Task<BorrowingBM> CreateAsync(BorrowingBM model, long userId)
