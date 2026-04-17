@@ -92,7 +92,8 @@ namespace STOMS.Repository.Repositories.Implementations
             DateOnly? startAt,
             DateOnly? endAt,
             int pageNumber,
-            int pageSize)
+            int pageSize,
+            IReadOnlyList<int>? requestTypes = null)
         {
             var query = _dbContext.Requests
                 .AsNoTracking()
@@ -274,6 +275,15 @@ namespace STOMS.Repository.Repositories.Implementations
             else if (isCourseOrSubjectRequest == false)
             {
                 query = query.Where(x => x.EventId.HasValue);
+            }
+
+            // ===== RequestTypes: 1=Subject, 2=Course, 3=Event =====
+            if (requestTypes != null && requestTypes.Count > 0)
+            {
+                query = query.Where(x =>
+                    (requestTypes.Contains(1) && x.SubjectId.HasValue) ||
+                    (requestTypes.Contains(2) && x.CourseId.HasValue) ||
+                    (requestTypes.Contains(3) && x.EventId.HasValue));
             }
 
             // ===== Missing TaskReport for member (filter-by-existence) =====

@@ -45,7 +45,8 @@ namespace STOMS.Repository.Repositories.Interfaces
             DateOnly? startAt,
             DateOnly? endAt,
             int pageNumber,
-            int pageSize);
+            int pageSize,
+            IReadOnlyList<int>? requestTypes = null);
         Task<bool> IsCourseInUseAsync(long courseId);
         Task<bool> IsEventInUseAsync(long eventId);
         Task<bool> IsSubjectInUseAsync(long subjectId);

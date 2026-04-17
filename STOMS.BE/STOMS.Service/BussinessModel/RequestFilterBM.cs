@@ -29,6 +29,11 @@ public class RequestFilterBM
 
     public List<string>? AssignmentStatuses { get; set; }
 
+    /// <summary>
+    /// Lọc theo loại request: 1 = Subject, 2 = Course, 3 = Event.
+    /// </summary>
+    public List<int>? RequestTypes { get; set; }
+
     public bool? IsMissingTaskReportForSessionsByMember { get; set; }
     
     public bool? IsAssignmentApprovalNeeded { get; set; }
