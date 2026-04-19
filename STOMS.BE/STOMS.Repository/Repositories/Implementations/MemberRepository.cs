@@ -313,6 +313,16 @@ GetPagedWithDetailsAsync(
                 .AnyAsync(m => m.TeamId == teamId);
         }
 
+        public async Task<int> CountByTeamIdAsync(long teamId)
+        {
+            if (teamId <= 0)
+                return 0;
+
+            return await _dbContext.Members
+                .AsNoTracking()
+                .CountAsync(m => m.TeamId == teamId);
+        }
+
         public async Task<List<Member>> GetMembersByRoleAsync(long roleId)
         {
             return await _dbContext.Members

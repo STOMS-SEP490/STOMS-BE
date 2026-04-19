@@ -145,6 +145,47 @@ namespace STOMS.API.Controllers
             return Ok(_mapper.Map<MemberResponse>(updated));
         }
 
+        // PUT: api/members/5 — Manager cập nhật hồ sơ member theo id
+        [HttpPut("{id:long}")]
+        [Authorize(Roles = "1")]
+        public async Task<ActionResult<MemberResponse>> UpdateByManager(
+            long id,
+            [FromBody] MemberManagerUpdateRequest request)
+        {
+            var userId = GetUserIdFromClaims();
+            if (userId == null)
+                return Unauthorized("Token không chứa thông tin user");
+
+            if (request == null)
+                return BadRequest("Request không hợp lệ");
+
+            if (id <= 0)
+                return BadRequest("Mã thành viên không hợp lệ");
+
+            // Validate cơ bản (service sẽ validate chi tiết + check trùng)
+            request.FullName = (request.FullName ?? "").Trim();
+            request.Phone = (request.Phone ?? "").Trim();
+            request.Cin = (request.Cin ?? "").Trim();
+            request.Address = request.Address?.Trim();
+            request.BankCode = request.BankCode?.Trim();
+            request.BankName = request.BankName?.Trim();
+            request.TaxNumber = request.TaxNumber?.Trim();
+
+            if (string.IsNullOrWhiteSpace(request.FullName))
+                return BadRequest("Họ tên không được để trống");
+            if (string.IsNullOrWhiteSpace(request.Phone))
+                return BadRequest("Số điện thoại không được để trống");
+            if (string.IsNullOrWhiteSpace(request.Cin))
+                return BadRequest("CCCD không được để trống");
+
+            if (!string.IsNullOrEmpty(request.TaxNumber) && request.TaxNumber.Length > 30)
+                return BadRequest("Mã số thuế tối đa 30 ký tự");
+
+            var bm = _mapper.Map<MemberBM>(request);
+            var updated = await _service.UpdateByManagerAsync(id, bm, userId.Value);
+            return Ok(_mapper.Map<MemberResponse>(updated));
+        }
+
         // DELETE: api/members/5
         //[HttpDelete("{id:long}")]
         //public async Task<IActionResult> Delete(long id)

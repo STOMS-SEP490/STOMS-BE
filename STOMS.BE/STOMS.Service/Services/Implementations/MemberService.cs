@@ -34,6 +34,26 @@ namespace STOMS.Service.Services.Implementations
         protected override IEntityRepository<Member> GetRepository()
             => UnitOfWork.MemberRepository;
 
+        public override async Task<MemberBM> GetByIdAsync(long id, bool includeDetails = true)
+        {
+            var entity = includeDetails
+                ? await UnitOfWork.MemberRepository.GetByIdWithDetailsAsync(id)
+                : await UnitOfWork.MemberRepository.GetByIdAsync(id);
+
+            if (entity == null)
+                return null;
+
+            var bm = _mapper.Map<MemberBM>(entity);
+
+            // Đảm bảo TotalMembers khớp DB (count theo team_id)
+            if (bm.Team != null && bm.TeamId > 0)
+            {
+                bm.Team.TotalMembers = await UnitOfWork.MemberRepository.CountByTeamIdAsync(bm.TeamId);
+            }
+
+            return bm;
+        }
+
         public override async Task<MemberBM> CreateAsync(MemberBM model)
         {
             if (model == null)
@@ -244,6 +264,84 @@ namespace STOMS.Service.Services.Implementations
 
         public Task<bool> IsCinDuplicateAsync(long memberId, string cin) =>
             UnitOfWork.MemberRepository.IsCinDuplicateAsync(memberId, cin);
+
+        public async Task<MemberBM> UpdateByManagerAsync(long memberId, MemberBM model, long currentUserId)
+        {
+            if (memberId <= 0)
+                throw new ArgumentException("Mã thành viên không hợp lệ");
+
+            if (model == null)
+                throw new ArgumentException("Request không hợp lệ");
+
+            model.FullName = (model.FullName ?? "").Trim();
+            model.Phone = (model.Phone ?? "").Trim();
+            model.Address = model.Address?.Trim();
+            model.Cin = (model.Cin ?? "").Trim();
+            model.BankCode = model.BankCode?.Trim();
+            model.BankName = model.BankName?.Trim();
+            model.TaxNumber = model.TaxNumber?.Trim();
+
+            // Validate bắt buộc + format/length
+            if (string.IsNullOrWhiteSpace(model.FullName))
+                throw new ArgumentException("Họ tên không được để trống");
+            if (string.IsNullOrWhiteSpace(model.Phone))
+                throw new ArgumentException("Số điện thoại không được để trống");
+            if (string.IsNullOrWhiteSpace(model.Cin))
+                throw new ArgumentException("CCCD không được để trống");
+
+            if (model.FullName.Length > 120)
+                throw new ArgumentException("Họ tên tối đa 120 ký tự");
+            if (model.Phone.Length != 10 || !Regex.IsMatch(model.Phone, @"^\d{10}$"))
+                throw new ArgumentException("Số điện thoại phải gồm đúng 10 chữ số");
+            if (!string.IsNullOrEmpty(model.Address) && model.Address.Length > 255)
+                throw new ArgumentException("Địa chỉ tối đa 255 ký tự");
+            if (model.Cin.Length != 12 || !Regex.IsMatch(model.Cin, @"^\d{12}$"))
+                throw new ArgumentException("CCCD phải gồm đúng 12 chữ số");
+            if (!string.IsNullOrEmpty(model.BankCode) && model.BankCode.Length > 30)
+                throw new ArgumentException("Mã ngân hàng tối đa 30 ký tự");
+            if (!string.IsNullOrEmpty(model.BankName) && model.BankName.Length > 30)
+                throw new ArgumentException("Tên ngân hàng tối đa 30 ký tự");
+            if (!string.IsNullOrEmpty(model.TaxNumber) && model.TaxNumber.Length > 30)
+                throw new ArgumentException("Mã số thuế tối đa 30 ký tự");
+
+            var existing = await UnitOfWork.MemberRepository.GetByIdAsync(memberId, trackChanges: true);
+            if (existing == null)
+                throw new NotFoundException("Không tìm thấy thành viên");
+
+            if (await UnitOfWork.MemberRepository.IsPhoneDuplicateAsync(memberId, model.Phone))
+                throw new ConflictException("Số điện thoại đã tồn tại");
+
+            if (await UnitOfWork.MemberRepository.IsCinDuplicateAsync(memberId, model.Cin))
+                throw new ConflictException("CCCD đã tồn tại");
+
+            var now = VietnamTimeHelper.Now();
+
+            existing.FullName = model.FullName;
+            existing.Phone = model.Phone;
+            existing.Address = model.Address ?? string.Empty;
+            existing.Cin = model.Cin;
+            existing.BankCode = model.BankCode ?? string.Empty;
+            existing.BankName = model.BankName ?? string.Empty;
+            existing.TaxNumber = model.TaxNumber ?? string.Empty;
+            existing.UpdatedAt = now;
+
+            UnitOfWork.MemberRepository.Update(existing);
+
+            // Audit log
+            var actor = await UnitOfWork.UserRepository.GetByIdAsync(currentUserId);
+            var actorEmail = actor?.Email ?? "Không xác định";
+            await UnitOfWork.AuditLogRepository.AddAuditLogAsync(
+                userId: currentUserId,
+                entityType: (short)AuditEntityType.Member,
+                action: "MANAGER_UPDATE_MEMBER",
+                description: $"{actorEmail} đã cập nhật hồ sơ thành viên {existing.FullName} (MemberId: {existing.MemberId}).",
+                entityId: existing.MemberId
+            );
+
+            await UnitOfWork.SaveChangesAsync();
+            var updated = await GetByIdAsync(existing.MemberId, includeDetails: true);
+            return updated ?? _mapper.Map<MemberBM>(existing);
+        }
 
         public async Task<MemberBM> AssignMemberRoleAsync(long memberId, long roleId, long currentUserId)
         {

@@ -21,6 +21,9 @@ namespace STOMS.Service.Services.Interfaces
 
         Task<bool> IsCinDuplicateAsync(long memberId, string cin);
 
+        /// <summary>Manager cập nhật hồ sơ member theo id.</summary>
+        Task<MemberBM> UpdateByManagerAsync(long memberId, MemberBM model, long currentUserId);
+
         /// <summary>
         /// Manager gán vai trò (Teacher/TA) cho member.
         /// </summary>
