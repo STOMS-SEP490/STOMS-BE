@@ -297,7 +297,7 @@ namespace STOMS.API.Mapping
             CreateMap<TeamUpdateRequest, TeamBM>().ReverseMap();
             CreateMap<TeamFilterRequest, TeamBM>().ReverseMap();
             CreateMap<TeamBM, TeamResponse>()
-                   .ForMember(dest => dest.TotalMembers, opt => opt.MapFrom(src => src.Members.Count))
+                   .ForMember(dest => dest.TotalMembers, opt => opt.MapFrom(src => src.TotalMembers))
                 .ForMember(dest => dest.LeaderMemberName, opt => opt.MapFrom(src => src.LeaderMember != null ? src.LeaderMember.FullName : null))
                 .ReverseMap()
                 .ForSourceMember(src => src.LeaderMemberName, opt => opt.DoNotValidate());
@@ -308,7 +308,7 @@ namespace STOMS.API.Mapping
             CreateMap<TeamTopicItemBM, TeamTopicItem>();
             // TeamBM -> TeamDetailResponse
             CreateMap<TeamBM, TeamDetailResponse>()
-                   .ForMember(dest => dest.TotalMembers, opt => opt.MapFrom(src => src.Members.Count))
+                   .ForMember(dest => dest.TotalMembers, opt => opt.MapFrom(src => src.TotalMembers))
              .ForMember(dest => dest.Members, opt => opt.MapFrom(src => src.Members.ToList()))
              .ForMember(dest => dest.LeaderMemberName, opt => opt.MapFrom(src => src.LeaderMember != null ? src.LeaderMember.FullName : null))
              .ForMember(dest => dest.Topics, opt => opt.MapFrom(src => src.TeamTopics));
@@ -322,7 +322,8 @@ namespace STOMS.API.Mapping
             CreateMap<MemberSkillBM, MemberSkillItem>()
     .ForMember(dest => dest.SkillId, opt => opt.MapFrom(src => src.Skill.SkillId))
     .ForMember(dest => dest.SkillName, opt => opt.MapFrom(src => src.Skill.SkillName))
-    .ForMember(dest => dest.IsActive, opt => opt.MapFrom(src => src.Skill.IsActive));
+    .ForMember(dest => dest.Description, opt => opt.MapFrom(src => src.Skill.Description))
+    .ForMember(dest => dest.IsActive, opt => opt.MapFrom(src => src.IsActive));
             // Team Session
             CreateMap<TeamSessionCreateRequest, TeamSessionBM>().ReverseMap();
             CreateMap<TeamSessionUpdateRequest, TeamSessionBM>().ReverseMap();
@@ -599,6 +600,14 @@ namespace STOMS.API.Mapping
             CreateMap<MemberUpdateRequest, MemberBM>()
                 .ForMember(dest => dest.TeamId, opt => opt.Ignore())
                 .ForMember(dest => dest.AvatarUrl, opt => opt.Ignore());
+            CreateMap<MemberManagerUpdateRequest, MemberBM>()
+                .ForMember(dest => dest.UserId, opt => opt.Ignore())
+                .ForMember(dest => dest.MemberId, opt => opt.Ignore())
+                .ForMember(dest => dest.Email, opt => opt.Ignore())
+                .ForMember(dest => dest.RoleId, opt => opt.Ignore())
+                .ForMember(dest => dest.TeamId, opt => opt.Ignore())
+                .ForMember(dest => dest.AvatarUrl, opt => opt.Ignore())
+                .ForMember(dest => dest.TaxNumber, opt => opt.MapFrom(src => src.TaxNumber ?? string.Empty));
             CreateMap<MemberFilterRequest, MemberBM>().ReverseMap();
             CreateMap<MemberBM, MemberResponse>()
                 .ForMember(dest => dest.Email,
@@ -613,7 +622,10 @@ namespace STOMS.API.Mapping
                     opt => opt.MapFrom(src => src.User != null ? src.User.LockedAt : null))
                 .ForMember(dest => dest.RoleId,
                     opt => opt.MapFrom(src => src.RoleId))
-                .ForMember(dest => dest.Skills, opt => opt.MapFrom(src => src.MemberSkills))
+                .ForMember(dest => dest.Skills,
+                    opt => opt.MapFrom(src =>
+                        (src.MemberSkills ?? Array.Empty<MemberSkillBM>())
+                            .Where(ms => ms.Skill != null && ms.Skill.IsActive == true)))
                 .ReverseMap()
                 .ForMember(dest => dest.User, opt => opt.Ignore());
 
