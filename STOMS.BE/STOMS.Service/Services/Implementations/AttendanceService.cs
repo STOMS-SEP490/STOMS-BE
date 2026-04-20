@@ -345,6 +345,17 @@ namespace STOMS.Service.Services.Implementations
             if (attendance == null)
                 throw new NotFoundException("Bản ghi điểm danh không tồn tại.");
 
+            // Không cho phép sửa/huỷ điểm danh nếu request của session đã Completed
+            var session = await UnitOfWork.SessionRepository.GetByIdAsync(attendance.SessionId);
+            if (session == null)
+                throw new NotFoundException("Buổi của bản ghi điểm danh không tồn tại.");
+            if (session.RequestId > 0)
+            {
+                var req = await UnitOfWork.RequestRepository.GetByIdAsync(session.RequestId);
+                if (req != null && req.Status == (short)RequestStatus.Completed)
+                    throw new UnauthorizedAccessException("Không thể sửa điểm danh vì request của buổi này đã hoàn thành.");
+            }
+
             if (attendance.AttendanceByMemberId != actingMemberId)
                 throw new UnauthorizedAccessException("Bạn không có quyền huỷ điểm danh này.");
 

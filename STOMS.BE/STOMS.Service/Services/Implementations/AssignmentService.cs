@@ -193,8 +193,8 @@ namespace STOMS.Service.Services.Implementations
                 var targetRoleId = MapAssignmentStaffRoleToRoleId(assignment.StaffRole);
                 // TeamLeader được phép phân công thay thế cho cả Teacher/Ta
                 var teamLeaderRoleId = (long)StaffRole.TeamLeader;
-                if (member.User == null ||
-                    (member.RoleId != targetRoleId && member.User.RoleId != teamLeaderRoleId))
+                var memberRoleId = member.RoleId ?? 0;
+                if (memberRoleId != targetRoleId && memberRoleId != teamLeaderRoleId)
                     throw new ArgumentException($"Thành viên {member.FullName} không có vai trò phù hợp với vai trò yêu cầu của phân công.");
 
                 // Kiểm tra trùng lịch với các assignment khác của cùng staff
@@ -205,7 +205,7 @@ namespace STOMS.Service.Services.Implementations
                     assignment.StaffMemberId != item.StaffMemberId)
                 {
                     throw new ArgumentException(
-                        $"Thành viên {member.FullName} đã được phân công trong phiên này rồi.");
+                        $"Thành viên {member.FullName} đã được phân công trong buổi này rồi.");
                 }
                 usedStaffIds.Add(item.StaffMemberId);
 
@@ -252,11 +252,42 @@ namespace STOMS.Service.Services.Implementations
             var sessionEntity = await UnitOfWork.SessionRepository.GetByIdAsync(sessionId, trackChanges: true);
             if (sessionEntity != null)
             {
-                var anyUnassigned = allAssignments.Any(a => a.StaffMemberId == null);
+                // Phân loại assignments theo StaffRole
+                var teacherAssignments = allAssignments
+                    .Where(a => string.Equals(a.StaffRole, StaffRole.Teacher.ToString(), StringComparison.OrdinalIgnoreCase))
+                    .ToList();
+                
+                var taAssignments = allAssignments
+                    .Where(a => string.Equals(a.StaffRole, StaffRole.Ta.ToString(), StringComparison.OrdinalIgnoreCase))
+                    .ToList();
+
                 var anyRejected = allAssignments.Any(a => a.Status == (short)AssignmentStatus.Rejected);
 
+                // Check xem tất cả assignments cần thiết đã được assign chưa
+                bool allRequiredAssignmentsAssigned = true;
+
+                // Check Teachers (nếu session cần Teachers)
+                if ((sessionEntity.TeachersRequired ?? 0) > 0)
+                {
+                    var anyTeacherUnassigned = teacherAssignments.Any(a => a.StaffMemberId == null);
+                    if (anyTeacherUnassigned)
+                    {
+                        allRequiredAssignmentsAssigned = false;
+                    }
+                }
+
+                // Check TAs (nếu session cần TAs)
+                if ((sessionEntity.TasRequired ?? 0) > 0)
+                {
+                    // Phải có TA assignments được tạo VÀ tất cả đã assign
+                    if (!taAssignments.Any() || taAssignments.Any(a => a.StaffMemberId == null))
+                    {
+                        allRequiredAssignmentsAssigned = false;
+                    }
+                }
+
                 // Chỉ chuyển sang ASSIGNING (4) nếu trước đó session đang ở trạng thái APPROVED (2)
-                if (sessionEntity.Status == (short)SessionStatus.Approved && !anyUnassigned)
+                if (sessionEntity.Status == (short)SessionStatus.Approved && allRequiredAssignmentsAssigned)
                 {
                     sessionEntity.Status = (short)SessionStatus.Assigning;
                     sessionEntity.UpdatedAt = now;
@@ -570,13 +601,35 @@ namespace STOMS.Service.Services.Implementations
 
                         if (!alreadyExists)
                         {
+                            // Xác định AttendanceByMemberId:
+                            // - Nếu là Teacher: lấy Team Leader của team đầu tiên trong session
+                            // - Nếu là TA: dùng AssignedByMemberId (Team Leader đã assign)
+                            long? attendanceByMemberId = assignment.AssignedByMemberId;
+
+                            if (isTeacher)
+                            {
+                                // Lấy Team Leader của team đầu tiên tham gia session này
+                                var teamSessions = await UnitOfWork.TeamSessionRepository
+                                    .GetBySessionAsync(assignment.SessionId);
+                                
+                                var firstTeamLeaderId = teamSessions
+                                    .Select(ts => ts.Team?.LeaderMemberId)
+                                    .FirstOrDefault(lid => lid.HasValue);
+
+                                if (firstTeamLeaderId.HasValue)
+                                {
+                                    attendanceByMemberId = firstTeamLeaderId.Value;
+                                }
+                                // Nếu không có team nào (trường hợp hiếm): giữ nguyên AssignedByMemberId
+                            }
+
                             var attendance = new Attendance
                             {
                                 MemberId = assignment.StaffMemberId.Value,
                                 SessionId = assignment.SessionId,
                                 CheckinAt = null,
                                 CheckoutAt = null,
-                                AttendanceByMemberId = assignment.AssignedByMemberId,
+                                AttendanceByMemberId = attendanceByMemberId,
                                 Note = null
                             };
                             await attendanceRepo.AddAsync(attendance);
@@ -1065,7 +1118,7 @@ namespace STOMS.Service.Services.Implementations
                 var requestCode = conflictSession?.Request?.RequestCode ?? string.Empty;
 
                 throw new ArgumentException(
-                    $"Thành viên {staffFullName} đã được phân công trùng thời gian tại phiên thứ {conflictSessionNo} của yêu cầu {requestCode}.");
+                    $"Thành viên {staffFullName} đã được phân công trùng thời gian tại buổi thứ {conflictSessionNo} của yêu cầu {requestCode}.");
             }
         }
     }

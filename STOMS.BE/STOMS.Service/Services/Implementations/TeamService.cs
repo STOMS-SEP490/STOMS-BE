@@ -6,6 +6,7 @@ using STOMS.Repository.Repositories.Interfaces;
 using STOMS.Repository.UnitOfWork;
 using STOMS.Service.BussinessModel;
 using STOMS.Service.Common;
+using STOMS.Service.Services.Common;
 using STOMS.Service.Services.Helpers;
 using STOMS.Service.Services.Interfaces;
 using System;
@@ -31,31 +32,63 @@ namespace STOMS.Service.Services.Implementations
         protected override IEntityRepository<Team> GetRepository()
             => UnitOfWork.TeamRepository;
 
-        public async Task<TeamBM?> AssignLeaderAsync(long teamId, long leaderMemberId)
+        public override async Task<TeamBM> GetByIdAsync(long id, bool includeDetails = true)
         {
-            var team = await UnitOfWork.TeamRepository.GetByIdAsync(teamId, trackChanges: true);
-            if (team == null)
+            var entity = includeDetails
+                ? await UnitOfWork.TeamRepository.GetByIdWithDetailsAsync(id)
+                : await UnitOfWork.TeamRepository.GetByIdAsync(id);
+
+            if (entity == null)
                 return null;
 
-            var member = await UnitOfWork.MemberRepository.GetByIdAsync(leaderMemberId);
-            if (member == null)
-                throw new NotFoundException($"Thành viên {leaderMemberId} không tồn tại.");
+            var bm = _mapper.Map<TeamBM>(entity);
 
-            if (member.User.RoleId != 2)
-                throw new ArgumentException($"Người dùng phải là leader để được gán.");
+            // TotalMembers phải khớp DB: chỉ tính member có user hoạt động
+            bm.TotalMembers = await UnitOfWork.MemberRepository.CountActiveUsersByTeamIdAsync(bm.TeamId);
 
-            if (member.TeamId != null && member.TeamId != teamId)
-                throw new ArgumentException($"Thành viên {leaderMemberId} phải thuộc team {teamId} trước khi được gán làm leader.");
-
-
-            member.TeamId = teamId;
-            team.LeaderMemberId = leaderMemberId;
-            team.UpdatedAt = VietnamTimeHelper.Now();
-            UnitOfWork.TeamRepository.Update(team);
-            await UnitOfWork.SaveChangesAsync();
-
-            return await GetByIdAsync(teamId, includeDetails: true);
+            return bm;
         }
+
+        public override async Task<PagedResult<TeamBM>> GetPagedFilteredAsync(
+            TeamBM filter,
+            int pageNumber,
+            int pageSize)
+        {
+            var result = await base.GetPagedFilteredAsync(filter, pageNumber, pageSize);
+            foreach (var item in result.Items)
+            {
+                item.TotalMembers =
+                    await UnitOfWork.MemberRepository.CountActiveUsersByTeamIdAsync(item.TeamId);
+            }
+
+            return result;
+        }
+
+        //public async Task<TeamBM?> AssignLeaderAsync(long teamId, long leaderMemberId)
+        //{
+        //    var team = await UnitOfWork.TeamRepository.GetByIdAsync(teamId, trackChanges: true);
+        //    if (team == null)
+        //        return null;
+
+        //    var member = await UnitOfWork.MemberRepository.GetByIdAsync(leaderMemberId);
+        //    if (member == null)
+        //        throw new NotFoundException($"Thành viên {leaderMemberId} không tồn tại.");
+
+        //    if (member.User.RoleId != 2)
+        //        throw new ArgumentException($"Người dùng phải là leader để được gán.");
+
+        //    if (member.TeamId != null && member.TeamId != teamId)
+        //        throw new ArgumentException($"Thành viên {leaderMemberId} phải thuộc team {teamId} trước khi được gán làm leader.");
+
+
+        //    member.TeamId = teamId;
+        //    team.LeaderMemberId = leaderMemberId;
+        //    team.UpdatedAt = VietnamTimeHelper.Now();
+        //    UnitOfWork.TeamRepository.Update(team);
+        //    await UnitOfWork.SaveChangesAsync();
+
+        //    return await GetByIdAsync(teamId, includeDetails: true);
+        //}
 
         public async Task AddMembersAsync(long teamId, IReadOnlyList<long> memberIds, long actorMemberId)
         {
@@ -97,12 +130,20 @@ namespace STOMS.Service.Services.Implementations
                 //if (member.TeamId != null && member.TeamId != teamId)
                 //    throw new ArgumentException($"Thành viên {member.FullName} {member.MemberId} đã thuộc team khác.");
 
-                //  CHẶN ROLE KHÔNG HỢP LỆ
-                if (member.User == null)
-                    throw new ArgumentException($"Không tìm thấy thông tin tài khoản của thành viên {member.FullName}.");
+                // Member có thể chưa gắn user (UserId = null).
+                // Chỉ validate user tồn tại/active/role khi UserId != null.
+                if (member.UserId.HasValue)
+                {
+                    if (member.User == null)
+                        throw new ArgumentException($"Không tìm thấy thông tin tài khoản của thành viên {member.FullName}.");
 
-                if (member.User.RoleId != (short)StaffRole.Teacher && member.User.RoleId != (short)StaffRole.Ta)
-                    throw new ArgumentException($"Chỉ được thêm Teacher hoặc TA. Member {member.FullName} không hợp lệ.");
+                    if (!member.User.IsActive)
+                        throw new ArgumentException($"Tài khoản của thành viên {member.FullName} đang bị khóa hoặc không hoạt động.");
+
+                    //  CHẶN ROLE KHÔNG HỢP LỆ (chỉ áp dụng khi có user)
+                    if (member.User.RoleId != (short)StaffRole.Teacher && member.User.RoleId != (short)StaffRole.Ta)
+                        throw new ArgumentException($"Chỉ được thêm Teacher hoặc TA. Member {member.FullName} không hợp lệ.");
+                }
 
                 //  thuộc chính team này → bỏ qua
                 if (member.TeamId == teamId)
@@ -636,42 +677,31 @@ namespace STOMS.Service.Services.Implementations
             }
         }
 
-        public async Task<TeamBM?> GetTeamsByTokenAsync(long id, List<string>? roles)
+        public async Task<TeamBM?> GetTeamsByTokenAsync(long id, List<long>? roles)
         {
             var team = await UnitOfWork.TeamRepository.GetByIdWithDetailsAsync(id);
 
             if (team == null)
                 return null;
 
+            var teamBM = _mapper.Map<TeamBM>(team);
+            // TotalMembers phải khớp DB: chỉ tính member có user hoạt động
+            teamBM.TotalMembers = await UnitOfWork.MemberRepository.CountActiveUsersByTeamIdAsync(teamBM.TeamId);
+
             if (roles == null || !roles.Any())
-                return _mapper.Map<TeamBM>(team);
+                return teamBM;
 
-            var roleEnums = new List<long>();
-            var invalidRoles = new List<string>();
-
-            foreach (var r in roles)
-            {
-                if (!Enum.TryParse<StaffRole>(r, true, out var role))
-                {
-                    invalidRoles.Add(r);
-                }
-                else
-                {
-                    roleEnums.Add((long)role);
-                }
-            }
-
-            //  Có role không hợp lệ → throw message rõ ràng
-            if (invalidRoles.Any())
-            {
-                throw new ArgumentException($"Role không hợp lệ: {string.Join(", ", invalidRoles)}");
-            }
+            // Chỉ cho phép filter theo RoleId của member: 4 (Teacher) hoặc 5 (TA/Sinh viên theo yêu cầu).
+            var allowedRoleIds = new HashSet<long> { (long)StaffRole.Teacher, (long)StaffRole.Ta };
+            var requestedRoleIds = roles.Distinct().ToList();
+            var invalidRoleIds = requestedRoleIds.Where(r => !allowedRoleIds.Contains(r)).ToList();
+            if (invalidRoleIds.Any())
+                throw new ArgumentException($"RoleId không hợp lệ: {string.Join(", ", invalidRoleIds)}");
 
             var filteredMembers = team.Members
-                .Where(m => m.RoleId.HasValue && roleEnums.Contains(m.RoleId.Value))
+                .Where(m => m.RoleId.HasValue && requestedRoleIds.Contains(m.RoleId.Value))
                 .ToList();
 
-            var teamBM = _mapper.Map<TeamBM>(team);
             teamBM.Members = _mapper.Map<List<MemberBM>>(filteredMembers);
 
             return teamBM;

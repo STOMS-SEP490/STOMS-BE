@@ -77,7 +77,7 @@ namespace STOMS.Repository.Repositories.Implementations
             var total = await query.CountAsync();
 
             var items = await query
-                .OrderBy(x => x.AssignmentId)
+                .OrderByDescending(x => x.AssignmentId)
                 .Skip((pageNumber - 1) * pageSize)
                 .Take(pageSize)
                 .ToListAsync();
@@ -145,7 +145,7 @@ namespace STOMS.Repository.Repositories.Implementations
             var total = await query.CountAsync();
 
             var items = await query
-                .OrderBy(x => x.AssignmentId)
+                .OrderByDescending(x => x.AssignmentId)
                 .Skip((pageNumber - 1) * pageSize)
                 .Take(pageSize)
                 .ToListAsync();
