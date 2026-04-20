@@ -16,7 +16,6 @@ public  class TeamBM
 
     public  MemberBM LeaderMember { get; set; }
 
-    /// <summary>Tổng số member có team_id = TeamId (đếm từ DB).</summary>
     public int TotalMembers { get; set; }
 
     public IReadOnlyList<MemberBM> Members { get; set; }

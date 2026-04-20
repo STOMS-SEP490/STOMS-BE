@@ -6,6 +6,7 @@ using STOMS.Repository.Repositories.Interfaces;
 using STOMS.Repository.UnitOfWork;
 using STOMS.Service.BussinessModel;
 using STOMS.Service.Common;
+using STOMS.Service.Services.Common;
 using STOMS.Service.Services.Helpers;
 using STOMS.Service.Services.Interfaces;
 using System;
@@ -30,6 +31,38 @@ namespace STOMS.Service.Services.Implementations
 
         protected override IEntityRepository<Team> GetRepository()
             => UnitOfWork.TeamRepository;
+
+        public override async Task<TeamBM> GetByIdAsync(long id, bool includeDetails = true)
+        {
+            var entity = includeDetails
+                ? await UnitOfWork.TeamRepository.GetByIdWithDetailsAsync(id)
+                : await UnitOfWork.TeamRepository.GetByIdAsync(id);
+
+            if (entity == null)
+                return null;
+
+            var bm = _mapper.Map<TeamBM>(entity);
+
+            // TotalMembers phải khớp DB: chỉ tính member có user hoạt động
+            bm.TotalMembers = await UnitOfWork.MemberRepository.CountActiveUsersByTeamIdAsync(bm.TeamId);
+
+            return bm;
+        }
+
+        public override async Task<PagedResult<TeamBM>> GetPagedFilteredAsync(
+            TeamBM filter,
+            int pageNumber,
+            int pageSize)
+        {
+            var result = await base.GetPagedFilteredAsync(filter, pageNumber, pageSize);
+            foreach (var item in result.Items)
+            {
+                item.TotalMembers =
+                    await UnitOfWork.MemberRepository.CountActiveUsersByTeamIdAsync(item.TeamId);
+            }
+
+            return result;
+        }
 
         public async Task<TeamBM?> AssignLeaderAsync(long teamId, long leaderMemberId)
         {
