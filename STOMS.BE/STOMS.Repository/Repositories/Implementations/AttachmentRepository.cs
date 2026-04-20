@@ -63,7 +63,8 @@ namespace STOMS.Repository.Repositories.Implementations
 
             // Paging
             var items = await query
-                .OrderBy(x => x.AttachmentId)
+                .OrderByDescending(x => x.UploadedAt ?? DateTime.MinValue)
+                .ThenByDescending(x => x.AttachmentId)
                 .Skip((pageNumber - 1) * pageSize)
                 .Take(pageSize)
                 .ToListAsync();

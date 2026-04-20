@@ -123,7 +123,7 @@ namespace STOMS.Repository.Repositories.Implementations
 
             // Paging
             var items = await query
-                .OrderBy(x => x.AttendanceId)
+                .OrderByDescending(x => x.AttendanceId)
                 .Skip((pageNumber - 1) * pageSize)
                 .Take(pageSize)
                 .ToListAsync();

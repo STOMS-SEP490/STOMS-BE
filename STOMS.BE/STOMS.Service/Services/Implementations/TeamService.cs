@@ -64,31 +64,31 @@ namespace STOMS.Service.Services.Implementations
             return result;
         }
 
-        public async Task<TeamBM?> AssignLeaderAsync(long teamId, long leaderMemberId)
-        {
-            var team = await UnitOfWork.TeamRepository.GetByIdAsync(teamId, trackChanges: true);
-            if (team == null)
-                return null;
+        //public async Task<TeamBM?> AssignLeaderAsync(long teamId, long leaderMemberId)
+        //{
+        //    var team = await UnitOfWork.TeamRepository.GetByIdAsync(teamId, trackChanges: true);
+        //    if (team == null)
+        //        return null;
 
-            var member = await UnitOfWork.MemberRepository.GetByIdAsync(leaderMemberId);
-            if (member == null)
-                throw new NotFoundException($"Thành viên {leaderMemberId} không tồn tại.");
+        //    var member = await UnitOfWork.MemberRepository.GetByIdAsync(leaderMemberId);
+        //    if (member == null)
+        //        throw new NotFoundException($"Thành viên {leaderMemberId} không tồn tại.");
 
-            if (member.User.RoleId != 2)
-                throw new ArgumentException($"Người dùng phải là leader để được gán.");
+        //    if (member.User.RoleId != 2)
+        //        throw new ArgumentException($"Người dùng phải là leader để được gán.");
 
-            if (member.TeamId != null && member.TeamId != teamId)
-                throw new ArgumentException($"Thành viên {leaderMemberId} phải thuộc team {teamId} trước khi được gán làm leader.");
+        //    if (member.TeamId != null && member.TeamId != teamId)
+        //        throw new ArgumentException($"Thành viên {leaderMemberId} phải thuộc team {teamId} trước khi được gán làm leader.");
 
 
-            member.TeamId = teamId;
-            team.LeaderMemberId = leaderMemberId;
-            team.UpdatedAt = VietnamTimeHelper.Now();
-            UnitOfWork.TeamRepository.Update(team);
-            await UnitOfWork.SaveChangesAsync();
+        //    member.TeamId = teamId;
+        //    team.LeaderMemberId = leaderMemberId;
+        //    team.UpdatedAt = VietnamTimeHelper.Now();
+        //    UnitOfWork.TeamRepository.Update(team);
+        //    await UnitOfWork.SaveChangesAsync();
 
-            return await GetByIdAsync(teamId, includeDetails: true);
-        }
+        //    return await GetByIdAsync(teamId, includeDetails: true);
+        //}
 
         public async Task AddMembersAsync(long teamId, IReadOnlyList<long> memberIds, long actorMemberId)
         {

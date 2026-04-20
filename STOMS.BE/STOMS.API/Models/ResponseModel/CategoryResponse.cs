@@ -41,5 +41,6 @@ public class CategoryEquipmentItem
 
     public string EquipmentCode { get; set; }
     public string Status { get; set; }
+    public string? ImgLink { get; set; }
 
 }

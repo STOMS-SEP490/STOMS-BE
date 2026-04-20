@@ -48,6 +48,7 @@ namespace STOMS.API.Controllers
             filter.FilterStatuses = ParseStatuses(request.Statuses);
             filter.FilterTeamId   = request.TeamId;
             filter.FilterMemberId = request.MemberId;
+            filter.FilterProgramCoordinatorId = request.ProgramCoordinatorId;
             filter.FilterHasContract = request.HasContract;
 
             // ===== Role-based auto-assignment =====
