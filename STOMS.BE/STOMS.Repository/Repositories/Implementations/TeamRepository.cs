@@ -43,6 +43,7 @@ GetPagedWithDetailsAsync(
                 .AsNoTracking()
                 .Include(x => x.LeaderMember)
                 .Include(x => x.TeamTopics)
+                    .ThenInclude(tt => tt.Topic)
                 .AsQueryable();
 
             if (filter != null)

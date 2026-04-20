@@ -317,7 +317,7 @@ namespace STOMS.API.Mapping
                 opt => opt.MapFrom(src => src.Topic.TopicName));
             CreateMap<MemberBM, TeamMemberItem>()
      .ForMember(dest => dest.Email, opt => opt.MapFrom(src => src.User.Email))
-     .ForMember(dest => dest.RoleId, opt => opt.MapFrom(src => src.User.RoleId))
+     .ForMember(dest => dest.RoleId, opt => opt.MapFrom(src => src.RoleId ?? (src.User != null ? src.User.RoleId : 0)))
      .ForMember(dest => dest.Skills, opt => opt.MapFrom(src => src.MemberSkills));
             CreateMap<MemberSkillBM, MemberSkillItem>()
     .ForMember(dest => dest.SkillId, opt => opt.MapFrom(src => src.Skill.SkillId))
