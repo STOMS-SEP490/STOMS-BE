@@ -24,6 +24,7 @@ namespace STOMS.API.Controllers
 
         // GET: api/auditlogs/filter
         [HttpGet("filter")]
+        [Authorize(Roles ="1")]
         public async Task<ActionResult<PagedResponse<AuditLogResponse>>> GetFilter([FromQuery] AuditLogFilterRequest request)
         {
             var filter = _mapper.Map<AuditLogFilterBM>(request);

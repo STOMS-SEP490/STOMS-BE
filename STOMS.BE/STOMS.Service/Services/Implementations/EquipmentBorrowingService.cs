@@ -410,52 +410,67 @@ namespace STOMS.Service.Services.Implementations
                     if (entity.Equipment.Status == (short)EquipmentStatus.Damaged ||
                         entity.Equipment.Status == (short)EquipmentStatus.Lost)
                     {
+                        var reasonText = entity.Equipment.Status == (short)EquipmentStatus.Damaged
+                            ? "thiết bị bị hư hỏng"
+                            : "thiết bị bị mất";
+
+                        // Lấy Equipment Manager 1 lần cho thiết bị này
+                        var equipmentManagers = await UnitOfWork.MemberRepository
+                            .GetMembersByRoleAsync((short)StaffRole.EquipmentManager);
+                        var equipmentManagerIds = equipmentManagers
+                            .Select(m => m.MemberId)
+                            .Distinct()
+                            .ToList();
+
                         foreach (var er in futureReservations)
                         {
-                            if (er.IsTemporarilyCancelled == true)
+                            if (er.IsTemporarilyCancelled != false)
                                 continue;
-                            er.IsTemporarilyCancelled = true;
 
-                            var reasonText = entity.Equipment.Status == (short)EquipmentStatus.Damaged
-                             ? "thiết bị bị hư hỏng"
-                             : "thiết bị bị mất";
+                            er.IsTemporarilyCancelled = null;
 
                             await UnitOfWork.AuditLogRepository.AddAuditLogAsync(
                                 userId,
                                 (short)AuditEntityType.Reservation,
                                 "CANCEL_RESERVATION",
-                                $"{actorName} đã huỷ đơn yêu cầu thiết bị (Equipment Code: {entity.Equipment.EquipmentCode}) do {reasonText} trong phiếu mượn (Id: {borrowing.BorrowingId})",
+                                $"{actorName} đã chuyển sang trạng thái chờ xác nhận tự động đơn yêu cầu thiết bị (Equipment Code: {entity.Equipment.EquipmentCode}) do {reasonText} trong phiếu mượn (Id: {borrowing.BorrowingId})",
                                 er.ReservationId
                             );
 
-                            // ===== NOTIFICATION =====
                             try
                             {
-                                var managerId = er.Reservation.CreatedByMemberId;
-
-                                var sessions = er.Reservation.Sessions?.ToList() ?? new List<Session>();
-
+                                var sessions = er.Reservation?.Sessions?.ToList() ?? new List<Session>();
                                 var sessionInfo = sessions.Any()
-                                    ? string.Join("; ",
-                                        sessions.Select(s =>
-                                            $"Buổi {s.SessionNo} ({s.Request?.RequestCode ?? "N/A"})"))
+                                    ? string.Join("; ", sessions.Select(s =>
+                                        $"Buổi {s.SessionNo} ({s.Request?.RequestCode ?? "N/A"})"))
                                     : "không có buổi cụ thể";
 
-                                if (managerId.HasValue)
+                                // Notify người tạo reservation
+                                //if (er.Reservation?.CreatedByMemberId.HasValue == true)
+                                //{
+                                //    await _notificationService.SendPushToMembersAsync(
+                                //        memberIds: new List<long> { er.Reservation.CreatedByMemberId.Value },
+                                //        type: "RESERVATION",
+                                //        title: "Đơn yêu cầu thiết bị đã bị huỷ",
+                                //        message: $"Đơn yêu cầu thiết bị ({sessionInfo}) đã bị huỷ do {reasonText}. " +
+                                //                 $"Thiết bị: {entity.Equipment.EquipmentCode}. Vui lòng kiểm tra và yêu cầu lại nếu cần."
+                                //    );
+                                //}
+
+                                // Notify Equipment Manager để xác nhận lại
+                                if (equipmentManagerIds.Any())
                                 {
                                     await _notificationService.SendPushToMembersAsync(
-                                    memberIds: new List<long> { managerId.Value },
-                                    type: "RESERVATION",
-                                    title: "Đơn yêu cầu thiết bị đã bị huỷ",
-                                    message:
-                                        $"Đơn yêu cầu thiết bị ({sessionInfo}) đã bị huỷ do {reasonText}. " +
-                                        $"Thiết bị: {entity.Equipment.EquipmentCode}. Vui lòng kiểm tra và yêu c lại nếu cần."
-                                );
+                                        memberIds: equipmentManagerIds,
+                                        type: "RESERVATION",
+                                        title: "Đơn yêu cầu thiết bị cần xác nhận lại",
+                                        message: $"Đơn yêu cầu thiết bị ({sessionInfo}) đang chờ xác nhận lại do {reasonText}. " +
+                                                 $"Thiết bị: {entity.Equipment.EquipmentCode}. " +
+                                                 $"Vui lòng kiểm tra và xác nhận lại tình trạng đơn."
+                                    );
                                 }
                             }
-                            catch (Exception ex)
-                            {
-                            }
+                            catch { }
                         }
                     }
 

@@ -38,7 +38,7 @@ namespace STOMS.Service.Services.Implementations
 
             // ===== CHECK SUBJECT ĐÃ ĐƯỢC DÙNG =====
             if (await UnitOfWork.RequestRepository.ExistsBySubjectIdAsync(model.SubjectId.Value))
-                throw new ArgumentException("Subject đã được thực hiện ở các yêu cầu. Không thể tạo thêm session.");
+                throw new ArgumentException("Môn học đã được thực hiện ở các yêu cầu. Không thể tạo thêm buổi học.");
 
             model.SessionNo = await UnitOfWork.SubjectSessionRepository.GenerateSessionNoAsync(model.SubjectId.Value, model.SessionNo);
 
@@ -84,7 +84,7 @@ namespace STOMS.Service.Services.Implementations
 
             // ===== CHECK SUBJECT ĐÃ ĐƯỢC DÙNG =====
             if (await UnitOfWork.RequestRepository.ExistsBySubjectIdAsync(existing.SubjectId.Value))
-                throw new ArgumentException("Subject đã được thực hiện ở các yêu cầu. Không thể chỉnh sửa session.");
+                throw new ArgumentException("Môn học đã được thực hiện ở các yêu cầu. Không thể chỉnh sửa buổi học.");
 
             var changes = new List<string>();
 
@@ -146,7 +146,7 @@ namespace STOMS.Service.Services.Implementations
 
                 // ===== CHECK SUBJECT ĐÃ ĐƯỢC DÙNG =====
                 if (await UnitOfWork.RequestRepository.ExistsBySubjectIdAsync(existing.SubjectId.Value))
-                    throw new ArgumentException("Subject đã được thực hiện ở các yêu cầu. Không thể xóa session.");
+                    throw new ArgumentException("Môn học đã được thực hiện ở các yêu cầu. Không thể xóa buổi học.");
 
                 // (OPTIONAL - chuẩn hơn nếu bạn có)
                 // if (await UnitOfWork.SubjectSessionRepository.IsSessionInUseAsync(id))
