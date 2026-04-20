@@ -7,6 +7,8 @@ public class SessionFilterRequest
 
     public long? RequestId { get; set; }
 
+    public long? ProgramCoordinatorId { get; set; }
+
     public int? SessionNo { get; set; }
 
     // Hỗ trợ truyền nhiều status: số ("1","2") hoặc tên ("Pending","Approved")
