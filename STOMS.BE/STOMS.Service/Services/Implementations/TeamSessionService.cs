@@ -17,11 +17,13 @@ namespace STOMS.Service.Services.Implementations
     public class TeamSessionService : CrudService<TeamSession, TeamSessionBM>, ITeamSessionService
     {
         private readonly IMapper _mapper;
+        private readonly INotificationService _notificationService;
 
-        public TeamSessionService(IUnitOfWork unitOfWork, IMapper mapper)
+        public TeamSessionService(IUnitOfWork unitOfWork, IMapper mapper, INotificationService notificationService)
             : base(unitOfWork, mapper)
         {
             _mapper = mapper;
+            _notificationService = notificationService;
         }
 
         protected override IEntityRepository<TeamSession> GetRepository()
@@ -159,12 +161,62 @@ namespace STOMS.Service.Services.Implementations
 
             try
             {
+                // Tạo TeamSession
                 foreach (var entity in entities)
                 {
                     await UnitOfWork.TeamSessionRepository.AddAsync(entity);
                 }
 
                 await UnitOfWork.SaveChangesAsync();
+
+                // Tạo TA assignments cho từng team và thu thập leaderIds để notify
+                var leaderIds = new List<long>();
+
+                foreach (var item in items)
+                {
+                    var team = await UnitOfWork.TeamRepository.GetTeamDetailAsync(item.TeamId);
+                    var leaderId = team?.LeaderMemberId;
+                    var tasRequired = item.TasRequired ?? 0;
+
+                    if (leaderId.HasValue && !leaderIds.Contains(leaderId.Value))
+                        leaderIds.Add(leaderId.Value);
+
+                    if (tasRequired <= 0)
+                        continue; // Session không cần TA → bỏ qua
+
+                    // Tạo TA assignment rỗng theo số slot của team
+                    for (var i = 0; i < tasRequired; i++)
+                    {
+                        await UnitOfWork.AssignmentRepository.AddAsync(new Assignment
+                        {
+                            SessionId = sessionId,
+                            StaffRole = StaffRole.Ta.ToString(),
+                            Status = (short)AssignmentStatus.Pending,
+                            AssignedByMemberId = leaderId
+                        });
+                    }
+                }
+
+                await UnitOfWork.SaveChangesAsync();
+
+                // Thông báo cho từng Team Leader
+                if (leaderIds.Any())
+                {
+                    string sessionType = session.SubjectSessionId.HasValue
+                        ? "buổi học"
+                        : session.EventSessionId.HasValue ? "buổi sự kiện" : "buổi";
+
+                    var request = await UnitOfWork.RequestRepository.GetByIdAsync(session.RequestId);
+                    string requestCode = request?.RequestCode ?? "N/A";
+
+                    await _notificationService.SendPushToMembersAsync(
+                        memberIds: leaderIds,
+                        type: "ASSIGNMENT",
+                        title: "Có phân công mới",
+                        message: $"Bạn được giao quản lý {sessionType} thứ {session.SessionNo} của yêu cầu {requestCode}. Vui lòng tiến hành phân công nhân sự."
+                    );
+                }
+
                 await transaction.CommitAsync();
 
                 // Map lại sang BM (không include details để tránh query dư)
@@ -185,8 +237,7 @@ namespace STOMS.Service.Services.Implementations
             if (items.Any(x => x.TeamId <= 0))
                 throw new ArgumentException("Mã đội không hợp lệ.");
 
-
-            // 3. Validate duplicate team trong request
+            // Validate duplicate team trong request
             var duplicateTeamIds = items
                 .GroupBy(x => x.TeamId)
                 .Where(g => g.Count() > 1)
@@ -194,101 +245,247 @@ namespace STOMS.Service.Services.Implementations
                 .ToList();
 
             if (duplicateTeamIds.Any())
-                throw new ArgumentException(
-                    "Các đội bị phân trùng lặp với nhau trong một buổi");
-            // 4. Validate Team tồn tại
+                throw new ArgumentException("Các đội bị phân trùng lặp với nhau trong một buổi");
 
+            // Validate Team tồn tại
             var teamIds = items.Select(x => x.TeamId).Distinct().ToList();
-
             var existingIds = await UnitOfWork.TeamRepository.GetExistingIdsAsync(teamIds);
-
             var invalidIds = teamIds.Except(existingIds).ToList();
-
             if (invalidIds.Any())
                 throw new NotFoundException("Có đội không tồn tại trong hệ thống.");
 
-            // 5. Validate số lượng
-            if (items.Any(x =>
-             (x.TasRequired ?? 0) < 0 ||
-             (x.TasRequired ?? 0) == 0))
-            {
-                throw new ArgumentException(
-                    "Mỗi đội phải có ít nhất 1 sinh viên và số lượng sinh viên không được âm.");
-            }
-
-
-
+            // Validate số lượng TasRequired
+            if (items.Any(x => (x.TasRequired ?? 0) <= 0))
+                throw new ArgumentException("Mỗi đội phải có ít nhất 1 sinh viên và số lượng sinh viên không được âm.");
 
             var teamMemberCounts = await UnitOfWork.TeamRepository.GetTeamMemberCountsAsync(teamIds);
-
             foreach (var item in items)
             {
                 var team = teamMemberCounts[item.TeamId];
-
                 var requiredTas = item.TasRequired ?? 0;
-
                 if (team.Tas < requiredTas)
                     throw new ArgumentException(
                         $"Đội {item.TeamId} không đủ sinh viên. Yêu cầu: {requiredTas}, hiện có: {team.Tas}");
             }
 
-            // 1. Validate session
-
-            if (items.Any(x => x.SessionId <= 0))
-                throw new ArgumentException("Buổi tổ chức không hợp lệ.");
-
+            // Validate session
             var session = await UnitOfWork.SessionRepository.GetByIdAsync(sessionId);
             if (session == null)
                 throw new ArgumentException("Buổi tổ chức này không tồn tại");
 
-            // 2. Không cho tạo nếu đã có TeamSession
-            var hasExisting = await UnitOfWork.TeamSessionRepository
-                .CountBySessionAsync(sessionId) > 0;
-
-            if (hasExisting)
-                throw new ArgumentException(
-                    "Buổi này đã có đội được phân công. Vui lòng cập nhật hoặc xóa trước khi gán lại.");
-
+            // Validate tổng số lượng TA
             var sessionTasRequired = session.TasRequired ?? 0;
-
             var totalTas = items.Sum(x => x.TasRequired ?? 0);
-
             if (totalTas != sessionTasRequired)
                 throw new ArgumentException(
                     $"Tổng số sinh viên ({totalTas}) của các đội phải bằng tổng số sinh viên được yêu cầu cho buổi này ({sessionTasRequired}).");
 
-            var existingTeamSessions = await UnitOfWork.TeamSessionRepository
-                .GetBySessionAsync(sessionId);
+            // Lấy TeamSession hiện tại và tất cả TA assignments của session
+            var existingTeamSessions = await UnitOfWork.TeamSessionRepository.GetBySessionAsync(sessionId);
+            var allAssignments = await UnitOfWork.AssignmentRepository.GetBySessionIdAsync(sessionId);
 
-            var entities = items.Select(x => new TeamSession
+            // Chỉ xét TA assignments
+            var taAssignments = allAssignments
+                .Where(a => string.Equals(a.StaffRole, StaffRole.Ta.ToString(), StringComparison.OrdinalIgnoreCase))
+                .ToList();
+
+            // Lấy LeaderId của từng team hiện tại (để map assignments theo team)
+            var existingTeamLeaderMap = new Dictionary<long, long?>(); // teamId → leaderId
+            foreach (var ts in existingTeamSessions)
             {
-                TeamId = x.TeamId,
-                SessionId = sessionId,
-                TeachersRequired = 0,
-                TasRequired = x.TasRequired ?? 0
-            }).ToList();
+                var teamDetail = await UnitOfWork.TeamRepository.GetTeamDetailAsync(ts.TeamId);
+                existingTeamLeaderMap[ts.TeamId] = teamDetail?.LeaderMemberId;
+            }
+
+            // Lấy LeaderId của từng team mới
+            var newTeamLeaderMap = new Dictionary<long, long?>(); // teamId → leaderId
+            foreach (var item in items)
+            {
+                var teamDetail = await UnitOfWork.TeamRepository.GetTeamDetailAsync(item.TeamId);
+                newTeamLeaderMap[item.TeamId] = teamDetail?.LeaderMemberId;
+            }
+
+            // Map assignments theo AssignedByMemberId (leaderId của team cũ)
+            // assignments của team X = assignments có AssignedByMemberId = leaderId của team X
+            var assignmentsByTeam = new Dictionary<long, List<Assignment>>(); // teamId → assignments
+            foreach (var ts in existingTeamSessions)
+            {
+                var leaderId = existingTeamLeaderMap[ts.TeamId];
+                var teamAsms = taAssignments
+                    .Where(a => a.AssignedByMemberId == leaderId)
+                    .ToList();
+                assignmentsByTeam[ts.TeamId] = teamAsms;
+            }
+
+            // ===== BƯỚC 1: Tính delta và build pool =====
+            var pool = new List<Assignment>(); // assignments có thể reassign
+
+            foreach (var ts in existingTeamSessions)
+            {
+                var newItem = items.FirstOrDefault(i => i.TeamId == ts.TeamId);
+                var oldTasRequired = ts.TasRequired ?? 0;
+                var newTasRequired = newItem?.TasRequired ?? 0;
+                var delta = newTasRequired - oldTasRequired;
+
+                if (delta >= 0) continue; // Tăng hoặc giữ nguyên → không cần pool
+
+                // Team giảm → cần đưa |delta| assignments vào pool
+                var reduceCount = Math.Abs(delta);
+                var teamAsms = assignmentsByTeam.TryGetValue(ts.TeamId, out var asms) ? asms : new List<Assignment>();
+
+                // Assignments đủ điều kiện vào pool:
+                // - Rejected (bất kể StaffMemberId)
+                // - Pending VÀ StaffMemberId = null
+                var eligible = teamAsms
+                    .Where(a =>
+                        a.Status == (short)AssignmentStatus.Rejected ||
+                        (a.Status == (short)AssignmentStatus.Pending && !a.StaffMemberId.HasValue))
+                    .OrderBy(a => a.Status == (short)AssignmentStatus.Rejected ? 0 : 1) // Rejected trước
+                    .ToList();
+
+                if (eligible.Count < reduceCount)
+                    throw new ArgumentException(
+                        $"Đội {ts.TeamId} không thể giảm {reduceCount} sinh viên vì chỉ có {eligible.Count} phân công có thể tái phân công (các phân công còn lại đã được duyệt hoặc đã có người).");
+
+                pool.AddRange(eligible.Take(reduceCount));
+            }
+
+            // Xử lý team bị xóa hoàn toàn khỏi session
+            var removedTeamIds = existingTeamSessions
+                .Select(ts => ts.TeamId)
+                .Except(teamIds)
+                .ToList();
+
+            foreach (var removedTeamId in removedTeamIds)
+            {
+                var teamAsms = assignmentsByTeam.TryGetValue(removedTeamId, out var asms) ? asms : new List<Assignment>();
+
+                // Nếu còn Approved → throw lỗi
+                var hasApproved = teamAsms.Any(a => a.Status == (short)AssignmentStatus.Approved);
+                if (hasApproved)
+                    throw new ArgumentException(
+                        $"Không thể xóa đội {removedTeamId} khỏi buổi vì có phân công đã được duyệt.");
+
+                // Đưa tất cả Pending null + Rejected vào pool
+                var eligible = teamAsms
+                    .Where(a =>
+                        a.Status == (short)AssignmentStatus.Rejected ||
+                        (a.Status == (short)AssignmentStatus.Pending && !a.StaffMemberId.HasValue))
+                    .ToList();
+
+                pool.AddRange(eligible);
+            }
 
             await using var transaction = await UnitOfWork.BeginTransactionAsync();
-
             try
             {
-                if (existingTeamSessions.Any())
+                // ===== BƯỚC 2: Phân phối pool cho team tăng / team mới =====
+                var poolQueue = new Queue<Assignment>(pool);
+                var assignmentsToCreate = new List<(long SessionId, long? LeaderId)>();
+
+                foreach (var item in items)
                 {
-                    foreach (var ts in existingTeamSessions)
+                    var oldTs = existingTeamSessions.FirstOrDefault(ts => ts.TeamId == item.TeamId);
+                    var oldTasRequired = oldTs?.TasRequired ?? 0;
+                    var newTasRequired = item.TasRequired ?? 0;
+                    var delta = newTasRequired - oldTasRequired;
+
+                    if (delta <= 0) continue; // Giảm hoặc giữ nguyên → không cần thêm
+
+                    var leaderId = newTeamLeaderMap.TryGetValue(item.TeamId, out var lid) ? lid : null;
+
+                    for (var i = 0; i < delta; i++)
                     {
-                        UnitOfWork.TeamSessionRepository.Delete(ts);
+                        if (poolQueue.Count > 0)
+                        {
+                            // Reassign từ pool
+                            var asmToReassign = poolQueue.Dequeue();
+                            asmToReassign.AssignedByMemberId = leaderId;
+                            asmToReassign.StaffMemberId = null;
+                            asmToReassign.Status = (short)AssignmentStatus.Pending;
+                            asmToReassign.Reason = null;
+                            UnitOfWork.AssignmentRepository.Update(asmToReassign);
+                        }
+                        else
+                        {
+                            // Pool hết → tạo mới
+                            assignmentsToCreate.Add((sessionId, leaderId));
+                        }
                     }
                 }
 
-                foreach (var entity in entities)
+                // ===== BƯỚC 3: Xóa assignments dư trong pool (nếu còn) =====
+                while (poolQueue.Count > 0)
                 {
-                    await UnitOfWork.TeamSessionRepository.AddAsync(entity);
+                    var leftover = poolQueue.Dequeue();
+                    UnitOfWork.AssignmentRepository.Delete(leftover);
                 }
 
-                await UnitOfWork.SaveChangesAsync();
-                await transaction.CommitAsync();
+                // ===== BƯỚC 4: Tạo mới assignments nếu pool không đủ =====
+                foreach (var (sid, leaderId) in assignmentsToCreate)
+                {
+                    await UnitOfWork.AssignmentRepository.AddAsync(new Assignment
+                    {
+                        SessionId = sid,
+                        StaffRole = StaffRole.Ta.ToString(),
+                        Status = (short)AssignmentStatus.Pending,
+                        AssignedByMemberId = leaderId
+                    });
+                }
 
-                return _mapper.Map<IReadOnlyList<TeamSessionBM>>(entities);
+                // Xóa TeamSession cũ và tạo mới
+                foreach (var ts in existingTeamSessions)
+                    UnitOfWork.TeamSessionRepository.Delete(ts);
+
+                var newEntities = items.Select(x => new TeamSession
+                {
+                    TeamId = x.TeamId,
+                    SessionId = sessionId,
+                    TeachersRequired = 0,
+                    TasRequired = x.TasRequired ?? 0
+                }).ToList();
+
+                foreach (var entity in newEntities)
+                    await UnitOfWork.TeamSessionRepository.AddAsync(entity);
+
+                await UnitOfWork.SaveChangesAsync();
+
+                // Notify Team Leaders mới hoặc bị thay đổi
+                var notifyLeaderIds = new List<long>();
+                foreach (var item in items)
+                {
+                    var oldTs = existingTeamSessions.FirstOrDefault(ts => ts.TeamId == item.TeamId);
+                    var oldTasRequired = oldTs?.TasRequired ?? 0;
+                    var newTasRequired = item.TasRequired ?? 0;
+
+                    // Notify nếu team mới hoặc số lượng thay đổi
+                    if (oldTs == null || oldTasRequired != newTasRequired)
+                    {
+                        var leaderId = newTeamLeaderMap.TryGetValue(item.TeamId, out var lid) ? lid : null;
+                        if (leaderId.HasValue && !notifyLeaderIds.Contains(leaderId.Value))
+                            notifyLeaderIds.Add(leaderId.Value);
+                    }
+                }
+
+                if (notifyLeaderIds.Any())
+                {
+                    string sessionType = session.SubjectSessionId.HasValue
+                        ? "buổi học"
+                        : session.EventSessionId.HasValue ? "buổi sự kiện" : "buổi";
+
+                    var request = await UnitOfWork.RequestRepository.GetByIdAsync(session.RequestId);
+                    string requestCode = request?.RequestCode ?? "N/A";
+
+                    await _notificationService.SendPushToMembersAsync(
+                        memberIds: notifyLeaderIds,
+                        type: "ASSIGNMENT",
+                        title: "Phân công đã được cập nhật",
+                        message: $"Số lượng sinh viên của bạn trong {sessionType} thứ {session.SessionNo} của yêu cầu {requestCode} đã được cập nhật. Vui lòng kiểm tra lại."
+                    );
+                }
+
+                await transaction.CommitAsync();
+                return _mapper.Map<IReadOnlyList<TeamSessionBM>>(newEntities);
             }
             catch
             {
