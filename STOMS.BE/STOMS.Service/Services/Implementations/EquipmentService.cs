@@ -1,4 +1,5 @@
 using AutoMapper;
+using DocumentFormat.OpenXml.Vml.Office;
 using Microsoft.EntityFrameworkCore;
 using STOMS.Repository.Models;
 using STOMS.Repository.Repositories.Interfaces;
@@ -397,7 +398,13 @@ namespace STOMS.Service.Services.Implementations
             try
             {
                 var futureReservations = await UnitOfWork.EquipmentReservationRepository.GetFutureReservationsAsync(id, now);
-
+                // Lấy Equipment Manager 1 lần cho thiết bị này
+                var equipmentManagers = await UnitOfWork.MemberRepository
+                    .GetMembersByRoleAsync((short)StaffRole.EquipmentManager);
+                var equipmentManagerIds = equipmentManagers
+                    .Select(m => m.MemberId)
+                    .Distinct()
+                    .ToList();
                 if (newStatus is EquipmentStatus.Damaged or EquipmentStatus.Lost or EquipmentStatus.Unavailable)
                 {
                     var reasonText = newStatus switch
@@ -410,10 +417,10 @@ namespace STOMS.Service.Services.Implementations
 
                     foreach (var er in futureReservations)
                     {
-                        if (er.IsTemporarilyCancelled == true)
+                        if (er.IsTemporarilyCancelled != false)
                             continue;
 
-                        er.IsTemporarilyCancelled = true;
+                        er.IsTemporarilyCancelled = null;
                         cancelledCount++;
     
                         // ===== AUDIT LOG =====
@@ -421,14 +428,16 @@ namespace STOMS.Service.Services.Implementations
                             userId,
                             (short)AuditEntityType.Reservation,
                             "CANCEL_RESERVATION",
-                            $"{actorName} đã huỷ đơn yêu cầu thiết bị (Equipment Code: {existing.EquipmentCode}) do {reasonText}",
+                            $"{actorName} đã chuyển sang trạng thái chờ xác nhận tự động đơn yêu cầu thiết bị (Equipment Code: {existing.EquipmentCode}) do {reasonText}",
                             er.ReservationId
                         );
+
+                       
 
                         // ===== NOTIFICATION =====
                         try
                         {
-                            var managerId = er.Reservation?.CreatedByMemberId;
+                            //var managerId = er.Reservation?.CreatedByMemberId;
 
                             var sessions = er.Reservation?.Sessions?.ToList() ?? new List<Session>();
 
@@ -438,15 +447,28 @@ namespace STOMS.Service.Services.Implementations
                                         $"Buổi {s.SessionNo} ({s.Request?.RequestCode ?? "N/A"})"))
                                 : "không có buổi cụ thể";
 
-                            if (managerId.HasValue)
+                            //if (managerId.HasValue)
+                            //{
+                            //    await _notificationService.SendPushToMembersAsync(
+                            //        memberIds: new List<long> { managerId.Value },
+                            //        type: "RESERVATION",
+                            //        title: "Đơn yêu cầu thiết bị đã bị huỷ",
+                            //        message:
+                            //            $"Đơn yêu cầu thiết bị ({sessionInfo}) đã bị huỷ do {reasonText}. " +
+                            //            $"Thiết bị: {existing.EquipmentCode}. Vui lòng kiểm tra và yêu cầu lại nếu cần."
+                            //    );
+                            //}
+
+                            // Notify Equipment Manager để xác nhận lại
+                            if (equipmentManagerIds.Any())
                             {
                                 await _notificationService.SendPushToMembersAsync(
-                                    memberIds: new List<long> { managerId.Value },
+                                    memberIds: equipmentManagerIds,
                                     type: "RESERVATION",
-                                    title: "Đơn yêu cầu thiết bị đã bị huỷ",
-                                    message:
-                                        $"Đơn yêu cầu thiết bị ({sessionInfo}) đã bị huỷ do {reasonText}. " +
-                                        $"Thiết bị: {existing.EquipmentCode}. Vui lòng kiểm tra và yêu cầu lại nếu cần."
+                                    title: "Đơn yêu cầu thiết bị cần xác nhận lại",
+                                    message: $"Đơn yêu cầu thiết bị ({sessionInfo}) đang chờ xác nhận lại do {reasonText}. " +
+                                             $"Thiết bị: {existing.EquipmentCode}. " +
+                                             $"Vui lòng kiểm tra và xác nhận lại tình trạng đơn."
                                 );
                             }
                         }

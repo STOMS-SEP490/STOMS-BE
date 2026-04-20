@@ -635,7 +635,7 @@ namespace STOMS.Service.Services.Implementations
             );
             if (request.Status != (short)RequestStatus.Assigning &&  request.Status != (short)RequestStatus.Published && request.Status != (short)RequestStatus.Approved)
             {
-                throw new ArgumentException("Chỉ có thể huỷ yêu cầu khi đang ở trạng thái Đã duyệt, Đã phân công, Đã công bố.");
+                throw new ArgumentException("Chỉ có thể huỷ yêu cầu khi đang ở trạng thái Đã duyệt, Chờ duyệt phân công, Đã công bố.");
             }
             if (string.IsNullOrWhiteSpace(reason))
                 throw new ArgumentException("Lý do hủy là bắt buộc và không được để trống");

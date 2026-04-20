@@ -193,8 +193,8 @@ namespace STOMS.Service.Services.Implementations
                 var targetRoleId = MapAssignmentStaffRoleToRoleId(assignment.StaffRole);
                 // TeamLeader được phép phân công thay thế cho cả Teacher/Ta
                 var teamLeaderRoleId = (long)StaffRole.TeamLeader;
-                if (member.User == null ||
-                    (member.RoleId != targetRoleId && member.User.RoleId != teamLeaderRoleId))
+                var memberRoleId = member.RoleId ?? 0;
+                if (memberRoleId != targetRoleId && memberRoleId != teamLeaderRoleId)
                     throw new ArgumentException($"Thành viên {member.FullName} không có vai trò phù hợp với vai trò yêu cầu của phân công.");
 
                 // Kiểm tra trùng lịch với các assignment khác của cùng staff

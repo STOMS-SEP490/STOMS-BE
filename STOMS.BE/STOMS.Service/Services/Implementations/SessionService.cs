@@ -544,7 +544,7 @@ namespace STOMS.Service.Services.Implementations
                     if (session.Status != (short)SessionStatus.Assigning && session.Status != (short)SessionStatus.Assigned && session.Status != (short)SessionStatus.Approved && session.Status != (short)SessionStatus.AssignmentRejected)
                         throw new ArgumentException(
                             $"Không thể hủy buổi thứ {session.SessionNo}. " +
-                            $"Chỉ cho phép hủy khi buổi ở các trạng thái: Đang phân công, Đã phân công, Đã duyệt hoặc Từ chối phân công."
+                            $"Chỉ cho phép hủy khi buổi ở các trạng thái: Duyệt phân công, Đã phân công, Đã duyệt hoặc Từ chối phân công."
                         );
                     // check valid date
                     if (session.StartAt <= VietnamTimeHelper.Now())
@@ -916,6 +916,7 @@ namespace STOMS.Service.Services.Implementations
                 IsOnline = filter.IsOnline,
                 TeamId = filter.FilterTeamId,
                 MemberId = filter.FilterMemberId,
+                ProgramCoordinatorId = filter.FilterProgramCoordinatorId,
                 HasContract = filter.FilterHasContract,
                 ContractMemberId = filter.FilterContractMemberId,
                 StartAt = filter.StartAt > DateTime.MinValue ? filter.StartAt : (DateTime?)null,

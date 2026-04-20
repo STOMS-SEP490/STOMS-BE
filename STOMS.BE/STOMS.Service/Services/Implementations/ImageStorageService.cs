@@ -27,7 +27,8 @@ public class ImageStorageService : IImageStorageService
     };
     private const long MaxAvatarSizeBytes = 5 * 1024 * 1024; // 5 MB
     private const long MaxPaymentImgSizeBytes = 10 * 1024 * 1024; // 10 MB
-    private const long MaxRequestAttachmentSizeBytes = 20 * 1024 * 1024; // 20 MB
+    // Cloudinary thường giới hạn upload file ~10MB tuỳ plan, đồng bộ để tránh FE cho chọn file quá lớn rồi fail khi upload.
+    private const long MaxRequestAttachmentSizeBytes = 10 * 1024 * 1024; // 10 MB
 
     public ImageStorageService(Cloudinary cloudinary)
     {
@@ -140,7 +141,7 @@ public class ImageStorageService : IImageStorageService
             throw new ArgumentException("Vui lòng chọn file đính kèm.");
 
         if (contentLength > MaxRequestAttachmentSizeBytes)
-            throw new ArgumentException("Kích thước file đính kèm tối đa 20 MB.");
+            throw new ArgumentException("Kích thước file đính kèm tối đa 10 MB.");
 
         var extension = Path.GetExtension(fileName).ToLower();
         bool isPreviewable = contentType == "application/pdf";

@@ -101,27 +101,6 @@ namespace STOMS.Service.Services.Implementations
 
             if (invalidIds.Any())
                 throw new NotFoundException("Có đội không tồn tại trong hệ thống.");
-            // 5. Validate số lượng
-            if (items.Any(x =>
-             (x.TasRequired ?? 0) < 0 ||
-             (x.TasRequired ?? 0) == 0))
-            {
-                throw new ArgumentException(
-                    "Mỗi đội phải có ít nhất 1 sinh viên.");
-            }
-
-            var teamMemberCounts = await UnitOfWork.TeamRepository.GetTeamMemberCountsAsync(teamIds);
-
-            foreach (var item in items)
-            {
-                var team = teamMemberCounts[item.TeamId];
-
-                var requiredTas = item.TasRequired ?? 0;
-
-                if (team.Tas < requiredTas)
-                    throw new ArgumentException(
-                        $"Đội {item.TeamId} không đủ sinh viên. Yêu cầu: {requiredTas}, hiện có: {team.Tas}");
-            }
 
             // 1. Validate session
 
@@ -131,6 +110,94 @@ namespace STOMS.Service.Services.Implementations
             var session = await UnitOfWork.SessionRepository.GetByIdAsync(sessionId);
             if (session == null)
                 throw new ArgumentException("Buổi tổ chức này không tồn tại");
+
+            // 5. Validate số lượng TA theo "khả dụng" (trừ trùng lịch)
+            if (items.Any(x =>
+                (x.TasRequired ?? 0) <= 0))
+            {
+                throw new ArgumentException("Mỗi đội phải có ít nhất 1 sinh viên.");
+            }
+
+            var overlappingSessions = await UnitOfWork.SessionRepository
+                .GetOverlappingSessionsForSuggestedTeamsAsync(
+                    currentSessionId: session.SessionId,
+                    startAt: session.StartAt,
+                    endAt: session.EndAt,
+                    teamIds: teamIds);
+
+            // teamId -> conflicted TA memberIds (trùng lịch)
+            var conflictedTaMemberIdsByTeamId = new Dictionary<long, HashSet<long>>();
+            foreach (var s in overlappingSessions)
+            {
+                if (s.Assignments == null || s.Assignments.Count == 0)
+                    continue;
+
+                // các team của session overlap mà thuộc danh sách teamIds
+                var overlappedTeamIds = (s.TeamSessions ?? Enumerable.Empty<TeamSession>())
+                    .Select(ts => ts.TeamId)
+                    .Where(tid => teamIds.Contains(tid))
+                    .Distinct()
+                    .ToList();
+
+                if (overlappedTeamIds.Count == 0)
+                    continue;
+
+                foreach (var a in s.Assignments)
+                {
+                    if (!a.StaffMemberId.HasValue || a.StaffMember == null)
+                        continue;
+
+                    // Chỉ tính conflict cho member thuộc team đang xét
+                    var staffTeamId = a.StaffMember.TeamId;
+                    if (!staffTeamId.HasValue)
+                        continue;
+
+                    var tid = staffTeamId.Value;
+                    if (!teamIds.Contains(tid))
+                        continue;
+
+                    // Chỉ tính TA/Sinh viên
+                    var staffRoleId = a.StaffMember.RoleId ?? 0;
+                    if (staffRoleId != (long)StaffRole.Ta)
+                        continue;
+
+                    if (!conflictedTaMemberIdsByTeamId.TryGetValue(tid, out var set))
+                    {
+                        set = new HashSet<long>();
+                        conflictedTaMemberIdsByTeamId[tid] = set;
+                    }
+
+                    set.Add(a.StaffMemberId.Value);
+                }
+            }
+
+            foreach (var item in items)
+            {
+                var requiredTas = item.TasRequired ?? 0;
+
+                // Load team roster (members + user) để đếm tổng TA active
+                var team = await UnitOfWork.TeamRepository.GetByIdWithDetailsAsync(item.TeamId);
+                if (team == null)
+                    throw new NotFoundException($"Đội {item.TeamId} không tồn tại trong hệ thống.");
+
+                var totalTaActive = (team.Members ?? Enumerable.Empty<Member>())
+                    .Count(m =>
+                        (m.RoleId ?? 0) == (long)StaffRole.Ta &&
+                        m.UserId.HasValue &&
+                        m.User != null &&
+                        m.User.IsActive);
+
+                conflictedTaMemberIdsByTeamId.TryGetValue(item.TeamId, out var conflictedSet);
+                var conflictedTaCount = conflictedSet?.Count ?? 0;
+
+                var availableTa = Math.Max(totalTaActive - conflictedTaCount, 0);
+
+                if (availableTa < requiredTas)
+                {
+                    throw new ArgumentException(
+                        $"Đội {item.TeamId} không đủ sinh viên khả dụng do trùng lịch. Yêu cầu: {requiredTas}, khả dụng: {availableTa} (tổng active: {totalTaActive}, trùng lịch: {conflictedTaCount}).");
+                }
+            }
 
             // 2. Không cho tạo nếu đã có TeamSession
             var hasExisting = await UnitOfWork.TeamSessionRepository

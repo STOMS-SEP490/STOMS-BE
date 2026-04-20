@@ -11,7 +11,7 @@ namespace STOMS.Service.Services.Interfaces
 {
     public interface ITeamService : ICrudService<TeamBM>
     {
-        Task<TeamBM?> AssignLeaderAsync(long teamId, long leaderMemberId);
+        //Task<TeamBM?> AssignLeaderAsync(long teamId, long leaderMemberId);
 
         Task AddMembersAsync(long teamId, IReadOnlyList<long> memberIds, long actorMemberId);
         Task RemoveMembersAsync(IReadOnlyList<long> memberIds, long actorMemberId);

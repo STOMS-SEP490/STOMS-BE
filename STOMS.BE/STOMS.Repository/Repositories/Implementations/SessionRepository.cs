@@ -230,6 +230,13 @@ GetPagedWithDetailsAsync(
                     a.Status != 3 && // REJECTED
                     a.Status != 4)); // CANCELLED
 
+            // ===== ProgramCoordinatorId (via Request) =====
+            if (filter.ProgramCoordinatorId.HasValue && filter.ProgramCoordinatorId > 0)
+                query = query.Where(x =>
+                    x.Request != null &&
+                    x.Request.ProgramCoordinatorId.HasValue &&
+                    x.Request.ProgramCoordinatorId.Value == filter.ProgramCoordinatorId.Value);
+
             // ===== HasContract (theo member trong token) =====
             if (filter.HasContract.HasValue && filter.ContractMemberId.HasValue && filter.ContractMemberId > 0)
             {
