@@ -254,12 +254,17 @@ namespace STOMS.Service.Services.Implementations
             if (invalidIds.Any())
                 throw new NotFoundException("Có đội không tồn tại trong hệ thống.");
 
-            // Validate số lượng TasRequired
-            if (items.Any(x => (x.TasRequired ?? 0) <= 0))
-                throw new ArgumentException("Mỗi đội phải có ít nhất 1 sinh viên và số lượng sinh viên không được âm.");
+            // Validate số lượng TasRequired (không được âm)
+            if (items.Any(x => (x.TasRequired ?? 0) < 0))
+                throw new ArgumentException("Số lượng sinh viên không được âm.");
 
+            // Tách items: TasRequired = 0 → xem như xóa team, TasRequired > 0 → giữ lại
+            var itemsToRemove = items.Where(x => (x.TasRequired ?? 0) == 0).ToList();
+            var itemsToKeep = items.Where(x => (x.TasRequired ?? 0) > 0).ToList();
+
+            // Chỉ validate member count cho team giữ lại
             var teamMemberCounts = await UnitOfWork.TeamRepository.GetTeamMemberCountsAsync(teamIds);
-            foreach (var item in items)
+            foreach (var item in itemsToKeep)
             {
                 var team = teamMemberCounts[item.TeamId];
                 var requiredTas = item.TasRequired ?? 0;
@@ -320,11 +325,15 @@ namespace STOMS.Service.Services.Implementations
             // ===== BƯỚC 1: Tính delta và build pool =====
             var pool = new List<Assignment>(); // assignments có thể reassign
 
+            // Chỉ xử lý team còn trong itemsToKeep nhưng bị giảm số lượng
             foreach (var ts in existingTeamSessions)
             {
-                var newItem = items.FirstOrDefault(i => i.TeamId == ts.TeamId);
+                // Bỏ qua team bị xóa hoàn toàn (sẽ xử lý ở removedTeamIds bên dưới)
+                var newItem = itemsToKeep.FirstOrDefault(i => i.TeamId == ts.TeamId);
+                if (newItem == null) continue;
+
                 var oldTasRequired = ts.TasRequired ?? 0;
-                var newTasRequired = newItem?.TasRequired ?? 0;
+                var newTasRequired = newItem.TasRequired ?? 0;
                 var delta = newTasRequired - oldTasRequired;
 
                 if (delta >= 0) continue; // Tăng hoặc giữ nguyên → không cần pool
@@ -351,9 +360,10 @@ namespace STOMS.Service.Services.Implementations
             }
 
             // Xử lý team bị xóa hoàn toàn khỏi session
+            // (bao gồm cả team có TasRequired = 0 từ request)
             var removedTeamIds = existingTeamSessions
                 .Select(ts => ts.TeamId)
-                .Except(teamIds)
+                .Except(itemsToKeep.Select(i => i.TeamId))
                 .ToList();
 
             foreach (var removedTeamId in removedTeamIds)
@@ -383,7 +393,7 @@ namespace STOMS.Service.Services.Implementations
                 var poolQueue = new Queue<Assignment>(pool);
                 var assignmentsToCreate = new List<(long SessionId, long? LeaderId)>();
 
-                foreach (var item in items)
+                foreach (var item in itemsToKeep)
                 {
                     var oldTs = existingTeamSessions.FirstOrDefault(ts => ts.TeamId == item.TeamId);
                     var oldTasRequired = oldTs?.TasRequired ?? 0;
@@ -433,11 +443,11 @@ namespace STOMS.Service.Services.Implementations
                     });
                 }
 
-                // Xóa TeamSession cũ và tạo mới
+                // Xóa TeamSession cũ và tạo mới (chỉ cho team có TasRequired > 0)
                 foreach (var ts in existingTeamSessions)
                     UnitOfWork.TeamSessionRepository.Delete(ts);
 
-                var newEntities = items.Select(x => new TeamSession
+                var newEntities = itemsToKeep.Select(x => new TeamSession
                 {
                     TeamId = x.TeamId,
                     SessionId = sessionId,
@@ -452,7 +462,7 @@ namespace STOMS.Service.Services.Implementations
 
                 // Notify Team Leaders mới hoặc bị thay đổi
                 var notifyLeaderIds = new List<long>();
-                foreach (var item in items)
+                foreach (var item in itemsToKeep)
                 {
                     var oldTs = existingTeamSessions.FirstOrDefault(ts => ts.TeamId == item.TeamId);
                     var oldTasRequired = oldTs?.TasRequired ?? 0;
