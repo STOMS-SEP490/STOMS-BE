@@ -67,7 +67,7 @@ namespace STOMS.API.Controllers
             var member = await _memberService.GetByIdAsync(memberId.Value);
             if (member == null)
                 return Unauthorized("Không tìm thấy thông tin member từ token.");
-            if (member.TeamId == null)
+            if (member.TeamId <= 0)
                 return NotFound();
             var item = await _service.GetTeamsByTokenAsync(member.TeamId, request.Roles);
 

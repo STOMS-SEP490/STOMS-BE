@@ -130,12 +130,20 @@ namespace STOMS.Service.Services.Implementations
                 //if (member.TeamId != null && member.TeamId != teamId)
                 //    throw new ArgumentException($"Thành viên {member.FullName} {member.MemberId} đã thuộc team khác.");
 
-                //  CHẶN ROLE KHÔNG HỢP LỆ
-                if (member.User == null)
-                    throw new ArgumentException($"Không tìm thấy thông tin tài khoản của thành viên {member.FullName}.");
+                // Member có thể chưa gắn user (UserId = null).
+                // Chỉ validate user tồn tại/active/role khi UserId != null.
+                if (member.UserId.HasValue)
+                {
+                    if (member.User == null)
+                        throw new ArgumentException($"Không tìm thấy thông tin tài khoản của thành viên {member.FullName}.");
 
-                if (member.User.RoleId != (short)StaffRole.Teacher && member.User.RoleId != (short)StaffRole.Ta)
-                    throw new ArgumentException($"Chỉ được thêm Teacher hoặc TA. Member {member.FullName} không hợp lệ.");
+                    if (!member.User.IsActive)
+                        throw new ArgumentException($"Tài khoản của thành viên {member.FullName} đang bị khóa hoặc không hoạt động.");
+
+                    //  CHẶN ROLE KHÔNG HỢP LỆ (chỉ áp dụng khi có user)
+                    if (member.User.RoleId != (short)StaffRole.Teacher && member.User.RoleId != (short)StaffRole.Ta)
+                        throw new ArgumentException($"Chỉ được thêm Teacher hoặc TA. Member {member.FullName} không hợp lệ.");
+                }
 
                 //  thuộc chính team này → bỏ qua
                 if (member.TeamId == teamId)
@@ -669,42 +677,31 @@ namespace STOMS.Service.Services.Implementations
             }
         }
 
-        public async Task<TeamBM?> GetTeamsByTokenAsync(long id, List<string>? roles)
+        public async Task<TeamBM?> GetTeamsByTokenAsync(long id, List<long>? roles)
         {
             var team = await UnitOfWork.TeamRepository.GetByIdWithDetailsAsync(id);
 
             if (team == null)
                 return null;
 
+            var teamBM = _mapper.Map<TeamBM>(team);
+            // TotalMembers phải khớp DB: chỉ tính member có user hoạt động
+            teamBM.TotalMembers = await UnitOfWork.MemberRepository.CountActiveUsersByTeamIdAsync(teamBM.TeamId);
+
             if (roles == null || !roles.Any())
-                return _mapper.Map<TeamBM>(team);
+                return teamBM;
 
-            var roleEnums = new List<long>();
-            var invalidRoles = new List<string>();
-
-            foreach (var r in roles)
-            {
-                if (!Enum.TryParse<StaffRole>(r, true, out var role))
-                {
-                    invalidRoles.Add(r);
-                }
-                else
-                {
-                    roleEnums.Add((long)role);
-                }
-            }
-
-            //  Có role không hợp lệ → throw message rõ ràng
-            if (invalidRoles.Any())
-            {
-                throw new ArgumentException($"Role không hợp lệ: {string.Join(", ", invalidRoles)}");
-            }
+            // Chỉ cho phép filter theo RoleId của member: 4 (Teacher) hoặc 5 (TA/Sinh viên theo yêu cầu).
+            var allowedRoleIds = new HashSet<long> { (long)StaffRole.Teacher, (long)StaffRole.Ta };
+            var requestedRoleIds = roles.Distinct().ToList();
+            var invalidRoleIds = requestedRoleIds.Where(r => !allowedRoleIds.Contains(r)).ToList();
+            if (invalidRoleIds.Any())
+                throw new ArgumentException($"RoleId không hợp lệ: {string.Join(", ", invalidRoleIds)}");
 
             var filteredMembers = team.Members
-                .Where(m => m.RoleId.HasValue && roleEnums.Contains(m.RoleId.Value))
+                .Where(m => m.RoleId.HasValue && requestedRoleIds.Contains(m.RoleId.Value))
                 .ToList();
 
-            var teamBM = _mapper.Map<TeamBM>(team);
             teamBM.Members = _mapper.Map<List<MemberBM>>(filteredMembers);
 
             return teamBM;
