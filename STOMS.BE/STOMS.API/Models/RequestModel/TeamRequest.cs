@@ -53,6 +53,6 @@ public class TeamMemberRemoveRequest
 public class RoleListFilterRequest
 {
 
-    public List<string>? Roles { get; set; }
+    public List<long>? Roles { get; set; }
 
 }

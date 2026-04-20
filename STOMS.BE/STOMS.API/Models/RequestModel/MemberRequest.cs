@@ -75,6 +75,23 @@ public class MemberUpdateRequest
     public string? TaxNumber { get; set; }
 }
 
+public class MemberManagerUpdateRequest
+{
+    public string? FullName { get; set; }
+
+    public string? Phone { get; set; }
+
+    public string? Address { get; set; }
+
+    public string? Cin { get; set; }
+
+    public string? BankCode { get; set; }
+
+    public string? BankName { get; set; }
+
+    public string? TaxNumber { get; set; }
+}
+
 public class MemberAssignRoleRequest
 {
     public long RoleId { get; set; }

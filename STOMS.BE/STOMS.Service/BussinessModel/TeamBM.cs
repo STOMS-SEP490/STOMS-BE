@@ -1,4 +1,4 @@
-﻿
+
 
 namespace STOMS.Service.BussinessModel;
 
@@ -15,6 +15,8 @@ public  class TeamBM
     public long? LeaderMemberId { get; set; }
 
     public  MemberBM LeaderMember { get; set; }
+
+    public int TotalMembers { get; set; }
 
     public IReadOnlyList<MemberBM> Members { get; set; }
 

@@ -1,7 +1,3 @@
-
-
-using STOMS.Repository.Models;
-
 namespace STOMS.API.Models.ResponseModel;
 
 public class TeamResponse
@@ -19,7 +15,6 @@ public class TeamResponse
     public string LeaderMemberName { get; set; }
     public int TotalMembers { get; set; }
 
-    public IReadOnlyList<TeamSessionResponse> TeamSessions { get; set; }
     public IReadOnlyList<TeamTopicResponse> TeamTopics { get; set; }
 
 }
@@ -88,6 +83,8 @@ public class MemberSkillItem
     public long SkillId { get; set; }
 
     public string SkillName { get; set; }
+
+    public string Description { get; set; }
 
     public bool IsActive { get; set; }
 
