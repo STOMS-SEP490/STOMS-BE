@@ -121,7 +121,7 @@ namespace STOMS.Service.Services.Implementations
             foreach (var memberId in memberIds.Distinct())
             {
                 var member = await UnitOfWork.MemberRepository
-                    .GetByIdAsync(memberId, trackChanges: true);
+                    .GetByIdAsync(memberId);
 
                 if (member == null)
                     throw new NotFoundException($"Thành viên {memberId} không tồn tại.");
@@ -131,7 +131,7 @@ namespace STOMS.Service.Services.Implementations
                 //    throw new ArgumentException($"Thành viên {member.FullName} {member.MemberId} đã thuộc team khác.");
 
                 // Member có thể chưa gắn user (UserId = null).
-                // Chỉ validate user tồn tại/active/role khi UserId != null.
+                // Chỉ validate user tồn tại/active khi UserId != null.
                 if (member.UserId.HasValue)
                 {
                     if (member.User == null)
@@ -139,11 +139,11 @@ namespace STOMS.Service.Services.Implementations
 
                     if (!member.User.IsActive)
                         throw new ArgumentException($"Tài khoản của thành viên {member.FullName} đang bị khóa hoặc không hoạt động.");
-
-                    //  CHẶN ROLE KHÔNG HỢP LỆ (chỉ áp dụng khi có user)
-                    if (member.User.RoleId != (short)StaffRole.Teacher && member.User.RoleId != (short)StaffRole.Ta)
-                        throw new ArgumentException($"Chỉ được thêm Teacher hoặc TA. Member {member.FullName} không hợp lệ.");
                 }
+
+                // Chỉ được thêm member có memberRole là TA (RoleId = 5)
+                if (member.RoleId != (long)StaffRole.Ta)
+                    throw new ArgumentException($"Chỉ được thêm sinh viên (TA) vào nhóm. Thành viên {member.FullName} không hợp lệ.");
 
                 //  thuộc chính team này → bỏ qua
                 if (member.TeamId == teamId)
