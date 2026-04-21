@@ -1,4 +1,4 @@
-﻿
+
 namespace STOMS.API.Models.RequestModel;
 
 public class EventSessionFilterRequest
@@ -43,5 +43,7 @@ public class EventSessionUpdateRequest
     public string Title { get; set; }
 
     public string Description { get; set; }
+
+    public TimeSpan? Duration { get; set; }
 
 }
