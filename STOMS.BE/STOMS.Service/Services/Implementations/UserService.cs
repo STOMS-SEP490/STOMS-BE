@@ -49,7 +49,54 @@ namespace STOMS.Service.Services.Implementations
                 throw new ArgumentException("Email không được rỗng");
             if (!EmailValidator.IsValid(email))
                 throw new ArgumentException($"Email không đúng định dạng: {email}");
-            return await base.CreateAsync(model);
+
+            // Chuẩn hóa email để lưu + check trùng.
+            model.Email = email;
+
+            var exists = await UnitOfWork.UserRepository.IsEmailExistsAsync(email);
+            if (exists)
+                throw new ConflictException($"Email đã tồn tại: {email}.");
+
+            await using var transaction = await UnitOfWork.BeginTransactionAsync();
+            try
+            {
+                var entity = _mapper.Map<User>(model);
+                entity.CreatedAt ??= VietnamTimeHelper.Now();
+
+                await UnitOfWork.UserRepository.AddAsync(entity);
+                await UnitOfWork.SaveChangesAsync();
+
+                // Nếu email member đã tồn tại:
+                // - member.UserId == null => gán UserId cho user vừa tạo
+                // - member.UserId != null => báo lỗi kèm FullName
+                var existingMember = await UnitOfWork.MemberRepository.GetByEmailAsync(email, trackChanges: true);
+                if (existingMember != null)
+                {
+                    if (existingMember.UserId == null)
+                    {
+                        existingMember.UserId = entity.UserId;
+                        existingMember.UpdatedAt = VietnamTimeHelper.Now();
+                        UnitOfWork.MemberRepository.Update(existingMember);
+                    }
+                    else
+                    {
+                        var fullName = string.IsNullOrWhiteSpace(existingMember.FullName)
+                            ? "Không xác định"
+                            : existingMember.FullName;
+                        throw new ConflictException($"Email đã tồn tại ở thành viên \"{fullName}\".");
+                    }
+                }
+
+                await UnitOfWork.SaveChangesAsync();
+                await transaction.CommitAsync();
+
+                return _mapper.Map<UserBM>(entity);
+            }
+            catch
+            {
+                try { await transaction.RollbackAsync(); } catch { /* bỏ qua */ }
+                throw;
+            }
         }
 
         public override async Task<PagedResult<UserBM>> GetPagedFilteredAsync(UserBM filter, int pageNumber, int pageSize)
