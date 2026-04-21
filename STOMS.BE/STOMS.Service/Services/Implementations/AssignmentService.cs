@@ -147,7 +147,7 @@ namespace STOMS.Service.Services.Implementations
             }
             else if (!allowedStatuses.Contains(session.Status))
             {
-                throw new ArgumentException("Chỉ có thể phân công khi buổi ở trạng thái Đã duyệt, Duyệt phân công hoặc Từ chối phân công.");
+                throw new ArgumentException("Chỉ có thể phân công khi buổi ở trạng thái Đã duyệt, Đã phân công, Duyệt phân công hoặc Từ chối phân công.");
             }
 
             // Lấy tất cả assignment của session để kiểm tra trùng và sử dụng lại
