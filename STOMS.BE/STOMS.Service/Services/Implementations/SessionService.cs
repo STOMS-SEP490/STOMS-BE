@@ -126,9 +126,7 @@ namespace STOMS.Service.Services.Implementations
                 var leaderItem = team.LeaderMember == null
                     ? null
                     : memberItems.FirstOrDefault(m => m.MemberId == team.LeaderMember.MemberId)
-                        ?? (team.LeaderMember.User?.RoleId == taRoleId
-                            ? BuildMemberSuggestionItem(team.LeaderMember, occupancy)
-                            : null);
+                        ?? BuildMemberSuggestionItem(team.LeaderMember, occupancy);
 
                 result.Add(new SuitableTeamSuggestionBM
                 {
