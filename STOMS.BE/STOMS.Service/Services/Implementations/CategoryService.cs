@@ -1,4 +1,4 @@
-﻿using AutoMapper;
+using AutoMapper;
 using Microsoft.EntityFrameworkCore;
 using STOMS.Repository.Models;
 using STOMS.Repository.Repositories.Interfaces;
@@ -27,44 +27,37 @@ namespace STOMS.Service.Services.Implementations
         protected override IEntityRepository<Category> GetRepository()
             => UnitOfWork.CategoryRepository;
 
-        public async Task<CategoryBM> CreateAsync(CategoryBM model,long userId)
+        public async Task<CategoryBM> CreateAsync(CategoryBM model, long userId)
         {
-            // 1. Validate Required + Trim
+            if (model == null)
+                throw new ArgumentException("Dữ liệu gửi lên không hợp lệ.");
+
+            // Validate "business": trim + không cho phép toàn khoảng trắng.
+            // (Các validate Required/MaxLength cơ bản đã nằm ở DTO - DataAnnotations)
+            model.CategoryId = 0; // đảm bảo tạo mới luôn do DB tự sinh khóa chính
+            model.CategoryName = (model.CategoryName ?? string.Empty).Trim();
+            model.Description = (model.Description ?? string.Empty).Trim();
+
             if (string.IsNullOrWhiteSpace(model.CategoryName))
-                throw new ArgumentException("CategoryName là bắt buộc");
+                throw new ArgumentException("Tên danh mục là bắt buộc.");
 
             if (string.IsNullOrWhiteSpace(model.Description))
-                throw new ArgumentException("Description là bắt buộc");
+                throw new ArgumentException("Mô tả là bắt buộc.");
 
-            model.CategoryName = model.CategoryName.Trim();
-            model.Description = model.Description.Trim();
-
-            // 2. Validate Length ≤ 255 
-            if (model.CategoryName.Length > 255)
-                throw new ArgumentException("CategoryName tối đa 255 ký tự");
-
-            if (model.Description.Length > 255)
-                throw new ArgumentException("Description tối đa 255 ký tự");
-
-            // Validate Duplicate (ignore case + trim)
             var exists = await UnitOfWork.CategoryRepository.IsCategoryNameExistsAsync(model.CategoryName);
-
             if (exists)
-                throw new ArgumentException("CategoryName đã tồn tại");
+                throw new ConflictException("Tên danh mục đã tồn tại.");
 
-            // Transaction
-            await using var transaction =
-                await UnitOfWork.BeginTransactionAsync();
+            await using var transaction = await UnitOfWork.BeginTransactionAsync();
 
             try
             {
                 var created = await base.CreateAsync(model);
 
                 if (created == null)
-                    return null;
+                    return default!;
 
                 await UnitOfWork.SaveChangesAsync();
-                
 
                 var member = await UnitOfWork.MemberRepository.GetByUserIdAsync(userId);
                 var actorName = member?.FullName ?? "Unknown";
@@ -73,12 +66,13 @@ namespace STOMS.Service.Services.Implementations
                     userId,
                     (short)AuditEntityType.Category,
                     "CREATE_CATEGORY",
-                    $"{actorName} đã tạo category \"{created.CategoryName}\" " +
-                    $"(ID: {created.CategoryId})",
+                    $"{actorName} đã tạo category \"{created.CategoryName}\" (ID: {created.CategoryId})",
                     created.CategoryId
                 );
+
                 await UnitOfWork.SaveChangesAsync();
                 await transaction.CommitAsync();
+
                 return await GetByIdAsync(created.CategoryId);
             }
             catch
@@ -93,28 +87,27 @@ namespace STOMS.Service.Services.Implementations
             var existing = await UnitOfWork.CategoryRepository.GetByIdAsync(id);
 
             if (existing == null)
-                return default;
+                return default!;
+
+            if (model == null)
+                throw new ArgumentException("Dữ liệu gửi lên không hợp lệ.");
+
+            // Validate "business": trim + không cho phép toàn khoảng trắng.
+            // (Các validate Required/MaxLength cơ bản đã nằm ở DTO - DataAnnotations)
+            model.CategoryName = (model.CategoryName ?? string.Empty).Trim();
+            model.Description = (model.Description ?? string.Empty).Trim();
 
             if (string.IsNullOrWhiteSpace(model.CategoryName))
-                throw new ArgumentException("CategoryName là bắt buộc");
+                throw new ArgumentException("Tên danh mục là bắt buộc.");
 
             if (string.IsNullOrWhiteSpace(model.Description))
-                throw new ArgumentException("Description là bắt buộc");
-
-            model.CategoryName = model.CategoryName.Trim();
-            model.Description = model.Description.Trim();
-
-            if (model.CategoryName.Length > 255)
-                throw new ArgumentException("CategoryName tối đa 255 ký tự");
-
-            if (model.Description.Length > 255)
-                throw new ArgumentException("Description tối đa 255 ký tự");
+                throw new ArgumentException("Mô tả là bắt buộc.");
 
             var duplicate = await UnitOfWork.CategoryRepository
                 .IsCategoryNameDuplicateAsync(id, model.CategoryName);
 
             if (duplicate)
-                throw new ArgumentException("CategoryName đã tồn tại");
+                throw new ConflictException("Tên danh mục đã tồn tại.");
 
             // Check no-change trước transaction
             if (existing.CategoryName == model.CategoryName &&

@@ -1,4 +1,4 @@
-﻿
+
 
 using System.ComponentModel.DataAnnotations;
 
@@ -21,24 +21,24 @@ public class CategoryFilterRequest
 
 public class CategoryCreateRequest
 {
-    [Required(ErrorMessage = "CategoryName là bắt buộc")]
-    [MaxLength(255, ErrorMessage = "CategoryName tối đa 255 ký tự")]
-    public string CategoryName { get; set; }
+    [Required(ErrorMessage = "Tên danh mục là bắt buộc.")]
+    [MaxLength(255, ErrorMessage = "Tên danh mục tối đa 255 ký tự.")]
+    public string CategoryName { get; set; } = string.Empty;
 
-    [Required(ErrorMessage = "Description là bắt buộc")]
-    [MaxLength(255, ErrorMessage = "Description tối đa 255 ký tự")]
-    public string Description { get; set; }
+    [Required(ErrorMessage = "Mô tả là bắt buộc.")]
+    [MaxLength(255, ErrorMessage = "Mô tả tối đa 255 ký tự.")]
+    public string Description { get; set; } = string.Empty;
 }
 
 public class CategoryUpdateRequest
 {
 
-    [Required(ErrorMessage = "CategoryName là bắt buộc")]
-    [MaxLength(255, ErrorMessage = "CategoryName tối đa 255 ký tự")]
-    public string CategoryName { get; set; }
+    [Required(ErrorMessage = "Tên danh mục là bắt buộc.")]
+    [MaxLength(255, ErrorMessage = "Tên danh mục tối đa 255 ký tự.")]
+    public string CategoryName { get; set; } = string.Empty;
 
-    [Required(ErrorMessage = "Description là bắt buộc")]
-    [MaxLength(255, ErrorMessage = "Description tối đa 255 ký tự")]
-    public string Description { get; set; }
+    [Required(ErrorMessage = "Mô tả là bắt buộc.")]
+    [MaxLength(255, ErrorMessage = "Mô tả tối đa 255 ký tự.")]
+    public string Description { get; set; } = string.Empty;
 
 }

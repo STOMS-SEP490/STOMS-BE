@@ -53,11 +53,14 @@ namespace STOMS.API.Controllers
         [HttpPost]
         [Authorize(Roles = "6")]
 
-        public async Task<ActionResult<CategoryResponse>> Create(CategoryCreateRequest request)
+        public async Task<ActionResult<CategoryResponse>> Create([FromBody] CategoryCreateRequest? request)
         {
             var userId = GetUserIdFromClaims();
             if (userId == null)
                 return Unauthorized();
+
+            if (request == null)
+                return BadRequest(new { message = "Request không hợp lệ" });
             var created = await _service.CreateAsync(
                 _mapper.Map<CategoryBM>(request), userId.Value);
 
@@ -75,11 +78,14 @@ namespace STOMS.API.Controllers
 
         public async Task<ActionResult<CategoryResponse>> Update(
             long id,
-            CategoryUpdateRequest request)
+            [FromBody] CategoryUpdateRequest? request)
         {
             var userId = GetUserIdFromClaims();
             if (userId == null)
                 return Unauthorized();
+
+            if (request == null)
+                return BadRequest(new { message = "Request không hợp lệ" });
             var updated = await _service.UpdateAsync(
                 id,
                 _mapper.Map<CategoryBM>(request), userId.Value);
