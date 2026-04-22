@@ -37,6 +37,7 @@ namespace STOMS.Repository.Repositories.Interfaces
             IReadOnlyList<short>? sessionStatuses,
             IReadOnlyList<short>? assignmentStatuses,
             long? teamId,
+            long? participatingMemberId,
             bool? isMissingTaskReportForSessionsByMember,
             long? missingTaskReportMemberId,
             bool? isAssignmentApprovalNeeded,

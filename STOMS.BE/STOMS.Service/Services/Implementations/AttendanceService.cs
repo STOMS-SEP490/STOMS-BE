@@ -418,6 +418,14 @@ namespace STOMS.Service.Services.Implementations
             if (session == null)
                 throw new NotFoundException("Buổi điểm danh này không tồn tại");
 
+            // Không cho phép check-in/check-out nếu request của session đã Completed
+            if (session.RequestId > 0)
+            {
+                var req = await UnitOfWork.RequestRepository.GetByIdAsync(session.RequestId);
+                if (req != null && req.Status == (short)RequestStatus.Completed)
+                    throw new UnauthorizedAccessException("Không thể điểm danh vì yêu cầu của buổi này đã hoàn thành.");
+            }
+
             if (items.Any(x => x.MemberId <= 0))
                 throw new ArgumentException("Danh sách chứa mã thành viên không hợp lệ");
 

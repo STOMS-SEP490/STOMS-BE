@@ -73,6 +73,7 @@ namespace STOMS.Repository.Repositories.Implementations
                 null,
                 null,
                 null,
+                null,
                 pageNumber,
                 pageSize);
         }
@@ -84,6 +85,7 @@ namespace STOMS.Repository.Repositories.Implementations
             IReadOnlyList<short>? sessionStatuses,
             IReadOnlyList<short>? assignmentStatuses,
             long? teamId,
+            long? participatingMemberId,
             bool? isMissingTaskReportForSessionsByMember,
             long? missingTaskReportMemberId,
             bool? isAssignmentApprovalNeeded,
@@ -253,6 +255,22 @@ namespace STOMS.Repository.Repositories.Implementations
                 query = query.Where(r => r.Sessions.Any(s => s.TeamSessions.Any(ts => ts.TeamId == teamId.Value)));
             }
 
+            // ===== Participating member (Assignments.StaffMemberId) =====
+            // Teacher/TA chỉ được xem request có session mà họ tham gia.
+            // Quy ước: "tham gia" = đã được gán vào assignment (trừ Cancelled).
+            if (participatingMemberId.HasValue && participatingMemberId.Value > 0)
+            {
+                var memberId = participatingMemberId.Value;
+                // Assignments.status (SMALLINT): 4 = Cancelled
+                const short cancelled = 4;
+
+                query = query.Where(r =>
+                    r.Sessions.Any(s =>
+                        s.Assignments.Any(a =>
+                            a.StaffMemberId == memberId
+                            && a.Status != cancelled)));
+            }
+
             // ===== Session statuses (ít nhất một session khớp) =====
             if (sessionStatuses != null && sessionStatuses.Count > 0)
             {
@@ -286,6 +304,21 @@ namespace STOMS.Repository.Repositories.Implementations
                     (requestTypes.Contains(3) && x.EventId.HasValue));
             }
 
+            // ===== Scope by participated sessions for task-report filter =====
+            // Nếu FE có truyền IsMissingTaskReportForSessionsByMember (dù true/false) thì các request trả về
+            // phải có ít nhất 1 session mà member đó đã tham gia.
+            // Quy ước tham gia: có Attendance.MemberId = memberId và CheckoutAt != null.
+            if (isMissingTaskReportForSessionsByMember.HasValue &&
+                missingTaskReportMemberId.HasValue &&
+                missingTaskReportMemberId.Value > 0)
+            {
+                var memberId = missingTaskReportMemberId.Value;
+                query = query.Where(r =>
+                    r.Sessions.Any(s =>
+                        s.Attendances.Any(a =>
+                            a.MemberId == memberId && a.CheckoutAt != null)));
+            }
+
             // ===== Missing TaskReport for member (filter-by-existence) =====
             // Lấy request mà có ít nhất 1 session chưa có TaskReport của member đó.
             if (isMissingTaskReportForSessionsByMember == true &&
@@ -300,6 +333,8 @@ namespace STOMS.Repository.Repositories.Implementations
                         (sessionStatuses == null || sessionStatuses.Count == 0 || sessionStatuses.Contains(s.Status))
                         // respect teamId constraint if provided
                         && (!teamId.HasValue || teamId.Value <= 0 || s.TeamSessions.Any(ts => ts.TeamId == teamId.Value))
+                        // member must have attended (checkout != null)
+                        && s.Attendances.Any(a => a.MemberId == memberId && a.CheckoutAt != null)
                         // missing task report for this member
                         && !s.TaskReports.Any(tr => tr.MemberId == memberId)
                     )
