@@ -56,5 +56,6 @@ namespace STOMS.Repository.Repositories.Interfaces
 
         Task<List<Assignment>> GetAssignmentsForExportAsync(DateTime? startAt, DateTime? endAt);
 
+        Task<IReadOnlyList<long>> GetStaffMemberIdsBySessionAndRoleAsync(long sessionId, string staffRole);
     }
 }

@@ -142,14 +142,25 @@ namespace STOMS.Service.Services.Implementations
                 pageNumber,
                 pageSize);
 
-            var items = _mapper.Map<IReadOnlyList<MemberBM>>(entities);
-            var totalPages = (int)Math.Ceiling((double)total / pageSize);
+            // Filter theo User.RoleId sau khi query (Member entity không có field này)
+            IReadOnlyList<Member> filteredEntities = entities;
+            int filteredTotal = total;
+            if (filter.UserRoleId.HasValue && filter.UserRoleId.Value > 0)
+            {
+                filteredEntities = entities
+                    .Where(m => m.User != null && m.User.RoleId == filter.UserRoleId.Value)
+                    .ToList();
+                filteredTotal = filteredEntities.Count;
+            }
+
+            var items = _mapper.Map<IReadOnlyList<MemberBM>>(filteredEntities);
+            var totalPages = (int)Math.Ceiling((double)filteredTotal / pageSize);
 
             return new PagedResult<MemberBM>
             {
                 PageNumber = pageNumber,
                 PageSize = pageSize,
-                TotalItems = total,
+                TotalItems = filteredTotal,
                 TotalPages = totalPages,
                 Items = items
             };

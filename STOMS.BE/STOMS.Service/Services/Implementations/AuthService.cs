@@ -88,6 +88,7 @@ public class AuthService : IAuthService
         var member = await _unitOfWork.MemberRepository.GetByUserIdAsync(user.UserId);
         var memberId = member?.MemberId;
         var teamId = member?.TeamId is > 0 ? member.TeamId : null;
+        var memberRoleId = member?.RoleId;
         var claims = BuildUserClaims(user, memberId);
 
         var accessToken = _jwtHelper.GenerateAccessToken(claims);
@@ -131,7 +132,8 @@ public class AuthService : IAuthService
             UserId = user.UserId,
             MemberId = memberId,
             Email = user.Email,
-            RoleId = user.RoleId,
+            UserRoleId = user.RoleId,
+            MemberRoleId = memberRoleId,
             TeamId = teamId
         };
     }

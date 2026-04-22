@@ -12,6 +12,8 @@ public class MemberFilterRequest
 
     public long? RoleId { get; set; }
 
+    public long? UserRoleId { get; set; }
+
     public string? AvatarUrl { get; set; }
 
     public string? FullName { get; set; }
