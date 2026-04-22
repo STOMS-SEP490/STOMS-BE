@@ -147,7 +147,7 @@ namespace STOMS.Service.Services.Implementations
             }
             else if (!allowedStatuses.Contains(session.Status))
             {
-                throw new ArgumentException("Chỉ có thể phân công khi buổi ở trạng thái Đã duyệt, Duyệt phân công hoặc Từ chối phân công.");
+                throw new ArgumentException("Chỉ có thể phân công khi buổi ở trạng thái Đã duyệt, Đã phân công, Duyệt phân công hoặc Từ chối phân công.");
             }
 
             // Lấy tất cả assignment của session để kiểm tra trùng và sử dụng lại
@@ -618,9 +618,22 @@ namespace STOMS.Service.Services.Implementations
 
                                 if (firstTeamLeaderId.HasValue)
                                 {
+                                    // Có team → gán Team Leader điểm danh
                                     attendanceByMemberId = firstTeamLeaderId.Value;
                                 }
-                                // Nếu không có team nào (trường hợp hiếm): giữ nguyên AssignedByMemberId
+                                else
+                                {
+                                    // Không có team → check giảng viên có User không
+                                    var staffMember = await UnitOfWork.MemberRepository
+                                        .GetByIdAsync(assignment.StaffMemberId.Value);
+
+                                    if (staffMember?.UserId != null)
+                                    {
+                                        // Giảng viên có User → tự điểm danh
+                                        attendanceByMemberId = assignment.StaffMemberId.Value;
+                                    }
+                                    // Giảng viên không có User → giữ nguyên AssignedByMemberId (Manager)
+                                }
                             }
 
                             var attendance = new Attendance
@@ -645,11 +658,37 @@ namespace STOMS.Service.Services.Implementations
                 if (commonSessionId.HasValue)
                 {
                     var allInSession = await repo.GetBySessionIdAsync(commonSessionId.Value);
-                    var allApproved = allInSession.Count > 0 &&
-                        allInSession.All(a => a.Status == (short)AssignmentStatus.Approved);
+                    var sessionForCheck = await UnitOfWork.SessionRepository.GetByIdAsync(commonSessionId.Value, trackChanges: true);
+
+                    // Phân loại assignments theo StaffRole
+                    var teacherAsmsInSession = allInSession
+                        .Where(a => string.Equals(a.StaffRole, StaffRole.Teacher.ToString(), StringComparison.OrdinalIgnoreCase))
+                        .ToList();
+                    var taAsmsInSession = allInSession
+                        .Where(a => string.Equals(a.StaffRole, StaffRole.Ta.ToString(), StringComparison.OrdinalIgnoreCase))
+                        .ToList();
+
+                    // Check Teachers đã Approved hết chưa (nếu session cần Teachers)
+                    bool teachersApproved = true;
+                    if ((sessionForCheck?.TeachersRequired ?? 0) > 0)
+                    {
+                        teachersApproved = teacherAsmsInSession.Any() &&
+                            teacherAsmsInSession.All(a => a.Status == (short)AssignmentStatus.Approved);
+                    }
+
+                    // Check TAs đã Approved hết chưa (nếu session cần TAs)
+                    bool tasApproved = true;
+                    if ((sessionForCheck?.TasRequired ?? 0) > 0)
+                    {
+                        // Phải có TA assignments được tạo VÀ tất cả đã Approved
+                        tasApproved = taAsmsInSession.Any() &&
+                            taAsmsInSession.All(a => a.Status == (short)AssignmentStatus.Approved);
+                    }
+
+                    var allApproved = allInSession.Count > 0 && teachersApproved && tasApproved;
                     if (allApproved)
                     {
-                        var sessionEntity = await UnitOfWork.SessionRepository.GetByIdAsync(commonSessionId.Value, trackChanges: true);
+                        var sessionEntity = sessionForCheck;
                         if (sessionEntity != null)
                         {
 
@@ -671,6 +710,8 @@ namespace STOMS.Service.Services.Implementations
                                         .Where(a => a.AssignedByMemberId.HasValue)
                                         .Select(a => a.AssignedByMemberId.Value)
                                         .Distinct()
+                                        // Loại bỏ Manager (người approve) để tránh tự gửi notification cho chính mình
+                                        .Where(id => id != approvedByMemberId)
                                         .ToList();
 
                                     if (assignedByIds.Any())

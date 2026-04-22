@@ -78,7 +78,9 @@ namespace STOMS.Service.Services.Helpers
                 .ForMember(dest => dest.Sessions, opt => opt.Ignore());
             CreateMap<EventSessionSkill, EventSessionSkillBM>().ReverseMap();
             CreateMap<EventSessionTopic, EventSessionTopicBM>().ReverseMap();
-            CreateMap<Member, MemberBM>().ReverseMap();
+            CreateMap<Member, MemberBM>()
+                .ForMember(dest => dest.UserRoleId,
+                    opt => opt.MapFrom(src => src.User != null ? src.User.RoleId : (long?)null));
             CreateMap<Member, MemberSuggestionItemBM>()
                 .ForMember(dest => dest.Email,
                     opt => opt.MapFrom(src => src.Email ?? (src.User != null ? src.User.Email ?? string.Empty : string.Empty)))
