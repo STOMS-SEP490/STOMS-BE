@@ -710,6 +710,8 @@ namespace STOMS.Service.Services.Implementations
                                         .Where(a => a.AssignedByMemberId.HasValue)
                                         .Select(a => a.AssignedByMemberId.Value)
                                         .Distinct()
+                                        // Loại bỏ Manager (người approve) để tránh tự gửi notification cho chính mình
+                                        .Where(id => id != approvedByMemberId)
                                         .ToList();
 
                                     if (assignedByIds.Any())
