@@ -1,4 +1,4 @@
-﻿
+
 
 namespace STOMS.API.Models.RequestModel;
 
@@ -28,7 +28,7 @@ public class EquipmentBorrowingCreateRequest
 
     public long BorrowingId { get; set; }
 
-    public long EquipmentId { get; set; }
+    public List<long> EquipmentIds { get; set; } = new();
 
 
 }
