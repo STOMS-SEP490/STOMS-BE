@@ -331,10 +331,8 @@ GetPagedWithDetailsAsync(
             return await _dbContext.Members
                 .AsNoTracking()
                 .CountAsync(m =>
-                    m.TeamId == teamId &&
-                    m.UserId.HasValue &&
-                    m.User != null &&
-                    m.User.IsActive);
+                    m.TeamId == teamId 
+                    );
         }
 
         public async Task<List<Member>> GetMembersByRoleAsync(long roleId)
