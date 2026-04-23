@@ -89,7 +89,7 @@ builder.Services.AddControllers().AddJsonOptions(options =>
 
 // Add CORS (origins từ config/env để deploy Render: CORS__AllowedOrigins hoặc Cors:AllowedOrigins)
 var allowedOrigins = builder.Configuration["Cors:AllowedOrigins"]?.Split(';', StringSplitOptions.RemoveEmptyEntries)
-    ?? new[] { "http://localhost:5173", "http://localhost:3000", "http://127.0.0.1:5500", "http://localhost:5500" };
+    ?? new[] { "http://localhost:5173", "http://localhost:3000", "http://127.0.0.1:5500", "http://localhost:5500", "https://www.stoms.site" };
 builder.Services.AddCors(options =>
 {
     options.AddPolicy("AllowFrontend",

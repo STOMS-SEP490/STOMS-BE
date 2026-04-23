@@ -106,20 +106,19 @@ namespace STOMS.Service.Services.Implementations
             if (now >= session.EndAt)
                 throw new ArgumentException($"Chỉ được uỷ quyền trước khi {sessionType.ToLower()} chưa kết thúc");
 
-            long teamId = actingMember.TeamId.Value;
+            // Lấy toàn bộ Attendance trong session, sau đó chỉ chuyển quyền theo AttendanceByMemberId == previousAttendanceByMemberId.
+            var attendances = await UnitOfWork.AttendanceRepository.GetAllAsync(
+                predicate: a => a.SessionId == sessionId);
 
-            var attendances = await UnitOfWork.AttendanceRepository
-                .GetAttendancesBySessionAndTeamAsync(sessionId, teamId);
-          
             if (!attendances.Any())
-                throw new NotFoundException($"Không có bảng điểm danh của nhóm trong {sessionType.ToLower()} này");
+                throw new NotFoundException($"Không có bảng điểm danh trong {sessionType.ToLower()} này");
 
             
 
             string sessionText = $"{sessionType.ToLower()} thứ {session.SessionNo}" +
                                  (string.IsNullOrEmpty(requestCode) ? "" : $" (yêu cầu {requestCode})");
 
-            // Lấy danh sách người đang giữ quyền trước đó (trong session + team)
+            // Lấy danh sách người đang giữ quyền trước đó (trong session)
             var previousDelegates = attendances
                 .Where(a => a.AttendanceByMemberId.HasValue)
                 .Select(a => a.AttendanceByMemberId!.Value)
@@ -143,7 +142,8 @@ namespace STOMS.Service.Services.Implementations
             // CASE 2: RECLAIM
             if (actingMemberId == delegateToMemberId)
             {
-                foreach (var att in attendances)
+                // Thu hồi quyền: chỉ thu hồi những Attendance mà previousAttendanceByMemberId đang phụ trách
+                foreach (var att in attendancesToDelegate)
                 {
                     att.AttendanceByMemberId = actingMemberId;
                 }
