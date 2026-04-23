@@ -39,22 +39,19 @@ namespace STOMS.API.Controllers
         {
             var filter = _mapper.Map<RequestFilterBM>(request);
 
-            // Nếu roleId thuộc nhóm (2,4,5) thì auto filter theo TeamId của member trong token
+            // Teacher/TA: chỉ xem request có session mà mình tham gia (dựa trên Assignments.StaffMemberId).
             var roleId = GetRoleIdFromClaims();
-            if (roleId is 2 or 4 or 5)
+            if (roleId is 4 or 5)
             {
                 var memberId = GetMemberIdFromClaims();
                 if (memberId == null)
                     return Unauthorized();
-
-                var member = await _memberService.GetByIdAsync(memberId.Value, includeDetails: false);
-                if (member == null || member.TeamId <= 0)
-                    return Unauthorized();
-
-                filter.TeamId = member.TeamId;
+                filter.ParticipatingMemberId = memberId.Value;
             }
 
-            if (request.IsMissingTaskReportForSessionsByMember == true)
+            // Nếu có truyền IsMissingTaskReportForSessionsByMember (dù true/false) thì luôn scope theo memberId trong token
+            // (vì các request trả về phải có ít nhất 1 session mà member đó tham gia).
+            if (request.IsMissingTaskReportForSessionsByMember.HasValue)
             {
                 var memberId = GetMemberIdFromClaims();
                 if (memberId == null)

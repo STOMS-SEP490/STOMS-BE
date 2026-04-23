@@ -21,6 +21,9 @@ namespace STOMS.Service.Services.Helpers
             CreateMap<AuthSession, AuthSessionBM>().ReverseMap();
             CreateMap<Borrowing, BorrowingBM>().ReverseMap();
             CreateMap<Category, CategoryBM>().ReverseMap();
+            // CategoryId là PK tự tăng từ DB, không map từ client/BM khi create/update
+            CreateMap<CategoryBM, Category>()
+                .ForMember(dest => dest.CategoryId, opt => opt.Ignore());
             CreateMap<Contract, ContractBM>().ReverseMap();
             CreateMap<Course, CourseBM>().ReverseMap();
             CreateMap<CourseSubject, CourseSubjectBM>().ReverseMap();

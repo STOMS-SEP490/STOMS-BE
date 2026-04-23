@@ -272,6 +272,8 @@ namespace STOMS.Service.Services.Implementations
             if (checkedIn.Count > 0)
             {
                 var actingMember = await UnitOfWork.MemberRepository.GetByIdAsync(actingMemberId);
+                if (actingMember == null)
+                    throw new NotFoundException("Không tìm thấy thành viên thực hiện.");
                 await UnitOfWork.AuditLogRepository.AddAuditLogAsync(
                     actingMember.UserId ?? throw new NotFoundException("UserId không tồn tại."),
                     (short)AuditEntityType.Attendance,
@@ -322,6 +324,8 @@ namespace STOMS.Service.Services.Implementations
             if (checkedOut.Count > 0)
             {
                 var actingMember = await UnitOfWork.MemberRepository.GetByIdAsync(actingMemberId);
+                if (actingMember == null)
+                    throw new NotFoundException("Không tìm thấy thành viên thực hiện.");
                 await UnitOfWork.AuditLogRepository.AddAuditLogAsync(
                     actingMember.UserId ?? throw new NotFoundException("UserId không tồn tại."),
                     (short)AuditEntityType.Attendance,
@@ -349,12 +353,9 @@ namespace STOMS.Service.Services.Implementations
             var session = await UnitOfWork.SessionRepository.GetByIdAsync(attendance.SessionId);
             if (session == null)
                 throw new NotFoundException("Buổi của bản ghi điểm danh không tồn tại.");
-            if (session.RequestId > 0)
-            {
-                var req = await UnitOfWork.RequestRepository.GetByIdAsync(session.RequestId);
-                if (req != null && req.Status == (short)RequestStatus.Completed)
-                    throw new UnauthorizedAccessException("Không thể sửa điểm danh vì request của buổi này đã hoàn thành.");
-            }
+            var today = VietnamTimeHelper.Now().Date;
+            if (today > session.EndAt.Date)
+                throw new UnauthorizedAccessException("Không thể sửa xác nhận tham gia vì buổi này đã qua ngày kết thúc.");
 
             if (attendance.AttendanceByMemberId != actingMemberId)
                 throw new UnauthorizedAccessException("Bạn không có quyền huỷ điểm danh này.");
@@ -388,6 +389,8 @@ namespace STOMS.Service.Services.Implementations
             UnitOfWork.AttendanceRepository.Update(attendance);
 
             var actingMember = await UnitOfWork.MemberRepository.GetByIdAsync(actingMemberId);
+            if (actingMember == null)
+                throw new NotFoundException("Không tìm thấy thành viên thực hiện.");
             var actionLabel = isCheckIn ? "check-in" : "check-out";
             await UnitOfWork.AuditLogRepository.AddAuditLogAsync(
                 actingMember.UserId ?? throw new NotFoundException("UserId không tồn tại."),
@@ -417,6 +420,10 @@ namespace STOMS.Service.Services.Implementations
             var session = await UnitOfWork.SessionRepository.GetByIdAsync(sessionId);
             if (session == null)
                 throw new NotFoundException("Buổi điểm danh này không tồn tại");
+
+            var today = VietnamTimeHelper.Now().Date;
+            if (today > session.EndAt.Date)
+                throw new UnauthorizedAccessException("Không thể xác nhận tham gia vì buổi này đã qua ngày kết thúc.");
 
             if (items.Any(x => x.MemberId <= 0))
                 throw new ArgumentException("Danh sách chứa mã thành viên không hợp lệ");

@@ -31,13 +31,28 @@ namespace STOMS.Service.Services.Implementations
             => UnitOfWork.EquipmentBorrowingRepository;
 
 
-        public async Task<EquipmentBorrowingBM> CreateAsync(EquipmentBorrowingBM request, long userId)
+        public async Task<IReadOnlyList<EquipmentBorrowingBM>> CreateAsync(
+            long borrowingId,
+            IReadOnlyList<long> equipmentIds,
+            long userId)
         {
             var now = VietnamTimeHelper.Now();
+            if (borrowingId <= 0)
+                throw new ArgumentException("Mã phiếu mượn không hợp lệ");
+            if (equipmentIds == null || equipmentIds.Count == 0)
+                throw new ArgumentException("Danh sách thiết bị không được rỗng");
+
+            var duplicateEquipIds = equipmentIds
+                .GroupBy(x => x)
+                .Where(g => g.Count() > 1)
+                .Select(g => g.Key)
+                .ToList();
+            if (duplicateEquipIds.Any())
+                throw new ArgumentException($"Danh sách thiết bị bị trùng: {string.Join(", ", duplicateEquipIds)}");
 
             // 1. Kiểm tra Borrowing tồn tại
             var borrowing = await UnitOfWork.BorrowingRepository
-                .GetBorrowingWithEquipmentsAsync(request.BorrowingId);
+                .GetBorrowingWithEquipmentsAsync(borrowingId);
 
             if (borrowing == null)
                 throw new ArgumentException("Phiếu mượn không tồn tại");
@@ -60,29 +75,12 @@ namespace STOMS.Service.Services.Implementations
             }
 
             // 2. Không được thêm trùng thiết bị
-            if (borrowing.EquipmentBorrowings
-                .Any(x => x.EquipmentId == request.EquipmentId))
-            {
-                throw new ArgumentException("Thiết bị đã tồn tại trong phiếu mượn");
-            }
-
-            // 3. Check thiết bị tồn tại
-            var equipment = await UnitOfWork.EquipmentRepository
-                .GetByIdAsync(request.EquipmentId);
-
-            if (equipment == null)
-                throw new ArgumentException("Thiết bị không tồn tại");
-
-            // 4. Check đang được mượn
-            var isBorrowed = await UnitOfWork.EquipmentBorrowingRepository
-                .IsEquipmentBorrowedAsync(request.EquipmentId);
-
-            if (isBorrowed)
-                throw new ArgumentException("Thiết bị đang được mượn");
-
-            // 5. Check trạng thái thiết bị
-            if (equipment.Status != (short)EquipmentStatus.Available)
-                throw new ArgumentException("Thiết bị không khả dụng");
+            var existingEquipmentIdsInBorrowing = borrowing.EquipmentBorrowings
+                .Select(x => x.EquipmentId)
+                .ToHashSet();
+            var alreadyInBorrowing = equipmentIds.Where(id => existingEquipmentIdsInBorrowing.Contains(id)).ToList();
+            if (alreadyInBorrowing.Any())
+                throw new ArgumentException($"Thiết bị đã tồn tại trong phiếu mượn: {string.Join(", ", alreadyInBorrowing)}");
 
             // 6. Check Reservation - giống CreateBorrowing
 
@@ -90,12 +88,11 @@ namespace STOMS.Service.Services.Implementations
             var borrowEnd = borrowing.ReturnedDueDate.Value;
 
             var sessions = borrowing.Sessions.ToList();
-            var equipmentIds = new List<long> { request.EquipmentId };
 
             // Lấy overlapping reservations
             var overlappingReservations =
                 await UnitOfWork.EquipmentReservationRepository
-                    .GetOverlappingReservationsAsync(equipmentIds, borrowStart, borrowEnd);
+                    .GetOverlappingReservationsAsync(equipmentIds.ToList(), borrowStart, borrowEnd);
 
             var sessionIds = sessions.Select(x => x.SessionId).ToList();
 
@@ -138,37 +135,43 @@ namespace STOMS.Service.Services.Implementations
                             .Select(x => x.EquipmentId)
                             .ToList();
 
-                        // equipment ∈ reservation -> OK
-                        if (reservedEquipmentIds.Contains(request.EquipmentId))
-                            continue;
-
-                        // equipment ∉ reservation -> check overlap
-                        var conflict = overlappingReservations
-                            .FirstOrDefault(x =>
-                                x.EquipmentId == request.EquipmentId &&
-                                x.ReservationId != reservation.ReservationId);
-
-                        if (conflict != null)
+                        foreach (var equipmentId in equipmentIds)
                         {
-                            throw new ArgumentException(
-                                $"Thiết bị {conflict.Equipment.EquipmentCode} đã được đặt bởi Reservation {conflict.ReservationId} " +
-                                $"từ {conflict.Reservation.StartAt:yyyy-MM-dd HH:mm} " +
-                                $"đến {conflict.Reservation.EndAt:yyyy-MM-dd HH:mm}");
+                            // equipment ∈ reservation -> OK
+                            if (reservedEquipmentIds.Contains(equipmentId))
+                                continue;
+
+                            // equipment ∉ reservation -> check overlap
+                            var conflict = overlappingReservations
+                                .FirstOrDefault(x =>
+                                    x.EquipmentId == equipmentId &&
+                                    x.ReservationId != reservation.ReservationId);
+
+                            if (conflict != null)
+                            {
+                                throw new ArgumentException(
+                                    $"Thiết bị {conflict.Equipment.EquipmentCode} đã được đặt bởi Reservation {conflict.ReservationId} " +
+                                    $"từ {conflict.Reservation.StartAt:yyyy-MM-dd HH:mm} " +
+                                    $"đến {conflict.Reservation.EndAt:yyyy-MM-dd HH:mm}");
+                            }
                         }
                     }
 
                     // SESSION KHÔNG RESERVATION
                     else
                     {
-                        var conflict = overlappingReservations
-                            .FirstOrDefault(x => x.EquipmentId == request.EquipmentId);
-
-                        if (conflict != null)
+                        foreach (var equipmentId in equipmentIds)
                         {
-                            throw new ArgumentException(
-                                $"Thiết bị {conflict.Equipment.EquipmentCode} đã có reservation {conflict.ReservationId} " +
-                                $"từ {conflict.Reservation.StartAt:yyyy-MM-dd HH:mm} " +
-                                $"đến {conflict.Reservation.EndAt:yyyy-MM-dd HH:mm}");
+                            var conflict = overlappingReservations
+                                .FirstOrDefault(x => x.EquipmentId == equipmentId);
+
+                            if (conflict != null)
+                            {
+                                throw new ArgumentException(
+                                    $"Thiết bị {conflict.Equipment.EquipmentCode} đã có reservation {conflict.ReservationId} " +
+                                    $"từ {conflict.Reservation.StartAt:yyyy-MM-dd HH:mm} " +
+                                    $"đến {conflict.Reservation.EndAt:yyyy-MM-dd HH:mm}");
+                            }
                         }
                     }
                 }
@@ -179,7 +182,7 @@ namespace STOMS.Service.Services.Implementations
             else
             {
                 var conflicts = overlappingReservations
-                    .Where(x => x.EquipmentId == request.EquipmentId)
+                    .Where(x => equipmentIds.Contains(x.EquipmentId))
                     .ToList();
 
                 foreach (var conflict in conflicts)
@@ -215,27 +218,55 @@ namespace STOMS.Service.Services.Implementations
 
             try
             {
-                var newEquipmentBorrowing = new EquipmentBorrowing
+                var createdEntities = new List<EquipmentBorrowing>();
+                var createdEquipmentCodes = new List<string>();
+
+                foreach (var equipmentId in equipmentIds)
                 {
-                    BorrowingId = borrowing.BorrowingId,
-                    EquipmentId = request.EquipmentId,
-                    Status = (short)EquipmentBorrowingStatus.Borrowed,
-                    CheckinAt = null,
-                    CheckoutAt = now
-                };
+                    // 3. Check thiết bị tồn tại (TRACKING để update status)
+                    var equipment = await UnitOfWork.EquipmentRepository
+                        .GetByIdAsync(equipmentId, trackChanges: true);
 
-                await UnitOfWork.EquipmentBorrowingRepository
-                    .AddAsync(newEquipmentBorrowing);
+                    if (equipment == null)
+                        throw new ArgumentException($"Thiết bị không tồn tại: {equipmentId}");
 
-                equipment.Status = (short)EquipmentStatus.Borrowed;
+                    // 4. Check đang được mượn
+                    var isBorrowed = await UnitOfWork.EquipmentBorrowingRepository
+                        .IsEquipmentBorrowedAsync(equipmentId);
+
+                    if (isBorrowed)
+                        throw new ArgumentException($"Thiết bị đang được mượn: {equipment.EquipmentCode}");
+
+                    // 5. Check trạng thái thiết bị
+                    if (equipment.Status != (short)EquipmentStatus.Available)
+                        throw new ArgumentException($"Thiết bị không khả dụng: {equipment.EquipmentCode}");
+
+                    var newEquipmentBorrowing = new EquipmentBorrowing
+                    {
+                        BorrowingId = borrowing.BorrowingId,
+                        EquipmentId = equipmentId,
+                        Status = (short)EquipmentBorrowingStatus.Borrowed,
+                        CheckinAt = null,
+                        CheckoutAt = now
+                    };
+
+                    await UnitOfWork.EquipmentBorrowingRepository.AddAsync(newEquipmentBorrowing);
+                    createdEntities.Add(newEquipmentBorrowing);
+                    if (!string.IsNullOrWhiteSpace(equipment.EquipmentCode))
+                        createdEquipmentCodes.Add(equipment.EquipmentCode);
+
+                    // IMPORTANT: equipment phải được tracked hoặc gọi Update, nếu không status sẽ không persist
+                    equipment.Status = (short)EquipmentStatus.Borrowed;
+                    UnitOfWork.EquipmentRepository.Update(equipment);
+                }
 
 
                 //  Audit log
                 var actorName = member?.FullName ?? "Unknown";
 
                 var description =
-                    $"{actorName} đã thêm thiết bị vào phiếu mượn (BorrowingId: {borrowing.BorrowingId}). " +
-                    $"Thiết bị: {equipment.EquipmentCode} (Id: {equipment.EquipmentId}).";
+                    $"{actorName} đã thêm {createdEntities.Count} thiết bị vào phiếu mượn (BorrowingId: {borrowing.BorrowingId}). " +
+                    $"Thiết bị: {string.Join(", ", createdEquipmentCodes.Distinct())}.";
 
                 await UnitOfWork.AuditLogRepository.AddAuditLogAsync(
                     userId,
@@ -282,7 +313,7 @@ namespace STOMS.Service.Services.Implementations
                         memberIds: new List<long> { borrowing.BorrowedByMemberId },
                         type: "BORROWING",
                         title: "Thêm thiết bị vào đơn mượn",
-                        message: $"Đơn mượn đã được thêm thiết bị {equipment.EquipmentCode} ({sessionInfo}). Vui lòng kiểm tra và trả trước: {borrowing.ReturnedDueDate:dd/MM/yyyy HH:mm}."
+                        message: $"Đơn mượn đã được thêm thiết bị {string.Join(", ", createdEquipmentCodes.Distinct())} ({sessionInfo}). Vui lòng kiểm tra và trả trước: {borrowing.ReturnedDueDate:dd/MM/yyyy HH:mm}."
                     );
                 }
                 catch
@@ -292,8 +323,12 @@ namespace STOMS.Service.Services.Implementations
 
                 await transaction.CommitAsync();
 
-
-                return await GetByIdAsync(newEquipmentBorrowing.EquipmentBorrowingId);
+                var createdBms = new List<EquipmentBorrowingBM>();
+                foreach (var eb in createdEntities)
+                {
+                    createdBms.Add(await GetByIdAsync(eb.EquipmentBorrowingId));
+                }
+                return createdBms;
             }
             catch
             {
