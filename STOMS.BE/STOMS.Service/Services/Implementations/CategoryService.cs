@@ -32,8 +32,6 @@ namespace STOMS.Service.Services.Implementations
             if (model == null)
                 throw new ArgumentException("Dữ liệu gửi lên không hợp lệ.");
 
-            // Validate "business": trim + không cho phép toàn khoảng trắng.
-            // (Các validate Required/MaxLength cơ bản đã nằm ở DTO - DataAnnotations)
             model.CategoryId = 0; // đảm bảo tạo mới luôn do DB tự sinh khóa chính
             model.CategoryName = (model.CategoryName ?? string.Empty).Trim();
             model.Description = (model.Description ?? string.Empty).Trim();
