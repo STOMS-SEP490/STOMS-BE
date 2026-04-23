@@ -34,6 +34,5 @@ namespace STOMS.Repository.Repositories.Interfaces
             long? assignmentStaffTeamId);
 
         Task<List<Attendance>> GetAttendancesForExportAsync(DateTime? startAt, DateTime? endAt);
-
     }
 }

@@ -104,6 +104,7 @@ GetPagedWithDetailsAsync(
         public async Task<IReadOnlyList<TeamSession>> GetBySessionAsync(long sessionId)
         {
             return await _dbContext.TeamSessions
+                .Include(x => x.Team)
                 .Where(x => x.SessionId == sessionId)
                 .ToListAsync();
         }

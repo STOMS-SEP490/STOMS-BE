@@ -337,7 +337,7 @@ namespace STOMS.Repository.Repositories.Implementations
                 .Where(a =>
                     a.SessionId == sessionId &&
                     a.StaffMemberId.HasValue &&
-                    a.StaffRole.ToLower() == staffRole.ToLower())
+                    a.StaffRole == staffRole)
                 .Select(a => a.StaffMemberId!.Value)
                 .Distinct()
                 .ToListAsync();
