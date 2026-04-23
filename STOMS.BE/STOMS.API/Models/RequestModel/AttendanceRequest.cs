@@ -57,6 +57,12 @@ public class AttendanceDelegateRequest
 
     /// <summary>Member được uỷ quyền điểm danh cho session.</summary>
     public long DelegateToMemberId { get; set; }
+
+    /// <summary>
+    /// Member đang giữ quyền điểm danh trước đó (AttendanceByMemberId hiện tại).
+    /// Team Leader sẽ chuyển toàn bộ Attendance trong session mà member này đang phụ trách sang DelegateToMemberId.
+    /// </summary>
+    public long PreviousAttendanceByMemberId { get; set; }
 }
 
 public class AttendanceCheckRequest

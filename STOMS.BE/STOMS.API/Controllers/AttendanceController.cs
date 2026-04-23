@@ -115,6 +115,7 @@ namespace STOMS.API.Controllers
             await _service.DelegateAttendanceAsync(
                 request.SessionId,
                 request.DelegateToMemberId,
+                request.PreviousAttendanceByMemberId,
                 memberId.Value);
 
             return NoContent();

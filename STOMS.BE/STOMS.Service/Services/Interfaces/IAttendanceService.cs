@@ -10,7 +10,7 @@ namespace STOMS.Service.Services.Interfaces
 {
     public interface IAttendanceService : ICrudService<AttendanceBM>
     {
-        Task DelegateAttendanceAsync(long sessionId, long delegateToMemberId, long actingMemberId);
+        Task DelegateAttendanceAsync(long sessionId, long delegateToMemberId, long previousAttendanceByMemberId, long actingMemberId);
 
         /// <summary>Check-in hàng loạt. Member đã check-in rồi thì bỏ qua. ImgUrl per-item (null = không có ảnh).</summary>
         Task<(IReadOnlyList<AttendanceBM> CheckedIn, IReadOnlyList<long> SkippedMemberIds)> CheckInBatchAsync(

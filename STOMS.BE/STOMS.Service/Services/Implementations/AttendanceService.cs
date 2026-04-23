@@ -57,7 +57,7 @@ namespace STOMS.Service.Services.Implementations
             };
         }
 
-        public async Task DelegateAttendanceAsync(long sessionId, long delegateToMemberId, long actingMemberId)
+        public async Task DelegateAttendanceAsync(long sessionId, long delegateToMemberId, long previousAttendanceByMemberId, long actingMemberId)
         {
             if (sessionId <= 0)
                 throw new ArgumentException("Mã buổi không hợp lệ");
@@ -66,10 +66,11 @@ namespace STOMS.Service.Services.Implementations
             if (session == null)
                 throw new NotFoundException("Buổi này không tồn tại");
 
-         
-
             if (delegateToMemberId <= 0)
                 throw new ArgumentException("Mã thành viên được uỷ quyền không hợp lệ");
+
+            if (previousAttendanceByMemberId <= 0)
+                throw new ArgumentException("Mã thành viên điểm danh trước đó không hợp lệ");
 
             var actingMember = await UnitOfWork.MemberRepository.GetByIdAsync(actingMemberId);
             if (actingMember == null)
@@ -83,11 +84,18 @@ namespace STOMS.Service.Services.Implementations
             if (delegateMember == null)
                 throw new NotFoundException("Thành viên được uỷ quyền không tồn tại");
 
+            var previousAttendanceByMember = await UnitOfWork.MemberRepository.GetByIdAsync(previousAttendanceByMemberId);
+            if (previousAttendanceByMember == null)
+                throw new NotFoundException("Thành viên điểm danh trước đó không tồn tại");
+
             if (!actingMember.TeamId.HasValue)
                 throw new ArgumentException("Trưởng nhóm chưa thuộc nhóm quản lý nào");
 
             if (delegateMember.TeamId != actingMember.TeamId)
                 throw new ArgumentException("Thành viên không cùng nhóm với Trưởng nhóm");
+
+            if (previousAttendanceByMember.TeamId != actingMember.TeamId)
+                throw new ArgumentException("Thành viên điểm danh trước đó không cùng nhóm với Trưởng nhóm");
             string requestCode = session.Request?.RequestCode ?? "";
             string sessionType = session.SubjectSessionId.HasValue
                      ? "Buổi học"
@@ -111,15 +119,23 @@ namespace STOMS.Service.Services.Implementations
             string sessionText = $"{sessionType.ToLower()} thứ {session.SessionNo}" +
                                  (string.IsNullOrEmpty(requestCode) ? "" : $" (yêu cầu {requestCode})");
 
-            // Lấy danh sách người đang giữ quyền trước đó
+            // Lấy danh sách người đang giữ quyền trước đó (trong session + team)
             var previousDelegates = attendances
-             .Where(a => a.AttendanceByMemberId.HasValue)
-             .Select(a => a.AttendanceByMemberId!.Value)
-             .Distinct()
-             .ToList();
+                .Where(a => a.AttendanceByMemberId.HasValue)
+                .Select(a => a.AttendanceByMemberId!.Value)
+                .Distinct()
+                .ToList();
+
+            // Chỉ chuyển quyền đối với những Attendance mà "người điểm danh trước đó" đang phụ trách trong session này
+            var attendancesToDelegate = attendances
+                .Where(a => a.AttendanceByMemberId == previousAttendanceByMemberId)
+                .ToList();
+
+            if (!attendancesToDelegate.Any())
+                throw new UnauthorizedAccessException("Thành viên điểm danh trước đó hiện không có quyền điểm danh trong buổi này.");
 
             // CHẶN SPAM
-            bool noChange = attendances.All(a => a.AttendanceByMemberId == delegateToMemberId);
+            bool noChange = attendancesToDelegate.All(a => a.AttendanceByMemberId == delegateToMemberId);
             if (noChange)
                 return;
 
@@ -189,7 +205,7 @@ namespace STOMS.Service.Services.Implementations
                     throw new ArgumentException(
                        $"Thành viên được uỷ quyền phải có bản ghi điểm danh trong {sessionType.ToLower()} này.");
 
-                foreach (var att in attendances)
+                foreach (var att in attendancesToDelegate)
                 {
                     att.AttendanceByMemberId = delegateToMemberId;
                 }
@@ -200,7 +216,7 @@ namespace STOMS.Service.Services.Implementations
                     actingMember.UserId ?? throw new NotFoundException("UserId không tồn tại."),
                     (short)AuditEntityType.Attendance,
                     "DELEGATE_ATTENDANCE",
-                    $"Trưởng nhóm {actingMember.FullName} đã uỷ quyền điểm danh cho {delegateMember.FullName} tại {sessionText}",
+                    $"Trưởng nhóm {actingMember.FullName} đã uỷ quyền điểm danh từ {previousAttendanceByMember.FullName} sang {delegateMember.FullName} tại {sessionText}",
                     sessionId
                 );
                 await UnitOfWork.SaveChangesAsync();
