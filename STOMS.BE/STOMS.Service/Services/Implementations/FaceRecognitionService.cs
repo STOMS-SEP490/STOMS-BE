@@ -151,4 +151,9 @@ public class FaceRecognitionService : IFaceRecognitionService
         Width = box.Width,
         Height = box.Height
     };
+
+    public async Task<string?> ValidateAvatarFaceAsync(byte[] imageBytes)
+    {
+        return await _rekognition.ValidateAvatarFaceAsync(imageBytes);
+    }
 }

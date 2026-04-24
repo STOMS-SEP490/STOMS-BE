@@ -230,6 +230,10 @@ namespace STOMS.API.Controllers
             if (!allowedTypes.Contains(request.ImageFile.ContentType, StringComparer.OrdinalIgnoreCase))
                 return BadRequest(new { message = "Chỉ chấp nhận ảnh JPG, PNG, WebP." });
 
+            const long maxSizeBytes = 5 * 1024 * 1024; // 5MB
+            if (request.ImageFile.Length > maxSizeBytes)
+                return BadRequest(new { message = "Ảnh không được vượt quá 5MB. Vui lòng chọn ảnh nhỏ hơn." });
+
             try
             {
                 using var stream = request.ImageFile.OpenReadStream();

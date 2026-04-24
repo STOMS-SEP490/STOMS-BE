@@ -21,13 +21,15 @@ namespace STOMS.API.Controllers
 
         private readonly IMemberService _service;
         private readonly IMapper _mapper;
+        private readonly IFaceRecognitionService _faceRecognition;
 
         private const long MaxAvatarSizeBytes = 5 * 1024 * 1024; // 5 MB (phải trùng với giới hạn trong service)
 
-        public MemberController(IMemberService service, IMapper mapper)
+        public MemberController(IMemberService service, IMapper mapper, IFaceRecognitionService faceRecognition)
         {
             _service = service;
             _mapper = mapper;
+            _faceRecognition = faceRecognition;
         }
 
         // GET: api/members/filter
@@ -110,6 +112,7 @@ namespace STOMS.API.Controllers
                 return BadRequest("Request không hợp lệ");
 
             // Chỉ validate phần multipart / HTTP ở đây; quy tắc hồ sơ + trùng SĐT/CCCD xử lý trong MemberService.
+            byte[]? avatarBytes = null;
             if (avatarFile != null)
             {
                 if (avatarFile.Length <= 0)
@@ -128,6 +131,18 @@ namespace STOMS.API.Controllers
                 };
                 if (!string.IsNullOrWhiteSpace(ext) && !allowedExts.Contains(ext))
                     return BadRequest("Định dạng ảnh không được hỗ trợ (chỉ chấp nhận .jpg, .jpeg, .png, .webp)");
+
+                // Đọc bytes 1 lần — dùng cho cả validate và upload
+                using (var ms = new MemoryStream())
+                {
+                    await avatarFile.OpenReadStream().CopyToAsync(ms);
+                    avatarBytes = ms.ToArray();
+                }
+
+                // Validate khuôn mặt: đúng 1 mặt, rõ ràng, không bị che
+                var faceError = await _faceRecognition.ValidateAvatarFaceAsync(avatarBytes);
+                if (faceError != null)
+                    return BadRequest(new { message = faceError });
             }
 
             var bm = _mapper.Map<MemberBM>(request);
@@ -136,9 +151,10 @@ namespace STOMS.API.Controllers
 
             if (hasAvatarChanges)
             {
-                await using var stream = avatarFile!.OpenReadStream();
+                // Dùng lại bytes đã đọc khi validate (tránh đọc stream 2 lần)
+                var uploadStream = new MemoryStream(avatarBytes!);
                 updated = await _service.UploadAvatarAsync(
-                    tokenMemberId.Value, stream, avatarFile.FileName,
+                    tokenMemberId.Value, uploadStream, avatarFile!.FileName,
                     avatarFile.ContentType ?? "", avatarFile.Length);
             }
 
