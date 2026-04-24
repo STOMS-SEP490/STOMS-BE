@@ -34,5 +34,11 @@ namespace STOMS.Repository.Repositories.Interfaces
             long? assignmentStaffTeamId);
 
         Task<List<Attendance>> GetAttendancesForExportAsync(DateTime? startAt, DateTime? endAt);
+
+        /// <summary>
+        /// Lấy danh sách attendance record mà memberId có trách nhiệm điểm danh (AttendanceByMemberId = memberId)
+        /// trong session đó, kèm thông tin Member (FullName, AvatarUrl).
+        /// </summary>
+        Task<List<Attendance>> GetCandidatesForFaceRecognitionAsync(long sessionId, long attendanceByMemberId);
     }
 }

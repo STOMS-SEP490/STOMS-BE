@@ -74,18 +74,17 @@ public class AttendanceCheckRequest
     public string? Note { get; set; }
 }
 
-/// <summary>Một phần tử trong danh sách điểm danh hàng loạt.</summary>
+/// <summary>Một phần tử trong danh sách điểm danh hàng loạt (theo AttendanceId).</summary>
 public class AttendanceCheckItemRequest
 {
-    public long MemberId { get; set; }
+    public long AttendanceId { get; set; }
 
     public string? Note { get; set; }
 }
 
 /// <summary>
 /// Check-in hàng loạt qua multipart/form-data.
-/// Items và Images ghép với nhau theo index (Items[0] tương ứng Images[0]).
-/// Các ảnh có cùng tên file sẽ chỉ upload Cloudinary 1 lần và dùng chung URL.
+/// Nhận danh sách AttendanceId + Note và 1 ảnh duy nhất dùng chung cho tất cả.
 /// </summary>
 public class AttendanceCheckInBatchRequest
 {
@@ -93,14 +92,13 @@ public class AttendanceCheckInBatchRequest
 
     public List<AttendanceCheckItemRequest> Items { get; set; } = new();
 
-    /// <summary>Danh sách ảnh tương ứng theo index với Items. Phải có đủ số lượng bằng Items.</summary>
-    public List<IFormFile> Images { get; set; } = new();
+    /// <summary>1 ảnh check-in dùng chung cho toàn bộ Items.</summary>
+    public IFormFile? Image { get; set; }
 }
 
 /// <summary>
 /// Check-out hàng loạt qua multipart/form-data.
-/// Items và Images ghép với nhau theo index (Items[0] tương ứng Images[0]).
-/// Các ảnh có cùng tên file sẽ chỉ upload Cloudinary 1 lần và dùng chung URL.
+/// Nhận danh sách AttendanceId + Note và 1 ảnh duy nhất dùng chung cho tất cả.
 /// </summary>
 public class AttendanceCheckOutBatchRequest
 {
@@ -108,8 +106,8 @@ public class AttendanceCheckOutBatchRequest
 
     public List<AttendanceCheckItemRequest> Items { get; set; } = new();
 
-    /// <summary>Danh sách ảnh tương ứng theo index với Items. Phải có đủ số lượng bằng Items.</summary>
-    public List<IFormFile> Images { get; set; } = new();
+    /// <summary>1 ảnh check-out dùng chung cho toàn bộ Items.</summary>
+    public IFormFile? Image { get; set; }
 }
 
 /// <summary>

@@ -147,6 +147,8 @@ builder.Services.AddAutoMapper(cfg =>
 
 // Services
 builder.Services.AddScoped<IImageStorageService, ImageStorageService>();
+builder.Services.AddScoped<IFaceRecognitionService, FaceRecognitionService>();
+builder.Services.AddSingleton<AwsRekognitionHelper>();
 builder.Services.AddScoped<IAssignmentService, AssignmentService>();
 builder.Services.AddScoped<IAttachmentService, AttachmentService>();
 builder.Services.AddScoped<IAttendanceService, AttendanceService>();
