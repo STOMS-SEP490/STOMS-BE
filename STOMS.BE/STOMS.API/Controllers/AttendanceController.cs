@@ -15,15 +15,18 @@ namespace STOMS.API.Controllers
         private readonly IAttendanceService _service;
         private readonly IMapper _mapper;
         private readonly IImageStorageService _imageStorage;
+        private readonly IFaceRecognitionService _faceRecognition;
 
         public AttendanceController(
             IAttendanceService service,
             IMapper mapper,
-            IImageStorageService imageStorage)
+            IImageStorageService imageStorage,
+            IFaceRecognitionService faceRecognition)
         {
             _service = service;
             _mapper = mapper;
             _imageStorage = imageStorage;
+            _faceRecognition = faceRecognition;
         }
 
         // GET: api/attendances/filter
@@ -31,12 +34,7 @@ namespace STOMS.API.Controllers
         public async Task<ActionResult<PagedResponse<AttendanceResponse>>> GetFilter([FromQuery] AttendanceFilterRequest request)
         {
             var filter = _mapper.Map<AttendanceBM>(request);
-
-            var paged = await _service.GetPagedFilteredAsync(
-                filter,
-                request.PageNumber,
-                request.PageSize);
-
+            var paged = await _service.GetPagedFilteredAsync(filter, request.PageNumber, request.PageSize);
             return Ok(_mapper.Map<PagedResponse<AttendanceResponse>>(paged));
         }
 
@@ -45,10 +43,8 @@ namespace STOMS.API.Controllers
         public async Task<ActionResult<AttendanceResponse>> GetById(long id)
         {
             var item = await _service.GetByIdAsync(id, includeDetails: true);
-
             if (item == null)
                 return NotFound();
-
             return Ok(_mapper.Map<AttendanceResponse>(item));
         }
 
@@ -56,30 +52,18 @@ namespace STOMS.API.Controllers
         [HttpPost]
         public async Task<ActionResult<AttendanceResponse>> Create(AttendanceCreateRequest request)
         {
-            var created = await _service.CreateAsync(
-                _mapper.Map<AttendanceBM>(request));
-
+            var created = await _service.CreateAsync(_mapper.Map<AttendanceBM>(request));
             var response = _mapper.Map<AttendanceResponse>(created);
-
-            return CreatedAtAction(
-                nameof(GetById),
-                new { id = response.AttendanceId },
-                response);
+            return CreatedAtAction(nameof(GetById), new { id = response.AttendanceId }, response);
         }
 
         // PUT: api/attendances/5
         [HttpPut("{id:long}")]
-        public async Task<ActionResult<AttendanceResponse>> Update(
-            long id,
-            AttendanceUpdateRequest request)
+        public async Task<ActionResult<AttendanceResponse>> Update(long id, AttendanceUpdateRequest request)
         {
-            var updated = await _service.UpdateAsync(
-                id,
-                _mapper.Map<AttendanceBM>(request));
-
+            var updated = await _service.UpdateAsync(id, _mapper.Map<AttendanceBM>(request));
             if (updated == null)
                 return NotFound();
-
             return Ok(_mapper.Map<AttendanceResponse>(updated));
         }
 
@@ -88,14 +72,12 @@ namespace STOMS.API.Controllers
         public async Task<IActionResult> Delete(long id)
         {
             var ok = await _service.DeleteAsync(id);
-
             if (!ok)
                 return NotFound();
-
             return NoContent();
         }
 
-        // POST: /api/attendances/delegations — chỉ Team Leader (roleId = 2)
+        // POST: /api/attendances/delegations
         [HttpPost("/api/attendances/delegations")]
         [Authorize]
         public async Task<IActionResult> DelegateAttendance([FromBody] AttendanceDelegateRequest request)
@@ -111,15 +93,13 @@ namespace STOMS.API.Controllers
             if (memberId == null)
                 return Unauthorized();
 
-
             await _service.DelegateAttendanceAsync(
                 request.SessionId,
                 request.DelegateToMemberId,
+                request.PreviousAttendanceByMemberId,
                 memberId.Value);
 
             return NoContent();
-
-
         }
 
         // POST: /api/attendances/checkin
@@ -134,36 +114,28 @@ namespace STOMS.API.Controllers
             if (request.Items == null || request.Items.Count == 0)
                 return BadRequest(new { message = "Danh sách điểm danh không được rỗng." });
 
-            if (request.Images == null || request.Images.Count == 0)
+            if (request.Image == null || request.Image.Length == 0)
                 return BadRequest(new { message = "Vui lòng upload ảnh check-in." });
-
-            if (request.Images.Count != request.Items.Count)
-                return BadRequest(new { message = $"Số ảnh ({request.Images.Count}) phải bằng số thành viên ({request.Items.Count})." });
 
             try
             {
-                // Upload 1 lần cho mỗi filename trùng nhau, ghép ảnh với item theo index
-                var filenameToUrl = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
-                foreach (var group in request.Images.GroupBy(f => f.FileName, StringComparer.OrdinalIgnoreCase))
-                {
-                    var file = group.First();
-                    using var stream = file.OpenReadStream();
-                    filenameToUrl[group.Key] = await _imageStorage.UploadAttendanceImageAsync(
-                        request.SessionId, memberId.Value, "checkin",
-                        stream, file.FileName, file.ContentType, file.Length);
-                }
+                string imgUrl;
+                using var stream = request.Image.OpenReadStream();
+                imgUrl = await _imageStorage.UploadAttendanceImageAsync(
+                    request.SessionId, memberId.Value, "checkin",
+                    stream, request.Image.FileName, request.Image.ContentType, request.Image.Length);
 
                 var items = request.Items
-                    .Select((x, i) => (x.MemberId, x.Note, filenameToUrl.GetValueOrDefault(request.Images[i].FileName)))
-                    .ToList<(long MemberId, string? Note, string? ImgUrl)>();
+                    .Select(x => (x.AttendanceId, x.Note))
+                    .ToList<(long AttendanceId, string? Note)>();
 
-                var (checkedIn, skippedMemberIds) = await _service.CheckInBatchAsync(
-                    request.SessionId, items, memberId.Value);
+                var (checkedIn, skippedAttendanceIds) = await _service.CheckInBatchAsync(
+                    request.SessionId, items, imgUrl, memberId.Value);
 
                 return Ok(new AttendanceCheckInBatchResponse
                 {
                     CheckedIn = _mapper.Map<List<AttendanceResponse>>(checkedIn),
-                    SkippedMemberIds = skippedMemberIds.ToList()
+                    SkippedAttendanceIds = skippedAttendanceIds.ToList()
                 });
             }
             catch (UnauthorizedAccessException ex)
@@ -184,40 +156,32 @@ namespace STOMS.API.Controllers
             if (request.Items == null || request.Items.Count == 0)
                 return BadRequest(new { message = "Danh sách điểm danh không được rỗng." });
 
-            if (request.Images == null || request.Images.Count == 0)
+            if (request.Image == null || request.Image.Length == 0)
                 return BadRequest(new { message = "Vui lòng upload ảnh check-out." });
-
-            if (request.Images.Count != request.Items.Count)
-                return BadRequest(new { message = $"Số ảnh ({request.Images.Count}) phải bằng số thành viên ({request.Items.Count})." });
 
             try
             {
-                // Upload 1 lần cho mỗi filename trùng nhau, ghép ảnh với item theo index
-                var filenameToUrl = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
-                foreach (var group in request.Images.GroupBy(f => f.FileName, StringComparer.OrdinalIgnoreCase))
-                {
-                    var file = group.First();
-                    using var stream = file.OpenReadStream();
-                    filenameToUrl[group.Key] = await _imageStorage.UploadAttendanceImageAsync(
-                        request.SessionId, memberId.Value, "checkout",
-                        stream, file.FileName, file.ContentType, file.Length);
-                }
+                string imgUrl;
+                using var stream = request.Image.OpenReadStream();
+                imgUrl = await _imageStorage.UploadAttendanceImageAsync(
+                    request.SessionId, memberId.Value, "checkout",
+                    stream, request.Image.FileName, request.Image.ContentType, request.Image.Length);
 
                 var items = request.Items
-                    .Select((x, i) => (x.MemberId, x.Note, filenameToUrl.GetValueOrDefault(request.Images[i].FileName)))
-                    .ToList<(long MemberId, string? Note, string? ImgUrl)>();
+                    .Select(x => (x.AttendanceId, x.Note))
+                    .ToList<(long AttendanceId, string? Note)>();
 
-                var (checkedOut, notCheckedInMemberIds) = await _service.CheckOutBatchAsync(
-                    request.SessionId, items, memberId.Value);
+                var (checkedOut, notCheckedInAttendanceIds) = await _service.CheckOutBatchAsync(
+                    request.SessionId, items, imgUrl, memberId.Value);
 
-                var message = notCheckedInMemberIds.Count > 0
-                    ? "Có thành viên chưa check-in nên không thể check-out"
+                var message = notCheckedInAttendanceIds.Count > 0
+                    ? "Có bản ghi chưa check-in nên không thể check-out"
                     : "";
 
                 return Ok(new AttendanceCheckOutBatchResponse
                 {
                     CheckedOut = _mapper.Map<List<AttendanceResponse>>(checkedOut),
-                    NotCheckedInMemberIds = notCheckedInMemberIds.ToList(),
+                    NotCheckedInAttendanceIds = notCheckedInAttendanceIds.ToList(),
                     Message = message
                 });
             }
@@ -249,12 +213,79 @@ namespace STOMS.API.Controllers
             }
         }
 
+        // POST: /api/attendances/recognize-group-photo
+        [HttpPost("/api/attendances/recognize-group-photo")]
+        [Authorize]
+        public async Task<ActionResult<AttendanceFaceRecognizeResponse>> RecognizeGroupPhoto(
+            [FromForm] AttendanceFaceRecognizeRequest request)
+        {
+            var memberId = GetMemberIdFromClaims();
+            if (memberId == null)
+                return Unauthorized();
+
+            if (request.ImageFile == null || request.ImageFile.Length == 0)
+                return BadRequest(new { message = "Vui lòng upload ảnh tập thể." });
+
+            var allowedTypes = new[] { "image/jpeg", "image/jpg", "image/png", "image/webp" };
+            if (!allowedTypes.Contains(request.ImageFile.ContentType, StringComparer.OrdinalIgnoreCase))
+                return BadRequest(new { message = "Chỉ chấp nhận ảnh JPG, PNG, WebP." });
+
+            try
+            {
+                using var stream = request.ImageFile.OpenReadStream();
+                var result = await _faceRecognition.RecognizeGroupPhotoAsync(
+                    request.SessionId,
+                    memberId.Value,
+                    stream,
+                    request.ImageFile.ContentType);
+
+                return Ok(new AttendanceFaceRecognizeResponse
+                {
+                    SessionId = result.SessionId,
+                    TotalFacesDetected = result.TotalFacesDetected,
+                    MatchedAttendanceIds = result.MatchedAttendanceIds,
+                    MatchedResults = result.MatchedResults.Select(r => new FaceMatchResult
+                    {
+                        AttendanceId = r.AttendanceId,
+                        TargetMemberId = r.TargetMemberId,
+                        FullName = r.FullName,
+                        Similarity = r.Similarity,
+                        DetectedFaceIndex = r.DetectedFaceIndex,
+                        BoundingBox = new BoundingBoxResponse
+                        {
+                            Left = r.BoundingBox.Left,
+                            Top = r.BoundingBox.Top,
+                            Width = r.BoundingBox.Width,
+                            Height = r.BoundingBox.Height
+                        }
+                    }).ToList(),
+                    DetectedFaces = result.DetectedFaces.Select(f => new DetectedFaceResponse
+                    {
+                        FaceIndex = f.FaceIndex,
+                        IsMatched = f.IsMatched,
+                        BoundingBox = new BoundingBoxResponse
+                        {
+                            Left = f.BoundingBox.Left,
+                            Top = f.BoundingBox.Top,
+                            Width = f.BoundingBox.Width,
+                            Height = f.BoundingBox.Height
+                        }
+                    }).ToList(),
+                    UnmatchedFaceCount = result.UnmatchedFaceCount,
+                    Message = result.Message
+                });
+            }
+            catch (ArgumentException ex)
+            {
+                return BadRequest(new { message = ex.Message });
+            }
+        }
+
         private long? GetMemberIdFromClaims()
         {
             var memberClaim = User.FindFirst("memberId");
             if (memberClaim == null)
                 return null;
-
             return long.TryParse(memberClaim.Value, out var id) ? id : null;
         }
 

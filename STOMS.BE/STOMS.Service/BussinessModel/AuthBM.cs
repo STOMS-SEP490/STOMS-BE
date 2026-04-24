@@ -22,7 +22,11 @@ public class AuthLoginResultBM : AuthTokensBM
 
     public string Email { get; set; }
 
-    public long RoleId { get; set; }
+    /// <summary>Role của user (phân quyền đăng nhập / JWT).</summary>
+    public long UserRoleId { get; set; }
+
+    /// <summary>Role nghiệp vụ của member (Teacher/TA/TeamLeader...).</summary>
+    public long? MemberRoleId { get; set; }
 
     /// <summary>Team của member (nếu có gán team).</summary>
     public long? TeamId { get; set; }

@@ -113,6 +113,7 @@ namespace STOMS.Service.Services.Implementations
                 parsedSessionStatuses.Count > 0 ? parsedSessionStatuses : null,
                 parsedAssignmentStatuses.Count > 0 ? parsedAssignmentStatuses : null,
                 filter.TeamId,
+                filter.ParticipatingMemberId,
                 filter.IsMissingTaskReportForSessionsByMember,
                 filter.MissingTaskReportMemberId,
                 filter.IsAssignmentApprovalNeeded,

@@ -230,5 +230,16 @@ namespace STOMS.Repository.Repositories.Implementations
 
             return await query.ToListAsync();
         }
+
+        public async Task<List<Attendance>> GetCandidatesForFaceRecognitionAsync(long sessionId, long attendanceByMemberId)
+        {
+            return await _dbContext.Attendances
+                .AsNoTracking()
+                .Include(a => a.Member)
+                .Where(a =>
+                    a.SessionId == sessionId &&
+                    a.AttendanceByMemberId == attendanceByMemberId)
+                .ToListAsync();
+        }
     }
 }

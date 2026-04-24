@@ -1,0 +1,253 @@
+classDiagram
+    %% =====================================================
+    %%  Class diagram: Equipment check-in / handover
+    %%  Endpoint:
+    %%    PUT /api/equipment-borrowings/{borrowingId}/handover
+    %%  Source:
+    %%    STOMS.API/Controllers/EquipmentBorrowingController.cs (UpdateHandover)
+    %% =====================================================
+
+    %% ==== Controller layer ====
+    class EquipmentBorrowingController {
+        -_service IEquipmentBorrowingService
+        -_mapper IMapper
+        +UpdateHandover(borrowingId, request) BorrowingResponse
+        -GetUserIdFromClaims() long?
+    }
+
+    %% ==== Request / response DTOs (API Models) ====
+    class EquipmentBorrowingUpdateRequest {
+        +Items List~EquipmentBorrowingUpdateItem~
+    }
+    class EquipmentBorrowingUpdateItem {
+        +EquipmentBorrowingId long
+        +Status string
+    }
+
+    class BorrowingResponse {
+        +BorrowingId long
+        +Status string
+        +Description string
+        +Note string
+        +BorrowedByMemberId long
+        +LentByMemberId long
+        +ReturnedDueDate DateTime?
+        +TotalEquipments int?
+        +BorrowedByMember MemberBorrowingResponse
+        +LentByMember MemberBorrowingResponse
+        +BorrowingEquipmentDetail IReadOnlyList~BorrowingEquipmentItemResponse~
+    }
+    class BorrowingEquipmentItemResponse {
+        +EquipmentBorrowingId long
+        +BorrowingId long
+        +EquipmentId long
+        +Status string
+        +CheckoutAt DateTime?
+        +CheckinAt DateTime?
+        +ReceivedByMemberId long?
+        +Equipment EquipmentBorrowingDetailResponse
+        +ReceivedByMember MemberBorrowingResponse
+    }
+    class MemberBorrowingResponse {
+        +MemberId long
+        +Email string
+        +FullName string
+        +AvatarUrl string
+    }
+    class EquipmentBorrowingDetailResponse {
+        +EquipmentId long
+        +EquipmentName string
+        +EquipmentCode string
+        +Status string
+        +ImgLink string?
+    }
+
+    %% ==== Service layer ====
+    class IEquipmentBorrowingService {
+        <<interface>>
+        +UpdateEquipmentBorrowingsAsync(borrowingId, request, userId) BorrowingBM
+    }
+
+    class EquipmentBorrowingService {
+        -UnitOfWork IUnitOfWork
+        -_mapper IMapper
+        +UpdateEquipmentBorrowingsAsync(borrowingId, request, userId) BorrowingBM
+    }
+
+    %% ==== Business models (Service layer) ====
+    class EquipmentBorrowingUpdateBM {
+        +Items List~EquipmentBorrowingUpdateItemBM~
+    }
+    class EquipmentBorrowingUpdateItemBM {
+        +EquipmentBorrowingId long
+        +Status EquipmentBorrowingStatus
+    }
+    class BorrowingBM
+
+    %% ==== UnitOfWork ====
+    class IUnitOfWork {
+        <<interface>>
+        +BorrowingRepository IBorrowingRepository
+        +EquipmentBorrowingRepository IEquipmentBorrowingRepository
+        +EquipmentRepository IEquipmentRepository
+        +MemberRepository IMemberRepository
+        +EquipmentReservationRepository IEquipmentReservationRepository
+        +AuditLogRepository IAuditLogRepository
+        +BeginTransactionAsync() IDbContextTransaction
+        +SaveChangesAsync() int
+    }
+
+    class UnitOfWork {
+        -_dbContext STOMSContext
+        +BorrowingRepository IBorrowingRepository
+        +EquipmentBorrowingRepository IEquipmentBorrowingRepository
+        +EquipmentRepository IEquipmentRepository
+        +MemberRepository IMemberRepository
+        +EquipmentReservationRepository IEquipmentReservationRepository
+        +AuditLogRepository IAuditLogRepository
+        +BeginTransactionAsync() IDbContextTransaction
+        +SaveChangesAsync() int
+    }
+
+    class STOMSContext
+
+    %% ==== Repository interfaces (used in check-in flow) ====
+    class IGenericRepository~TEntity~ {
+        <<interface>>
+        +GetByIdAsync(id, includes) TEntity
+        +AddAsync(entity)
+        +Update(entity)
+        +Delete(entity)
+    }
+
+    class IEntityRepository~TEntity~ {
+        <<interface>>
+        +GetByIdWithDetailsAsync(id) TEntity
+        +GetPagedWithDetailsAsync(pageNumber, pageSize) (Items, Total)
+    }
+
+    class IBorrowingRepository {
+        <<interface>>
+        +GetDetailAsync(borrowingId) Borrowing
+        +GetFullDetailAsync(borrowingId) Borrowing
+    }
+
+    class IEquipmentBorrowingRepository {
+        <<interface>>
+        +IsEquipmentBorrowedAsync(equipmentId) bool
+    }
+
+    class IEquipmentRepository {
+        <<interface>>
+        +GetByIdAsync(id) Equipment
+    }
+
+    class IMemberRepository {
+        <<interface>>
+        +GetByUserIdAsync(userId) Member
+        +GetMembersByRoleAsync(role) List~Member~
+    }
+
+    class IEquipmentReservationRepository {
+        <<interface>>
+        +GetFutureReservationsAsync(equipmentId, now) List~EquipmentReservation~
+    }
+
+    class IAuditLogRepository {
+        <<interface>>
+        +AddAuditLogAsync(userId, entityType, action, description, entityId)
+    }
+
+    %% ==== Repository implementations (template-style hierarchy) ====
+    class GenericRepository~TEntity~
+    class EntityRepository~TEntity~
+    class BorrowingRepository
+    class EquipmentBorrowingRepository
+
+    %% ==== Entities (Repository.Models) ====
+    class Borrowing {
+        +BorrowingId long
+        +Status short
+        +BorrowedByMemberId long
+        +LentByMemberId long
+        +ReturnedDueDate DateTime?
+        +EquipmentBorrowings List~EquipmentBorrowing~
+    }
+    class EquipmentBorrowing {
+        +EquipmentBorrowingId long
+        +BorrowingId long
+        +EquipmentId long
+        +Status short
+        +CheckoutAt DateTime?
+        +CheckinAt DateTime?
+        +ReceivedByMemberId long?
+        +Equipment Equipment
+        +Borrowing Borrowing
+    }
+    class Equipment {
+        +EquipmentId long
+        +EquipmentCode string
+        +Status short
+    }
+    class Member {
+        +MemberId long
+        +FullName string
+    }
+    class EquipmentReservation
+
+    %% ==== External / framework ====
+    class IMapper {
+        <<interface>>
+        +Map~T~(source) T
+    }
+    class IDbContextTransaction
+
+    %% ==== Relationships (flow) ====
+    EquipmentBorrowingController --> IEquipmentBorrowingService : calls
+    IEquipmentBorrowingService <|.. EquipmentBorrowingService : impl
+
+    EquipmentBorrowingController ..> EquipmentBorrowingUpdateRequest : reads
+    EquipmentBorrowingUpdateRequest *-- EquipmentBorrowingUpdateItem : contains
+
+    EquipmentBorrowingService ..> EquipmentBorrowingUpdateBM : uses
+    EquipmentBorrowingUpdateBM *-- EquipmentBorrowingUpdateItemBM : contains
+
+    EquipmentBorrowingController --> IMapper : maps request/response
+    EquipmentBorrowingService --> IMapper : maps entity/BM
+
+    EquipmentBorrowingService --> IUnitOfWork : uses
+    IUnitOfWork <|.. UnitOfWork : impl
+    UnitOfWork --> STOMSContext : uses
+
+    IUnitOfWork --> IBorrowingRepository : exposes
+    IUnitOfWork --> IEquipmentBorrowingRepository : exposes
+    IUnitOfWork --> IEquipmentRepository : exposes
+    IUnitOfWork --> IMemberRepository : exposes
+    IUnitOfWork --> IEquipmentReservationRepository : exposes
+    IUnitOfWork --> IAuditLogRepository : exposes
+
+    %% Repository interface hierarchy
+    IGenericRepository~TEntity~ <|.. IEntityRepository~TEntity~
+    IEntityRepository~TEntity~ <|.. IBorrowingRepository
+    IEntityRepository~TEntity~ <|.. IEquipmentBorrowingRepository
+
+    %% Repository implementation hierarchy (generic -> entity -> feature repo)
+    IGenericRepository~TEntity~ <|.. GenericRepository~TEntity~
+    IEntityRepository~TEntity~ <|.. EntityRepository~TEntity~
+    IBorrowingRepository <|.. BorrowingRepository
+    IEquipmentBorrowingRepository <|.. EquipmentBorrowingRepository
+
+    BorrowingRepository --|> EntityRepository~Borrowing~
+    EquipmentBorrowingRepository --|> EntityRepository~EquipmentBorrowing~
+    EntityRepository~TEntity~ --|> GenericRepository~TEntity~
+
+    %% Entity relationships in this use-case
+    Borrowing "1" *-- "*" EquipmentBorrowing : contains
+    EquipmentBorrowing "*" --> "1" Equipment : references
+    EquipmentBorrowing "*" --> "1" Member : ReceivedBy
+
+    %% Response composition
+    BorrowingResponse *-- BorrowingEquipmentItemResponse : detail
+    BorrowingEquipmentItemResponse --> EquipmentBorrowingDetailResponse : equipment
+    BorrowingResponse --> MemberBorrowingResponse : BorrowedBy/LentBy
+

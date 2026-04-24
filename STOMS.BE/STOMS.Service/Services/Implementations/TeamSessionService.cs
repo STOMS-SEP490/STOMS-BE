@@ -284,6 +284,25 @@ namespace STOMS.Service.Services.Implementations
                     );
                 }
 
+                // ===== UPDATE ATTENDANCE CỦA TEACHER =====
+                var firstTeamLeaderId = leaderIds.FirstOrDefault();
+                if (firstTeamLeaderId > 0)
+                {
+                    var teacherMemberIds = await UnitOfWork.AssignmentRepository
+                        .GetStaffMemberIdsBySessionAndRoleAsync(sessionId, StaffRole.Teacher.ToString());
+
+                    if (teacherMemberIds.Any())
+                    {
+                        var sessionAttendances = await UnitOfWork.AttendanceRepository.GetBySessionIdAsync(sessionId);
+                        foreach (var attendance in sessionAttendances.Where(a => teacherMemberIds.Contains(a.MemberId)))
+                        {
+                            attendance.AttendanceByMemberId = firstTeamLeaderId;
+                            UnitOfWork.AttendanceRepository.Update(attendance);
+                        }
+                        await UnitOfWork.SaveChangesAsync();
+                    }
+                }
+
                 await transaction.CommitAsync();
 
                 // Map lại sang BM (không include details để tránh query dư)
@@ -559,6 +578,29 @@ namespace STOMS.Service.Services.Implementations
                         title: "Phân công đã được cập nhật",
                         message: $"Số lượng sinh viên của bạn trong {sessionType} thứ {session.SessionNo} của yêu cầu {requestCode} đã được cập nhật. Vui lòng kiểm tra lại."
                     );
+                }
+
+                // ===== UPDATE ATTENDANCE CỦA TEACHER =====
+                var firstLeaderIdForAttendance = newTeamLeaderMap.Values
+                    .Where(lid => lid.HasValue)
+                    .Select(lid => lid!.Value)
+                    .FirstOrDefault();
+
+                if (firstLeaderIdForAttendance > 0)
+                {
+                    var teacherMemberIds = await UnitOfWork.AssignmentRepository
+                        .GetStaffMemberIdsBySessionAndRoleAsync(sessionId, StaffRole.Teacher.ToString());
+
+                    if (teacherMemberIds.Any())
+                    {
+                        var sessionAttendances = await UnitOfWork.AttendanceRepository.GetBySessionIdAsync(sessionId);
+                        foreach (var attendance in sessionAttendances.Where(a => teacherMemberIds.Contains(a.MemberId)))
+                        {
+                            attendance.AttendanceByMemberId = firstLeaderIdForAttendance;
+                            UnitOfWork.AttendanceRepository.Update(attendance);
+                        }
+                        await UnitOfWork.SaveChangesAsync();
+                    }
                 }
 
                 await transaction.CommitAsync();

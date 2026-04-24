@@ -1,0 +1,215 @@
+@startuml
+title Equipment check-in / handover (PUT /api/equipment-borrowings/{borrowingId}/handover)
+
+skinparam classAttributeIconSize 0
+
+package "Controller" {
+  class EquipmentBorrowingController {
+    - _service : IEquipmentBorrowingService
+    - _mapper : IMapper
+    + UpdateHandover(borrowingId: long, request: EquipmentBorrowingUpdateRequest) : BorrowingResponse
+    - GetUserIdFromClaims() : long?
+  }
+}
+
+package "API Models (Request/Response)" {
+  class EquipmentBorrowingUpdateRequest {
+    + Items : List<EquipmentBorrowingUpdateItem>
+  }
+  class EquipmentBorrowingUpdateItem {
+    + EquipmentBorrowingId : long
+    + Status : string
+  }
+
+  class BorrowingResponse {
+    + BorrowingId : long
+    + Status : string
+    + Description : string
+    + Note : string
+    + BorrowedByMemberId : long
+    + LentByMemberId : long
+    + ReturnedDueDate : DateTime?
+    + TotalEquipments : int?
+    + BorrowedByMember : MemberBorrowingResponse
+    + LentByMember : MemberBorrowingResponse
+    + BorrowingEquipmentDetail : IReadOnlyList<BorrowingEquipmentItemResponse>
+  }
+
+  class BorrowingEquipmentItemResponse {
+    + EquipmentBorrowingId : long
+    + BorrowingId : long
+    + EquipmentId : long
+    + Status : string
+    + CheckoutAt : DateTime?
+    + CheckinAt : DateTime?
+    + ReceivedByMemberId : long?
+    + Equipment : EquipmentBorrowingDetailResponse
+    + ReceivedByMember : MemberBorrowingResponse
+  }
+
+  class MemberBorrowingResponse {
+    + MemberId : long
+    + Email : string
+    + FullName : string
+    + AvatarUrl : string
+  }
+
+  class EquipmentBorrowingDetailResponse {
+    + EquipmentId : long
+    + EquipmentName : string
+    + EquipmentCode : string
+    + Status : string
+    + ImgLink : string?
+  }
+}
+
+package "Service" {
+  interface IEquipmentBorrowingService {
+    + UpdateEquipmentBorrowingsAsync(borrowingId: long, request: EquipmentBorrowingUpdateBM, userId: long) : BorrowingBM
+  }
+
+  class EquipmentBorrowingService {
+    - UnitOfWork : IUnitOfWork
+    - _mapper : IMapper
+    + UpdateEquipmentBorrowingsAsync(borrowingId: long, request: EquipmentBorrowingUpdateBM, userId: long) : BorrowingBM
+  }
+}
+
+package "Business Models" {
+  class EquipmentBorrowingUpdateBM {
+    + Items : List<EquipmentBorrowingUpdateItemBM>
+  }
+  class EquipmentBorrowingUpdateItemBM {
+    + EquipmentBorrowingId : long
+    + Status : EquipmentBorrowingStatus
+  }
+  class BorrowingBM
+}
+
+package "Unit of Work" {
+  interface IUnitOfWork {
+    + BorrowingRepository : IBorrowingRepository
+    + EquipmentBorrowingRepository : IEquipmentBorrowingRepository
+    + EquipmentRepository : IEquipmentRepository
+    + MemberRepository : IMemberRepository
+    + EquipmentReservationRepository : IEquipmentReservationRepository
+    + AuditLogRepository : IAuditLogRepository
+    + BeginTransactionAsync() : IDbContextTransaction
+    + SaveChangesAsync() : int
+  }
+
+  class UnitOfWork {
+    - _dbContext : STOMSContext
+  }
+
+  class STOMSContext
+  interface IDbContextTransaction
+}
+
+package "Repositories (Interfaces)" {
+  interface IGenericRepository<TEntity>
+  interface IEntityRepository<TEntity>
+
+  interface IBorrowingRepository
+  interface IEquipmentBorrowingRepository
+  interface IEquipmentRepository
+  interface IMemberRepository
+  interface IEquipmentReservationRepository
+  interface IAuditLogRepository
+}
+
+package "Repositories (Implementations)" {
+  class GenericRepository<TEntity>
+  class EntityRepository<TEntity>
+  class BorrowingRepository
+  class EquipmentBorrowingRepository
+}
+
+package "Entities (Repository.Models)" {
+  class Borrowing {
+    + BorrowingId : long
+    + Status : short
+    + BorrowedByMemberId : long
+    + LentByMemberId : long
+    + ReturnedDueDate : DateTime?
+  }
+
+  class EquipmentBorrowing {
+    + EquipmentBorrowingId : long
+    + BorrowingId : long
+    + EquipmentId : long
+    + Status : short
+    + CheckoutAt : DateTime?
+    + CheckinAt : DateTime?
+    + ReceivedByMemberId : long?
+  }
+
+  class Equipment {
+    + EquipmentId : long
+    + EquipmentCode : string
+    + Status : short
+  }
+
+  class Member {
+    + MemberId : long
+    + FullName : string
+  }
+
+  class EquipmentReservation
+}
+
+package "Mapping" {
+  interface IMapper {
+    + Map<T>(source) : T
+  }
+}
+
+' ===== Flow relationships =====
+EquipmentBorrowingController --> IEquipmentBorrowingService : calls
+IEquipmentBorrowingService <|.. EquipmentBorrowingService
+
+EquipmentBorrowingController ..> EquipmentBorrowingUpdateRequest
+EquipmentBorrowingUpdateRequest *-- EquipmentBorrowingUpdateItem
+
+EquipmentBorrowingController --> IMapper
+EquipmentBorrowingService --> IMapper
+EquipmentBorrowingService ..> EquipmentBorrowingUpdateBM
+EquipmentBorrowingUpdateBM *-- EquipmentBorrowingUpdateItemBM
+
+EquipmentBorrowingService --> IUnitOfWork : uses
+IUnitOfWork <|.. UnitOfWork
+UnitOfWork --> STOMSContext
+
+IUnitOfWork --> IBorrowingRepository
+IUnitOfWork --> IEquipmentBorrowingRepository
+IUnitOfWork --> IEquipmentRepository
+IUnitOfWork --> IMemberRepository
+IUnitOfWork --> IEquipmentReservationRepository
+IUnitOfWork --> IAuditLogRepository
+
+' ===== Repository hierarchy (template style) =====
+IGenericRepository <|-- IEntityRepository
+IEntityRepository <|-- IBorrowingRepository
+IEntityRepository <|-- IEquipmentBorrowingRepository
+
+IGenericRepository <|.. GenericRepository
+IEntityRepository <|.. EntityRepository
+IBorrowingRepository <|.. BorrowingRepository
+IEquipmentBorrowingRepository <|.. EquipmentBorrowingRepository
+
+BorrowingRepository --|> EntityRepository
+EquipmentBorrowingRepository --|> EntityRepository
+EntityRepository --|> GenericRepository
+
+' ===== Entities used in use-case =====
+Borrowing "1" o-- "*" EquipmentBorrowing
+EquipmentBorrowing "*" --> "1" Equipment
+EquipmentBorrowing "*" --> "1" Member : ReceivedBy
+
+' ===== Response composition =====
+BorrowingResponse *-- BorrowingEquipmentItemResponse
+BorrowingEquipmentItemResponse --> EquipmentBorrowingDetailResponse
+BorrowingResponse --> MemberBorrowingResponse : BorrowedBy/LentBy
+
+@enduml
+

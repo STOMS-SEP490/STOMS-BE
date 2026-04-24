@@ -10,18 +10,21 @@ namespace STOMS.Service.Services.Interfaces
 {
     public interface IAttendanceService : ICrudService<AttendanceBM>
     {
-        Task DelegateAttendanceAsync(long sessionId, long delegateToMemberId, long actingMemberId);
+        Task DelegateAttendanceAsync(long sessionId, long delegateToMemberId, long previousAttendanceByMemberId, long actingMemberId);
 
-        /// <summary>Check-in hàng loạt. Member đã check-in rồi thì bỏ qua. ImgUrl per-item (null = không có ảnh).</summary>
-        Task<(IReadOnlyList<AttendanceBM> CheckedIn, IReadOnlyList<long> SkippedMemberIds)> CheckInBatchAsync(
+        /// <summary>Check-in hàng loạt theo AttendanceId. ImgUrl dùng chung cho tất cả (null = không có ảnh).</summary>
+        Task<(IReadOnlyList<AttendanceBM> CheckedIn, IReadOnlyList<long> SkippedAttendanceIds)> CheckInBatchAsync(
             long sessionId,
-            IReadOnlyList<(long MemberId, string? Note, string? ImgUrl)> items,
+            IReadOnlyList<(long AttendanceId, string? Note)> items,
+            string? imgUrl,
             long actingMemberId);
 
-        /// <summary>Check-out hàng loạt. Member chưa check-in thì không check-out, trả về trong NotCheckedInMemberIds. ImgUrl per-item (null = không có ảnh).</summary>
-        Task<(IReadOnlyList<AttendanceBM> CheckedOut, IReadOnlyList<long> NotCheckedInMemberIds)> CheckOutBatchAsync(
+        /// <summary>Check-out hàng loạt theo AttendanceId. ImgUrl dùng chung cho tất cả (null = không có ảnh).
+        /// Attendance chưa check-in sẽ không check-out được, trả về trong NotCheckedInAttendanceIds.</summary>
+        Task<(IReadOnlyList<AttendanceBM> CheckedOut, IReadOnlyList<long> NotCheckedInAttendanceIds)> CheckOutBatchAsync(
             long sessionId,
-            IReadOnlyList<(long MemberId, string? Note, string? ImgUrl)> items,
+            IReadOnlyList<(long AttendanceId, string? Note)> items,
+            string? imgUrl,
             long actingMemberId);
 
         /// <summary>

@@ -50,6 +50,12 @@ public class RequestFilterBM
 
     public long? TeamId { get; set; }
 
+    /// <summary>
+    /// Chỉ lấy các request có ít nhất 1 session mà member này tham gia (dựa trên Assignments.StaffMemberId).
+    /// Dùng nội bộ (set từ token) cho role Teacher/TA.
+    /// </summary>
+    public long? ParticipatingMemberId { get; set; }
+
     public bool? IsCourseOrSubjectRequest { get; set; }
 
     public DateTime? ApprovedAt { get; set; }

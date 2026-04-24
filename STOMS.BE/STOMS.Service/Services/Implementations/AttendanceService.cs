@@ -57,7 +57,7 @@ namespace STOMS.Service.Services.Implementations
             };
         }
 
-        public async Task DelegateAttendanceAsync(long sessionId, long delegateToMemberId, long actingMemberId)
+        public async Task DelegateAttendanceAsync(long sessionId, long delegateToMemberId, long previousAttendanceByMemberId, long actingMemberId)
         {
             if (sessionId <= 0)
                 throw new ArgumentException("Mã buổi không hợp lệ");
@@ -66,10 +66,11 @@ namespace STOMS.Service.Services.Implementations
             if (session == null)
                 throw new NotFoundException("Buổi này không tồn tại");
 
-         
-
             if (delegateToMemberId <= 0)
                 throw new ArgumentException("Mã thành viên được uỷ quyền không hợp lệ");
+
+            if (previousAttendanceByMemberId <= 0)
+                throw new ArgumentException("Mã thành viên điểm danh trước đó không hợp lệ");
 
             var actingMember = await UnitOfWork.MemberRepository.GetByIdAsync(actingMemberId);
             if (actingMember == null)
@@ -83,11 +84,18 @@ namespace STOMS.Service.Services.Implementations
             if (delegateMember == null)
                 throw new NotFoundException("Thành viên được uỷ quyền không tồn tại");
 
+            var previousAttendanceByMember = await UnitOfWork.MemberRepository.GetByIdAsync(previousAttendanceByMemberId);
+            if (previousAttendanceByMember == null)
+                throw new NotFoundException("Thành viên điểm danh trước đó không tồn tại");
+
             if (!actingMember.TeamId.HasValue)
                 throw new ArgumentException("Trưởng nhóm chưa thuộc nhóm quản lý nào");
 
             if (delegateMember.TeamId != actingMember.TeamId)
                 throw new ArgumentException("Thành viên không cùng nhóm với Trưởng nhóm");
+
+            if (previousAttendanceByMember.TeamId != actingMember.TeamId)
+                throw new ArgumentException("Thành viên điểm danh trước đó không cùng nhóm với Trưởng nhóm");
             string requestCode = session.Request?.RequestCode ?? "";
             string sessionType = session.SubjectSessionId.HasValue
                      ? "Buổi học"
@@ -98,28 +106,35 @@ namespace STOMS.Service.Services.Implementations
             if (now >= session.EndAt)
                 throw new ArgumentException($"Chỉ được uỷ quyền trước khi {sessionType.ToLower()} chưa kết thúc");
 
-            long teamId = actingMember.TeamId.Value;
+            // Lấy toàn bộ Attendance trong session, sau đó chỉ chuyển quyền theo AttendanceByMemberId == previousAttendanceByMemberId.
+            var attendances = await UnitOfWork.AttendanceRepository.GetAllAsync(
+                predicate: a => a.SessionId == sessionId);
 
-            var attendances = await UnitOfWork.AttendanceRepository
-                .GetAttendancesBySessionAndTeamAsync(sessionId, teamId);
-          
             if (!attendances.Any())
-                throw new NotFoundException($"Không có bảng điểm danh của nhóm trong {sessionType.ToLower()} này");
+                throw new NotFoundException($"Không có bảng điểm danh trong {sessionType.ToLower()} này");
 
             
 
             string sessionText = $"{sessionType.ToLower()} thứ {session.SessionNo}" +
                                  (string.IsNullOrEmpty(requestCode) ? "" : $" (yêu cầu {requestCode})");
 
-            // Lấy danh sách người đang giữ quyền trước đó
+            // Lấy danh sách người đang giữ quyền trước đó (trong session)
             var previousDelegates = attendances
-             .Where(a => a.AttendanceByMemberId.HasValue)
-             .Select(a => a.AttendanceByMemberId!.Value)
-             .Distinct()
-             .ToList();
+                .Where(a => a.AttendanceByMemberId.HasValue)
+                .Select(a => a.AttendanceByMemberId!.Value)
+                .Distinct()
+                .ToList();
+
+            // Chỉ chuyển quyền đối với những Attendance mà "người điểm danh trước đó" đang phụ trách trong session này
+            var attendancesToDelegate = attendances
+                .Where(a => a.AttendanceByMemberId == previousAttendanceByMemberId)
+                .ToList();
+
+            if (!attendancesToDelegate.Any())
+                throw new UnauthorizedAccessException("Thành viên điểm danh trước đó hiện không có quyền điểm danh trong buổi này.");
 
             // CHẶN SPAM
-            bool noChange = attendances.All(a => a.AttendanceByMemberId == delegateToMemberId);
+            bool noChange = attendancesToDelegate.All(a => a.AttendanceByMemberId == delegateToMemberId);
             if (noChange)
                 return;
 
@@ -127,7 +142,8 @@ namespace STOMS.Service.Services.Implementations
             // CASE 2: RECLAIM
             if (actingMemberId == delegateToMemberId)
             {
-                foreach (var att in attendances)
+                // Thu hồi quyền: chỉ thu hồi những Attendance mà previousAttendanceByMemberId đang phụ trách
+                foreach (var att in attendancesToDelegate)
                 {
                     att.AttendanceByMemberId = actingMemberId;
                 }
@@ -189,7 +205,7 @@ namespace STOMS.Service.Services.Implementations
                     throw new ArgumentException(
                        $"Thành viên được uỷ quyền phải có bản ghi điểm danh trong {sessionType.ToLower()} này.");
 
-                foreach (var att in attendances)
+                foreach (var att in attendancesToDelegate)
                 {
                     att.AttendanceByMemberId = delegateToMemberId;
                 }
@@ -200,7 +216,7 @@ namespace STOMS.Service.Services.Implementations
                     actingMember.UserId ?? throw new NotFoundException("UserId không tồn tại."),
                     (short)AuditEntityType.Attendance,
                     "DELEGATE_ATTENDANCE",
-                    $"Trưởng nhóm {actingMember.FullName} đã uỷ quyền điểm danh cho {delegateMember.FullName} tại {sessionText}",
+                    $"Trưởng nhóm {actingMember.FullName} đã uỷ quyền điểm danh từ {previousAttendanceByMember.FullName} sang {delegateMember.FullName} tại {sessionText}",
                     sessionId
                 );
                 await UnitOfWork.SaveChangesAsync();
@@ -243,70 +259,80 @@ namespace STOMS.Service.Services.Implementations
             }
         }
 
-        public async Task<(IReadOnlyList<AttendanceBM> CheckedIn, IReadOnlyList<long> SkippedMemberIds)> CheckInBatchAsync(
+        public async Task<(IReadOnlyList<AttendanceBM> CheckedIn, IReadOnlyList<long> SkippedAttendanceIds)> CheckInBatchAsync(
             long sessionId,
-            IReadOnlyList<(long MemberId, string? Note, string? ImgUrl)> items,
+            IReadOnlyList<(long AttendanceId, string? Note)> items,
+            string? imgUrl,
             long actingMemberId)
         {
             var (session, allAttendances) =
-                await ValidateBatchAsync(sessionId, items, actingMemberId);
+                await ValidateBatchAsync(sessionId, items.Select(x => x.AttendanceId).ToList(), actingMemberId);
 
             var now = VietnamTimeHelper.Now();
             var checkedIn = new List<AttendanceBM>();
+            var skipped = new List<long>();
 
-            foreach (var (memberId, note, imgUrl) in items)
+            foreach (var (attendanceId, note) in items)
             {
-                var attendance = allAttendances.FirstOrDefault(a => a.MemberId == memberId);
+                var attendance = allAttendances.FirstOrDefault(a => a.AttendanceId == attendanceId);
                 if (attendance == null) continue;
-                if (attendance.AttendanceByMemberId != actingMemberId) continue;
+
+                // Đã check-in rồi → bỏ qua
+                if (attendance.CheckinAt.HasValue)
+                {
+                    skipped.Add(attendanceId);
+                    continue;
+                }
 
                 attendance.CheckinAt = now;
                 if (!string.IsNullOrWhiteSpace(note))
                     attendance.Note = note;
                 if (!string.IsNullOrWhiteSpace(imgUrl))
                     attendance.Imgcheckin = imgUrl;
+
                 UnitOfWork.AttendanceRepository.Update(attendance);
                 checkedIn.Add(_mapper.Map<AttendanceBM>(attendance));
             }
 
             if (checkedIn.Count > 0)
             {
-                var actingMember = await UnitOfWork.MemberRepository.GetByIdAsync(actingMemberId);
+                var actingMember = await UnitOfWork.MemberRepository.GetByIdAsync(actingMemberId)
+                    ?? throw new NotFoundException("Không tìm thấy thành viên thực hiện.");
                 await UnitOfWork.AuditLogRepository.AddAuditLogAsync(
                     actingMember.UserId ?? throw new NotFoundException("UserId không tồn tại."),
                     (short)AuditEntityType.Attendance,
                     "CHECK_IN",
-                    $"{actingMember?.FullName ?? "Unknown"} đã check-in {checkedIn.Count} thành viên " +
-                    $"(MemberId: {string.Join(", ", checkedIn.Select(x => x.MemberId))}) " +
+                    $"{actingMember.FullName ?? "Unknown"} đã check-in {checkedIn.Count} thành viên " +
+                    $"(AttendanceId: {string.Join(", ", checkedIn.Select(x => x.AttendanceId))}) " +
                     $"tại buổi {session.SessionNo} - {session.Request?.RequestCode}",
                     sessionId);
             }
 
             await UnitOfWork.SaveChangesAsync();
-            return (checkedIn, Array.Empty<long>());
+            return (checkedIn, skipped);
         }
 
-        public async Task<(IReadOnlyList<AttendanceBM> CheckedOut, IReadOnlyList<long> NotCheckedInMemberIds)> CheckOutBatchAsync(
+        public async Task<(IReadOnlyList<AttendanceBM> CheckedOut, IReadOnlyList<long> NotCheckedInAttendanceIds)> CheckOutBatchAsync(
             long sessionId,
-            IReadOnlyList<(long MemberId, string? Note, string? ImgUrl)> items,
+            IReadOnlyList<(long AttendanceId, string? Note)> items,
+            string? imgUrl,
             long actingMemberId)
         {
             var (session, allAttendances) =
-                await ValidateBatchAsync(sessionId, items, actingMemberId);
+                await ValidateBatchAsync(sessionId, items.Select(x => x.AttendanceId).ToList(), actingMemberId);
 
             var now = VietnamTimeHelper.Now();
             var checkedOut = new List<AttendanceBM>();
-            var notCheckedInMemberIds = new List<long>();
+            var notCheckedIn = new List<long>();
 
-            foreach (var (memberId, note, imgUrl) in items)
+            foreach (var (attendanceId, note) in items)
             {
-                var attendance = allAttendances.FirstOrDefault(a => a.MemberId == memberId);
+                var attendance = allAttendances.FirstOrDefault(a => a.AttendanceId == attendanceId);
                 if (attendance == null) continue;
-                if (attendance.AttendanceByMemberId != actingMemberId) continue;
 
                 if (!attendance.CheckinAt.HasValue)
                 {
-                    notCheckedInMemberIds.Add(memberId);
+                    notCheckedIn.Add(attendanceId);
                     continue;
                 }
 
@@ -315,25 +341,27 @@ namespace STOMS.Service.Services.Implementations
                     attendance.Note = note;
                 if (!string.IsNullOrWhiteSpace(imgUrl))
                     attendance.Imgcheckout = imgUrl;
+
                 UnitOfWork.AttendanceRepository.Update(attendance);
                 checkedOut.Add(_mapper.Map<AttendanceBM>(attendance));
             }
 
             if (checkedOut.Count > 0)
             {
-                var actingMember = await UnitOfWork.MemberRepository.GetByIdAsync(actingMemberId);
+                var actingMember = await UnitOfWork.MemberRepository.GetByIdAsync(actingMemberId)
+                    ?? throw new NotFoundException("Không tìm thấy thành viên thực hiện.");
                 await UnitOfWork.AuditLogRepository.AddAuditLogAsync(
                     actingMember.UserId ?? throw new NotFoundException("UserId không tồn tại."),
                     (short)AuditEntityType.Attendance,
                     "CHECK_OUT",
-                    $"{actingMember?.FullName ?? "Unknown"} đã check-out {checkedOut.Count} thành viên " +
-                    $"(MemberId: {string.Join(", ", checkedOut.Select(x => x.MemberId))}) " +
+                    $"{actingMember.FullName ?? "Unknown"} đã check-out {checkedOut.Count} thành viên " +
+                    $"(AttendanceId: {string.Join(", ", checkedOut.Select(x => x.AttendanceId))}) " +
                     $"tại buổi {session.SessionNo} - {session.Request?.RequestCode}",
                     sessionId);
             }
 
             await UnitOfWork.SaveChangesAsync();
-            return (checkedOut, notCheckedInMemberIds);
+            return (checkedOut, notCheckedIn);
         }
 
         public async Task<AttendanceBM> ResetAttendanceAsync(long attendanceId, bool isCheckIn, string? note, long actingMemberId)
@@ -349,12 +377,9 @@ namespace STOMS.Service.Services.Implementations
             var session = await UnitOfWork.SessionRepository.GetByIdAsync(attendance.SessionId);
             if (session == null)
                 throw new NotFoundException("Buổi của bản ghi điểm danh không tồn tại.");
-            if (session.RequestId > 0)
-            {
-                var req = await UnitOfWork.RequestRepository.GetByIdAsync(session.RequestId);
-                if (req != null && req.Status == (short)RequestStatus.Completed)
-                    throw new UnauthorizedAccessException("Không thể sửa điểm danh vì request của buổi này đã hoàn thành.");
-            }
+            var today = VietnamTimeHelper.Now().Date;
+            if (today > session.EndAt.Date)
+                throw new UnauthorizedAccessException("Không thể sửa xác nhận tham gia vì buổi này đã qua ngày kết thúc.");
 
             if (attendance.AttendanceByMemberId != actingMemberId)
                 throw new UnauthorizedAccessException("Bạn không có quyền huỷ điểm danh này.");
@@ -388,6 +413,8 @@ namespace STOMS.Service.Services.Implementations
             UnitOfWork.AttendanceRepository.Update(attendance);
 
             var actingMember = await UnitOfWork.MemberRepository.GetByIdAsync(actingMemberId);
+            if (actingMember == null)
+                throw new NotFoundException("Không tìm thấy thành viên thực hiện.");
             var actionLabel = isCheckIn ? "check-in" : "check-out";
             await UnitOfWork.AuditLogRepository.AddAuditLogAsync(
                 actingMember.UserId ?? throw new NotFoundException("UserId không tồn tại."),
@@ -402,13 +429,13 @@ namespace STOMS.Service.Services.Implementations
         }
 
         /// <summary>
-        /// Validate chung cho cả CheckIn và CheckOut: kiểm tra session, items, quyền điểm danh.
-        /// Trả về session và danh sách attendance của session.
+        /// Validate chung cho CheckIn/CheckOut: kiểm tra session, attendanceIds hợp lệ,
+        /// và actingMemberId có quyền điểm danh tất cả các attendance đó không.
         /// </summary>
         private async Task<(Session Session, IReadOnlyList<Attendance> AllAttendances)>
             ValidateBatchAsync(
                 long sessionId,
-                IReadOnlyList<(long MemberId, string? Note, string? ImgUrl)> items,
+                IReadOnlyList<long> attendanceIds,
                 long actingMemberId)
         {
             if (sessionId <= 0)
@@ -418,40 +445,49 @@ namespace STOMS.Service.Services.Implementations
             if (session == null)
                 throw new NotFoundException("Buổi điểm danh này không tồn tại");
 
-            if (items.Any(x => x.MemberId <= 0))
-                throw new ArgumentException("Danh sách chứa mã thành viên không hợp lệ");
+            var today = VietnamTimeHelper.Now().Date;
+            if (today > session.EndAt.Date)
+                throw new UnauthorizedAccessException("Không thể xác nhận tham gia vì buổi này đã qua ngày kết thúc.");
 
-            var duplicateIds = items
-                .GroupBy(x => x.MemberId)
+            if (attendanceIds.Count == 0)
+                throw new ArgumentException("Danh sách điểm danh không được rỗng");
+
+            if (attendanceIds.Any(id => id <= 0))
+                throw new ArgumentException("Danh sách chứa mã điểm danh không hợp lệ");
+
+            var duplicateIds = attendanceIds
+                .GroupBy(id => id)
                 .Where(g => g.Count() > 1)
                 .Select(g => g.Key)
                 .ToList();
             if (duplicateIds.Any())
-                throw new ArgumentException("Danh sách chứa thành viên bị trùng mã với nhau");
+                throw new ArgumentException("Danh sách chứa mã điểm danh bị trùng");
 
-            if (items.Any(x => x.Note != null && string.IsNullOrWhiteSpace(x.Note)))
-                throw new ArgumentException("Ghi chú không hợp lệ");
-            if (items.Any(x => x.Note != null && x.Note.Length > 255))
-                throw new ArgumentException("Ghi chú không được vượt quá 255 ký tự");
-
+            // Lấy toàn bộ attendance của session để validate
             var allAttendances = await UnitOfWork.AttendanceRepository.GetAllAsync(
                 predicate: a => a.SessionId == sessionId);
 
-            var sessionMemberIds = allAttendances
-                .Select(a => a.MemberId)
+            var sessionAttendanceIds = allAttendances
+                .Select(a => a.AttendanceId)
                 .ToHashSet();
 
-            var requestedMemberIds = items
-                .Select(x => x.MemberId)
-                .ToHashSet();
-
-            var notInSession = requestedMemberIds.Where(id => !sessionMemberIds.Contains(id)).ToList();
+            // Kiểm tra tất cả attendanceId gửi lên có thuộc session này không
+            var notInSession = attendanceIds.Where(id => !sessionAttendanceIds.Contains(id)).ToList();
             if (notInSession.Any())
-                throw new NotFoundException("Có thành viên không có trong danh sách điểm danh của buổi này.");
+                throw new NotFoundException("Có bản ghi điểm danh không thuộc buổi này.");
 
-            var isResponsible = allAttendances.Any(a => a.AttendanceByMemberId == actingMemberId);
-            if (!isResponsible)
-                throw new UnauthorizedAccessException("Bạn không có quyền điểm danh cho buổi này");
+            // Kiểm tra actingMemberId có quyền điểm danh TẤT CẢ các attendance gửi lên không
+            var unauthorizedIds = attendanceIds
+                .Where(id =>
+                {
+                    var att = allAttendances.First(a => a.AttendanceId == id);
+                    return att.AttendanceByMemberId != actingMemberId;
+                })
+                .ToList();
+
+            if (unauthorizedIds.Any())
+                throw new UnauthorizedAccessException(
+                    $"Bạn không có quyền điểm danh cho các bản ghi: {string.Join(", ", unauthorizedIds)}");
 
             return (session, allAttendances);
         }

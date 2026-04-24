@@ -330,6 +330,19 @@ namespace STOMS.Repository.Repositories.Implementations
                 a.AssignedByMemberId = newAssignedByMemberId;
         }
 
+        public async Task<IReadOnlyList<long>> GetStaffMemberIdsBySessionAndRoleAsync(long sessionId, string staffRole)
+        {
+            return await _dbContext.Assignments
+                .AsNoTracking()
+                .Where(a =>
+                    a.SessionId == sessionId &&
+                    a.StaffMemberId.HasValue &&
+                    a.StaffRole == staffRole)
+                .Select(a => a.StaffMemberId!.Value)
+                .Distinct()
+                .ToListAsync();
+        }
+
         public async Task<List<Assignment>> GetAssignmentsForExportAsync(DateTime? startAt, DateTime? endAt)
         {
             var query = _dbContext.Assignments

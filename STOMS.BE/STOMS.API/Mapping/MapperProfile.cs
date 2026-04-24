@@ -158,7 +158,7 @@ namespace STOMS.API.Mapping
                    opt => opt.MapFrom(src => src.Category.CategoryName));
 
             // Equipment Borrowing
-            CreateMap<EquipmentBorrowingCreateRequest, EquipmentBorrowingBM>();
+            // Create request hiện là batch EquipmentIds -> controller gọi service trực tiếp, không map sang BM
             CreateMap<BorrowingEquipmentCreateItem, EquipmentBorrowingBM>().ReverseMap();
             CreateMap<EquipmentBorrowingUpdateRequest, EquipmentBorrowingBM>().ReverseMap();
             CreateMap<EquipmentBorrowingFilterRequest, EquipmentBorrowingBM>().ReverseMap();

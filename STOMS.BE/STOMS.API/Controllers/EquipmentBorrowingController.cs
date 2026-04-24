@@ -54,20 +54,28 @@ namespace STOMS.API.Controllers
         [HttpPost]
         [Authorize(Roles = "6")]
 
-        public async Task<ActionResult<EquipmentBorrowingResponse>> Create(EquipmentBorrowingCreateRequest request)
+        public async Task<ActionResult<IReadOnlyList<EquipmentBorrowingResponse>>> Create(
+            [FromBody] EquipmentBorrowingCreateRequest? request)
         {
             var userId = GetUserIdFromClaims();
             if (userId == null)
                 return Unauthorized();
+
+            if (request == null)
+                return BadRequest(new { message = "Dữ liệu gửi lên không hợp lệ." });
+            if (request.BorrowingId <= 0)
+                return BadRequest(new { message = "Mã phiếu mượn không hợp lệ." });
+            if (request.EquipmentIds == null || request.EquipmentIds.Count == 0)
+                return BadRequest(new { message = "Danh sách thiết bị không được rỗng." });
+
             var created = await _service.CreateAsync(
-                _mapper.Map<EquipmentBorrowingBM>(request),userId.Value);
+                request.BorrowingId,
+                request.EquipmentIds,
+                userId.Value);
 
-            var response = _mapper.Map<EquipmentBorrowingResponse>(created);
+            var response = _mapper.Map<IReadOnlyList<EquipmentBorrowingResponse>>(created);
 
-            return CreatedAtAction(
-                nameof(GetById),
-                new { id = response.EquipmentBorrowingId },
-                response);
+            return StatusCode(201, response);
         }
 
         // PUT: api/equipment-borrowings/5
@@ -90,8 +98,8 @@ namespace STOMS.API.Controllers
         [Authorize(Roles = "6")]
 
         public async Task<ActionResult<BorrowingResponse>> UpdateHandover(
-    long borrowingId,
-    [FromBody] EquipmentBorrowingUpdateRequest request)
+            long borrowingId,
+            [FromBody] EquipmentBorrowingUpdateRequest request)
         {
             var userId = GetUserIdFromClaims();
             if (userId == null)
