@@ -1284,6 +1284,11 @@ public class DashboardService : IDashboardService
 
     public async Task<byte[]> ExportDashboardAsync(long exportedByMemberId, DateTime? startAt, DateTime? endAt, IReadOnlyCollection<int> sheetTypes)
     {
+        if (!startAt.HasValue || !endAt.HasValue)
+        {
+            throw new ArgumentException("StartAt and EndAt are required.");
+        }
+
         if (startAt.HasValue && endAt.HasValue && startAt > endAt)
         {
             throw new ArgumentException("StartAt must be less than or equal to EndAt.");
