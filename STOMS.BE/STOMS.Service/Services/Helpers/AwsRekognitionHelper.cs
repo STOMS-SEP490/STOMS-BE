@@ -117,6 +117,68 @@ public class AwsRekognitionHelper
 
     public float SimilarityThreshold => _similarityThreshold;
 
+    /// <summary>
+    /// Validate ảnh avatar: đúng 1 khuôn mặt, không bị che, pose không quá nghiêng.
+    /// Trả về null nếu hợp lệ, trả về thông báo lỗi nếu không hợp lệ.
+    /// </summary>
+    public async Task<string?> ValidateAvatarFaceAsync(byte[] imageBytes)
+    {
+        var request = new DetectFacesRequest
+        {
+            Image = new Amazon.Rekognition.Model.Image
+            {
+                Bytes = new MemoryStream(imageBytes)
+            },
+            Attributes = new List<string> { "ALL" }
+        };
+
+        DetectFacesResponse response;
+        try
+        {
+            response = await _client.DetectFacesAsync(request);
+        }
+        catch
+        {
+            return "Không thể phân tích ảnh. Vui lòng thử lại.";
+        }
+
+        if (response.FaceDetails.Count == 0)
+            return "Không phát hiện khuôn mặt trong ảnh. Vui lòng chụp ảnh rõ mặt hơn.";
+
+        if (response.FaceDetails.Count > 1)
+            return $"Ảnh chứa {response.FaceDetails.Count} khuôn mặt. Avatar chỉ được có đúng 1 khuôn mặt.";
+
+        var face = response.FaceDetails[0];
+
+        // Confidence thấp → ảnh mờ hoặc khuôn mặt không rõ
+        if (face.Confidence < 90f)
+            return "Khuôn mặt không đủ rõ ràng. Vui lòng chụp ảnh sáng hơn và rõ hơn.";
+
+        // Kiểm tra che mặt (occlusion)
+        var occ = face.FaceOccluded;
+        if (occ != null && occ.Value && occ.Confidence > 80f)
+            return "Khuôn mặt bị che khuất. Vui lòng chụp ảnh không bị che mặt.";
+
+        // Kiểm tra góc nghiêng đầu (pose) — quá nghiêng sẽ ảnh hưởng nhận diện
+        var pose = face.Pose;
+        if (pose != null)
+        {
+            if (Math.Abs(pose.Yaw)   > 45f) return "Khuôn mặt quay ngang quá nhiều. Vui lòng nhìn thẳng vào camera.";
+            if (Math.Abs(pose.Pitch) > 30f) return "Khuôn mặt ngửa/cúi quá nhiều. Vui lòng nhìn thẳng vào camera.";
+            if (Math.Abs(pose.Roll)  > 30f) return "Ảnh bị nghiêng quá nhiều. Vui lòng chụp ảnh thẳng.";
+        }
+
+        // Kiểm tra độ sáng (brightness) và độ nét (sharpness)
+        var quality = face.Quality;
+        if (quality != null)
+        {
+            if (quality.Brightness < 20f) return "Ảnh quá tối. Vui lòng chụp ở nơi có đủ ánh sáng.";
+            if (quality.Sharpness  < 20f) return "Ảnh bị mờ. Vui lòng chụp ảnh sắc nét hơn.";
+        }
+
+        return null; // Hợp lệ
+    }
+
     private async Task<byte[]> DownloadImageAsync(string url)
     {
         var http = _httpClientFactory.CreateClient();

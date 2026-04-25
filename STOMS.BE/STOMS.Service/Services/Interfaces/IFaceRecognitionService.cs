@@ -12,4 +12,10 @@ public interface IFaceRecognitionService
         long memberId,
         Stream imageStream,
         string contentType);
+
+    /// <summary>
+    /// Validate ảnh avatar: phải có đúng 1 khuôn mặt, rõ ràng, không bị che.
+    /// Trả về null nếu hợp lệ, trả về thông báo lỗi nếu không hợp lệ.
+    /// </summary>
+    Task<string?> ValidateAvatarFaceAsync(byte[] imageBytes);
 }
