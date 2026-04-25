@@ -365,12 +365,23 @@ public class ExpenseService : CrudService<Expense, ExpenseBM>, IExpenseService
         if (!expense.TaskReportId.HasValue || expense.TaskReportId.Value <= 0)
             throw new UnauthorizedAccessException("Expense không thuộc task report hợp lệ.");
 
-        var taskReport = await UnitOfWork.TaskReportRepository.GetByIdAsync(expense.TaskReportId.Value, trackChanges: false);
+        var taskReport = await UnitOfWork.TaskReportRepository.GetByIdWithDetailsAsync(expense.TaskReportId.Value);
         if (taskReport == null || !taskReport.MemberId.HasValue)
             throw new UnauthorizedAccessException("Task report không hợp lệ.");
 
         if (taskReport.MemberId.Value != memberId)
             throw new UnauthorizedAccessException("Bạn không có quyền chỉnh sửa expense này.");
+
+        // BR-125: Không được chỉnh sửa expense sau 48 giờ kể từ khi request chuyển sang Completed
+        var request = taskReport.Request;
+        if (request != null &&
+            request.Status == (short)RequestStatus.Completed &&
+            request.UpdatedAt.HasValue)
+        {
+            var hoursSinceCompleted = (VietnamTimeHelper.Now() - request.UpdatedAt.Value).TotalHours;
+            if (hoursSinceCompleted > 48)
+                throw new ArgumentException("Không thể chỉnh sửa expense sau 48 giờ kể từ khi yêu cầu hoàn thành.");
+        }
 
         if (amount.HasValue)
         {
@@ -431,6 +442,17 @@ public class ExpenseService : CrudService<Expense, ExpenseBM>, IExpenseService
 
         if (!taskReport.MemberId.HasValue || taskReport.MemberId.Value != memberId)
             throw new UnauthorizedAccessException("Bạn không có quyền tạo expense cho task này.");
+
+        // BR-125: Không được tạo expense sau 48 giờ kể từ khi request chuyển sang Completed
+        var request = taskReport.Request;
+        if (request != null &&
+            request.Status == (short)RequestStatus.Completed &&
+            request.UpdatedAt.HasValue)
+        {
+            var hoursSinceCompleted = (VietnamTimeHelper.Now() - request.UpdatedAt.Value).TotalHours;
+            if (hoursSinceCompleted > 48)
+                throw new ArgumentException("Không thể tạo expense sau 48 giờ kể từ khi yêu cầu hoàn thành.");
+        }
 
         var now = VietnamTimeHelper.Now();
         string? paymentUrl = null;
