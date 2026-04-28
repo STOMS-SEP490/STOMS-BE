@@ -24,6 +24,9 @@ public class ReservationBM
     public MemberBM CreatedByMember { get; set; }
     public int? TotalEquipments { get; set; }
 
+    // Filter field: list các trạng thái cần filter ["null", "true", "false"]
+    public List<string> IsTemporarilyCancelledStatuses { get; set; }
+
     public IReadOnlyList<EquipmentReservationBM> EquipmentReservations { get; set; }    
 
     public IReadOnlyList<SessionBM> Sessions { get; set; }

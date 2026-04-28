@@ -33,6 +33,30 @@ namespace STOMS.Service.Services.Implementations
         protected override IEntityRepository<Reservation> GetRepository()
             => UnitOfWork.ReservationRepository;
 
+        public override async Task<ReservationBM> GetByIdAsync(long id, bool includeDetails = true)
+        {
+            var entity = includeDetails
+                ? await UnitOfWork.ReservationRepository.GetByIdWithDetailsAsync(id)
+                : await UnitOfWork.ReservationRepository.GetByIdAsync(id);
+
+            if (entity == null)
+                return null;
+
+            var bm = _mapper.Map<ReservationBM>(entity);
+
+            // Tính toán IsTemporarilyCancelled theo logic: null > true > false
+            if (entity.EquipmentReservations != null && entity.EquipmentReservations.Any())
+            {
+                bm.IsTemporarilyCancelled = entity.EquipmentReservations.Any(er => er.IsTemporarilyCancelled == null)
+                    ? (bool?)null
+                    : entity.EquipmentReservations.Any(er => er.IsTemporarilyCancelled == true)
+                        ? true
+                        : false;
+            }
+
+            return bm;
+        }
+
         public async Task<PagedResult<EquipmentBM>> GetPagedAvailabilityAsync(
     CheckAvailabilityBM filter,
     int pageNumber,
@@ -485,14 +509,14 @@ namespace STOMS.Service.Services.Implementations
 
                 var pairsNotify = model.Zip(createdReservations, (m, r) => new { item = m, reservation = r });
 
-                var equipmentManagers = await UnitOfWork.MemberRepository.GetMembersByRoleAsync((short)StaffRole.EquipmentManager);
+                var equipmentSupervisors = await UnitOfWork.MemberRepository.GetMembersByRoleAsync((short)StaffRole.EquipmentSupervisor);
 
-                var managerIds = equipmentManagers
+                var supervisorIds = equipmentSupervisors
                     .Select(m => m.MemberId)
                     .Distinct()
                     .ToList();
 
-                if (managerIds.Any())
+                if (supervisorIds.Any())
                 {
                     foreach (var pair in pairsNotify)
                     {
@@ -516,7 +540,7 @@ namespace STOMS.Service.Services.Implementations
                             message = $"Đơn {pair.reservation.ReservationId} ({pair.reservation.StartAt:dd/MM HH:mm}) vừa được tạo. Vui lòng kiểm tra thiết bị và xác nhận khả năng đáp ứng.";
                         }
                         await _notificationService.SendPushToMembersAsync(
-                            memberIds: managerIds,
+                            memberIds: supervisorIds,
                             type: "RESERVATION",
                             title: "Có đơn yêu cầu thiết bị mới",
                             message: message
@@ -832,15 +856,15 @@ namespace STOMS.Service.Services.Implementations
                 );
                 await UnitOfWork.SaveChangesAsync();
 
-                var equipmentManagers = await UnitOfWork.MemberRepository
-    .GetMembersByRoleAsync((short)StaffRole.EquipmentManager);
+                var equipmentSupervisors = await UnitOfWork.MemberRepository
+    .GetMembersByRoleAsync((short)StaffRole.EquipmentSupervisor);
 
-                var managerIds = equipmentManagers
+                var supervisorIds = equipmentSupervisors
                     .Select(m => m.MemberId)
                     .Distinct()
                     .ToList();
 
-                if (managerIds.Any())
+                if (supervisorIds.Any())
                 {
                     var sessionList = sessions
                         .Where(s => model.SessionIds?.Contains(s.SessionId) == true)
@@ -863,7 +887,7 @@ namespace STOMS.Service.Services.Implementations
                     }
 
                     await _notificationService.SendPushToMembersAsync(
-                        memberIds: managerIds,
+                        memberIds: supervisorIds,
                         type: "RESERVATION",
                         title: "Đơn yêu cầu thiết bị đã được cập nhật",
                         message: message
@@ -929,17 +953,26 @@ namespace STOMS.Service.Services.Implementations
                 }
 
                 // filter theo EquipmentReservation
-                if (filter.IsTemporarilyCancelled.HasValue)
+                if (filter.IsTemporarilyCancelledStatuses != null && filter.IsTemporarilyCancelledStatuses.Any())
                 {
-                    if (filter.IsTemporarilyCancelled.Value)
+                    var statuses = filter.IsTemporarilyCancelledStatuses
+                        .Select(s => s?.Trim().ToLower())
+                        .Where(s => !string.IsNullOrEmpty(s))
+                        .Distinct()
+                        .ToList();
+
+                    if (statuses.Any())
                     {
-                        // Lấy reservation có ít nhất 1 equipment bị cancel
-                        query = query.Where(x => x.EquipmentReservations.Any(er => er.IsTemporarilyCancelled == true));
-                    }
-                    else
-                    {
-                        // Lấy reservation mà tất cả equipment không bị cancel
-                        query = query.Where(x => x.EquipmentReservations.All(er => er.IsTemporarilyCancelled != true));
+                        var hasNull = statuses.Contains("null");
+                        var hasTrue = statuses.Contains("true");
+                        var hasFalse = statuses.Contains("false");
+
+                        // Build query dựa trên các trạng thái được chọn
+                        query = query.Where(x =>
+                            (hasNull && x.EquipmentReservations.Any(er => er.IsTemporarilyCancelled == null)) ||
+                            (hasTrue && x.EquipmentReservations.Any(er => er.IsTemporarilyCancelled == true)) ||
+                            (hasFalse && x.EquipmentReservations.All(er => er.IsTemporarilyCancelled == false))
+                        );
                     }
                 }
             }
@@ -969,10 +1002,10 @@ namespace STOMS.Service.Services.Implementations
                             Email = x.CreatedByMember.User.Email,
                         }
                     },
-                    IsTemporarilyCancelled = x.EquipmentReservations.Any(er => er.IsTemporarilyCancelled == true)
-                        ? true
-                        : x.EquipmentReservations.Any(er => er.IsTemporarilyCancelled == null)
-                            ? (bool?)null
+                    IsTemporarilyCancelled = x.EquipmentReservations.Any(er => er.IsTemporarilyCancelled == null)
+                        ? (bool?)null
+                        : x.EquipmentReservations.Any(er => er.IsTemporarilyCancelled == true)
+                            ? true
                             : false,
                     TotalEquipments = x.EquipmentReservations.Count(),
                 })
