@@ -46,13 +46,13 @@ INSERT INTO roles (role_name) VALUES
   ('program coordinator'), -- role_id=3  (user role)
   ('teacher'),             -- role_id=4  (member role)
   ('ta'),                  -- role_id=5  (member role)
-  ('equipment manager');   -- role_id=6  (user role)
+  ('equipment supervisor');   -- role_id=6  (user role)
 
 -- =========================
 -- B) USERS
 -- user_id=1  : manager
--- user_id=2  : equipment manager 1 (Tran Quoc Bao)
--- user_id=3  : equipment manager 2 (Nguyen Lan Anh)
+-- user_id=2  : equipment supervisor 1 (Tran Quoc Bao)
+-- user_id=3  : equipment supervisor 2 (Nguyen Lan Anh)
 -- user_id=4  : PC1 (Nguyen Thi Hoa)
 -- user_id=5  : PC2 (Tran Minh Duc)
 -- user_id=6  : TL Team AI Education (Le Anh Khoa)
@@ -62,7 +62,7 @@ INSERT INTO roles (role_name) VALUES
 -- NOTE:
 --   - users.role_id dung du 6 role he thong theo bang roles
 --   - chi user co user role = teacher/ta moi co members.role_id tuong ung
---   - members.role_id cho phep NULL voi manager / program coordinator / equipment manager / team leader
+--   - members.role_id cho phep NULL voi manager / program coordinator / equipment supervisor / team leader
 INSERT INTO users (email, password_hash, is_active, role_id) VALUES
   ('manager@fpt.edu.vn',        '$2a$11$PM6vMx/fzfKPtvIvHgFgQucrNNhWI4NDZx0WT82IPfAUsYzN3arxe', true, 1),
   ('equipspr1@fpt.edu.vn',      '$2a$11$PM6vMx/fzfKPtvIvHgFgQucrNNhWI4NDZx0WT82IPfAUsYzN3arxe', true, 6),
@@ -99,7 +99,7 @@ INSERT INTO teams (team_name) VALUES
 -- =========================
 -- D) MEMBERS
 -- member.role_id:
---   - NULL cho manager / equipment manager / program coordinator
+--   - NULL cho manager / equipment supervisor / program coordinator
 --   - 4 = teacher => team_id phai NULL
 --   - 5 = ta; users.role_id = 2 (team leader) duoc map ve members.role_id = 5 theo yeu cau
 INSERT INTO members (user_id, email, role_id, team_id, avatar_url, full_name, phone, address, cin, bank_code, bank_name, tax_number) VALUES
@@ -797,7 +797,7 @@ INSERT INTO attendance (
 -- W) BORROWINGS & EQUIPMENT_BORROWINGS
 -- Luong nghiep vu:
 -- - Manager tao reservation truoc cho session
--- - Equipment manager xac nhan tung thiet bi trong equipment_reservations
+-- - Equipment supervisor xac nhan tung thiet bi trong equipment_reservations
 --   + false = da xac nhan
 --   + true  = tu choi / tam huy
 --   + null  = chua xac nhan
@@ -818,7 +818,7 @@ INSERT INTO borrowings (
   returned_due_date, created_at
 ) VALUES
   (3,'Muon thiet bi cho REQ-001 / Session 1 tu reservation #1',
-   'TA Phan Van An dai dien nhan 2 thiet bi da duoc equipment manager xac nhan truoc buoi hoc. Da tra day du sau session.',
+   'TA Phan Van An dai dien nhan 2 thiet bi da duoc equipment supervisor xac nhan truoc buoi hoc. Da tra day du sau session.',
    16, 2, '2026-04-16 12:00:00','2026-04-16 07:15:00'),
 
   (3,'Muon thiet bi cho REQ-001 / Session 2 tu reservation #2',

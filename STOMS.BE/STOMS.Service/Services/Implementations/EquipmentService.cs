@@ -398,10 +398,10 @@ namespace STOMS.Service.Services.Implementations
             try
             {
                 var futureReservations = await UnitOfWork.EquipmentReservationRepository.GetFutureReservationsAsync(id, now);
-                // Lấy Equipment Manager 1 lần cho thiết bị này
-                var equipmentManagers = await UnitOfWork.MemberRepository
-                    .GetMembersByRoleAsync((short)StaffRole.EquipmentManager);
-                var equipmentManagerIds = equipmentManagers
+                // Lấy Equipment Supervisor 1 lần cho thiết bị này
+                var equipmentSupervisors = await UnitOfWork.MemberRepository
+                    .GetMembersByRoleAsync((short)StaffRole.EquipmentSupervisor);
+                var equipmentSupervisorIds = equipmentSupervisors
                     .Select(m => m.MemberId)
                     .Distinct()
                     .ToList();
@@ -459,11 +459,11 @@ namespace STOMS.Service.Services.Implementations
                             //    );
                             //}
 
-                            // Notify Equipment Manager để xác nhận lại
-                            if (equipmentManagerIds.Any())
+                            // Notify Equipment Supervisor để xác nhận lại
+                            if (equipmentSupervisorIds.Any())
                             {
                                 await _notificationService.SendPushToMembersAsync(
-                                    memberIds: equipmentManagerIds,
+                                    memberIds: equipmentSupervisorIds,
                                     type: "RESERVATION",
                                     title: "Đơn yêu cầu thiết bị cần xác nhận lại",
                                     message: $"Đơn yêu cầu thiết bị ({sessionInfo}) đang chờ xác nhận lại do {reasonText}. " +
