@@ -8,7 +8,10 @@ public class ReservationFilterRequest
 {
     public long? ReservationId { get; set; }
 
-    public bool? IsTemporarilyCancelled { get; set; }
+    // Filter theo list trạng thái: ["null", "true", "false"]
+    // Ví dụ: ?IsTemporarilyCancelledStatuses=null&IsTemporarilyCancelledStatuses=true
+    // Sẽ lấy reservation có ít nhất 1 equipment có status = null HOẶC true
+    public List<string>? IsTemporarilyCancelledStatuses { get; set; }
 
     public long? CreatedByMemberId { get; set; }
 

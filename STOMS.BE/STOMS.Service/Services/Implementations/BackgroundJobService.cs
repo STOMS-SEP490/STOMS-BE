@@ -572,9 +572,9 @@ public class BackgroundJobService : IBackgroundJobService
         var managers = await _unitOfWork.MemberRepository.GetMembersByRoleAsync((short)StaffRole.Manager);
         var managerIds = managers.Select(m => m.MemberId).ToHashSet();
 
-        // 3) Lấy Equipment Manager 1 lần
-        var equipmentManagers = await _unitOfWork.MemberRepository.GetMembersByRoleAsync((short)StaffRole.EquipmentManager);
-        var equipmentManagerIds = equipmentManagers.Select(m => m.MemberId).ToHashSet();
+        // 3) Lấy Equipment Supervisor 1 lần
+        var equipmentSupervisors = await _unitOfWork.MemberRepository.GetMembersByRoleAsync((short)StaffRole.EquipmentSupervisor);
+        var equipmentSupervisorIds = equipmentSupervisors.Select(m => m.MemberId).ToHashSet();
 
         // ===== Notify session hôm nay =====   
         foreach (var session in sessionsToday)
@@ -623,13 +623,13 @@ public class BackgroundJobService : IBackgroundJobService
         var reservationsToday = await _unitOfWork.ReservationRepository.GetReservationsWithReservedEquipmentTodayAsync(today, tomorrow);
         Console.WriteLine($"[RESERVATION] Count: {reservationsToday.Count}");
 
-        if (reservationsToday.Any() && equipmentManagerIds.Any())
+        if (reservationsToday.Any() && equipmentSupervisorIds.Any())
         {
             var reservationMessage =
                 $"Có {reservationsToday.Count} đơn mượn thiết bị hôm nay. Vui lòng kiểm tra và chuẩn bị thiết bị.";
 
             await _notificationService.SendPushToMembersAsync(
-                equipmentManagerIds.ToList(),
+                equipmentSupervisorIds.ToList(),
                 "EQUIPMENT",
                 "Đơn yêu cầu thiết bị hôm nay",
                 reservationMessage
