@@ -118,7 +118,7 @@ namespace STOMS.Service.Services.Implementations
 
                 var memberItems = rosterMembers
                     // TA-only: chỉ lấy member role TA
-                    .Where(member => member.User?.RoleId == taRoleId)
+                    .Where(member => member?.RoleId == taRoleId)
                     .Where(member => team.LeaderMember == null || member.MemberId != team.LeaderMember.MemberId)
                     .Select(member => BuildMemberSuggestionItem(member, occupancy))
                     .ToList();
