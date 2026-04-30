@@ -740,7 +740,29 @@ namespace STOMS.Service.Services.Implementations
                 var newEquipmentIds = equipmentIds;
                 var newSessionIds = model.SessionIds ?? oldSessionIds;
 
+                // ===== CHECK REAL CHANGES =====
 
+                bool isTimeChanged =
+                    !isStarted &&
+                    (oldStart != model.StartAt || oldEnd != model.EndAt);
+
+                bool isEquipmentChanged =
+                    oldEquipmentIds.Count != newEquipmentIds.Count ||
+                    oldEquipmentIds.Except(newEquipmentIds).Any() ||
+                    newEquipmentIds.Except(oldEquipmentIds).Any();
+
+                bool isSessionChanged =
+                    oldSessionIds.Count != newSessionIds.Count ||
+                    oldSessionIds.Except(newSessionIds).Any() ||
+                    newSessionIds.Except(oldSessionIds).Any();
+
+                if (!isTimeChanged &&
+                    !isEquipmentChanged &&
+                    !isSessionChanged)
+                {
+                    throw new ArgumentException(
+                        "Không có thay đổi nào để cập nhật.");
+                }
                 // ===== TIME CHANGE =====
                 string timeChange = "";
 
@@ -787,16 +809,11 @@ namespace STOMS.Service.Services.Implementations
 
                 // ===== UPDATE DATA =====
                 // chỉ update thời gian khi reservation chưa bắt đầu
-                if (!isStarted)
+                if (isTimeChanged)
                 {
                     reservation.StartAt = model.StartAt;
                     reservation.EndAt = model.EndAt;
                 }
-
-                // kiểm tra có thay đổi thời gian hay không
-                bool isTimeChanged =
-                    !isStarted &&
-                    (oldStart != model.StartAt || oldEnd != model.EndAt);
 
                 // lưu trạng thái cũ của equipment
                 var oldStatusMap = reservation.EquipmentReservations

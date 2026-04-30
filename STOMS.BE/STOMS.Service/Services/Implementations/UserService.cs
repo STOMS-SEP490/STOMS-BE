@@ -234,6 +234,11 @@ namespace STOMS.Service.Services.Implementations
                         user.UserId
                     );
                 }
+                // chỉ map Member.RoleId khi User role là Teacher (4) hoặc Teaching Assistant (5)
+                long? mappedMemberRoleId =
+                    (roleId == 4 || roleId == 5)
+                        ? roleId
+                        : null;
 
                 foreach (var (user, item) in userEntities)
                 {
@@ -270,6 +275,10 @@ namespace STOMS.Service.Services.Implementations
                         BankCode = item.BankCode ?? "",
                         BankName = item.BankName ?? "",
                         TaxNumber = item.TaxNumber ?? "",
+                        // chỉ set role cho Teacher / TA
+                        // role khác => null
+                        RoleId = mappedMemberRoleId,
+
                         CreatedAt = VietnamTimeHelper.Now()
                     };
 
