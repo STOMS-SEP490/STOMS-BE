@@ -49,19 +49,19 @@ namespace STOMS.API.Controllers
         }
 
         // POST: api/users
-        [HttpPost]
-        public async Task<ActionResult<UserResponse>> Create(UserCreateRequest request)
-        {
-            var created = await _service.CreateAsync(
-                _mapper.Map<UserBM>(request));
+        //[HttpPost]
+        //public async Task<ActionResult<UserResponse>> Create(UserCreateRequest request)
+        //{
+        //    var created = await _service.CreateAsync(
+        //        _mapper.Map<UserBM>(request));
 
-            var response = _mapper.Map<UserResponse>(created);
+        //    var response = _mapper.Map<UserResponse>(created);
 
-            return CreatedAtAction(
-                nameof(GetById),
-                new { id = response.UserId },
-                response);
-        }
+        //    return CreatedAtAction(
+        //        nameof(GetById),
+        //        new { id = response.UserId },
+        //        response);
+        //}
 
         // POST: api/users/bulk — tạo hàng loạt user (mật khẩu mặc định stoms123). Mỗi phần tử có thể kèm thông tin member để tạo member tương ứng.
         [HttpPost("bulk")]
