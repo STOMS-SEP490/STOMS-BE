@@ -165,13 +165,13 @@ namespace STOMS.Service.Services.Implementations
         public override async Task<ContractBM> UpdateAsync(long id, ContractBM model)
         {
             if (id <= 0)
-                throw new ArgumentException("ContractId không hợp lệ (phải > 0).");
+                throw new ArgumentException("Id hợp đồng không hợp lệ (phải > 0).");
 
             //  Lấy contract hiện tại
             var existing = await UnitOfWork.ContractRepository.GetByIdAsync(id);
 
             if (existing == null)
-                throw new ArgumentException("Contract không tồn tại");
+                throw new ArgumentException("Hợp đồng này không tồn tại");
 
             // Check đã nhận tiền chưa
             if (existing.IsPaid == true)
@@ -227,10 +227,12 @@ namespace STOMS.Service.Services.Implementations
 
         public async Task<ContractBM> MarkAsPaidAsync(long id)
         {
+            if (id <= 0)
+                throw new ArgumentException("Id hợp đồng không hợp lệ (phải > 0).");
             var contract = await UnitOfWork.ContractRepository.GetByIdAsync(id);
 
             if (contract == null)
-                throw new ArgumentException("Contract không tồn tại");
+                throw new ArgumentException("Hợp đồng không tồn tại");
 
             if (contract.IsPaid == true)
                 throw new ArgumentException(

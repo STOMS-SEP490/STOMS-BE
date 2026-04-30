@@ -793,21 +793,39 @@ namespace STOMS.Service.Services.Implementations
                     reservation.EndAt = model.EndAt;
                 }
 
+                // kiểm tra có thay đổi thời gian hay không
+                bool isTimeChanged =
+                    !isStarted &&
+                    (oldStart != model.StartAt || oldEnd != model.EndAt);
 
+                // lưu trạng thái cũ của equipment
                 var oldStatusMap = reservation.EquipmentReservations
-                    .ToDictionary(er => er.EquipmentId, er => er.IsTemporarilyCancelled);
+                    .ToDictionary(
+                        er => er.EquipmentId,
+                        er => er.IsTemporarilyCancelled
+                    );
 
+                // xóa equipment cũ
                 UnitOfWork.EquipmentReservationRepository
                     .RemoveRange(reservation.EquipmentReservations);
 
+                // add lại equipment mới
                 foreach (var item in model.EquipmentReservations)
                 {
-                    oldStatusMap.TryGetValue(item.EquipmentId, out var previousStatus);
+                    bool? status = null;
+
+                    // chỉ giữ trạng thái cũ khi KHÔNG đổi thời gian
+                    if (!isTimeChanged &&
+                        oldStatusMap.TryGetValue(item.EquipmentId, out var oldStatus))
+                    {
+                        status = oldStatus;
+                    }
+
                     reservation.EquipmentReservations.Add(
                         new EquipmentReservation
                         {
                             EquipmentId = item.EquipmentId,
-                            IsTemporarilyCancelled = previousStatus,
+                            IsTemporarilyCancelled = status,
                             CreatedAt = now
                         });
                 }
