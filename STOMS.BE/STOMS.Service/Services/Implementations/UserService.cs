@@ -234,6 +234,11 @@ namespace STOMS.Service.Services.Implementations
                         user.UserId
                     );
                 }
+                // chỉ map Member.RoleId khi User role là Teacher (4) hoặc Teaching Assistant (5)
+                long? mappedMemberRoleId =
+                    (roleId == (short)StaffRole.Ta || roleId == (short)StaffRole.Teacher)
+                        ? roleId
+                        : null;
 
                 foreach (var (user, item) in userEntities)
                 {
@@ -245,8 +250,16 @@ namespace STOMS.Service.Services.Implementations
                     {
                         if (existingMember.UserId == null)
                         {
+
                             existingMember.UserId = user.UserId;
                             existingMember.UpdatedAt = VietnamTimeHelper.Now();
+                            // ưu tiên role từ User
+                            // nếu tạo user là Teacher hoặc TA thì update Member.RoleId theo User
+                            // role khác thì giữ nguyên Member.RoleId
+                            if (roleId == (short)StaffRole.Ta || roleId == (short)StaffRole.Teacher)
+                            {
+                                existingMember.RoleId = roleId;
+                            }
                             UnitOfWork.MemberRepository.Update(existingMember);
                             continue;
                         }
@@ -270,6 +283,10 @@ namespace STOMS.Service.Services.Implementations
                         BankCode = item.BankCode ?? "",
                         BankName = item.BankName ?? "",
                         TaxNumber = item.TaxNumber ?? "",
+                        // chỉ set role cho Teacher / TA
+                        // role khác => null
+                        RoleId = mappedMemberRoleId,
+
                         CreatedAt = VietnamTimeHelper.Now()
                     };
 
@@ -447,22 +464,36 @@ namespace STOMS.Service.Services.Implementations
                     var member = await UnitOfWork.MemberRepository
                         .GetByUserIdAsync(entity.UserId);
 
-                    if (member != null && member.TeamId != null)
+                    if (member != null )
                     {
-                        var team = await UnitOfWork.TeamRepository
-                            .GetByIdAsync(member.TeamId.Value, trackChanges: true);
-
-                        // Nếu là leader → clear leader
-                        if (team != null && team.LeaderMemberId == member.MemberId)
+                       
+                        // chỉ xử lý team khi member đang có team
+                        if (member.TeamId != null)
                         {
-                            team.LeaderMemberId = null;
-                            team.UpdatedAt = now;
-                            UnitOfWork.TeamRepository.Update(team);
-                        }
+                            var team = await UnitOfWork.TeamRepository
+                                .GetByIdAsync(member.TeamId.Value, trackChanges: true);
 
-                        // remove khỏi team
-                        member.TeamId = null;
-                        member.UpdatedAt = now;
+                            // Nếu là leader → clear leader
+                            if (team != null && team.LeaderMemberId == member.MemberId)
+                            {
+                                team.LeaderMemberId = null;
+                                team.UpdatedAt = now;
+                                UnitOfWork.TeamRepository.Update(team);
+                            }
+                        }
+                    
+                        // chỉ khi gán role Teacher (4) hoặc TA (5)
+                        // thì Member.RoleId mới update theo User.RoleId
+                        // role khác thì giữ nguyên
+                        if (roleId == (long)StaffRole.Teacher || roleId == (long)StaffRole.Ta)
+                        {
+                            member.RoleId = roleId;
+                        }
+                        // chỉ khi gán role Teacher thì mới đá khỏi team
+                        if (roleId == (long)StaffRole.Teacher)
+                        {
+                            member.TeamId = null;
+                        }
                         UnitOfWork.MemberRepository.Update(member);
 
                        

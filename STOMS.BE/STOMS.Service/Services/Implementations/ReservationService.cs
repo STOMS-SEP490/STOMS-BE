@@ -740,7 +740,29 @@ namespace STOMS.Service.Services.Implementations
                 var newEquipmentIds = equipmentIds;
                 var newSessionIds = model.SessionIds ?? oldSessionIds;
 
+                // ===== CHECK REAL CHANGES =====
 
+                bool isTimeChanged =
+                    !isStarted &&
+                    (oldStart != model.StartAt || oldEnd != model.EndAt);
+
+                bool isEquipmentChanged =
+                    oldEquipmentIds.Count != newEquipmentIds.Count ||
+                    oldEquipmentIds.Except(newEquipmentIds).Any() ||
+                    newEquipmentIds.Except(oldEquipmentIds).Any();
+
+                bool isSessionChanged =
+                    oldSessionIds.Count != newSessionIds.Count ||
+                    oldSessionIds.Except(newSessionIds).Any() ||
+                    newSessionIds.Except(oldSessionIds).Any();
+
+                if (!isTimeChanged &&
+                    !isEquipmentChanged &&
+                    !isSessionChanged)
+                {
+                    throw new ArgumentException(
+                        "Không có thay đổi nào để cập nhật.");
+                }
                 // ===== TIME CHANGE =====
                 string timeChange = "";
 
@@ -787,27 +809,40 @@ namespace STOMS.Service.Services.Implementations
 
                 // ===== UPDATE DATA =====
                 // chỉ update thời gian khi reservation chưa bắt đầu
-                if (!isStarted)
+                if (isTimeChanged)
                 {
                     reservation.StartAt = model.StartAt;
                     reservation.EndAt = model.EndAt;
                 }
 
-
+                // lưu trạng thái cũ của equipment
                 var oldStatusMap = reservation.EquipmentReservations
-                    .ToDictionary(er => er.EquipmentId, er => er.IsTemporarilyCancelled);
+                    .ToDictionary(
+                        er => er.EquipmentId,
+                        er => er.IsTemporarilyCancelled
+                    );
 
+                // xóa equipment cũ
                 UnitOfWork.EquipmentReservationRepository
                     .RemoveRange(reservation.EquipmentReservations);
 
+                // add lại equipment mới
                 foreach (var item in model.EquipmentReservations)
                 {
-                    oldStatusMap.TryGetValue(item.EquipmentId, out var previousStatus);
+                    bool? status = null;
+
+                    // chỉ giữ trạng thái cũ khi KHÔNG đổi thời gian
+                    if (!isTimeChanged &&
+                        oldStatusMap.TryGetValue(item.EquipmentId, out var oldStatus))
+                    {
+                        status = oldStatus;
+                    }
+
                     reservation.EquipmentReservations.Add(
                         new EquipmentReservation
                         {
                             EquipmentId = item.EquipmentId,
-                            IsTemporarilyCancelled = previousStatus,
+                            IsTemporarilyCancelled = status,
                             CreatedAt = now
                         });
                 }
