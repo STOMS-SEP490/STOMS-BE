@@ -185,3 +185,12 @@ public class RequestRejectRequest
     /// </summary>
     //public long? ApprovedByMemberId { get; set; }
 }
+
+public class RequestApproveRequest
+{
+    /// <summary>
+    /// Nếu false: trả về cảnh báo về khả năng đáp ứng nhân viên.
+    /// Nếu true: phê duyệt ngay lập tức.
+    /// </summary>
+    public bool IsConfirmed { get; set; }
+}

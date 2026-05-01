@@ -24,5 +24,7 @@ namespace STOMS.Service.Services.Interfaces
             RequestFilterBM filter,
             int pageNumber,
             int pageSize);
+
+        Task<RequestApprovalWarningBM?> CheckApprovalWarningsAsync(long id);
     }
 }

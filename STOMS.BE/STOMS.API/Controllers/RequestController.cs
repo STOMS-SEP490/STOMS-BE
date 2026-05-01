@@ -175,17 +175,41 @@ namespace STOMS.API.Controllers
         // PUT: api/requests/{id}/approve
         [HttpPut("{id:long}/approve")]
         [Authorize(Roles = "1")]
-        public async Task<ActionResult<RequestResponse>> Approve(long id)
+        public async Task<ActionResult> Approve(long id, [FromBody] RequestApproveRequest? request = null)
         {
             var memberId = GetMemberIdFromClaims();
             if (memberId == null)
                 return Unauthorized();
-            var approved = await _service.ApproveAsync(id, memberId.Value);
 
-            if (approved == null)
-                return NotFound();
+            var isConfirmed = request?.IsConfirmed ?? false;
 
-            return Ok(_mapper.Map<RequestResponse>(approved));
+            try
+            {
+                // Nếu chưa confirm, trả về cảnh báo
+                if (!isConfirmed)
+                {
+                    var warnings = await _service.CheckApprovalWarningsAsync(id);
+                    if (warnings == null)
+                        return NotFound(new { message = "Không tìm thấy yêu cầu này." });
+                    
+                    return Ok(_mapper.Map<RequestApprovalWarningResponse>(warnings));
+                }
+
+                // Nếu đã confirm, phê duyệt ngay
+                var approved = await _service.ApproveAsync(id, memberId.Value);
+                if (approved == null)
+                    return NotFound(new { message = "Không tìm thấy yêu cầu này." });
+
+                return Ok(_mapper.Map<RequestResponse>(approved));
+            }
+            catch (ArgumentException ex)
+            {
+                return BadRequest(new { message = ex.Message });
+            }
+            catch (NotFoundException ex)
+            {
+                return NotFound(new { message = ex.Message });
+            }
         }
 
         // PUT: api/requests/{id}/prepare-team-assignments
