@@ -636,6 +636,29 @@ namespace STOMS.API.Mapping
             CreateMap<SuitableTeamSuggestionBM, SuitableTeamSuggestionResponse>()
                 .ForMember(dest => dest.Topics, opt => opt.MapFrom(src => src.Topics))
                 .ReverseMap();
+            
+            // Member -> SuggestedStaffBM mapping for staff suggestions
+            CreateMap<Member, SuggestedStaffBM>()
+                .ForMember(dest => dest.Email, opt => opt.MapFrom(src => src.User != null ? src.User.Email : null))
+                .ForMember(dest => dest.RoleId, opt => opt.MapFrom(src => src.RoleId))
+                .ForMember(dest => dest.RoleName, opt => opt.MapFrom(src => src.Role != null ? src.Role.RoleName : string.Empty))
+                .ForMember(dest => dest.TeamId, opt => opt.MapFrom(src => src.TeamId))
+                .ForMember(dest => dest.TeamName, opt => opt.MapFrom(src => src.Team != null ? src.Team.TeamName : null))
+                .ForMember(dest => dest.Skills, opt => opt.MapFrom(src => 
+                    src.MemberSkills != null 
+                        ? src.MemberSkills.Where(ms => ms.Skill != null).Select(ms => new MemberSuggestionSkillBM
+                        {
+                            SkillId = ms.Skill.SkillId,
+                            SkillName = ms.Skill.SkillName
+                        }).ToList()
+                        : new List<MemberSuggestionSkillBM>()))
+                .ForMember(dest => dest.SkillMatchCount, opt => opt.Ignore())
+                .ForMember(dest => dest.AssignmentCountIn30Days, opt => opt.Ignore());
+            
+            // Request Approval Warning mappings
+            CreateMap<RequestApprovalWarningBM, RequestApprovalWarningResponse>();
+            CreateMap<SessionStaffWarningBM, SessionStaffWarningResponse>();
+            CreateMap<TeamAvailabilityBM, TeamAvailabilityResponse>();
             CreateMap<MemberBM, Member>()
                 .ForMember(dest => dest.MemberId, opt => opt.Ignore())
                 .ForMember(dest => dest.UserId, opt => opt.Ignore())
