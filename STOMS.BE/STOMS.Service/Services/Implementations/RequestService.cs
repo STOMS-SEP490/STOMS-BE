@@ -20,12 +20,21 @@ namespace STOMS.Service.Services.Implementations
     {
         private readonly IMapper _mapper;
         private readonly INotificationService _notificationService;
+        private readonly ISessionService _sessionService;
+        private readonly IAssignmentService _assignmentService;
 
-        public RequestService(IUnitOfWork unitOfWork, IMapper mapper, INotificationService notificationService)
+        public RequestService(
+            IUnitOfWork unitOfWork, 
+            IMapper mapper, 
+            INotificationService notificationService,
+            ISessionService sessionService,
+            IAssignmentService assignmentService)
             : base(unitOfWork, mapper)
         {
             _mapper = mapper;
             _notificationService = notificationService;
+            _sessionService = sessionService;
+            _assignmentService = assignmentService;
         }
 
         protected override IEntityRepository<Request> GetRepository()
@@ -1108,6 +1117,223 @@ namespace STOMS.Service.Services.Implementations
                 await transaction.RollbackAsync();
                 throw;
             }
+        }
+
+        public async Task<RequestApprovalWarningBM?> CheckApprovalWarningsAsync(long id)
+        {
+            if (id <= 0)
+                throw new ArgumentException("Mã yêu cầu không hợp lệ");
+
+            var entity = await UnitOfWork.RequestRepository.GetForApprovalAsync(id);
+            if (entity == null)
+                throw new NotFoundException("Không tìm thấy yêu cầu này");
+            if (entity.Status != (short)RequestStatus.Pending)
+                throw new ArgumentException("Chỉ có thể kiểm tra cảnh báo cho yêu cầu đang ở trạng thái Chờ duyệt.");
+
+            var sessionWarnings = new List<SessionStaffWarningBM>();
+
+            // Duyệt qua từng session để tính toán khả năng đáp ứng
+            foreach (var session in entity.Sessions ?? Enumerable.Empty<Session>())
+            {
+                var teachersRequired = session.TeachersRequired ?? 0;
+                var tasRequired = session.TasRequired ?? 0;
+                
+                // Teacher: Sử dụng thuật toán theo MEMBER (SuggestStaffAsync)
+                var teacherSuggestions = await GetTeacherSuggestionsForSessionAsync(session);
+                
+                // TA: Sử dụng thuật toán theo TEAM (SuggestSuitableTeamsAsync) - TÁI SỬ DỤNG
+                var teamSuggestions = await _sessionService.SuggestSuitableTeamsAsync(session.SessionId);
+                
+                // Kiểm tra khả năng đáp ứng
+                var canFulfillTeachers = teacherSuggestions.Count >= teachersRequired;
+                
+                // Với TA: kiểm tra xem có ít nhất 1 team đủ TA không
+                var canFulfillTas = (teamSuggestions?.Any(t => t.AvailableTaCount > tasRequired)) ?? false;
+                var canFulfill = canFulfillTeachers && canFulfillTas;
+
+                // Tính tổng số TA available từ tất cả teams
+                var totalAvailableTas = teamSuggestions?.Sum(t => t.AvailableTaCount) ?? 0;
+
+                // Tạo warning message
+                var warningParts = new List<string>();
+                
+                if (teachersRequired > 0)
+                {
+                    if (canFulfillTeachers)
+                        warningParts.Add($"Có đủ {teachersRequired} giảng viên");
+                    else
+                        warningParts.Add($"THIẾU giảng viên: Yêu cầu {teachersRequired} nhưng chỉ có {teacherSuggestions.Count} khả dụng");
+                }
+                
+                if (tasRequired > 0)
+                {
+                    if (canFulfillTas)
+                        warningParts.Add($"Có đủ {tasRequired} sinh viên");
+                    else
+                        warningParts.Add($"THIẾU trợ giảng: Yêu cầu {tasRequired} nhưng tổng cộng chỉ có {totalAvailableTas} khả dụng từ tất cả nhóm");
+                }
+
+                var warningMessage = string.Join(". ", warningParts) + ".";
+
+                // Chuyển đổi team suggestions sang TeamAvailabilityBM
+                var teamAvailabilities = ConvertToTeamAvailabilities(
+                    teamSuggestions ?? Array.Empty<SuitableTeamSuggestionBM>(),
+                    tasRequired);
+
+                sessionWarnings.Add(new SessionStaffWarningBM
+                {
+                    SessionId = session.SessionId,
+                    SessionNo = session.SessionNo,
+                    StartAt = session.StartAt,
+                    EndAt = session.EndAt,
+                    Location = session.Location ?? string.Empty,
+                    TeachersRequired = teachersRequired,
+                    TasRequired = tasRequired,
+                    SuggestedTeachers = teacherSuggestions.ToList(),
+                    SuggestedTeams = teamAvailabilities,
+                    CanFulfillRequirement = canFulfill,
+                    WarningMessage = warningMessage
+                });
+            }
+
+            return new RequestApprovalWarningBM
+            {
+                RequestId = entity.RequestId,
+                RequestCode = entity.RequestCode,
+                RequestName = entity.RequestName,
+                SessionWarnings = sessionWarnings
+            };
+        }
+
+        /// <summary>
+        /// Lấy gợi ý teachers cho session (theo từng member - logic từ AssignmentService.SuggestStaffAsync)
+        /// </summary>
+        private async Task<IReadOnlyList<SuggestedStaffBM>> GetTeacherSuggestionsForSessionAsync(Session session)
+        {
+            var targetRoleId = (long)StaffRole.Teacher;
+            var requiredSkillIds = ExtractSessionSkillIds(session);
+
+            // Teacher: lấy toàn bộ teachers trong hệ thống
+            var teachers = await UnitOfWork.MemberRepository.GetMembersWithSkillsByRoleAsync(targetRoleId);
+            var candidates = teachers?.ToList() ?? new List<Member>();
+
+            if (candidates.Count == 0)
+                return Array.Empty<SuggestedStaffBM>();
+
+            var candidateMemberIds = candidates.Select(m => m.MemberId).ToList();
+
+            // Lấy assignments trong khoảng thời gian ±15 ngày
+            var windowCenter = session.StartAt;
+            var windowStart = windowCenter.AddDays(-15);
+            var windowEnd = windowCenter.AddDays(15);
+
+            var nearbyAssignments = await UnitOfWork.AssignmentRepository
+                .GetAssignmentsForMembersWithinWindowAsync(
+                    candidateMemberIds,
+                    windowStart,
+                    windowEnd,
+                    session.SessionId);
+
+            var workloadByMemberId = nearbyAssignments
+                .GroupBy(a => a.StaffMemberId!.Value)
+                .ToDictionary(g => g.Key, g => g.Count());
+
+            // Lọc ra các members available (không conflict lịch)
+            var availableMembers = candidates
+                .Where(member => !HasScheduleConflict(member.MemberId, session, nearbyAssignments))
+                .Select(member =>
+                {
+                    var item = _mapper.Map<SuggestedStaffBM>(member);
+                    item.SkillMatchCount = CountMatchedSkills(member, requiredSkillIds);
+                    item.AssignmentCountIn30Days = workloadByMemberId.TryGetValue(member.MemberId, out var load)
+                        ? load
+                        : 0;
+                    return item;
+                })
+                .OrderByDescending(x => x.SkillMatchCount)
+                .ThenBy(x => x.AssignmentCountIn30Days)
+                .ThenBy(x => x.FullName)
+                .ThenBy(x => x.MemberId)
+                .ToList();
+
+            return availableMembers;
+        }
+
+        /// <summary>
+        /// <summary>
+        /// Chuyển đổi team suggestions từ SessionService sang TeamAvailabilityBM
+        /// </summary>
+        private List<TeamAvailabilityBM> ConvertToTeamAvailabilities(
+            IReadOnlyList<SuitableTeamSuggestionBM> teamSuggestions,
+            int tasRequired)
+        {
+            var result = new List<TeamAvailabilityBM>();
+
+            foreach (var team in teamSuggestions)
+            {
+                result.Add(new TeamAvailabilityBM
+                {
+                    TeamId = team.TeamId,
+                    TeamName = team.TeamName,
+                    TotalTaCount = team.TotalTaCount,
+                    AvailableTaCount = team.AvailableTaCount,
+                    MatchingSkillTaCount = team.MatchingSkillTaCount,
+                    CanMeetRequirement = team.AvailableTaCount >= tasRequired,
+                    AvailableMembers = team.Members
+                        .Where(m => !m.IsScheduleConflict) // Chỉ lấy members không bị conflict
+                        .ToList()
+                });
+            }
+
+            return result;
+        }
+
+        /// <summary>
+        /// Trích xuất skill IDs từ session
+        /// </summary>
+        private static HashSet<long> ExtractSessionSkillIds(Session session)
+        {
+            if (session.EventSession != null)
+            {
+                return session.EventSession.EventSessionSkills?
+                    .Where(ess => ess.IsActive)
+                    .Select(ess => ess.SkillId)
+                    .ToHashSet() ?? new HashSet<long>();
+            }
+
+            if (session.SubjectSession?.Subject != null)
+            {
+                return session.SubjectSession.Subject.SubjectSkills?
+                    .Where(ss => ss.IsActive)
+                    .Select(ss => ss.SkillId)
+                    .ToHashSet() ?? new HashSet<long>();
+            }
+
+            return new HashSet<long>();
+        }
+
+        private static int CountMatchedSkills(Member member, HashSet<long> requiredSkillIds)
+        {
+            if (requiredSkillIds.Count == 0)
+                return 0;
+
+            return member.MemberSkills?
+                .Where(ms => ms.IsActive && requiredSkillIds.Contains(ms.SkillId))
+                .Select(ms => ms.SkillId)
+                .Distinct()
+                .Count() ?? 0;
+        }
+
+        private static bool HasScheduleConflict(
+            long memberId,
+            Session currentSession,
+            IReadOnlyList<Assignment> nearbyAssignments)
+        {
+            return nearbyAssignments.Any(a =>
+                a.StaffMemberId == memberId &&
+                a.Session != null &&
+                a.Session.StartAt < currentSession.EndAt &&
+                a.Session.EndAt > currentSession.StartAt);
         }
 
         public async Task<RequestBM?> PrepareTeamAssignmentsAsync(long id)

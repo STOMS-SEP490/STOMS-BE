@@ -476,9 +476,13 @@ namespace STOMS.Service.Services.Implementations
                             // Nếu là leader → clear leader
                             if (team != null && team.LeaderMemberId == member.MemberId)
                             {
-                                team.LeaderMemberId = null;
-                                team.UpdatedAt = now;
-                                UnitOfWork.TeamRepository.Update(team);
+                                //team.LeaderMemberId = null;
+                                //team.UpdatedAt = now;
+                                //UnitOfWork.TeamRepository.Update(team);
+                                 throw new ConflictException(
+                                   $"Người dùng này hiện đang là trưởng nhóm của nhóm '{team.TeamName}'. " +
+                                   $"Vui lòng cập nhật trưởng nhóm mới trước khi thay đổi vai trò."
+                               );   
                             }
                         }
                     

@@ -200,9 +200,9 @@ GetPagedWithDetailsAsync(
                     .ThenInclude(u => u.Role)
                 .Include(m => m.MemberSkills)
                     .ThenInclude(ms => ms.Skill)
-                .Where(m => m.RoleId == roleId
-                            && m.User != null
-                            && m.User.IsActive)
+                .Where(m => m.RoleId == roleId)
+                            //&& m.User != null
+                            //&& m.User.IsActive)
                 .ToListAsync();
         }
 
