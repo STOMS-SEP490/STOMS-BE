@@ -65,5 +65,23 @@ namespace STOMS.Repository.Repositories.Interfaces
 
         Task<List<Session>> GetSessionsForExportAsync(DateTime? startAt, DateTime? endAt);
 
+        /// <summary>
+        /// Lấy sessions "sẽ diễn ra" trùng giờ với session hiện tại
+        /// Bao gồm EventSession, SubjectSession, TeamSessions để tính reserved slots
+        /// </summary>
+        Task<IReadOnlyList<Session>> GetApprovedConflictingSessionsAsync(
+            long excludeSessionId,
+            DateTime sessionStart,
+            DateTime sessionEnd);
+
+        /// <summary>
+        /// Lấy sessions trùng giờ theo danh sách statuses
+        /// </summary>
+        Task<IReadOnlyList<Session>> GetConflictingSessionsByStatusAsync(
+            long excludeSessionId,
+            DateTime sessionStart,
+            DateTime sessionEnd,
+            short[] statuses);
+
     }
 }

@@ -658,7 +658,6 @@ namespace STOMS.API.Mapping
             // Request Approval Warning mappings
             CreateMap<RequestApprovalWarningBM, RequestApprovalWarningResponse>();
             CreateMap<SessionStaffWarningBM, SessionStaffWarningResponse>();
-            CreateMap<TeamAvailabilityBM, TeamAvailabilityResponse>();
             CreateMap<MemberBM, Member>()
                 .ForMember(dest => dest.MemberId, opt => opt.Ignore())
                 .ForMember(dest => dest.UserId, opt => opt.Ignore())

@@ -480,6 +480,12 @@ namespace STOMS.Repository.Repositories.Implementations
                         .ThenInclude(ts => ts.Team)
                 .Include(r => r.Sessions)
                     .ThenInclude(s => s.Assignments)
+                .Include(r => r.Sessions)
+                    .ThenInclude(s => s.EventSession)
+                        .ThenInclude(es => es.EventSessionTopics)
+                .Include(r => r.Sessions)
+                    .ThenInclude(s => s.SubjectSession)
+                        .ThenInclude(ss => ss.Subject)
                 .FirstOrDefaultAsync(r => r.RequestId == id);
         }
 

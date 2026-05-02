@@ -29,14 +29,14 @@ public class SessionStaffWarningResponse
     public int TasRequired { get; set; }
     
     /// <summary>
-    /// Danh sách giảng viên được gợi ý (theo từng member)
+    /// Số giảng viên khả dụng
     /// </summary>
-    public List<SuggestedStaffResponse> SuggestedTeachers { get; set; }
+    public int AvailableTeacherCount { get; set; }
     
     /// <summary>
-    /// Danh sách các team được gợi ý cho TAs
+    /// Số trợ giảng khả dụng (tổng từ tất cả teams)
     /// </summary>
-    public List<TeamAvailabilityResponse> SuggestedTeams { get; set; }
+    public int AvailableTaCount { get; set; }
     
     /// <summary>
     /// Có đủ nhân viên để đáp ứng yêu cầu hay không
@@ -47,26 +47,4 @@ public class SessionStaffWarningResponse
     /// Thông báo cảnh báo tổng quan
     /// </summary>
     public string WarningMessage { get; set; }
-}
-
-/// <summary>
-/// Thông tin về khả năng đáp ứng của từng team
-/// </summary>
-public class TeamAvailabilityResponse
-{
-    public long TeamId { get; set; }
-    public string TeamName { get; set; }
-    public int TotalTaCount { get; set; }
-    public int AvailableTaCount { get; set; }
-    public int MatchingSkillTaCount { get; set; }
-    
-    /// <summary>
-    /// Team này có đủ TA để đáp ứng yêu cầu hay không
-    /// </summary>
-    public bool CanMeetRequirement { get; set; }
-    
-    /// <summary>
-    /// Danh sách members có sẵn
-    /// </summary>
-    public List<MemberSuggestionItemResponse> AvailableMembers { get; set; }
 }
