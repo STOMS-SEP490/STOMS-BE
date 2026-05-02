@@ -1264,7 +1264,8 @@ namespace STOMS.Service.Services.Implementations
                     currentSession.EndAt,
                     new[] { 
                         (short)SessionStatus.Approved,
-                        (short)SessionStatus.Assigning, 
+                        (short)SessionStatus.Assigning,
+                        (short)SessionStatus.AssignmentRejected,
                         (short)SessionStatus.Assigned,
                         (short)SessionStatus.Ongoing 
                     });
@@ -1307,7 +1308,8 @@ namespace STOMS.Service.Services.Implementations
                     currentSession.EndAt,
                     new[] { 
                         (short)SessionStatus.Approved,
-                        (short)SessionStatus.Assigning, 
+                        (short)SessionStatus.Assigning,
+                        (short)SessionStatus.AssignmentRejected,
                         (short)SessionStatus.Assigned,
                         (short)SessionStatus.Ongoing 
                     });
