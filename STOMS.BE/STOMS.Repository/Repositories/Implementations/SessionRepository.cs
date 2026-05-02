@@ -673,5 +673,52 @@ GetPagedWithDetailsAsync(
 
             return await query.ToListAsync();
         }
+
+        public async Task<IReadOnlyList<Session>> GetApprovedConflictingSessionsAsync(
+            long excludeSessionId,
+            DateTime sessionStart,
+            DateTime sessionEnd)
+        {
+            return await _dbContext.Sessions
+                .AsNoTracking()
+                .Include(s => s.EventSession)
+                    .ThenInclude(es => es.EventSessionTopics)
+                .Include(s => s.SubjectSession)
+                    .ThenInclude(ss => ss.Subject)
+                        .ThenInclude(subj => subj.Topic)
+                .Include(s => s.TeamSessions)
+                    .ThenInclude(ts => ts.Team)
+                        .ThenInclude(t => t.TeamTopics)
+                .Where(s =>
+                    s.SessionId != excludeSessionId &&
+                    s.Status == 2 &&
+                    s.StartAt < sessionEnd &&
+                    s.EndAt > sessionStart)
+                .ToListAsync();
+        }
+
+        public async Task<IReadOnlyList<Session>> GetConflictingSessionsByStatusAsync(
+            long excludeSessionId,
+            DateTime sessionStart,
+            DateTime sessionEnd,
+            short[] statuses)
+        {
+            return await _dbContext.Sessions
+                .AsNoTracking()
+                .Include(s => s.EventSession)
+                    .ThenInclude(es => es.EventSessionTopics)
+                .Include(s => s.SubjectSession)
+                    .ThenInclude(ss => ss.Subject)
+                        .ThenInclude(subj => subj.Topic)
+                .Include(s => s.TeamSessions)
+                    .ThenInclude(ts => ts.Team)
+                        .ThenInclude(t => t.TeamTopics)
+                .Where(s =>
+                    s.SessionId != excludeSessionId &&
+                    statuses.Contains(s.Status) &&
+                    s.StartAt < sessionEnd &&
+                    s.EndAt > sessionStart)
+                .ToListAsync();
+        }
     }
 }
