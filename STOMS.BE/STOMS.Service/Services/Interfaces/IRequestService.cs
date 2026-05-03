@@ -26,5 +26,10 @@ namespace STOMS.Service.Services.Interfaces
             int pageSize);
 
         Task<RequestApprovalWarningBM?> CheckApprovalWarningsAsync(long id);
+
+        /// <summary>
+        /// Xóa Request - chỉ người tạo (ProgramCoordinator) mới được xóa và chỉ khi Request ở trạng thái Pending.
+        /// </summary>
+        Task<bool> DeleteAsync(long id, long memberId);
     }
 }
