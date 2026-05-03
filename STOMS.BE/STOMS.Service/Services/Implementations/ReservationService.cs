@@ -134,7 +134,7 @@ namespace STOMS.Service.Services.Implementations
             query = query.Where(e =>
                 !e.EquipmentBorrowings.Any(b =>
                     b.Status == (short)EquipmentBorrowingStatus.Borrowed &&
-                    b.CheckinAt < filter.EndAt &&
+                    b.CheckoutAt < filter.EndAt &&
                     b.Borrowing.ReturnedDueDate > filter.StartAt));
 
             var totalItems = await query.CountAsync();
@@ -265,7 +265,6 @@ namespace STOMS.Service.Services.Implementations
 
                 var allowedStatuses = new HashSet<short>
             {
-                (short)SessionStatus.Pending,              // 1
                 (short)SessionStatus.Approved,             // 2
                 (short)SessionStatus.Assigning,            // 4
                 (short)SessionStatus.AssignmentRejected,   // 5
@@ -505,50 +504,57 @@ namespace STOMS.Service.Services.Implementations
 
                 await UnitOfWork.SaveChangesAsync();
 
+                await transaction.CommitAsync();
 
-
-                var pairsNotify = model.Zip(createdReservations, (m, r) => new { item = m, reservation = r });
-
-                var equipmentSupervisors = await UnitOfWork.MemberRepository.GetMembersByRoleAsync((short)StaffRole.EquipmentSupervisor);
-
-                var supervisorIds = equipmentSupervisors
-                    .Select(m => m.MemberId)
-                    .Distinct()
-                    .ToList();
-
-                if (supervisorIds.Any())
+                // ===== NOTIFICATION (GỬI SAU KHI COMMIT) =====
+                try
                 {
-                    foreach (var pair in pairsNotify)
-                    {
-                        var sessionList = sessions
-                        .Where(s => pair.item.SessionIds != null && pair.item.SessionIds.Contains(s.SessionId))
+                    var pairsNotify = model.Zip(createdReservations, (m, r) => new { item = m, reservation = r });
+
+                    var equipmentSupervisors = await UnitOfWork.MemberRepository.GetMembersByRoleAsync((short)StaffRole.EquipmentSupervisor);
+
+                    var supervisorIds = equipmentSupervisors
+                        .Select(m => m.MemberId)
+                        .Distinct()
                         .ToList();
 
-                        string message;
-
-                        if (sessionList.Any())
+                    if (supervisorIds.Any())
+                    {
+                        foreach (var pair in pairsNotify)
                         {
-                            var sessionInfo = string.Join(", ", sessionList.Select(s => $"Buổi {s.SessionNo}"));
-                            var requestCode = sessionList.FirstOrDefault()?.Request?.RequestCode;
+                            var sessionList = sessions
+                            .Where(s => pair.item.SessionIds != null && pair.item.SessionIds.Contains(s.SessionId))
+                            .ToList();
 
-                            message = !string.IsNullOrEmpty(requestCode)
-                                ? $"Đơn yêu cầu thiết bị (Yêu cầu :{requestCode} - { sessionInfo}) vừa được tạo. Vui lòng kiểm tra thiết bị và xác nhận khả năng đáp ứng."
-                                : $"Đơn {pair.reservation.ReservationId} ({sessionInfo}) vừa được tạo. Vui lòng kiểm tra thiết bị và xác nhận khả năng đáp ứng.";
+                            string message;
+
+                            if (sessionList.Any())
+                            {
+                                var sessionInfo = string.Join(", ", sessionList.Select(s => $"Buổi {s.SessionNo}"));
+                                var requestCode = sessionList.FirstOrDefault()?.Request?.RequestCode;
+
+                                message = !string.IsNullOrEmpty(requestCode)
+                                    ? $"Đơn yêu cầu thiết bị (Yêu cầu :{requestCode} - { sessionInfo}) vừa được tạo. Vui lòng kiểm tra thiết bị và xác nhận khả năng đáp ứng."
+                                    : $"Đơn {pair.reservation.ReservationId} ({sessionInfo}) vừa được tạo. Vui lòng kiểm tra thiết bị và xác nhận khả năng đáp ứng.";
+                            }
+                            else
+                            {
+                                message = $"Đơn {pair.reservation.ReservationId} ({pair.reservation.StartAt:dd/MM HH:mm}) vừa được tạo. Vui lòng kiểm tra thiết bị và xác nhận khả năng đáp ứng.";
+                            }
+                            await _notificationService.SendPushToMembersAsync(
+                                memberIds: supervisorIds,
+                                type: "RESERVATION",
+                                title: "Có đơn yêu cầu thiết bị mới",
+                                message: message
+                            );
                         }
-                        else
-                        {
-                            message = $"Đơn {pair.reservation.ReservationId} ({pair.reservation.StartAt:dd/MM HH:mm}) vừa được tạo. Vui lòng kiểm tra thiết bị và xác nhận khả năng đáp ứng.";
-                        }
-                        await _notificationService.SendPushToMembersAsync(
-                            memberIds: supervisorIds,
-                            type: "RESERVATION",
-                            title: "Có đơn yêu cầu thiết bị mới",
-                            message: message
-                        );
                     }
                 }
-
-                await transaction.CommitAsync();
+                catch (Exception)
+                {
+                    // Log lỗi nhưng không throw để không ảnh hưởng việc tạo reservation
+                    // Reservation đã được tạo thành công
+                }
 
                 var ids = createdReservations
                     .Select(x => x.ReservationId)
@@ -614,21 +620,12 @@ namespace STOMS.Service.Services.Implementations
             if (reservation.CreatedByMemberId != createdByMember.MemberId)
                 throw new ArgumentException("Bạn không phải là người tạo đơn yêu cầu thiết bị trước này nên không thể cập nhật.");
 
-            // Nếu reservation đã kết thúc thành không cho chỉnh sửa gì
-            if (reservation.EndAt <= now)
-                throw new ArgumentException(
-                    $"Đơn yêu cầu thiết bị đã kết thúc lúc {reservation.EndAt:dd/MM/yyyy HH:mm}. Không thể chỉnh sửa đơn đã kết thúc.");
-
             // Nếu reservation đã bắt đầu thành không cho chỉnh sửa thời gian
-            bool isStarted = reservation.StartAt <= now;
+            if (reservation.StartAt <= now)
+                throw new ArgumentException(
+                    $"Đơn yêu cầu thiết bị đã bắt đầu lúc {reservation.StartAt:dd/MM/yyyy HH:mm}. Không thể chỉnh sửa đơn đã bắt đầu.");
 
-            if (isStarted)
-            {
-                if (model.StartAt != reservation.StartAt || model.EndAt != reservation.EndAt)
-                    throw new ArgumentException(
-                        $"Đơn yêu cầu thiết bị đã bắt đầu lúc {reservation.StartAt:dd/MM/yyyy HH:mm}. Không thể thay đổi thời gian khi đơn đã bắt đầu.");
-            }
-
+          
             // Check session tồn tại
             var sessions = new List<Session>();
 
@@ -642,7 +639,6 @@ namespace STOMS.Service.Services.Implementations
 
                 var allowedStatuses = new HashSet<short>
             {
-                (short)SessionStatus.Pending,              // 1
                 (short)SessionStatus.Approved,             // 2
                 (short)SessionStatus.Assigning,            // 4
                 (short)SessionStatus.AssignmentRejected,   // 5
@@ -743,7 +739,6 @@ namespace STOMS.Service.Services.Implementations
                 // ===== CHECK REAL CHANGES =====
 
                 bool isTimeChanged =
-                    !isStarted &&
                     (oldStart != model.StartAt || oldEnd != model.EndAt);
 
                 bool isEquipmentChanged =
@@ -766,7 +761,7 @@ namespace STOMS.Service.Services.Implementations
                 // ===== TIME CHANGE =====
                 string timeChange = "";
 
-                if (!isStarted && (oldStart != model.StartAt || oldEnd != model.EndAt))
+                if (oldStart != model.StartAt || oldEnd != model.EndAt)
                 {
                     timeChange =
                         $"Thời gian: {oldStart:dd/MM/yyyy HH:mm} đến {oldEnd:dd/MM/yyyy HH:mm} thành " +
@@ -891,45 +886,54 @@ namespace STOMS.Service.Services.Implementations
                 );
                 await UnitOfWork.SaveChangesAsync();
 
-                var equipmentSupervisors = await UnitOfWork.MemberRepository
-    .GetMembersByRoleAsync((short)StaffRole.EquipmentSupervisor);
+                await transaction.CommitAsync();
 
-                var supervisorIds = equipmentSupervisors
-                    .Select(m => m.MemberId)
-                    .Distinct()
-                    .ToList();
-
-                if (supervisorIds.Any())
+                // ===== NOTIFICATION (GỬI SAU KHI COMMIT) =====
+                try
                 {
-                    var sessionList = sessions
-                        .Where(s => model.SessionIds?.Contains(s.SessionId) == true)
+                    var equipmentSupervisors = await UnitOfWork.MemberRepository
+                        .GetMembersByRoleAsync((short)StaffRole.EquipmentSupervisor);
+
+                    var supervisorIds = equipmentSupervisors
+                        .Select(m => m.MemberId)
+                        .Distinct()
                         .ToList();
 
-                    string message;
-
-                    if (sessionList.Any())
+                    if (supervisorIds.Any())
                     {
-                        var sessionInfo = string.Join(", ", sessionList.Select(s => $"Buổi {s.SessionNo}"));
-                        var requestCode = sessionList.FirstOrDefault()?.Request?.RequestCode;
+                        var sessionList = sessions
+                            .Where(s => model.SessionIds?.Contains(s.SessionId) == true)
+                            .ToList();
 
-                        message = !string.IsNullOrEmpty(requestCode)
-                            ? $"Đơn yêu cầu thiết bị (Yêu cầu :{requestCode} - {sessionInfo}) vừa được cập nhật lại. Vui lòng kiểm tra lại khả năng đáp ứng thiết bị."
-                            : $"Đơn {reservation.ReservationId} ({sessionInfo}) vừa được cập nhật. Vui lòng kiểm tra lại khả năng đáp ứng thiết bị.";
-                    }
-                    else
-                    {
-                        message = $"Đơn {reservation.ReservationId} ({reservation.StartAt:dd/MM HH:mm}) vừa được cập nhật. Vui lòng kiểm tra lại khả năng đáp ứng thiết bị.";
-                    }
+                        string message;
 
-                    await _notificationService.SendPushToMembersAsync(
-                        memberIds: supervisorIds,
-                        type: "RESERVATION",
-                        title: "Đơn yêu cầu thiết bị đã được cập nhật",
-                        message: message
-                    );
+                        if (sessionList.Any())
+                        {
+                            var sessionInfo = string.Join(", ", sessionList.Select(s => $"Buổi {s.SessionNo}"));
+                            var requestCode = sessionList.FirstOrDefault()?.Request?.RequestCode;
+
+                            message = !string.IsNullOrEmpty(requestCode)
+                                ? $"Đơn yêu cầu thiết bị (Yêu cầu :{requestCode} - {sessionInfo}) vừa được cập nhật lại. Vui lòng kiểm tra lại khả năng đáp ứng thiết bị."
+                                : $"Đơn {reservation.ReservationId} ({sessionInfo}) vừa được cập nhật. Vui lòng kiểm tra lại khả năng đáp ứng thiết bị.";
+                        }
+                        else
+                        {
+                            message = $"Đơn {reservation.ReservationId} ({reservation.StartAt:dd/MM HH:mm}) vừa được cập nhật. Vui lòng kiểm tra lại khả năng đáp ứng thiết bị.";
+                        }
+
+                        await _notificationService.SendPushToMembersAsync(
+                            memberIds: supervisorIds,
+                            type: "RESERVATION",
+                            title: "Đơn yêu cầu thiết bị đã được cập nhật",
+                            message: message
+                        );
+                    }
                 }
-
-                await transaction.CommitAsync();
+                catch (Exception)
+                {
+                    // Log lỗi nhưng không throw để không ảnh hưởng việc update reservation
+                    // Reservation đã được update thành công
+                }
 
                 return await GetByIdAsync(id, true);
             }
@@ -1056,7 +1060,7 @@ namespace STOMS.Service.Services.Implementations
             };
         }
 
-        public async Task<ReservationBM> CancelEquipmentReservationsAsync(long reservationId, List<long> equipmentIds)
+        public async Task<ReservationBM> CancelEquipmentReservationsAsync(long reservationId, List<long> equipmentIds, long userId)
         {
             var now = VietnamTimeHelper.Now();
 
@@ -1072,8 +1076,8 @@ namespace STOMS.Service.Services.Implementations
             if (reservation == null)
                 throw new ArgumentException($"Đơn yêu cầu thiết bị với mã {reservationId} không tồn tại trong hệ thống.");
 
-            if (reservation.EndAt <= now)
-                throw new ArgumentException($"Đơn yêu cầu thiết bị mã {reservationId} đã kết thúc lúc {reservation.EndAt:dd/MM/yyyy HH:mm}. Không thể hủy cấp thiết bị của đơn đã kết thúc.");
+            if (reservation.StartAt <= now)
+                throw new ArgumentException($"Đơn yêu cầu thiết bị mã {reservationId} đã bắt đầu lúc {reservation.StartAt:dd/MM/yyyy HH:mm}. Không thể hủy cấp thiết bị của đơn đã bắt đầu.");
 
             var reservationEquipmentIds = reservation.EquipmentReservations.Select(er => er.EquipmentId).ToList();
             var notInReservation = equipmentIds.Except(reservationEquipmentIds).ToList();
@@ -1085,6 +1089,11 @@ namespace STOMS.Service.Services.Implementations
             if (notFoundIds.Any())
                 throw new ArgumentException($"Thiết bị mã {string.Join(", ", notFoundIds)} không tồn tại trong hệ thống.");
 
+            // Get member info for audit log
+            var member = await UnitOfWork.MemberRepository.GetByUserIdAsync(userId);
+            if (member == null)
+                throw new ArgumentException("Người dùng không tồn tại.");
+
             var toCancel = reservation.EquipmentReservations
                 .Where(er => equipmentIds.Contains(er.EquipmentId))
                 .ToList();
@@ -1095,6 +1104,21 @@ namespace STOMS.Service.Services.Implementations
             }
 
             await UnitOfWork.SaveChangesAsync();
+
+            // ===== AUDIT LOG =====
+            var actorName = member.FullName ?? "Unknown";
+            var equipmentInfo = string.Join(", ", equipmentIds);
+            
+            await UnitOfWork.AuditLogRepository.AddAuditLogAsync(
+                userId,
+                (short)AuditEntityType.Reservation,
+                "CANCEL_EQUIPMENT",
+                $"Giám sát thiết bị {actorName} đã hủy cấp {toCancel.Count} thiết bị (EquipmentIds: {equipmentInfo}) cho đơn yêu cầu thiết bị (ReservationId: {reservationId}).",
+                reservationId
+            );
+
+            await UnitOfWork.SaveChangesAsync();
+
             var sessionInfos = reservation.Sessions
              .Select(s => $"Buổi {s.SessionNo}")
              .ToList();
@@ -1121,7 +1145,7 @@ namespace STOMS.Service.Services.Implementations
             return await GetByIdAsync(reservationId, true);
         }
 
-        public async Task<ReservationBM> UncancelEquipmentReservationsAsync(long reservationId, List<long> equipmentIds)
+        public async Task<ReservationBM> UncancelEquipmentReservationsAsync(long reservationId, List<long> equipmentIds, long userId)
         {
             var now = VietnamTimeHelper.Now();
 
@@ -1136,8 +1160,8 @@ namespace STOMS.Service.Services.Implementations
             if (reservation == null)
                 throw new ArgumentException($"Đơn yêu cầu thiết bị với mã {reservationId} không tồn tại trong hệ thống.");
 
-            if (reservation.EndAt <= now)
-                throw new ArgumentException($"Đơn yêu cầu thiết bị mã {reservationId} đã kết thúc lúc {reservation.EndAt:dd/MM/yyyy HH:mm}. Không thể cấp thiết bị cho đơn đã kết thúc.");
+            if (reservation.StartAt <= now)
+                throw new ArgumentException($"Đơn yêu cầu thiết bị mã {reservationId} đã bắt đầu lúc {reservation.StartAt:dd/MM/yyyy HH:mm}. Không thể cấp thiết bị cho đơn đã bắt đầu.");
 
             var reservationEquipmentIds = reservation.EquipmentReservations.Select(er => er.EquipmentId).ToList();
             var notInReservation = equipmentIds.Except(reservationEquipmentIds).ToList();
@@ -1169,6 +1193,11 @@ namespace STOMS.Service.Services.Implementations
                 throw new ArgumentException($"Thiết bị đã có đơn khác trùng thời gian {reservation.StartAt:dd/MM/yyyy HH:mm} - {reservation.EndAt:dd/MM/yyyy HH:mm}: {message}");
             }
 
+            // Get member info for audit log
+            var member = await UnitOfWork.MemberRepository.GetByUserIdAsync(userId);
+            if (member == null)
+                throw new ArgumentException("Người dùng không tồn tại.");
+
             var toUncancel = reservation.EquipmentReservations
                 .Where(er => equipmentIds.Contains(er.EquipmentId))
                 .ToList();
@@ -1179,6 +1208,42 @@ namespace STOMS.Service.Services.Implementations
             }
 
             await UnitOfWork.SaveChangesAsync();
+
+            // ===== AUDIT LOG =====
+            var actorName = member.FullName ?? "Unknown";
+            var equipmentInfo = string.Join(", ", equipmentIds);
+            
+            await UnitOfWork.AuditLogRepository.AddAuditLogAsync(
+                userId,
+                (short)AuditEntityType.Reservation,
+                "UNCANCEL_EQUIPMENT",
+                $"Giám sát thiết bị {actorName} đã xác nhận đáp ứng {toUncancel.Count} thiết bị (EquipmentIds: {equipmentInfo}) cho đơn yêu cầu thiết bị (ReservationId: {reservationId}).",
+                reservationId
+            );
+
+            await UnitOfWork.SaveChangesAsync();
+
+            // ===== NOTIFICATION (CHỈ KHI TẤT CẢ THIẾT BỊ ĐÃ ĐƯỢC XÁC NHẬN) =====
+            // Check xem tất cả thiết bị đã được confirm chưa
+            var allEquipmentsConfirmed = reservation.EquipmentReservations.All(er => er.IsTemporarilyCancelled == false);
+
+            if (allEquipmentsConfirmed && reservation.CreatedByMemberId.HasValue)
+            {
+                var sessionInfos = reservation.Sessions
+                    .Select(s => $"Buổi {s.SessionNo}")
+                    .ToList();
+
+                var requestCode = reservation.Sessions
+                    .Select(s => s.Request?.RequestCode)
+                    .FirstOrDefault();
+
+                await _notificationService.SendPushToMembersAsync(
+                    memberIds: new List<long> { reservation.CreatedByMemberId.Value },
+                    type: "RESERVATION",
+                    title: "Đơn yêu cầu thiết bị đã được xác nhận đầy đủ",
+                    message: $"Đơn yêu cầu thiết bị (Yêu cầu {requestCode} - {string.Join(", ", sessionInfos)}) đã được xác nhận đầy đủ. Tất cả {reservation.EquipmentReservations.Count} thiết bị đã sẵn sàng."
+                );
+            }
 
             return await GetByIdAsync(reservationId, true);
         }

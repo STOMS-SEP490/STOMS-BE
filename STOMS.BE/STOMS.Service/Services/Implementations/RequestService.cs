@@ -1,4 +1,5 @@
 using AutoMapper;
+using Microsoft.Extensions.Logging;
 using STOMS.Repository.Models;
 using STOMS.Repository.Repositories.Interfaces;
 using STOMS.Repository.UnitOfWork;
@@ -10,8 +11,8 @@ using STOMS.Service.Services.Interfaces;
 using System;
 using System.Collections.Generic;
 using System.Linq;
-using System.Text.RegularExpressions;
 using System.Text;
+using System.Text.RegularExpressions;
 using System.Threading.Tasks;
 
 namespace STOMS.Service.Services.Implementations
@@ -22,19 +23,21 @@ namespace STOMS.Service.Services.Implementations
         private readonly INotificationService _notificationService;
         private readonly ISessionService _sessionService;
         private readonly IAssignmentService _assignmentService;
-
+        private readonly ILogger<RequestService> _logger;
         public RequestService(
             IUnitOfWork unitOfWork, 
             IMapper mapper, 
             INotificationService notificationService,
             ISessionService sessionService,
-            IAssignmentService assignmentService)
+            IAssignmentService assignmentService,
+              ILogger<RequestService> logger)
             : base(unitOfWork, mapper)
         {
             _mapper = mapper;
             _notificationService = notificationService;
             _sessionService = sessionService;
             _assignmentService = assignmentService;
+            _logger = logger;
         }
 
         protected override IEntityRepository<Request> GetRepository()
@@ -600,11 +603,22 @@ namespace STOMS.Service.Services.Implementations
                     );
                 }
                 await UnitOfWork.SaveChangesAsync();
+                await transaction.CommitAsync();
+            }
+            catch
+            {
+                await transaction.RollbackAsync();
+                throw;
+            }
 
+            try
+            {
+                var managers = await UnitOfWork.MemberRepository
+                    .GetMembersByRoleAsync((short)StaffRole.Manager);
 
-                // ===== NOTIFICATION: Gửi cho tất cả Manager =====
-                var managers = await UnitOfWork.MemberRepository.GetMembersByRoleAsync((short)StaffRole.Manager);
-                var managerIds = managers.Select(m => m.MemberId).ToList();
+                var managerIds = managers
+                    .Select(m => m.MemberId)
+                    .ToList();
                 if (managerIds.Any())
                 {
                     await _notificationService.SendPushToMembersAsync(
@@ -612,17 +626,14 @@ namespace STOMS.Service.Services.Implementations
                         type: "REQUEST",
                         title: "Yêu cầu mới cần duyệt",
                         message: $"Yêu cầu {entity.RequestCode} ({entity.SessionsRequired} buổi) vừa được tạo và đang chờ bạn duyệt."
-                        );
+                    );
                 }
-
-                await transaction.CommitAsync();
-                return await GetByIdAsync(entity.RequestId, includeDetails: true);
             }
-            catch
+            catch (Exception ex)
             {
-                await transaction.RollbackAsync();
-                throw;
+                _logger.LogError(ex,"Failed to send notification for RequestCode: {RequestCode}", entity.RequestCode );
             }
+            return await GetByIdAsync(entity.RequestId, includeDetails: true);
         }
 
         public async Task<RequestBM?> CancelAsync(long id, long memberId, string? reason = null)
@@ -651,6 +662,10 @@ namespace STOMS.Service.Services.Implementations
                 throw new ArgumentException("Lý do hủy là bắt buộc và không được để trống");
             if (reason.Length > 255)
                 throw new ArgumentException("Lý do hủy vượt quá ký tự cho phép (255 ký tự)");
+
+            // Lưu trạng thái ban đầu của request để dùng cho notification logic
+            var originalRequestStatus = request.Status;
+
             await using var transaction = await UnitOfWork.BeginTransactionAsync();
 
             var member = await UnitOfWork.MemberRepository.GetByIdWithDetailsAsync(memberId);
@@ -668,6 +683,10 @@ namespace STOMS.Service.Services.Implementations
                 {
                     throw new ArgumentException("Không có buổi nào chưa diễn ra để huỷ.");
                 }
+
+                // Lưu danh sách assignments đã được cancel (để dùng cho notification)
+                // Lưu cả status ban đầu để biết assignment Approved hay Pending
+                var cancelledAssignments = new List<(Assignment assignment, short originalStatus)>();
 
                 foreach (var session in sessionsToCancel)
                 {
@@ -711,6 +730,9 @@ namespace STOMS.Service.Services.Implementations
                             if (assignment.Status != (short)AssignmentStatus.Pending &&
                                 assignment.Status != (short)AssignmentStatus.Approved)
                                 continue;
+
+                            // Lưu assignment VÀ status ban đầu trước khi cancel (để dùng cho notification)
+                            cancelledAssignments.Add((assignment, assignment.Status));
 
                             assignment.Status = (short)AssignmentStatus.Cancelled;
 
@@ -791,30 +813,35 @@ namespace STOMS.Service.Services.Implementations
                 if (request.ProgramCoordinatorId.HasValue)
                     notifyIds.Add(request.ProgramCoordinatorId.Value);
 
-                // 2. Sessions
+                // 2. Assignments đã bị cancel (chỉ những người thực sự tham gia)
+                foreach (var (assignment, originalStatus) in cancelledAssignments)
+                {
+                    // Luôn thông báo cho người phân công (vì họ đã tham gia vào việc phân công)
+                    if (assignment.AssignedByMemberId.HasValue)
+                        notifyIds.Add(assignment.AssignedByMemberId.Value);
+
+                    // Chỉ thông báo cho staff khi:
+                    // - Request ban đầu đã Published (đã công bố cho staff)
+                    // - VÀ Assignment ban đầu đã Approved (staff đã được duyệt chính thức tham gia)
+                    // Không notify assignments Pending (chưa được duyệt)
+                    if (assignment.StaffMemberId.HasValue &&
+                        originalRequestStatus == (short)RequestStatus.Published &&
+                        originalStatus == (short)AssignmentStatus.Approved)
+                    {
+                        notifyIds.Add(assignment.StaffMemberId.Value);
+                    }
+                }
+
+                // 3. Reservations
                 foreach (var session in sessionsToCancel)
                 {
-                    // Assignments
-                    if (session.Assignments != null)
-                    {
-                        foreach (var assignment in session.Assignments)
-                        {
-                            if (assignment.StaffMemberId.HasValue)
-                                notifyIds.Add(assignment.StaffMemberId.Value);
-
-                            if (assignment.AssignedByMemberId.HasValue)
-                                notifyIds.Add(assignment.AssignedByMemberId.Value);
-                        }
-                    }
-
-                    // Reservation
                     if (session.Reservation?.CreatedByMemberId != null)
                     {
                         notifyIds.Add(session.Reservation.CreatedByMemberId.Value);
                     }
                 }
 
-                // 3. Managers
+                // 4. Managers
                 var managers = await UnitOfWork.MemberRepository
                     .GetMembersByRoleAsync((short)StaffRole.Manager);
 
@@ -826,42 +853,54 @@ namespace STOMS.Service.Services.Implementations
                 // Loại bỏ người thực hiện cancel
                 //notifyIds.Remove(memberId);
 
+                await transaction.CommitAsync();
+
                 // ===== SEND NOTIFICATION =====
+                // Gửi notification SAU KHI commit transaction
+                // Nếu notification fail → không ảnh hưởng đến việc cancel request
                 if (notifyIds.Any())
                 {
-                    string title;
-                    string message;
-
-                    string sessionTypePlural = request.SubjectId.HasValue
-                        ? "buổi học"
-                        : request.EventId.HasValue
-                            ? "buổi sự kiện"
-                            : "buổi";
-
-                    if (request.Status == (short)RequestStatus.Cancelled)
+                    try
                     {
-                        title = "Yêu cầu đã bị huỷ";
+                        string title;
+                        string message;
 
-                        message = $"Yêu cầu {request.RequestCode} đã bị huỷ bởi {actorName}. " +
-                                  $"Toàn bộ các {sessionTypePlural} chưa diễn ra, phân công nhân sự và đơn yêu cầu thiết bị liên quan đã được huỷ. " +
-                                  $"Vui lòng kiểm tra lại các nhiệm vụ, lịch làm việc hoặc tài nguyên bạn phụ trách!";
+                        string sessionTypePlural = request.SubjectId.HasValue
+                            ? "buổi học"
+                            : request.EventId.HasValue
+                                ? "buổi sự kiện"
+                                : "buổi";
+
+                        if (request.Status == (short)RequestStatus.Cancelled)
+                        {
+                            title = "Yêu cầu đã bị huỷ";
+
+                            message = $"Yêu cầu {request.RequestCode} đã bị huỷ bởi {actorName}. " +
+                                      $"Toàn bộ các {sessionTypePlural} chưa diễn ra, phân công nhân sự và đơn yêu cầu thiết bị liên quan đã được huỷ. " +
+                                      $"Vui lòng kiểm tra lại các nhiệm vụ, lịch làm việc hoặc tài nguyên bạn phụ trách!";
+                        }
+                        else // Completed
+                        {
+                            title = "Yêu cầu đã hoàn thành";
+
+                            message = $"Yêu cầu {request.RequestCode} đã hoàn thành. " +
+                                      $"Các buổi còn lại đã được huỷ. Vui lòng kiểm tra lại thông tin!";
+                        }
+
+                        await _notificationService.SendPushToMembersAsync(
+                            memberIds: notifyIds.ToList(),
+                            type: "REQUEST",
+                            title: title,
+                            message: message
+                        );
                     }
-                    else // Completed
+                    catch (Exception ex)
                     {
-                        title = "Yêu cầu đã hoàn thành";
-
-                        message = $"Yêu cầu {request.RequestCode} đã hoàn thành. " +
-                                  $"Các buổi còn lại đã được huỷ. Vui lòng kiểm tra lại thông tin!";
+                        // Log lỗi nhưng không throw để không ảnh hưởng response
+                        // Request đã được cancel thành công
+                        _logger.LogError(ex, "Failed to send cancel notification for RequestId: {RequestId}", request.RequestId);
                     }
-
-                    await _notificationService.SendPushToMembersAsync(
-                        memberIds: notifyIds.ToList(),
-                        type: "REQUEST",
-                        title: title,
-                        message: message
-                    );
                 }
-                await transaction.CommitAsync();
 
                 return _mapper.Map<RequestBM>(request);
             }
@@ -994,25 +1033,34 @@ namespace STOMS.Service.Services.Implementations
 
                 await UnitOfWork.SaveChangesAsync();
 
-                var managers = await UnitOfWork.MemberRepository.GetMembersByRoleAsync((short)StaffRole.Manager);
+                await transaction.CommitAsync();
 
+                // ===== NOTIFICATION =====
+                // Gửi SAU KHI commit transaction để không bị rollback nếu notification fail
+                var managers = await UnitOfWork.MemberRepository.GetMembersByRoleAsync((short)StaffRole.Manager);
                 var managerIds = managers
                     .Select(m => m.MemberId)
                     .Distinct()
                     .ToList();
 
-                // ===== NOTIFICATION =====
                 if (managerIds.Any())
                 {
-                    await _notificationService.SendPushToMembersAsync(
-                        memberIds: managerIds,
-                        type: "REQUEST",
-                        title: "Yêu cầu cần duyệt lại",
-                        message: $"Yêu cầu {entity.RequestCode} đã được cập nhật và cần được duyệt lại."
-                    );
+                    try
+                    {
+                        await _notificationService.SendPushToMembersAsync(
+                            memberIds: managerIds,
+                            type: "REQUEST",
+                            title: "Yêu cầu cần duyệt lại",
+                            message: $"Yêu cầu {entity.RequestCode} đã được cập nhật và cần được duyệt lại."
+                        );
+                    }
+                    catch (Exception ex)
+                    {
+                        // Log lỗi nhưng không throw để không ảnh hưởng response
+                        _logger.LogError(ex, "Failed to send update notification for RequestId: {RequestId}", entity.RequestId);
+                    }
                 }
 
-                await transaction.CommitAsync();
                 return await GetByIdAsync(entity.RequestId, includeDetails: true);
             }
             catch
@@ -1094,22 +1142,32 @@ namespace STOMS.Service.Services.Implementations
                     await UnitOfWork.SaveChangesAsync();
                 }
 
-                // Thông báo cho Program Coordinator
-                string sessionTypePlural = entity.SubjectId.HasValue
-                    ? "buổi học"
-                    : entity.EventId.HasValue ? "buổi sự kiện" : "buổi";
+                await transaction.CommitAsync();
 
+                // Thông báo cho Program Coordinator
+                // Gửi SAU KHI commit transaction để không bị rollback nếu notification fail
                 if (entity.ProgramCoordinatorId.HasValue)
                 {
-                    await _notificationService.SendPushToMembersAsync(
-                        memberIds: new List<long> { entity.ProgramCoordinatorId.Value },
-                        type: "REQUEST",
-                        title: "Yêu cầu đã được duyệt",
-                        message: $"Yêu cầu {entity.RequestCode} đã được duyệt. Các {sessionTypePlural} đã sẵn sàng để phân công."
-                    );
+                    try
+                    {
+                        string sessionTypePlural = entity.SubjectId.HasValue
+                            ? "buổi học"
+                            : entity.EventId.HasValue ? "buổi sự kiện" : "buổi";
+
+                        await _notificationService.SendPushToMembersAsync(
+                            memberIds: new List<long> { entity.ProgramCoordinatorId.Value },
+                            type: "REQUEST",
+                            title: "Yêu cầu đã được duyệt",
+                            message: $"Yêu cầu {entity.RequestCode} đã được duyệt. Các {sessionTypePlural} đã sẵn sàng để phân công."
+                        );
+                    }
+                    catch (Exception ex)
+                    {
+                        // Log lỗi nhưng không throw để không ảnh hưởng response
+                        _logger.LogError(ex, "Failed to send approval notification for RequestId: {RequestId}", entity.RequestId);
+                    }
                 }
 
-                await transaction.CommitAsync();
                 return _mapper.Map<RequestBM>(entity);
             }
             catch
@@ -1506,16 +1564,11 @@ namespace STOMS.Service.Services.Implementations
 
             entity.Status = (short)RequestStatus.Rejected;
 
+            // Cập nhật tất cả sessions sang Rejected
+            // Note: Không cần xử lý reservation vì request đang Pending chưa có reservation
             foreach (var session in entity.Sessions ?? Enumerable.Empty<Session>())
             {
                 session.Status = (short)SessionStatus.Rejected;
-
-                var equipmentReservations = session.Reservation?.EquipmentReservations ?? Enumerable.Empty<EquipmentReservation>();
-
-                foreach (var er in equipmentReservations)
-                {
-                    er.IsTemporarilyCancelled = true; // hoặc field bạn đang dùng
-                }
             }
 
             // Tìm số lần từ chối cao nhất trong reason hiện có (vd: "Từ chối lần 3" -> 3)
@@ -1571,20 +1624,29 @@ namespace STOMS.Service.Services.Implementations
                 }
                 await UnitOfWork.SaveChangesAsync();
 
-                // ===== NOTIFICATION =====
+                await transaction.CommitAsync();
 
+                // ===== NOTIFICATION =====
+                // Gửi SAU KHI commit transaction để không bị rollback nếu notification fail
                 // Gửi cho Program Coordinator (người tạo request)
                 if (entity.ProgramCoordinatorId.HasValue)
                 {
-                    await _notificationService.SendPushToMembersAsync(
-                        memberIds: new List<long> { entity.ProgramCoordinatorId.Value },
-                        type: "REQUEST",
-                        title: "Yêu cầu bị từ chối",
-                        message: $"Yêu cầu {entity.RequestCode} đã bị từ chối lần {nextN}. Lý do: {reason.Trim()}"
-                    );
+                    try
+                    {
+                        await _notificationService.SendPushToMembersAsync(
+                            memberIds: new List<long> { entity.ProgramCoordinatorId.Value },
+                            type: "REQUEST",
+                            title: "Yêu cầu bị từ chối",
+                            message: $"Yêu cầu {entity.RequestCode} đã bị từ chối lần {nextN}. Lý do: {reason.Trim()}"
+                        );
+                    }
+                    catch (Exception ex)
+                    {
+                        // Log lỗi nhưng không throw để không ảnh hưởng response
+                        _logger.LogError(ex, "Failed to send rejection notification for RequestId: {RequestId}", entity.RequestId);
+                    }
                 }
 
-                await transaction.CommitAsync();
                 return _mapper.Map<RequestBM>(entity);
             }
             catch
@@ -1625,6 +1687,126 @@ namespace STOMS.Service.Services.Implementations
                 TotalPages = totalPages,
                 Items = items
             };
+        }
+
+
+        public async Task<bool> DeleteAsync(long id, long memberId)
+        {
+            if (id <= 0)
+                throw new ArgumentException("Mã yêu cầu không hợp lệ.");
+
+            if (memberId <= 0)
+                throw new ArgumentException("Mã thành viên không hợp lệ.");
+
+            // Lấy request với sessions để kiểm tra
+            var entity = await UnitOfWork.RequestRepository.GetByIdWithSessionsAsync(id);
+            
+            if (entity == null)
+                return false;
+
+            // Kiểm tra người xóa có phải là người tạo không
+            if (entity.ProgramCoordinatorId != memberId)
+                throw new UnauthorizedAccessException("Bạn không có quyền xóa yêu cầu của người khác.");
+
+            // Kiểm tra trạng thái - chỉ cho phép xóa khi Pending
+            if (entity.Status != (short)RequestStatus.Pending)
+                throw new ArgumentException("Chỉ có thể xóa yêu cầu đang ở trạng thái Chờ duyệt.");
+
+            // Lấy thông tin member để ghi audit log
+            var member = await UnitOfWork.MemberRepository.GetByIdWithDetailsAsync(memberId);
+            if (member == null)
+                throw new NotFoundException($"Không tìm thấy thành viên với Id {memberId}.");
+
+            var actorName = member.FullName ?? "Unknown";
+
+            await using var transaction = await UnitOfWork.BeginTransactionAsync();
+
+            try
+            {
+                // Xóa các sessions và các entity liên quan
+                foreach (var session in entity.Sessions?.ToList() ?? new List<Session>())
+                {
+                    // Xóa TeamSessions
+                    if (session.TeamSessions != null)
+                    {
+                        foreach (var ts in session.TeamSessions.ToList())
+                        {
+                            UnitOfWork.TeamSessionRepository.Delete(ts);
+                        }
+                    }
+
+                    // Xóa Assignments
+                    if (session.Assignments != null)
+                    {
+                        foreach (var assignment in session.Assignments.ToList())
+                        {
+                            UnitOfWork.AssignmentRepository.Delete(assignment);
+                        }
+                    }
+
+                    // Xóa Attendances
+                    if (session.Attendances != null)
+                    {
+                        foreach (var attendance in session.Attendances.ToList())
+                        {
+                            UnitOfWork.AttendanceRepository.Delete(attendance);
+                        }
+                    }
+
+                    // Xóa Contracts
+                    if (session.Contracts != null)
+                    {
+                        foreach (var contract in session.Contracts.ToList())
+                        {
+                            UnitOfWork.ContractRepository.Delete(contract);
+                        }
+                    }
+
+                    // Xóa TaskReports
+                    if (session.TaskReports != null)
+                    {
+                        foreach (var taskReport in session.TaskReports.ToList())
+                        {
+                            UnitOfWork.TaskReportRepository.Delete(taskReport);
+                        }
+                    }
+
+                    // Xóa Session
+                    UnitOfWork.SessionRepository.Delete(session);
+                }
+
+                // Xóa Attachments của Request
+                if (entity.Attachments != null)
+                {
+                    foreach (var attachment in entity.Attachments.ToList())
+                    {
+                        UnitOfWork.AttachmentRepository.Delete(attachment);
+                    }
+                }
+
+                // Xóa Request
+                UnitOfWork.RequestRepository.Delete(entity);
+                await UnitOfWork.SaveChangesAsync();
+
+                // Ghi Audit Log
+                await UnitOfWork.AuditLogRepository.AddAuditLogAsync(
+                    member.UserId ?? throw new NotFoundException("UserId không tồn tại."),
+                    (short)AuditEntityType.Request,
+                    "DELETE_REQUEST",
+                    $"{actorName} đã xóa request \"{entity.RequestCode}\" (Id: {entity.RequestId}, Sessions: {entity.SessionsRequired})",
+                    entity.RequestId
+                );
+
+                await UnitOfWork.SaveChangesAsync();
+                await transaction.CommitAsync();
+
+                return true;
+            }
+            catch
+            {
+                await transaction.RollbackAsync();
+                throw;
+            }
         }
 
     }

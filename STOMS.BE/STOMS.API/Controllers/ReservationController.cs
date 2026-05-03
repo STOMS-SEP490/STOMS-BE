@@ -91,7 +91,7 @@ namespace STOMS.API.Controllers
 
         // PUT: api/reservations/5
         [HttpPut("{id:long}")]
-        [Authorize(Roles = "1,6")]
+        [Authorize(Roles = "1")]
         public async Task<ActionResult<ReservationResponse>> Update(
             long id,
             ReservationUpdateRequest request)
@@ -114,19 +114,23 @@ namespace STOMS.API.Controllers
         [Authorize(Roles = "6")]
         public async Task<ActionResult<ReservationResponse>> UpdateEquipmentStatus(long reservationId, ReservationStatusRequest request)
         {
+            var userId = GetUserIdFromClaims();
+            if (userId == null)
+                return Unauthorized();
+
             if (request.EquipmentId == null || !request.EquipmentId.Any())
                 return BadRequest("Phải có ít nhất một thiết bị");
 
             var result = request.IsConfirmed
-                ? await _service.UncancelEquipmentReservationsAsync(reservationId, request.EquipmentId)
-                : await _service.CancelEquipmentReservationsAsync(reservationId, request.EquipmentId);
+                ? await _service.UncancelEquipmentReservationsAsync(reservationId, request.EquipmentId, userId.Value)
+                : await _service.CancelEquipmentReservationsAsync(reservationId, request.EquipmentId, userId.Value);
 
             return Ok(_mapper.Map<ReservationResponse>(result));
         }
 
         // DELETE: api/reservations/5
         [HttpDelete("{id:long}")]
-        [Authorize(Roles = "1,6")]
+        [Authorize(Roles = "1")]
 
         public async Task<IActionResult> Delete(long id)
         {
