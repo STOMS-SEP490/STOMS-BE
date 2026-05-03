@@ -21,9 +21,9 @@ namespace STOMS.Service.Services.Interfaces
                                 int pageNumber,
                                 int pageSize);
 
-        Task<ReservationBM> CancelEquipmentReservationsAsync(long reservationId, List<long> equipmentIds);
+        Task<ReservationBM> CancelEquipmentReservationsAsync(long reservationId, List<long> equipmentIds, long userId);
 
-        Task<ReservationBM> UncancelEquipmentReservationsAsync(long reservationId, List<long> equipmentIds);
+        Task<ReservationBM> UncancelEquipmentReservationsAsync(long reservationId, List<long> equipmentIds, long userId);
 
         Task<List<ReservationBM>> CreateAsync(List<ReservationBM>? model, long userId);
         Task<ReservationBM> UpdateAsync(long id, ReservationBM model, long userId);
