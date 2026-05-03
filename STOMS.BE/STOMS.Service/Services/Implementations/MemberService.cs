@@ -372,6 +372,27 @@ namespace STOMS.Service.Services.Implementations
             if (existing == null)
                 throw new NotFoundException("Không tìm thấy thành viên.");
 
+            // kiểm tra User gắn với Member
+            if (existing.UserId != null)
+            {
+                var user = await UnitOfWork.UserRepository.GetByIdAsync(existing.UserId.Value);
+
+                if (user != null)
+                {
+                    // nếu User đang là Teacher hoặc TA
+                    // mà gán Member role ngược lại thì báo lỗi
+                    if (
+                        (user.RoleId == (long)StaffRole.Teacher && roleId == (long)StaffRole.Ta) ||
+                        (user.RoleId == (long)StaffRole.Ta && roleId == (long)StaffRole.Teacher)
+                    )
+                    {
+                        throw new ConflictException(
+                            "Không thể gán vai trò thành viên (Giảng viên/ Sinh viên) khác với vai trò hiện tại của người dùng."
+                        );
+                    }
+                }
+            }
+
             // No change
             if (existing.RoleId == roleId)
             {

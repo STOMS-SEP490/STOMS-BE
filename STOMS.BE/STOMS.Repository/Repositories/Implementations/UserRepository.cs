@@ -118,7 +118,7 @@ namespace STOMS.Repository.Repositories.Implementations
         {
             if (string.IsNullOrWhiteSpace(email))
             {
-                throw new ArgumentException("email is required", nameof(email));
+                throw new ArgumentException("Email là bắt buộc", nameof(email));
             }
 
             var normalized = email.Trim().ToLower();
