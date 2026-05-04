@@ -534,6 +534,10 @@ namespace STOMS.Service.Services.Implementations
             // ===== AUDIT LOG =====
             var member = await UnitOfWork.MemberRepository.GetByIdWithDetailsAsync(memberId);
             var actorName = member?.FullName ?? "Unknown";
+            
+            // ===== LƯU ORIGINAL STATUS =====
+            var assignmentsWithOriginalStatus = new List<(Assignment Assignment, short OriginalStatus, short OriginalRequestStatus)>();
+            
             try
             {
                 foreach (var session in sessions)
@@ -547,6 +551,16 @@ namespace STOMS.Service.Services.Implementations
                     // check valid date
                     if (session.StartAt <= VietnamTimeHelper.Now())
                         throw new ArgumentException($"Buổi thứ {session.SessionNo} đã bắt đầu hoặc đã kết thúc, nên không thể hủy.");
+
+                    // Lưu original status của assignments
+                    foreach (var assignment in session.Assignments)
+                    {
+                        assignmentsWithOriginalStatus.Add((
+                            assignment,
+                            assignment.Status,
+                            session.Request?.Status ?? 0
+                        ));
+                    }
 
                     // cancel session
                     session.Status = (short)SessionStatus.Cancelled;
@@ -687,144 +701,160 @@ namespace STOMS.Service.Services.Implementations
                     );
                 }   
                 await UnitOfWork.SaveChangesAsync();
+                await transaction.CommitAsync();
 
-
-                var notifyIds = new HashSet<long>();
-
-                // Gom theo từng session bị cancel
-                foreach (var session in sessions)
+                // ===== NOTIFICATION (NGOÀI TRANSACTION) =====
+                try
                 {
-                    // 1. Program Coordinator
-                    if (session.Request?.ProgramCoordinatorId != null)
-                        notifyIds.Add(session.Request.ProgramCoordinatorId.Value);
+                    var notifyIds = new HashSet<long>();
 
-                    // 2. Assignments
-                    if (session.Assignments != null)
+                    // 1. Program Coordinator (từ các sessions bị cancel)
+                    foreach (var session in sessions)
                     {
-                        foreach (var assignment in session.Assignments)
-                        {
-                            if (assignment.StaffMemberId.HasValue)
-                                notifyIds.Add(assignment.StaffMemberId.Value);
+                        if (session.Request?.ProgramCoordinatorId != null)
+                            notifyIds.Add(session.Request.ProgramCoordinatorId.Value);
+                    }
 
-                            if (assignment.AssignedByMemberId.HasValue)
-                                notifyIds.Add(assignment.AssignedByMemberId.Value);
+                    // 2. Assignments đã bị cancel (chỉ những người thực sự tham gia)
+                    foreach (var (assignment, originalStatus, originalRequestStatus) in assignmentsWithOriginalStatus)
+                    {
+                        // Luôn thông báo cho người phân công (vì họ đã tham gia vào việc phân công)
+                        if (assignment.AssignedByMemberId.HasValue)
+                            notifyIds.Add(assignment.AssignedByMemberId.Value);
+
+                        // Chỉ thông báo cho staff khi:
+                        // - Request ban đầu đã Published (đã công bố cho staff)
+                        // - VÀ Assignment ban đầu đã Approved (staff đã được duyệt chính thức tham gia)
+                        // Không notify assignments Pending (chưa được duyệt)
+                        if (assignment.StaffMemberId.HasValue &&
+                            originalRequestStatus == (short)RequestStatus.Published &&
+                            originalStatus == (short)AssignmentStatus.Approved)
+                        {
+                            notifyIds.Add(assignment.StaffMemberId.Value);
                         }
                     }
 
-                    // 3. Reservation owner
-                    if (session.Reservation?.CreatedByMemberId != null)
-                    {
-                        notifyIds.Add(session.Reservation.CreatedByMemberId.Value);
-                    }
-                }
+                    // 3. Reservation owner (commented out)
+                    //foreach (var session in sessions)
+                    //{
+                    //    if (session.Reservation?.CreatedByMemberId != null)
+                    //    {
+                    //        notifyIds.Add(session.Reservation.CreatedByMemberId.Value);
+                    //    }
+                    //}
 
-                // 4. Managers
-
-
-                foreach (var manager in managers)
-                {
-                    notifyIds.Add(manager.MemberId);
-                }
-
-                // Loại bỏ người hủy session
-                notifyIds.Remove(memberId);
-                // ===== BUILD MESSAGE =====
-                var firstSession = sessions.FirstOrDefault();
-
-                var requestCode = firstSession?.Request?.RequestCode ?? "N/A";
-
-                string sessionType = firstSession?.SubjectSessionId.HasValue == true
-                    ? "Buổi học"
-                    : firstSession?.EventSessionId.HasValue == true
-                        ? "Buổi sự kiện"
-                        : "Buổi";
-
-                // format danh sách session
-                var sessionInfos = sessions
-                    .Select(s => $"{sessionType} thứ {s.SessionNo}")
-                    .ToList();
-
-                var sessionText = string.Join(", ", sessionInfos);
-
-                // phân biệt 1 hay nhiều session
-                var message = sessions.Count == 1
-                    ? $"{sessionType} thứ {firstSession.SessionNo} (yêu cầu {requestCode}) đã bị huỷ bởi {actorName}. " +
-                      $"Các phân công và lịch liên quan đã được cập nhật. " +
-                      $"Vui lòng kiểm tra lại công việc, lịch làm việc hoặc tài nguyên bạn đang phụ trách."
-                    : $"Các {sessionType.ToLower()} {string.Join(", ", sessions.Select(s => $"thứ {s.SessionNo}"))} (yêu cầu {requestCode}) đã bị huỷ bởi {actorName}. " +
-                      $"Các phân công và lịch liên quan đã được cập nhật. " +
-                      $"Vui lòng kiểm tra lại công việc, lịch làm việc hoặc tài nguyên bạn đang phụ trách.";
-
-                string title = sessions.Count == 1
-                ? $"{sessionType} đã bị huỷ"
-                : $"Các {sessionType.ToLower()} đã bị huỷ";
-
-                // ===== SEND NOTIFICATION =====
-                if (notifyIds.Any())
-                {
-                    await _notificationService.SendPushToMembersAsync(
-                        memberIds: notifyIds.ToList(),
-                        type: "SESSION",
-                        title: title,
-                        message: message
-                    );
-                }
-                var requestNotifyIds = new HashSet<long>();
-                foreach (var requestId in cancelledRequestIds.Distinct())
-                {
-                    var req = await UnitOfWork.RequestRepository.GetByIdAsync(requestId);
-                    if (req == null) continue;
-
-                    // reset list cho từng request (tránh bị dồn)
-                    requestNotifyIds.Clear();
-
-                    // 1. Program Coordinator
-                    if (req.ProgramCoordinatorId.HasValue)
-                        requestNotifyIds.Add(req.ProgramCoordinatorId.Value);
-
-                    // 2. Managers
+                    // 4. Managers
                     foreach (var manager in managers)
                     {
-                        requestNotifyIds.Add(manager.MemberId);
+                        notifyIds.Add(manager.MemberId);
                     }
 
-                    // remove actor
-                    //requestNotifyIds.Remove(memberId);
+                    // Không loại bỏ người hủy session - họ cũng cần nhận thông báo
+                    // notifyIds.Remove(memberId);
 
-                    if (!requestNotifyIds.Any()) continue;
+                    // ===== BUILD MESSAGE =====
+                    var firstSession = sessions.FirstOrDefault();
+                    var requestCode = firstSession?.Request?.RequestCode ?? "N/A";
 
-                    // ===== BUILD MESSAGE THEO STATUS =====
-                    string titleRequest;
-                    string messageRequest;
-                    if (req.Status == (short)RequestStatus.Cancelled)
+                    string sessionType = firstSession?.SubjectSessionId.HasValue == true
+                        ? "Buổi học"
+                        : firstSession?.EventSessionId.HasValue == true
+                            ? "Buổi sự kiện"
+                            : "Buổi";
+
+                    // format danh sách session
+                    var sessionInfos = sessions
+                        .Select(s => $"{sessionType} thứ {s.SessionNo}")
+                        .ToList();
+
+                    var sessionText = string.Join(", ", sessionInfos);
+
+                    // phân biệt 1 hay nhiều session
+                    var message = sessions.Count == 1
+                        ? $"{sessionType} thứ {firstSession.SessionNo} (yêu cầu {requestCode}) đã bị huỷ bởi {actorName}. " +
+                          $"Các phân công và lịch liên quan đã được cập nhật. " +
+                          $"Vui lòng kiểm tra lại công việc, lịch làm việc hoặc tài nguyên bạn đang phụ trách."
+                        : $"Các {sessionType.ToLower()} {string.Join(", ", sessions.Select(s => $"thứ {s.SessionNo}"))} (yêu cầu {requestCode}) đã bị huỷ bởi {actorName}. " +
+                          $"Các phân công và lịch liên quan đã được cập nhật. " +
+                          $"Vui lòng kiểm tra lại công việc, lịch làm việc hoặc tài nguyên bạn đang phụ trách.";
+
+                    string title = sessions.Count == 1
+                        ? $"{sessionType} đã bị huỷ"
+                        : $"Các {sessionType.ToLower()} đã bị huỷ";
+
+                    // ===== SEND NOTIFICATION =====
+                    if (notifyIds.Any())
                     {
-                        titleRequest = "Yêu cầu đã bị huỷ";
-
-                        messageRequest = $"Yêu cầu {req.RequestCode} đã bị huỷ bởi {actorName}. " +
-                                  $"Toàn bộ các buổi chưa diễn ra, phân công nhân sự và đơn yêu cầu thiết liên quan đã được huỷ. " +
-                                  $"Vui lòng kiểm tra lại các nhiệm vụ, lịch làm việc hoặc tài nguyên bạn phụ trách!";
+                        await _notificationService.SendPushToMembersAsync(
+                            memberIds: notifyIds.ToList(),
+                            type: "SESSION",
+                            title: title,
+                            message: message
+                        );
                     }
-                    else if (req.Status == (short)RequestStatus.Completed)
+
+                    // ===== NOTIFICATION CHO REQUEST BỊ CANCEL/COMPLETE =====
+                    var requestNotifyIds = new HashSet<long>();
+                    foreach (var requestId in cancelledRequestIds.Distinct())
                     {
-                        titleRequest = "Yêu cầu đã hoàn thành";
+                        var req = await UnitOfWork.RequestRepository.GetByIdAsync(requestId);
+                        if (req == null) continue;
 
-                        messageRequest = $"Yêu cầu {req.RequestCode} đã hoàn thành. " +
-                                  $"Vui lòng hãy vào kiểm tra thông tin!";
-                    }
-                    else
-                    {
-                        continue; // không gửi nếu không phải 2 trạng thái này
-                    }
+                        // reset list cho từng request (tránh bị dồn)
+                        requestNotifyIds.Clear();
 
-                    // ===== SEND =====
-                    await _notificationService.SendPushToMembersAsync(
-                        memberIds: requestNotifyIds.ToList(),
-                        type: "REQUEST",
-                        title: titleRequest,
-                        message: messageRequest
-                    );
+                        // 1. Program Coordinator
+                        if (req.ProgramCoordinatorId.HasValue)
+                            requestNotifyIds.Add(req.ProgramCoordinatorId.Value);
+
+                        // 2. Managers
+                        foreach (var manager in managers)
+                        {
+                            requestNotifyIds.Add(manager.MemberId);
+                        }
+
+                        // Không loại bỏ người hủy - họ cũng cần nhận thông báo
+                        // requestNotifyIds.Remove(memberId);
+
+                        if (!requestNotifyIds.Any()) continue;
+
+                        // ===== BUILD MESSAGE THEO STATUS =====
+                        string titleRequest;
+                        string messageRequest;
+                        if (req.Status == (short)RequestStatus.Cancelled)
+                        {
+                            titleRequest = "Yêu cầu đã bị huỷ";
+
+                            messageRequest = $"Yêu cầu {req.RequestCode} đã bị huỷ bởi {actorName}. " +
+                                      $"Toàn bộ các buổi chưa diễn ra, phân công nhân sự và đơn yêu cầu thiết liên quan đã được huỷ. " +
+                                      $"Vui lòng kiểm tra lại các nhiệm vụ, lịch làm việc hoặc tài nguyên bạn phụ trách!";
+                        }
+                        else if (req.Status == (short)RequestStatus.Completed)
+                        {
+                            titleRequest = "Yêu cầu đã hoàn thành";
+
+                            messageRequest = $"Yêu cầu {req.RequestCode} đã hoàn thành. " +
+                                      $"Vui lòng hãy vào kiểm tra thông tin!";
+                        }
+                        else
+                        {
+                            continue; // không gửi nếu không phải 2 trạng thái này
+                        }
+
+                        // ===== SEND =====
+                        await _notificationService.SendPushToMembersAsync(
+                            memberIds: requestNotifyIds.ToList(),
+                            type: "REQUEST",
+                            title: titleRequest,
+                            message: messageRequest
+                        );
+                    }
                 }
-                await transaction.CommitAsync();
+                catch (Exception ex)
+                {
+                    // Log notification error nhưng không throw (transaction đã commit thành công)
+                    // TODO: Add proper logging here
+                }
 
             }
             catch

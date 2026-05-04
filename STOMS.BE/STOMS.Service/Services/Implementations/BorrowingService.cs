@@ -198,7 +198,7 @@ namespace STOMS.Service.Services.Implementations
                 var message = string.Join(", ",
                     borrowedEquipments.Select(x => $"{x.EquipmentCode}"));
 
-                throw new ArgumentException($"Thiết bị có mã {message} đang được mượn ");
+                throw new ArgumentException($"Thiết bị có mã {message} đang được mượn");
             }
 
             // 3. Check tình trạng thiết bị
@@ -229,15 +229,15 @@ namespace STOMS.Service.Services.Implementations
             var sessionIds = sessions.Select(x => x.SessionId).ToList();
 
 
-
+                
             // CASE 1: Borrow có Session
             if (sessions.Any())
             {
                 // Rule: reservation có session → chỉ session đó được borrow
                 var wrongSessionReservations = overlappingReservations
                     .Where(r =>
-                        r.Reservation.Sessions.Any() &&
-                        !r.Reservation.Sessions.Any(s => sessionIds.Contains(s.SessionId)))
+                        r.Reservation.Sessions.Any() && // Reservation có session
+                        !r.Reservation.Sessions.Any(s => sessionIds.Contains(s.SessionId))) // Không phải session của mình
                     .ToList();
 
                 if (wrongSessionReservations.Any())
@@ -262,6 +262,15 @@ namespace STOMS.Service.Services.Implementations
                         var reservation =
                             await UnitOfWork.ReservationRepository
                             .GetReservationWithEquipmentsAsync(session.ReservationId.Value);
+
+                        // ===== CHECK BORROW TIME PHẢI NẰM TRONG RESERVATION TIME =====
+                        if (borrowStart < reservation.StartAt || borrowEnd > reservation.EndAt)
+                        {
+                            throw new ArgumentException(
+                                $"Thời gian mượn ({borrowStart:dd/MM/yyyy HH:mm} - {borrowEnd:dd/MM/yyyy HH:mm}) " +
+                                $"phải nằm trong thời gian đơn yêu cầu thiết bị ({reservation.StartAt:dd/MM/yyyy HH:mm} - {reservation.EndAt:dd/MM/yyyy HH:mm}) " +
+                                $"của đơn yêu cầu thiết bị có mã {reservation.ReservationId}.");
+                        }
 
                         var reservedEquipmentIds = reservation.EquipmentReservations
                             .Where(x => x.IsTemporarilyCancelled != true)
@@ -316,30 +325,27 @@ namespace STOMS.Service.Services.Implementations
             {
                 foreach (var equipmentId in equipmentIds)
                 {
+                    // CHỈ LẤY equipment CHƯA BỊ CANCEL
                     var conflicts = overlappingReservations
-                        .Where(x => x.EquipmentId == equipmentId)
+                        .Where(x =>
+                            x.EquipmentId == equipmentId &&
+                            x.IsTemporarilyCancelled != true)  
                         .ToList();
 
-                    foreach (var conflict in conflicts)
+                    // NẾU CÓ BẤT KỲ CONFLICT NÀO → REJECT
+                    if (conflicts.Any())
                     {
-                        // reservation có session → reject
-                        if (conflict.Reservation.Sessions.Any())
-                        {
-                                throw new ArgumentException(
-                                $"Thiết bị {conflict.Equipment.EquipmentCode} đã được yêu cầu thiết bị ở đơn đặt có mã {conflict.ReservationId} " +
-                                $"cho các phiên có mã : {string.Join(",", conflict.Reservation.Sessions.Select(s => s.SessionId))}");
-                         }
+                        var conflict = conflicts.First();
 
-                        // reservation không session → check time window
-                        if (!(borrowStart >= conflict.Reservation.StartAt &&
-                              borrowEnd <= conflict.Reservation.EndAt))
-                        {
-                            throw new ArgumentException(
-                                 $"Thiết bị {conflict.Equipment.EquipmentCode} đã được đặt từ " +
-                                 $"{conflict.Reservation.StartAt:yyyy-MM-dd HH:mm} đến " +
-                                 $"{conflict.Reservation.EndAt:yyyy-MM-dd HH:mm}. " +
-                                 $"Borrow time: {borrowStart:yyyy-MM-dd HH:mm} - {borrowEnd:yyyy-MM-dd HH:mm}");
-                        }
+                        var sessionInfo = conflict.Reservation.Sessions.Any()
+                            ? $"cho các phiên có mã: {string.Join(", ", conflict.Reservation.Sessions.Select(s => s.SessionId))}"
+                            : "không có phiên";
+
+                        throw new ArgumentException(
+                            $"Thiết bị {conflict.Equipment.EquipmentCode} đã được đặt trong đơn yêu cầu thiết bị có mã {conflict.ReservationId} " +
+                            $"({sessionInfo}) " +
+                            $"từ {conflict.Reservation.StartAt:dd/MM/yyyy HH:mm} " +
+                            $"đến {conflict.Reservation.EndAt:dd/MM/yyyy HH:mm}");
                     }
                 }
             }
@@ -426,15 +432,23 @@ namespace STOMS.Service.Services.Implementations
 
                 await UnitOfWork.SaveChangesAsync(); // nhớ save log
 
-                // ===== NOTIFICATION =====
-
-                await _notificationService.SendPushToMembersAsync(
-                    memberIds: new List<long> { model.BorrowedByMemberId },
-                    type: "BORROWING",
-                    title: "Có đơn mượn thiết bị",
-                    message: $"Bạn được phân mượn {equipmentIds.Count} thiết bị ({sessionInfo}). Vui lòng kiểm tra và trả trước: {model.ReturnedDueDate:dd/MM/yyyy HH:mm}."
-                );
                 await transaction.CommitAsync();
+
+                // ===== NOTIFICATION (GỬI SAU KHI COMMIT) =====
+                try
+                {
+                    await _notificationService.SendPushToMembersAsync(
+                        memberIds: new List<long> { model.BorrowedByMemberId },
+                        type: "BORROWING",
+                        title: "Có đơn mượn thiết bị",
+                        message: $"Bạn được phân mượn {equipmentIds.Count} thiết bị ({sessionInfo}). Vui lòng kiểm tra và trả trước: {model.ReturnedDueDate:dd/MM/yyyy HH:mm}."
+                    );
+                }
+                catch (Exception)
+                {
+                    // Log lỗi nhưng không throw để không ảnh hưởng việc tạo borrowing
+                    // Borrowing đã được tạo thành công
+                }
 
                 return await GetByIdAsync(entity.BorrowingId);
             }

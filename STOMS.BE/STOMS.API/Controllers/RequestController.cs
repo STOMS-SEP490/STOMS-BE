@@ -306,14 +306,38 @@ namespace STOMS.API.Controllers
 
         // DELETE: api/requests/{id}
         [HttpDelete("{id:long}")]
+        [Authorize(Roles = "1,3")]
         public async Task<IActionResult> Delete(long id)
         {
-            var ok = await _service.DeleteAsync(id);
+            var memberClaim = User.FindFirst("memberId")?.Value;
 
-            if (!ok)
-                return NotFound();
+            if (string.IsNullOrEmpty(memberClaim))
+                return Unauthorized(new { message = "Token không hợp lệ." });
 
-            return NoContent();
+            if (!long.TryParse(memberClaim, out var memberId))
+                return Unauthorized(new { message = "Id thành viên không hợp lệ." });
+
+            try
+            {
+                var ok = await _service.DeleteAsync(id, memberId);
+
+                if (!ok)
+                    return NotFound(new { message = "Không tìm thấy yêu cầu." });
+
+                return NoContent();
+            }
+            catch (UnauthorizedAccessException ex)
+            {
+                return StatusCode(403, new { message = ex.Message });
+            }
+            catch (ArgumentException ex)
+            {
+                return BadRequest(new { message = ex.Message });
+            }
+            catch (NotFoundException ex)
+            {
+                return NotFound(new { message = ex.Message });
+            }
         }
     }
 }
