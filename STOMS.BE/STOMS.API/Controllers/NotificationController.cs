@@ -95,11 +95,11 @@ namespace STOMS.API.Controllers
             SessionCannotBeAssignedNotifyRequest request)
         {
             if (request == null)
-                return BadRequest("Request không hợp lệ");
+                return BadRequest("Yêu cầu không hợp lệ");
             if (request.SessionId <= 0)
-                return BadRequest("SessionId không hợp lệ");
+                return BadRequest("Mã buổi không hợp lệ không hợp lệ");
             if (string.IsNullOrWhiteSpace(request.Reason))
-                return BadRequest("Reason không được để trống");
+                return BadRequest("Lý do không thể phân công không được để trống");
 
             var memberId = GetMemberIdFromClaims();
             if (memberId == null)
