@@ -7,6 +7,7 @@ using Microsoft.AspNetCore.Mvc;
 using STOMS.API.Models.RequestModel;
 using STOMS.API.Models.ResponseModel;
 using STOMS.Service.BussinessModel;
+using STOMS.Service.Common;
 using STOMS.Service.Services.Interfaces;
 
 namespace STOMS.API.Controllers
@@ -32,20 +33,22 @@ namespace STOMS.API.Controllers
         }
 
         // POST: api/auth/login
+        // Trả LoginResponse nếu đăng nhập thẳng,
+        // hoặc RoleSelectionRequiredResponse nếu user có 2 role khác nhau.
         [HttpPost("login")]
         [AllowAnonymous]
-        public async Task<ActionResult<LoginResponse>> Login(LoginRequest request)
+        public async Task<IActionResult> Login(LoginRequest request)
         {
             if (request == null)
-                return BadRequest("Request không hợp lệ");
+                return BadRequest(new { message = "Request không hợp lệ" });
 
             var email = request.Email?.Trim();
             if (string.IsNullOrWhiteSpace(email))
-                return BadRequest("Cần nhập email");
+                return BadRequest(new { message = "Cần nhập email" });
             if (!EmailValidator.IsValid(email))
-                return BadRequest("Email không đúng định dạng");
+                return BadRequest(new { message = "Email không đúng định dạng" });
             if (string.IsNullOrWhiteSpace(request.Password))
-                return BadRequest("Cần nhập mật khẩu");
+                return BadRequest(new { message = "Cần nhập mật khẩu" });
 
             var result = await _authService.LoginAsync(
                 email,
@@ -55,22 +58,104 @@ namespace STOMS.API.Controllers
                 request.DeviceName,
                 request.FcmToken);
 
-            var response = new LoginResponse
+            // Hai loại kết quả có thể trả về
+            if (result is AuthRoleSelectionRequiredBM roleSelection)
             {
-                AccessToken = result.AccessToken,
-                AccessTokenExpiresAt = result.AccessTokenExpiresAt,
-                RefreshToken = result.RefreshToken,
-                RefreshTokenExpiresAt = result.RefreshTokenExpiresAt,
-                DeviceUid = result.DeviceUid,
-                UserId = result.UserId,
-                MemberId = result.MemberId,
-                Email = result.Email,
-                UserRoleId = result.UserRoleId,
-                MemberRoleId = result.MemberRoleId,
-                TeamId = result.TeamId
-            };
+                return Ok(new RoleSelectionRequiredResponse
+                {
+                    NeedsRoleSelection = true,
+                    LoginSessionToken = roleSelection.LoginSessionToken,
+                    LoginSessionTokenExpiresAt = roleSelection.LoginSessionTokenExpiresAt,
+                    UserId = roleSelection.UserId,
+                    Email = roleSelection.Email,
+                    AvailableRoles = roleSelection.AvailableRoles
+                        .Select(r => new AvailableRoleResponse
+                        {
+                            RoleId = r.RoleId,
+                            RoleName = r.RoleName
+                        })
+                        .ToList()
+                });
+            }
 
-            return Ok(response);
+            var loginResult = (AuthLoginResultBM)result;
+            return Ok(MapLoginResponse(loginResult));
+        }
+
+        // POST: api/auth/select-role
+        // Hoàn tất đăng nhập khi user có 2 role — chọn tư cách muốn dùng.
+        [HttpPost("select-role")]
+        [AllowAnonymous]
+        public async Task<ActionResult<LoginResponse>> SelectRole(SelectRoleRequest request)
+        {
+            if (request == null)
+                return BadRequest(new { message = "Request không hợp lệ" });
+            if (string.IsNullOrWhiteSpace(request.LoginSessionToken))
+                return BadRequest(new { message = "LoginSessionToken không được rỗng" });
+            if (request.SelectedRoleId <= 0)
+                return BadRequest(new { message = "SelectedRoleId không hợp lệ" });
+
+            try
+            {
+                var result = await _authService.SelectRoleAsync(
+                    request.LoginSessionToken,
+                    request.SelectedRoleId,
+                    request.DeviceUid,
+                    request.Platform,
+                    request.DeviceName,
+                    request.FcmToken);
+
+                return Ok(MapLoginResponse(result));
+            }
+            catch (UnauthorizedAuthenticationException ex)
+            {
+                return Unauthorized(new { message = ex.Message });
+            }
+            catch (ArgumentException ex)
+            {
+                return BadRequest(new { message = ex.Message });
+            }
+        }
+
+        // POST: api/auth/switch-role
+        // Đổi tư cách đang đăng nhập — cấp access token mới, refresh token giữ nguyên.
+        [HttpPost("switch-role")]
+        [Authorize]
+        public async Task<ActionResult<SwitchRoleResponse>> SwitchRole(SwitchRoleRequest request)
+        {
+            var userId = GetUserIdFromClaims();
+            if (userId == null)
+                return Unauthorized();
+
+            if (request == null)
+                return BadRequest(new { message = "Request không hợp lệ" });
+            if (request.TargetRoleId <= 0)
+                return BadRequest(new { message = "TargetRoleId không hợp lệ" });
+            if (request.DeviceUid == Guid.Empty)
+                return BadRequest(new { message = "DeviceUid không được rỗng" });
+
+            try
+            {
+                var result = await _authService.SwitchRoleAsync(
+                    userId.Value,
+                    request.TargetRoleId,
+                    request.DeviceUid);
+
+                return Ok(new SwitchRoleResponse
+                {
+                    AccessToken = result.AccessToken,
+                    AccessTokenExpiresAt = result.AccessTokenExpiresAt,
+                    ActiveRoleId = result.ActiveRoleId
+                });
+            }
+            catch (UnauthorizedAuthenticationException ex)
+            {
+                return Unauthorized(new { message = ex.Message });
+            }
+            catch (ArgumentException ex)
+            {
+                return BadRequest(new { message = ex.Message });
+            }
         }
 
         // POST: api/auth/refresh
@@ -79,26 +164,23 @@ namespace STOMS.API.Controllers
         public async Task<ActionResult<AuthTokensResponse>> Refresh(RefreshTokenRequest request)
         {
             if (request == null)
-                return BadRequest("Request không hợp lệ");
-
+                return BadRequest(new { message = "Request không hợp lệ" });
             if (string.IsNullOrWhiteSpace(request.RefreshToken))
-                return BadRequest("RefreshToken không được rỗng");
+                return BadRequest(new { message = "RefreshToken không được rỗng" });
             if (request.DeviceUid == Guid.Empty)
-                return BadRequest("DeviceUid không được rỗng");
+                return BadRequest(new { message = "DeviceUid không được rỗng" });
 
             var result = await _authService.RefreshAsync(
                 request.RefreshToken,
                 request.DeviceUid);
 
-            var response = new AuthTokensResponse
+            return Ok(new AuthTokensResponse
             {
                 AccessToken = result.AccessToken,
                 AccessTokenExpiresAt = result.AccessTokenExpiresAt,
                 RefreshToken = result.RefreshToken,
                 RefreshTokenExpiresAt = result.RefreshTokenExpiresAt
-            };
-
-            return Ok(response);
+            });
         }
 
         // POST: api/auth/logout
@@ -111,18 +193,13 @@ namespace STOMS.API.Controllers
                 return Unauthorized();
 
             if (request == null)
-                return BadRequest("Request không hợp lệ");
-
+                return BadRequest(new { message = "Request không hợp lệ" });
             if (string.IsNullOrWhiteSpace(request.RefreshToken))
-                return BadRequest("RefreshToken không được rỗng");
+                return BadRequest(new { message = "RefreshToken không được rỗng" });
             if (request.DeviceUid == Guid.Empty)
-                return BadRequest("DeviceUid không được rỗng");
+                return BadRequest(new { message = "DeviceUid không được rỗng" });
 
-            await _authService.LogoutAsync(
-                userId.Value,
-                request.RefreshToken,
-                request.DeviceUid);
-
+            await _authService.LogoutAsync(userId.Value, request.RefreshToken, request.DeviceUid);
             return NoContent();
         }
 
@@ -132,68 +209,62 @@ namespace STOMS.API.Controllers
         public async Task<IActionResult> RequestResetPasswordOtp(ForgotPasswordRequest request)
         {
             if (request == null || string.IsNullOrWhiteSpace(request.Email))
-                return BadRequest("Email không được rỗng");
+                return BadRequest(new { message = "Email không được rỗng" });
 
             var email = request.Email.Trim();
             if (!EmailValidator.IsValid(email))
-                return BadRequest("Email không đúng định dạng");
+                return BadRequest(new { message = "Email không đúng định dạng" });
 
             await _authService.RequestResetPasswordOtpAsync(email);
             return NoContent();
         }
 
-        // POST: api/auth/forgot-password/otp-verifications — xác minh OTP, trả reset token (một lần dùng, có hạn).
+        // POST: api/auth/forgot-password/otp-verifications
         [HttpPost("forgot-password/otp-verifications")]
         [AllowAnonymous]
         public async Task<ActionResult<ForgotPasswordOtpVerificationResponse>> VerifyForgotPasswordOtp(
             ForgotPasswordOtpVerificationRequest request)
         {
             if (request == null)
-                return BadRequest("Request không hợp lệ");
+                return BadRequest(new { message = "Request không hợp lệ" });
 
             var email = request.Email?.Trim();
             if (string.IsNullOrWhiteSpace(email))
-                return BadRequest("Email không được rỗng");
+                return BadRequest(new { message = "Email không được rỗng" });
             if (!EmailValidator.IsValid(email))
-                return BadRequest("Email không đúng định dạng");
+                return BadRequest(new { message = "Email không đúng định dạng" });
             if (string.IsNullOrWhiteSpace(request.Otp))
-                return BadRequest("OTP không được rỗng");
+                return BadRequest(new { message = "OTP không được rỗng" });
 
             var (resetToken, resetTokenExpiresAt) = await _authService.VerifyResetPasswordOtpAsync(
-                email,
-                request.Otp.Trim());
-            var response = new ForgotPasswordOtpVerificationResponse
+                email, request.Otp.Trim());
+
+            return Ok(new ForgotPasswordOtpVerificationResponse
             {
                 ResetToken = resetToken,
                 ResetTokenExpiresAt = resetTokenExpiresAt
-            };
-            return Ok(response);
+            });
         }
 
-        // POST: api/auth/forgot-password/completions — đặt lại mật khẩu bằng reset token (không dùng JWT manager).
+        // POST: api/auth/forgot-password/completions
         [HttpPost("forgot-password/completions")]
         [AllowAnonymous]
         public async Task<IActionResult> CompleteForgotPasswordReset(ForgotPasswordCompletionRequest request)
         {
             if (request == null)
-                return BadRequest("Request không hợp lệ");
-
+                return BadRequest(new { message = "Request không hợp lệ" });
             if (string.IsNullOrWhiteSpace(request.ResetToken))
-                return BadRequest("Reset token không được rỗng");
+                return BadRequest(new { message = "Reset token không được rỗng" });
             if (string.IsNullOrWhiteSpace(request.NewPassword) ||
                 string.IsNullOrWhiteSpace(request.ConfirmPassword))
-            {
-                return BadRequest("Mật khẩu mới không được rỗng");
-            }
-
+                return BadRequest(new { message = "Mật khẩu mới không được rỗng" });
             if (request.NewPassword != request.ConfirmPassword)
-                return BadRequest("Mật khẩu mới và nhập lại mật khẩu không khớp");
+                return BadRequest(new { message = "Mật khẩu mới và nhập lại mật khẩu không khớp" });
             if (request.NewPassword.Length < 6)
-                return BadRequest("Mật khẩu mới tối thiểu 6 ký tự.");
+                return BadRequest(new { message = "Mật khẩu mới tối thiểu 6 ký tự." });
 
             await _authService.CompleteForgotPasswordResetAsync(
-                request.ResetToken,
-                request.NewPassword);
+                request.ResetToken, request.NewPassword);
 
             return NoContent();
         }
@@ -207,23 +278,19 @@ namespace STOMS.API.Controllers
             if (userId == null)
                 return Unauthorized();
             if (request == null)
-                return BadRequest("Request không hợp lệ");
+                return BadRequest(new { message = "Request không hợp lệ" });
 
             var email = request.Email?.Trim();
             if (string.IsNullOrWhiteSpace(email))
-                return BadRequest("Email không được rỗng");
+                return BadRequest(new { message = "Email không được rỗng" });
             if (!EmailValidator.IsValid(email))
-                return BadRequest("Email không đúng định dạng");
+                return BadRequest(new { message = "Email không đúng định dạng" });
             if (string.IsNullOrWhiteSpace(request.NewPassword))
-                return BadRequest("Mật khẩu mới không được rỗng");
+                return BadRequest(new { message = "Mật khẩu mới không được rỗng" });
             if (request.NewPassword.Length < 6)
-                return BadRequest("Mật khẩu mới tối thiểu 6 ký tự.");
+                return BadRequest(new { message = "Mật khẩu mới tối thiểu 6 ký tự." });
 
-            await _authService.ResetPasswordAsync(
-                email,
-                request.NewPassword,
-                userId.Value);
-
+            await _authService.ResetPasswordAsync(email, request.NewPassword, userId.Value);
             return NoContent();
         }
 
@@ -237,12 +304,10 @@ namespace STOMS.API.Controllers
                 return Unauthorized();
 
             var user = await _userService.GetByIdAsync(userId.Value, includeDetails: true);
-
             if (user == null)
                 return NotFound();
 
-            var response = _mapper.Map<UserResponse>(user);
-            return Ok(response);
+            return Ok(_mapper.Map<UserResponse>(user));
         }
 
         // POST: api/auth/validate-token
@@ -254,51 +319,55 @@ namespace STOMS.API.Controllers
             var memberId = GetMemberIdFromClaims();
 
             DateTime? expiresAt = null;
-
             var authHeader = Request.Headers["Authorization"].ToString();
             if (!string.IsNullOrWhiteSpace(authHeader) &&
                 authHeader.StartsWith("Bearer ", StringComparison.OrdinalIgnoreCase))
             {
                 var token = authHeader["Bearer ".Length..].Trim();
-                var handler = new System.IdentityModel.Tokens.Jwt.JwtSecurityTokenHandler();
+                var handler = new JwtSecurityTokenHandler();
                 if (handler.CanReadToken(token))
-                {
-                    var jwt = handler.ReadJwtToken(token);
-                    expiresAt = jwt.ValidTo;
-                }
+                    expiresAt = handler.ReadJwtToken(token).ValidTo;
             }
 
-            var response = new ValidateTokenResponse
+            return Ok(new ValidateTokenResponse
             {
                 IsValid = true,
                 UserId = userId,
                 MemberId = memberId,
                 ExpiresAt = expiresAt
-            };
-
-            return Ok(response);
+            });
         }
+
+        // ─── Private helpers ──────────────────────────────────────────────────
+
+        private static LoginResponse MapLoginResponse(AuthLoginResultBM bm) => new()
+        {
+            AccessToken = bm.AccessToken,
+            AccessTokenExpiresAt = bm.AccessTokenExpiresAt,
+            RefreshToken = bm.RefreshToken,
+            RefreshTokenExpiresAt = bm.RefreshTokenExpiresAt,
+            DeviceUid = bm.DeviceUid,
+            UserId = bm.UserId,
+            MemberId = bm.MemberId,
+            Email = bm.Email,
+            UserRoleId = bm.UserRoleId,
+            MemberRoleId = bm.MemberRoleId,
+            ActiveRoleId = bm.ActiveRoleId,
+            TeamId = bm.TeamId
+        };
 
         private long? GetUserIdFromClaims()
         {
-            var userIdClaim = User.FindFirst("userId") ??
-                              User.FindFirst(ClaimTypes.NameIdentifier) ??
-                              User.FindFirst(JwtRegisteredClaimNames.Sub);
-
-            if (userIdClaim == null)
-                return null;
-
-            return long.TryParse(userIdClaim.Value, out var id) ? id : null;
+            var claim = User.FindFirst("userId") ??
+                        User.FindFirst(ClaimTypes.NameIdentifier) ??
+                        User.FindFirst(JwtRegisteredClaimNames.Sub);
+            return claim != null && long.TryParse(claim.Value, out var id) ? id : null;
         }
 
         private long? GetMemberIdFromClaims()
         {
-            var memberClaim = User.FindFirst("memberId");
-            if (memberClaim == null)
-                return null;
-
-            return long.TryParse(memberClaim.Value, out var id) ? id : null;
+            var claim = User.FindFirst("memberId");
+            return claim != null && long.TryParse(claim.Value, out var id) ? id : null;
         }
     }
 }
-

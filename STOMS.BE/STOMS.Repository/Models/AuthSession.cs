@@ -11,6 +11,8 @@ public partial class AuthSession
 
     public long UserId { get; set; }
 
+    public short ActiveRoleId { get; set; }
+
     public long UserDeviceId { get; set; }
 
     public string RefreshTokenHash { get; set; }

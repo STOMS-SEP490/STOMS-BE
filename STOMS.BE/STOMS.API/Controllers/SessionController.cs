@@ -35,9 +35,9 @@ namespace STOMS.API.Controllers
         //   - Statuses  : nhiều status, truyền số hoặc tên  (ví dụ: ?Statuses=1&Statuses=Approved)
         //   - TeamId    : sessions thuộc team (qua TeamSessions)
         //   - MemberId  : sessions có assignment của member (qua Assignments)
-        // Role-based auto-assignment (nếu có token):
-        //   - roleId 4/5 (Teacher/TA)    : MemberId luôn lấy từ token
-        //   - roleId 2  (Team Leader)    : TeamId lấy từ team của member trong token
+        // Role-based auto-scoping (dựa trên activeRoleId trong token):
+        //   - Teacher/TA    : MemberId luôn lấy từ token
+        //   - TeamLeader    : TeamId lấy từ team của member trong token
         [HttpGet("filter")]
         [Authorize]
         public async Task<ActionResult<PagedResponse<SessionResponse>>> GetFilter([FromQuery] SessionFilterRequest request)
@@ -67,13 +67,13 @@ namespace STOMS.API.Controllers
 
             if (roleId.HasValue && memberId.HasValue)
             {
-                // roleId 4 = Teacher, 5 = TA: buộc MemberId theo token
-                if (roleId.Value == 4 || roleId.Value == 5)
+                // Teacher/TA: buộc MemberId theo token — chỉ xem session của chính mình
+                if (roleId.Value == (long)StaffRole.Teacher || roleId.Value == (long)StaffRole.Ta)
                 {
                     filter.FilterMemberId = memberId.Value;
                 }
-                // roleId 2 = Team Leader: buộc TeamId theo team của member
-                else if (roleId.Value == 2)
+                // Team Leader: buộc TeamId theo team của member
+                else if (roleId.Value == (long)StaffRole.TeamLeader)
                 {
                     var member = await _memberService.GetByIdAsync(memberId.Value);
                     if (member == null)

@@ -6,7 +6,6 @@ using STOMS.Service.Common;
 using STOMS.Service.Services.Helpers;
 using STOMS.Service.Services.Interfaces;
 using System.IdentityModel.Tokens.Jwt;
-using System.Linq;
 using System.Security.Claims;
 using System.Security.Cryptography;
 
@@ -31,7 +30,9 @@ public class AuthService : IAuthService
         _emailService = emailService;
     }
 
-    public async Task<AuthLoginResultBM> LoginAsync(
+    // ─── Login ────────────────────────────────────────────────────────────────
+
+    public async Task<object> LoginAsync(
         string email,
         string password,
         Guid? deviceUid,
@@ -39,11 +40,9 @@ public class AuthService : IAuthService
         string? deviceName,
         string? fcmToken)
     {
-        // Email/mật khẩu bắt buộc và định dạng email: API controller đã validate (400).
         email = email.Trim().ToLower();
 
         var user = await _unitOfWork.UserRepository.GetByEmailAsync(email);
-
         if (user == null)
             throw new UnauthorizedAuthenticationException("Email hoặc mật khẩu không đúng.");
 
@@ -53,99 +52,119 @@ public class AuthService : IAuthService
         if (!BCrypt.Net.BCrypt.Verify(password, user.PasswordHash))
             throw new UnauthorizedAuthenticationException("Email hoặc mật khẩu không đúng.");
 
-        var actualDeviceUid = deviceUid ?? Guid.NewGuid();
+        var member = await _unitOfWork.MemberRepository.GetByUserIdAsync(user.UserId);
+        var memberRoleId = member?.RoleId;
+
+        // ── Xác định activeRoleId và có cần chọn role không ──────────────────
+        // Trường hợp 1: UserRoleId = 4 hoặc 5 → ưu tiên memberRoleId, login thẳng
+        // Trường hợp 2: Có memberRoleId (4/5) VÀ khác UserRoleId → cần chọn role
+        // Trường hợp 3: Chỉ có 1 role → login thẳng với UserRoleId
+
+        bool isTeacherOrTa = user.RoleId == (short)StaffRole.Teacher ||
+                             user.RoleId == (short)StaffRole.Ta;
+
+        bool hasTwoDistinctRoles = memberRoleId.HasValue &&
+                                   memberRoleId.Value != user.RoleId;
+
+        if (!isTeacherOrTa && hasTwoDistinctRoles)
+        {
+            // Cần chọn role — trả loginSessionToken, không tạo AuthSession
+            return await BuildRoleSelectionResultAsync(user, memberRoleId!.Value);
+        }
+
+        // Login thẳng
+        long activeRoleId = isTeacherOrTa
+            ? (memberRoleId ?? user.RoleId)   // ưu tiên memberRoleId nếu có
+            : user.RoleId;
+
+        return await CreateSessionAndBuildResultAsync(
+            user, member, activeRoleId, deviceUid, platform, deviceName, fcmToken);
+    }
+
+    // ─── Select Role (sau khi login trả needsRoleSelection) ──────────────────
+
+    public async Task<AuthLoginResultBM> SelectRoleAsync(
+        string loginSessionToken,
+        long selectedRoleId,
+        Guid? deviceUid,
+        string? platform,
+        string? deviceName,
+        string? fcmToken)
+    {
+        var cacheKey = $"login_session:{loginSessionToken}";
+        if (!_cache.TryGetValue<LoginSessionEntry>(cacheKey, out var entry) || entry == null)
+            throw new UnauthorizedAuthenticationException("Phiên chọn role không hợp lệ hoặc đã hết hạn.");
+
         var now = VietnamTimeHelper.Now();
-
-        var userDevice = await _unitOfWork.UserDeviceRepository.GetByUserAndDeviceUidAsync(
-            user.UserId,
-            actualDeviceUid);
-
-        if (userDevice == null)
+        if (entry.ExpiresAt <= now)
         {
-            userDevice = new UserDevice
-            {
-                UserId = user.UserId,
-                DeviceUid = actualDeviceUid,
-                Platform = platform ?? "unknown",
-                DeviceName = deviceName ?? "unknown",
-                FcmToken = fcmToken,
-                IsActive = true,
-                CreatedAt = now,
-                LastSeenAt = now
-            };
-            await _unitOfWork.UserDeviceRepository.AddAsync(userDevice);
-        }
-        else
-        {
-            userDevice.Platform = platform ?? userDevice.Platform;
-            userDevice.DeviceName = deviceName ?? userDevice.DeviceName;
-            userDevice.FcmToken = fcmToken ?? userDevice.FcmToken;
-            userDevice.IsActive = true;
-            userDevice.LastSeenAt = now;
-            _unitOfWork.UserDeviceRepository.Update(userDevice);
+            _cache.Remove(cacheKey);
+            throw new UnauthorizedAuthenticationException("Phiên chọn role đã hết hạn. Vui lòng đăng nhập lại.");
         }
 
-        // Revoke tất cả session active cũ trên cùng device trước khi tạo session mới
-        var oldSessions = await _unitOfWork.AuthSessionRepository
-            .GetAllActiveByUserDeviceIdAsync(userDevice.UserDeviceId, now);
-        foreach (var oldSession in oldSessions)
-        {
-            oldSession.RevokedAt = now;
-            oldSession.RevokeReason = "Đăng nhập lại trên cùng thiết bị";
-        }
+        if (!entry.AvailableRoleIds.Contains(selectedRoleId))
+            throw new ArgumentException("Role không hợp lệ hoặc không thuộc tài khoản này.");
+
+        _cache.Remove(cacheKey);
+
+        var user = await _unitOfWork.UserRepository.GetByIdAsync(entry.UserId);
+        if (user == null || !user.IsActive || user.LockedAt.HasValue)
+            throw new UnauthorizedAuthenticationException("Tài khoản đã bị khóa hoặc không hoạt động.");
 
         var member = await _unitOfWork.MemberRepository.GetByUserIdAsync(user.UserId);
-        var memberId = member?.MemberId;
-        var teamId = member?.TeamId is > 0 ? member.TeamId : null;
-        var memberRoleId = member?.RoleId;
-        var claims = BuildUserClaims(user, memberId);
 
+        return await CreateSessionAndBuildResultAsync(
+            user, member, selectedRoleId, deviceUid, platform, deviceName, fcmToken);
+    }
+
+    // ─── Switch Role (đổi tư cách khi đang đăng nhập) ────────────────────────
+
+    public async Task<AuthSwitchRoleResultBM> SwitchRoleAsync(
+        long userId,
+        long targetRoleId,
+        Guid deviceUid)
+    {
+        var user = await _unitOfWork.UserRepository.GetByIdAsync(userId);
+        if (user == null || !user.IsActive || user.LockedAt.HasValue)
+            throw new UnauthorizedAuthenticationException("Tài khoản đã bị khóa hoặc không hoạt động.");
+
+        var member = await _unitOfWork.MemberRepository.GetByUserIdAsync(userId);
+        var memberRoleId = member?.RoleId;
+
+        // Validate targetRoleId thuộc availableRoles của user
+        var availableRoles = GetAvailableRoleIds(user.RoleId, memberRoleId);
+        if (!availableRoles.Contains(targetRoleId))
+            throw new ArgumentException("Role không hợp lệ hoặc không thuộc tài khoản này.");
+
+        var now = VietnamTimeHelper.Now();
+
+        // Cập nhật AuthSession.ActiveRoleId
+        var session = await _unitOfWork.AuthSessionRepository
+            .GetActiveByUserAndDeviceAsync(userId, deviceUid, now);
+        if (session == null)
+            throw new UnauthorizedAuthenticationException("Phiên đăng nhập không tồn tại hoặc đã hết hạn.");
+
+        session.ActiveRoleId = (short)targetRoleId;
+        session.LastUsedAt = now;
+
+        await _unitOfWork.SaveChangesAsync();
+
+        // Cấp access token mới với activeRoleId mới — refresh token giữ nguyên
+        var claims = BuildUserClaims(user, member?.MemberId, memberRoleId, targetRoleId);
         var accessToken = _jwtHelper.GenerateAccessToken(claims);
         var tokenHandler = new JwtSecurityTokenHandler();
         var jwtToken = tokenHandler.ReadJwtToken(accessToken);
-        var accessExpiresAtUtc = jwtToken.ValidTo;
-        var accessExpiresAt = VietnamTimeHelper.FromUtc(accessExpiresAtUtc);
+        var accessExpiresAt = VietnamTimeHelper.FromUtc(jwtToken.ValidTo);
 
-        var (refreshToken, refreshExpiresAtUtc) = _jwtHelper.GenerateRefreshToken();
-        var refreshExpiresAt = VietnamTimeHelper.FromUtc(refreshExpiresAtUtc);
-        var refreshTokenHash = BCrypt.Net.BCrypt.HashPassword(refreshToken);
-
-        var authSession = new AuthSession
-        {
-            UserId = user.UserId,
-            UserDevice = userDevice,
-            RefreshTokenHash = refreshTokenHash,
-            ExpiresAt = refreshExpiresAt,
-            CreatedAt = now,
-            LastUsedAt = now
-        };
-
-        await _unitOfWork.AuthSessionRepository.AddAsync(authSession);
-        await _unitOfWork.SaveChangesAsync();
-        await _unitOfWork.AuditLogRepository.AddAuditLogAsync(
-            user.UserId,
-            (short)AuditEntityType.AuthSession,
-            "LOGIN",
-            $"Người dùng {user.Email} đã đăng nhập từ thiết bị {userDevice.DeviceName} ({userDevice.Platform})",
-            authSession.AuthSessionId
-        );
-        await _unitOfWork.SaveChangesAsync();
-
-        return new AuthLoginResultBM
+        return new AuthSwitchRoleResultBM
         {
             AccessToken = accessToken,
             AccessTokenExpiresAt = accessExpiresAt,
-            RefreshToken = refreshToken,
-            RefreshTokenExpiresAt = refreshExpiresAt,
-            DeviceUid = actualDeviceUid,
-            UserId = user.UserId,
-            MemberId = memberId,
-            Email = user.Email,
-            UserRoleId = user.RoleId,
-            MemberRoleId = memberRoleId,
-            TeamId = teamId
+            ActiveRoleId = targetRoleId
         };
     }
+
+    // ─── Refresh ──────────────────────────────────────────────────────────────
 
     public async Task<AuthTokensBM> RefreshAsync(string refreshToken, Guid deviceUid)
     {
@@ -164,13 +183,17 @@ public class AuthService : IAuthService
 
         var user = session.User;
         if (user == null || !user.IsActive || user.LockedAt.HasValue)
-        {
             throw new UnauthorizedAuthenticationException("Tài khoản đã bị khóa hoặc không hoạt động.");
-        }
 
-        var memberId = await GetMemberIdForUserAsync(user.UserId);
-        var claims = BuildUserClaims(user, memberId);
+        var member = await _unitOfWork.MemberRepository.GetByUserIdAsync(user.UserId);
+        var memberRoleId = member?.RoleId;
 
+        // Đọc activeRoleId từ session — giữ đúng role đang active
+        var activeRoleId = session.ActiveRoleId > 0
+            ? (long)session.ActiveRoleId
+            : user.RoleId;
+
+        var claims = BuildUserClaims(user, member?.MemberId, memberRoleId, activeRoleId);
         var accessToken = _jwtHelper.GenerateAccessToken(claims);
         var tokenHandler = new JwtSecurityTokenHandler();
         var jwtToken = tokenHandler.ReadJwtToken(accessToken);
@@ -192,16 +215,14 @@ public class AuthService : IAuthService
         };
     }
 
+    // ─── Logout ───────────────────────────────────────────────────────────────
+
     public async Task LogoutAsync(long userId, string refreshToken, Guid deviceUid)
     {
-        // RefreshToken / DeviceUid: API controller đã validate (400).
-
         var now = VietnamTimeHelper.Now();
 
         var session = await _unitOfWork.AuthSessionRepository.GetActiveByUserAndDeviceAsync(
-            userId,
-            deviceUid,
-            now);
+            userId, deviceUid, now);
 
         if (session == null ||
             !BCrypt.Net.BCrypt.Verify(refreshToken, session.RefreshTokenHash))
@@ -232,14 +253,13 @@ public class AuthService : IAuthService
         await _unitOfWork.SaveChangesAsync();
     }
 
+    // ─── Password management ──────────────────────────────────────────────────
+
     public async Task ResetPasswordAsync(string email, string newPassword, long userId)
     {
-        // Email / mật khẩu mới: API controller đã validate (400).
-
         email = email.Trim().ToLower();
 
         var user = await _unitOfWork.UserRepository.GetByEmailAsync(email);
-
         if (user == null)
             throw new NotFoundException("Không tìm thấy người dùng với email này.");
 
@@ -257,13 +277,11 @@ public class AuthService : IAuthService
         user.UpdatedAt = VietnamTimeHelper.Now();
         _unitOfWork.UserRepository.Update(user);
 
-        // ===== Audit log =====
-        var description = $"{actionUser.Email} đã reset mật khẩu cho tài khoản {user.Email}.";
         await _unitOfWork.AuditLogRepository.AddAuditLogAsync(
             actionUser.UserId,
             (short)AuditEntityType.User,
             "RESET_PASSWORD",
-            description,
+            $"{actionUser.Email} đã reset mật khẩu cho tài khoản {user.Email}.",
             user.UserId
         );
 
@@ -285,12 +303,9 @@ public class AuthService : IAuthService
 
     public async Task RequestResetPasswordOtpAsync(string email)
     {
-        // Email: API controller đã validate (400).
-
         email = email.Trim().ToLower();
 
         var user = await _unitOfWork.UserRepository.GetByEmailAsync(email);
-
         if (user == null)
             throw new NotFoundException("Email chưa được đăng ký trong hệ thống.");
 
@@ -299,38 +314,32 @@ public class AuthService : IAuthService
 
         var now = VietnamTimeHelper.Now();
         var expiresAt = now.AddMinutes(10);
-
         var otpHash = BCrypt.Net.BCrypt.HashPassword(otp);
-
-        var cacheKey = $"resetpwd:{email}";
-        var entry = new ResetPasswordOtpEntry
-        {
-            Email = email,
-            OtpHash = otpHash,
-            ExpiresAt = expiresAt
-        };
 
         var sent = await _emailService.SendOtpEmailAsync(email, otp, 10);
         if (!sent)
             throw new EmailDeliveryFailedException(
                 "Không thể gửi email chứa mã OTP. Vui lòng thử lại sau.");
 
-        _cache.Set(cacheKey, entry, expiresAt - now);
+        _cache.Set($"resetpwd:{email}", new ResetPasswordOtpEntry
+        {
+            Email = email,
+            OtpHash = otpHash,
+            ExpiresAt = expiresAt
+        }, expiresAt - now);
 
-        var description = $"Yêu cầu OTP reset mật khẩu cho email '{email}'.";
         await _unitOfWork.AuditLogRepository.AddAuditLogAsync(
             user.UserId,
             (short)AuditEntityType.User,
             "FORGOT_PASSWORD",
-            description,
+            $"Yêu cầu OTP reset mật khẩu cho email '{email}'.",
             user.UserId
         );
         await _unitOfWork.SaveChangesAsync();
     }
 
     public Task<(string ResetToken, DateTime ResetTokenExpiresAt)> VerifyResetPasswordOtpAsync(
-        string email,
-        string otp)
+        string email, string otp)
     {
         email = email.Trim().ToLower();
 
@@ -352,13 +361,11 @@ public class AuthService : IAuthService
 
         var resetToken = Convert.ToHexString(RandomNumberGenerator.GetBytes(32));
         var sessionExpiresAt = now.AddMinutes(15);
-        var sessionKey = $"resetpwd_session:{resetToken}";
-        var session = new ResetPasswordSessionEntry
+        _cache.Set($"resetpwd_session:{resetToken}", new ResetPasswordSessionEntry
         {
             Email = email,
             ExpiresAt = sessionExpiresAt
-        };
-        _cache.Set(sessionKey, session, sessionExpiresAt - now);
+        }, sessionExpiresAt - now);
 
         return Task.FromResult((resetToken, sessionExpiresAt));
     }
@@ -380,9 +387,7 @@ public class AuthService : IAuthService
             throw new ArgumentException("Yêu cầu đặt lại mật khẩu đã hết hạn.");
         }
 
-        var email = session.Email;
-        var user = await _unitOfWork.UserRepository.GetByEmailAsync(email);
-
+        var user = await _unitOfWork.UserRepository.GetByEmailAsync(session.Email);
         if (user == null)
             throw new NotFoundException("Không tìm thấy người dùng với email này.");
 
@@ -396,12 +401,11 @@ public class AuthService : IAuthService
         user.UpdatedAt = now;
         _unitOfWork.UserRepository.Update(user);
 
-        var description = $"Người dùng '{email}' đã đặt lại mật khẩu thành công.";
         await _unitOfWork.AuditLogRepository.AddAuditLogAsync(
             userId: user.UserId,
             entityType: (short)AuditEntityType.User,
             action: "RESET_PASSWORD",
-            description: description,
+            description: $"Người dùng '{session.Email}' đã đặt lại mật khẩu thành công.",
             entityId: user.UserId
         );
 
@@ -409,28 +413,200 @@ public class AuthService : IAuthService
         _cache.Remove(sessionKey);
     }
 
+    // ─── Private helpers ──────────────────────────────────────────────────────
+
+    /// <summary>Cache entry cho bước chọn role sau login.</summary>
+    private sealed class LoginSessionEntry
+    {
+        public long UserId { get; set; }
+        public DateTime ExpiresAt { get; set; }
+        public List<long> AvailableRoleIds { get; set; } = new();
+    }
+
+    /// <summary>Tính danh sách role user được phép dùng.</summary>
+    private static List<long> GetAvailableRoleIds(long userRoleId, long? memberRoleId)
+    {
+        var roles = new List<long> { userRoleId };
+        if (memberRoleId.HasValue && memberRoleId.Value != userRoleId)
+            roles.Add(memberRoleId.Value);
+        return roles;
+    }
+
+    /// <summary>Tạo loginSessionToken và trả AuthRoleSelectionRequiredBM.</summary>
+    private Task<AuthRoleSelectionRequiredBM> BuildRoleSelectionResultAsync(User user, long memberRoleId)
+    {
+        var availableRoleIds = GetAvailableRoleIds(user.RoleId, memberRoleId);
+
+        var token = Convert.ToHexString(RandomNumberGenerator.GetBytes(32));
+        var now = VietnamTimeHelper.Now();
+        var expiresAt = now.AddMinutes(5);
+
+        _cache.Set($"login_session:{token}", new LoginSessionEntry
+        {
+            UserId = user.UserId,
+            ExpiresAt = expiresAt,
+            AvailableRoleIds = availableRoleIds
+        }, expiresAt - now);
+
+        var roleNames = new Dictionary<long, string>
+        {
+            { 1, "Quản lý" },
+            { 2, "Trưởng nhóm" },
+            { 3, "Điều phối viên" },
+            { 4, "Giảng viên" },
+            { 5, "Sinh viên" },
+            { 6, "Giám sát thiết bị" }
+        };
+
+        return Task.FromResult(new AuthRoleSelectionRequiredBM
+        {
+            LoginSessionToken = token,
+            LoginSessionTokenExpiresAt = expiresAt,
+            UserId = user.UserId,
+            Email = user.Email,
+            AvailableRoles = availableRoleIds
+                .Select(r => new AvailableRoleBM
+                {
+                    RoleId = r,
+                    RoleName = roleNames.GetValueOrDefault(r, "Unknown")
+                })
+                .ToList()
+        });
+    }
+
+    /// <summary>Tạo AuthSession + build AuthLoginResultBM đầy đủ.</summary>
+    private async Task<AuthLoginResultBM> CreateSessionAndBuildResultAsync(
+        User user,
+        Member? member,
+        long activeRoleId,
+        Guid? deviceUid,
+        string? platform,
+        string? deviceName,
+        string? fcmToken)
+    {
+        var actualDeviceUid = deviceUid ?? Guid.NewGuid();
+        var now = VietnamTimeHelper.Now();
+
+        // Upsert UserDevice
+        var userDevice = await _unitOfWork.UserDeviceRepository
+            .GetByUserAndDeviceUidAsync(user.UserId, actualDeviceUid);
+
+        if (userDevice == null)
+        {
+            userDevice = new UserDevice
+            {
+                UserId = user.UserId,
+                DeviceUid = actualDeviceUid,
+                Platform = platform ?? "unknown",
+                DeviceName = deviceName ?? "unknown",
+                FcmToken = fcmToken,
+                IsActive = true,
+                CreatedAt = now,
+                LastSeenAt = now
+            };
+            await _unitOfWork.UserDeviceRepository.AddAsync(userDevice);
+        }
+        else
+        {
+            userDevice.Platform = platform ?? userDevice.Platform;
+            userDevice.DeviceName = deviceName ?? userDevice.DeviceName;
+            userDevice.FcmToken = fcmToken ?? userDevice.FcmToken;
+            userDevice.IsActive = true;
+            userDevice.LastSeenAt = now;
+            _unitOfWork.UserDeviceRepository.Update(userDevice);
+        }
+
+        // Revoke session cũ trên cùng device
+        var oldSessions = await _unitOfWork.AuthSessionRepository
+            .GetAllActiveByUserDeviceIdAsync(userDevice.UserDeviceId, now);
+        foreach (var old in oldSessions)
+        {
+            old.RevokedAt = now;
+            old.RevokeReason = "Đăng nhập lại trên cùng thiết bị";
+        }
+
+        // Build token
+        var memberRoleId = member?.RoleId;
+        var claims = BuildUserClaims(user, member?.MemberId, memberRoleId, activeRoleId);
+        var accessToken = _jwtHelper.GenerateAccessToken(claims);
+        var tokenHandler = new JwtSecurityTokenHandler();
+        var jwtToken = tokenHandler.ReadJwtToken(accessToken);
+        var accessExpiresAt = VietnamTimeHelper.FromUtc(jwtToken.ValidTo);
+
+        var (refreshToken, refreshExpiresAtUtc) = _jwtHelper.GenerateRefreshToken();
+        var refreshExpiresAt = VietnamTimeHelper.FromUtc(refreshExpiresAtUtc);
+
+        // Tạo AuthSession với activeRoleId
+        var authSession = new AuthSession
+        {
+            UserId = user.UserId,
+            UserDevice = userDevice,
+            ActiveRoleId = (short)activeRoleId,
+            RefreshTokenHash = BCrypt.Net.BCrypt.HashPassword(refreshToken),
+            ExpiresAt = refreshExpiresAt,
+            CreatedAt = now,
+            LastUsedAt = now
+        };
+        await _unitOfWork.AuthSessionRepository.AddAsync(authSession);
+        await _unitOfWork.SaveChangesAsync();
+
+        await _unitOfWork.AuditLogRepository.AddAuditLogAsync(
+            user.UserId,
+            (short)AuditEntityType.AuthSession,
+            "LOGIN",
+            $"Người dùng {user.Email} đã đăng nhập từ thiết bị {userDevice.DeviceName} ({userDevice.Platform}) với role {activeRoleId}",
+            authSession.AuthSessionId
+        );
+        await _unitOfWork.SaveChangesAsync();
+
+        return new AuthLoginResultBM
+        {
+            AccessToken = accessToken,
+            AccessTokenExpiresAt = accessExpiresAt,
+            RefreshToken = refreshToken,
+            RefreshTokenExpiresAt = refreshExpiresAt,
+            DeviceUid = actualDeviceUid,
+            UserId = user.UserId,
+            MemberId = member?.MemberId,
+            Email = user.Email,
+            UserRoleId = user.RoleId,
+            MemberRoleId = memberRoleId,
+            ActiveRoleId = activeRoleId,
+            TeamId = member?.TeamId is > 0 ? member.TeamId : null
+        };
+    }
+
+    /// <summary>
+    /// Build JWT claims. roleId = activeRoleId (dùng cho [Authorize(Roles)]).
+    /// userRoleId = User.RoleId gốc. memberRoleId = Member.RoleId nếu có.
+    /// </summary>
+    private static List<Claim> BuildUserClaims(
+        User user,
+        long? memberId,
+        long? memberRoleId,
+        long activeRoleId)
+    {
+        var claims = new List<Claim>
+        {
+            new Claim(JwtRegisteredClaimNames.Sub, user.UserId.ToString()),
+            new Claim("userId",     user.UserId.ToString()),
+            new Claim(ClaimTypes.Email, user.Email),
+            new Claim("roleId",     activeRoleId.ToString()),   // active role → dùng cho [Authorize(Roles)]
+            new Claim("userRoleId", user.RoleId.ToString()),    // user role gốc
+        };
+
+        if (memberId.HasValue)
+            claims.Add(new Claim("memberId", memberId.Value.ToString()));
+
+        if (memberRoleId.HasValue)
+            claims.Add(new Claim("memberRoleId", memberRoleId.Value.ToString()));
+
+        return claims;
+    }
+
     private async Task<long?> GetMemberIdForUserAsync(long userId)
     {
         var member = await _unitOfWork.MemberRepository.GetByUserIdAsync(userId);
         return member?.MemberId;
     }
-
-    private static List<Claim> BuildUserClaims(User user, long? memberId)
-    {
-        var claims = new List<Claim>
-        {
-            new Claim(JwtRegisteredClaimNames.Sub, user.UserId.ToString()),
-            new Claim("userId", user.UserId.ToString()),
-            new Claim(ClaimTypes.Email, user.Email),
-            new Claim("roleId", user.RoleId.ToString())
-        };
-
-        if (memberId.HasValue)
-        {
-            claims.Add(new Claim("memberId", memberId.Value.ToString()));
-        }
-
-        return claims;
-    }
 }
-
