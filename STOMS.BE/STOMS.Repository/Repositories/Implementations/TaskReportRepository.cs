@@ -44,11 +44,6 @@ namespace STOMS.Repository.Repositories.Implementations
             var query = _dbContext.TaskReports
                 .AsNoTracking()
                 .Include(x => x.Member)
-                .Include(x => x.Session)
-                .ThenInclude(x => x.SubjectSession)
-                .Include(x => x.Session)
-                .ThenInclude(x => x.EventSession)
-                .Include(x => x.Request)
                 .Include(x => x.Expenses)
                 .AsQueryable();
 

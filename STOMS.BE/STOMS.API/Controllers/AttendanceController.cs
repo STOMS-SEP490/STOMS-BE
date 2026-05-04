@@ -4,6 +4,7 @@ using Microsoft.AspNetCore.Mvc;
 using STOMS.API.Models.RequestModel;
 using STOMS.API.Models.ResponseModel;
 using STOMS.Service.BussinessModel;
+using STOMS.Service.Common;
 using STOMS.Service.Services.Interfaces;
 
 namespace STOMS.API.Controllers
@@ -31,6 +32,7 @@ namespace STOMS.API.Controllers
 
         // GET: api/attendances/filter
         [HttpGet("filter")]
+        [Authorize]
         public async Task<ActionResult<PagedResponse<AttendanceResponse>>> GetFilter([FromQuery] AttendanceFilterRequest request)
         {
             var filter = _mapper.Map<AttendanceBM>(request);
@@ -86,20 +88,35 @@ namespace STOMS.API.Controllers
                 return BadRequest("Request không hợp lệ");
 
             var roleId = GetRoleIdFromClaims();
-            if (roleId != 2)
+            if (roleId != (short)StaffRole.TeamLeader)
                 return StatusCode(403, "Chỉ Trưởng nhóm mới được uỷ quyền điểm danh.");
 
             var memberId = GetMemberIdFromClaims();
             if (memberId == null)
                 return Unauthorized();
 
-            await _service.DelegateAttendanceAsync(
-                request.SessionId,
-                request.DelegateToMemberId,
-                request.PreviousAttendanceByMemberId,
-                memberId.Value);
+            try
+            {
+                await _service.DelegateAttendanceAsync(
+                    request.SessionId,
+                    request.DelegateToMemberId,
+                    request.PreviousAttendanceByMemberId,
+                    memberId.Value);
 
-            return NoContent();
+                return NoContent();
+            }
+            catch (NotFoundException ex)
+            {
+                return NotFound(new { message = ex.Message });
+            }
+            catch (ArgumentException ex)
+            {
+                return BadRequest(new { message = ex.Message });
+            }
+            catch (UnauthorizedAccessException ex)
+            {
+                return StatusCode(403, new { message = ex.Message });
+            }
         }
 
         // POST: /api/attendances/checkin
@@ -137,6 +154,14 @@ namespace STOMS.API.Controllers
                     CheckedIn = _mapper.Map<List<AttendanceResponse>>(checkedIn),
                     SkippedAttendanceIds = skippedAttendanceIds.ToList()
                 });
+            }
+            catch (NotFoundException ex)
+            {
+                return NotFound(new { message = ex.Message });
+            }
+            catch (ArgumentException ex)
+            {
+                return BadRequest(new { message = ex.Message });
             }
             catch (UnauthorizedAccessException ex)
             {
@@ -185,6 +210,14 @@ namespace STOMS.API.Controllers
                     Message = message
                 });
             }
+            catch (NotFoundException ex)
+            {
+                return NotFound(new { message = ex.Message });
+            }
+            catch (ArgumentException ex)
+            {
+                return BadRequest(new { message = ex.Message });
+            }
             catch (UnauthorizedAccessException ex)
             {
                 return StatusCode(403, new { message = ex.Message });
@@ -206,6 +239,14 @@ namespace STOMS.API.Controllers
             {
                 var result = await _service.ResetAttendanceAsync(attendanceId, request.IsCheckIn, request.Note, memberId.Value);
                 return Ok(_mapper.Map<AttendanceResponse>(result));
+            }
+            catch (NotFoundException ex)
+            {
+                return NotFound(new { message = ex.Message });
+            }
+            catch (ArgumentException ex)
+            {
+                return BadRequest(new { message = ex.Message });
             }
             catch (UnauthorizedAccessException ex)
             {
@@ -278,6 +319,10 @@ namespace STOMS.API.Controllers
                     UnmatchedFaceCount = result.UnmatchedFaceCount,
                     Message = result.Message
                 });
+            }
+            catch (NotFoundException ex)
+            {
+                return NotFound(new { message = ex.Message });
             }
             catch (ArgumentException ex)
             {

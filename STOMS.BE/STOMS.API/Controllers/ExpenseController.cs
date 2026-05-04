@@ -80,21 +80,21 @@ public class ExpenseController : ControllerBase
             return Unauthorized();
 
         if (request == null)
-            return BadRequest("Body yêu cầu không được để trống.");
+            return BadRequest(new { message = "Body yêu cầu không được để trống." });
 
         if (request.Amount <= 0)
-            return BadRequest("Số tiền expense phải lớn hơn 0.");
+            return BadRequest(new { message = "Số tiền expense phải lớn hơn 0." });
 
         if (string.IsNullOrWhiteSpace(request.Description))
-            return BadRequest("Description không được để trống.");
+            return BadRequest(new { message = "Description không được để trống." });
 
         try
         {
             await using var stream = request.PaymentImg?.OpenReadStream();
-            if (isManager) 
+            if (isManager)
             {
                 if (request.WalletId == null || request.WalletId <= 0)
-                    return BadRequest("WalletId không hợp lệ.");
+                    return BadRequest(new { message = "WalletId không hợp lệ." });
 
                 var created = await _service.CreateExpenseByManagerAsync(
                     memberId.Value,
@@ -106,29 +106,37 @@ public class ExpenseController : ControllerBase
                     request.PaymentImg?.ContentType,
                     request.PaymentImg?.Length);
 
-                return Ok(_mapper.Map<ExpenseResponse>(created));
+                var createdResponse = _mapper.Map<ExpenseResponse>(created);
+                return CreatedAtAction(
+                    nameof(GetById),
+                    new { id = createdResponse.ExpenseId },
+                    createdResponse);
             }
             else
             {
-                if (request.TaskReportId <= 0)
-                    return BadRequest("TaskReportId không hợp lệ.");
+                if (!request.TaskReportId.HasValue || request.TaskReportId.Value <= 0)
+                    return BadRequest(new { message = "TaskReportId không hợp lệ." });
+
                 var created = await _service.CreateForTaskReportAsync(
-                memberId.Value,
-                request.TaskReportId.Value,
-                request.Amount,
-                request.Description,
-                stream,
-                request.PaymentImg?.FileName,
-                request.PaymentImg?.ContentType,
-                request.PaymentImg?.Length);
+                    memberId.Value,
+                    request.TaskReportId.Value,
+                    request.Amount,
+                    request.Description,
+                    stream,
+                    request.PaymentImg?.FileName,
+                    request.PaymentImg?.ContentType,
+                    request.PaymentImg?.Length);
 
-            var response = _mapper.Map<ExpenseResponse>(created);
-
+                var createdResponse = _mapper.Map<ExpenseResponse>(created);
                 return CreatedAtAction(
                     nameof(GetById),
-                    new { id = response.ExpenseId },
-                    response);
+                    new { id = createdResponse.ExpenseId },
+                    createdResponse);
             }
+        }
+        catch (NotFoundException ex)
+        {
+            return NotFound(new { message = ex.Message });
         }
         catch (UnauthorizedAccessException)
         {
@@ -136,7 +144,7 @@ public class ExpenseController : ControllerBase
         }
         catch (ArgumentException ex)
         {
-            return BadRequest(ex.Message);
+            return BadRequest(new { message = ex.Message });
         }
     }
 
@@ -261,13 +269,13 @@ public class ExpenseController : ControllerBase
             return Unauthorized();
 
         if (request == null)
-            return BadRequest("Body yêu cầu không được để trống.");
+            return BadRequest(new { message = "Body yêu cầu không được để trống." });
 
         if (request.ExpenseId <= 0)
-            return BadRequest("ExpenseId không hợp lệ.");
+            return BadRequest(new { message = "ExpenseId không hợp lệ." });
 
         if (string.IsNullOrWhiteSpace(request.Reason))
-            return BadRequest("Lý do reject không được để trống.");
+            return BadRequest(new { message = "Lý do reject không được để trống." });
 
         try
         {
@@ -277,13 +285,17 @@ public class ExpenseController : ControllerBase
 
             return Ok(_mapper.Map<ExpenseResponse>(result));
         }
+        catch (NotFoundException ex)
+        {
+            return NotFound(new { message = ex.Message });
+        }
         catch (UnauthorizedAccessException)
         {
             return Forbid();
         }
         catch (ArgumentException ex)
         {
-            return BadRequest(ex.Message);
+            return BadRequest(new { message = ex.Message });
         }
     }
 

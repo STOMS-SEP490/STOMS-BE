@@ -85,6 +85,15 @@ public class AuthService : IAuthService
             _unitOfWork.UserDeviceRepository.Update(userDevice);
         }
 
+        // Revoke tất cả session active cũ trên cùng device trước khi tạo session mới
+        var oldSessions = await _unitOfWork.AuthSessionRepository
+            .GetAllActiveByUserDeviceIdAsync(userDevice.UserDeviceId, now);
+        foreach (var oldSession in oldSessions)
+        {
+            oldSession.RevokedAt = now;
+            oldSession.RevokeReason = "Đăng nhập lại trên cùng thiết bị";
+        }
+
         var member = await _unitOfWork.MemberRepository.GetByUserIdAsync(user.UserId);
         var memberId = member?.MemberId;
         var teamId = member?.TeamId is > 0 ? member.TeamId : null;
@@ -285,17 +294,6 @@ public class AuthService : IAuthService
         if (user == null)
             throw new NotFoundException("Email chưa được đăng ký trong hệ thống.");
 
-        var description = $"Yêu cầu OTP reset mật khẩu cho email '{email}'.";
-
-        await _unitOfWork.AuditLogRepository.AddAuditLogAsync(
-            user.UserId,
-            (short)AuditEntityType.User,
-            "FORGOT_PASSWORD",
-            description,
-            user.UserId
-        );
-        await _unitOfWork.SaveChangesAsync();
-        // Sinh OTP 6 chữ số
         var otpNumber = RandomNumberGenerator.GetInt32(0, 1_000_000);
         var otp = otpNumber.ToString("D6");
 
@@ -312,10 +310,22 @@ public class AuthService : IAuthService
             ExpiresAt = expiresAt
         };
 
+        var sent = await _emailService.SendOtpEmailAsync(email, otp, 10);
+        if (!sent)
+            throw new EmailDeliveryFailedException(
+                "Không thể gửi email chứa mã OTP. Vui lòng thử lại sau.");
+
         _cache.Set(cacheKey, entry, expiresAt - now);
 
-        // Gửi email OTP qua EmailService; nếu fail thì vẫn giữ OTP trong cache
-        await _emailService.SendOtpEmailAsync(email, otp, 10);
+        var description = $"Yêu cầu OTP reset mật khẩu cho email '{email}'.";
+        await _unitOfWork.AuditLogRepository.AddAuditLogAsync(
+            user.UserId,
+            (short)AuditEntityType.User,
+            "FORGOT_PASSWORD",
+            description,
+            user.UserId
+        );
+        await _unitOfWork.SaveChangesAsync();
     }
 
     public Task<(string ResetToken, DateTime ResetTokenExpiresAt)> VerifyResetPasswordOtpAsync(

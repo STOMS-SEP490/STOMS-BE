@@ -11,5 +11,6 @@ namespace STOMS.Repository.Repositories.Interfaces
     {
         Task<AuthSession?> GetActiveByDeviceAsync(Guid deviceUid, DateTime now);
         Task<AuthSession?> GetActiveByUserAndDeviceAsync(long userId, Guid deviceUid, DateTime now);
+        Task<List<AuthSession>> GetAllActiveByUserDeviceIdAsync(long userDeviceId, DateTime now);
     }
 }

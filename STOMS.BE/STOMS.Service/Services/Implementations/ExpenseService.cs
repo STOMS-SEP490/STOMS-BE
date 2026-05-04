@@ -255,7 +255,7 @@ public class ExpenseService : CrudService<Expense, ExpenseBM>, IExpenseService
 
         var expense = await UnitOfWork.ExpenseRepository.GetByIdWithDetailsAsync(expenseId);
         if (expense == null)
-            throw new ArgumentException($"Expense với Id {expenseId} không tồn tại.");
+            throw new NotFoundException($"Expense với Id {expenseId} không tồn tại.");
 
         if (expense.Status != (short)ExpenseStatus.Pending)
             throw new ArgumentException("Chỉ được reject expense đang ở trạng thái Pending.");

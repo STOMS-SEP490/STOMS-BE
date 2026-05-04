@@ -140,5 +140,16 @@ namespace STOMS.Repository.Repositories.Implementations
                 .FirstOrDefaultAsync();
         }
 
+        public Task<List<AuthSession>> GetAllActiveByUserDeviceIdAsync(long userDeviceId, DateTime now)
+        {
+            return _dbContext.AuthSessions
+                .Where(x =>
+                    x.UserDeviceId == userDeviceId &&
+                    x.RevokedAt == null &&
+                    x.ExpiresAt.HasValue &&
+                    x.ExpiresAt.Value > now)
+                .ToListAsync();
+        }
+
     }
 }

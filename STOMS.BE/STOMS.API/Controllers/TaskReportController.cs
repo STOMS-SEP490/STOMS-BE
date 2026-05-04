@@ -4,6 +4,7 @@ using Microsoft.AspNetCore.Mvc;
 using STOMS.API.Models.RequestModel;
 using STOMS.API.Models.ResponseModel;
 using STOMS.Service.BussinessModel;
+using STOMS.Service.Common;
 using STOMS.Service.Services.Interfaces;
 using System.Text.Json;
 using static Google.Apis.Requests.BatchRequest;
@@ -30,6 +31,7 @@ namespace STOMS.API.Controllers
 
         // GET: api/task-reports/filter
         [HttpGet("filter")]
+        [Authorize]
         public async Task<ActionResult<PagedResponse<TaskReportResponse>>> GetFilter([FromQuery] TaskReportFilterRequest request)
         {
             var filter = _mapper.Map<TaskReportBM>(request);
@@ -40,16 +42,12 @@ namespace STOMS.API.Controllers
                 request.PageSize);
 
             var response = _mapper.Map<PagedResponse<TaskReportResponse>>(paged);
-            foreach (var item in response.Items)
-            {
-                item.Session = null;
-                item.Request = null;
-            }
             return Ok(response);
         }
 
         // GET: api/task-reports/1
         [HttpGet("{id:long}")]
+        [Authorize]
         public async Task<ActionResult<TaskReportResponse>> GetById(long id)
         {
             var item = await _service.GetByIdAsync(id, includeDetails: true);
@@ -154,61 +152,58 @@ namespace STOMS.API.Controllers
                 }
                 catch (Exception ex)
                 {
-                    return BadRequest($"ExpensesJson không hợp lệ: {ex.Message}");
-                }
-            }
-
-            var expensesBm = new List<ExpenseSubmitItemBM>();
-            if (expenseItems != null && expenseItems.Count > 0)
-            {
-                foreach (var e in expenseItems)
-                {            
-
-                    string? paymentUrl = null;
-                    if (e.PaymentImgIndex.HasValue)
-                    {
-
-                        if (e.Amount <= 0)
-                            throw new ArgumentException("Số tiền khoản chi phải lớn hơn 0.");
-
-                        if (string.IsNullOrWhiteSpace(e.Description))
-                            throw new ArgumentException("Mô tả của khoản chi không được để trống.");
-
-                        if (e.Description.Length > 255)
-                            throw new ArgumentException("Mô tả của khoản chi không được vượt quá 255 ký tự.");
-
-                        if (request.PaymentImgs == null || request.PaymentImgs.Count == 0)
-                            throw new ArgumentException("PaymentImgs không được để trống khi có PaymentImgIndex.");
-
-                        if (e.PaymentImgIndex.Value < 0 || e.PaymentImgIndex.Value >= request.PaymentImgs.Count)
-                            throw new ArgumentException("PaymentImgIndex không hợp lệ.");
-
-                        var file = request.PaymentImgs[e.PaymentImgIndex.Value];
-                        if (file == null)
-                            throw new ArgumentException("Định dạng file ảnh khoản chi không hợp lệ.");
-
-                        await using var stream = file.OpenReadStream();
-                        paymentUrl = await _imageStorageService.UploadExpensePaymentAsync(
-                            memberId.Value,
-                            request.RequestId ?? 0,
-                            request.SessionId,
-                            stream,
-                            file.FileName,
-                            file.ContentType ?? "",
-                            file.Length);
-                    }
-
-                    expensesBm.Add(new ExpenseSubmitItemBM
-                    {
-                        Amount = e.Amount,
-                        Description = e.Description,
-                        PaymentImgUrl = paymentUrl
-                    });
+                    return BadRequest(new { message = $"ExpensesJson không hợp lệ: {ex.Message}" });
                 }
             }
 
             try
             {
+                var expensesBm = new List<ExpenseSubmitItemBM>();
+                if (expenseItems != null && expenseItems.Count > 0)
+                {
+                    foreach (var e in expenseItems)
+                    {
+                        string? paymentUrl = null;
+                        if (e.PaymentImgIndex.HasValue)
+                        {
+                            if (e.Amount <= 0)
+                                throw new ArgumentException("Số tiền khoản chi phải lớn hơn 0.");
+
+                            if (string.IsNullOrWhiteSpace(e.Description))
+                                throw new ArgumentException("Mô tả của khoản chi không được để trống.");
+
+                            if (e.Description.Length > 255)
+                                throw new ArgumentException("Mô tả của khoản chi không được vượt quá 255 ký tự.");
+
+                            if (request.PaymentImgs == null || request.PaymentImgs.Count == 0)
+                                throw new ArgumentException("PaymentImgs không được để trống khi có PaymentImgIndex.");
+
+                            if (e.PaymentImgIndex.Value < 0 || e.PaymentImgIndex.Value >= request.PaymentImgs.Count)
+                                throw new ArgumentException("PaymentImgIndex không hợp lệ.");
+
+                            var file = request.PaymentImgs[e.PaymentImgIndex.Value];
+                            if (file == null)
+                                throw new ArgumentException("Định dạng file ảnh khoản chi không hợp lệ.");
+
+                            await using var stream = file.OpenReadStream();
+                            paymentUrl = await _imageStorageService.UploadExpensePaymentAsync(
+                                memberId.Value,
+                                request.RequestId ?? 0,
+                                request.SessionId,
+                                stream,
+                                file.FileName,
+                                file.ContentType ?? "",
+                                file.Length);
+                        }
+
+                        expensesBm.Add(new ExpenseSubmitItemBM
+                        {
+                            Amount = e.Amount,
+                            Description = e.Description,
+                            PaymentImgUrl = paymentUrl
+                        });
+                    }
+                }
                 var created = await _service.SubmitTaskReportAsync(
                     memberId.Value,
                     request.RequestId,
@@ -227,6 +222,10 @@ namespace STOMS.API.Controllers
             catch (UnauthorizedAccessException ex)
             {
                 return StatusCode(403,new { message = ex.Message });
+            }
+            catch (NotFoundException ex)
+            {
+                return NotFound(new { message = ex.Message });
             }
             catch (ArgumentException ex)
             {
