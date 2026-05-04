@@ -361,8 +361,15 @@ namespace STOMS.Service.Services.Implementations
                 if (borrowing == null)
                     throw new ArgumentException("Phiếu mượn không tồn tại");
 
-                if (borrowing.Status == (short)BorrowingStatus.Returned)
-                    throw new ArgumentException("Phiếu mượn đã hoàn tất");
+                // Không cho update nếu đã hoàn tất (PartialReturned, Returned)
+                var isCompletedStatuses = new List<short>
+                {
+                    (short)BorrowingStatus.PartialReturned,
+                    (short)BorrowingStatus.Returned,
+                };
+
+                if (isCompletedStatuses.Contains(borrowing.Status))
+                    throw new ArgumentException("Phiếu mượn đã hoàn tất, không thể cập nhật");
 
                 if (!borrowing.EquipmentBorrowings.Any())
                     throw new ArgumentException("Phiếu mượn không có thiết bị nào");
@@ -530,7 +537,10 @@ namespace STOMS.Service.Services.Implementations
 
                 if (anyBorrowed)
                 {
-                    borrowing.Status = (short)BorrowingStatus.Borrowed;
+                    // Nếu oldStatus = Overdue → giữ Overdue
+                    borrowing.Status = oldStatus == (short)BorrowingStatus.Overdue
+                        ? (short)BorrowingStatus.Overdue
+                        : (short)BorrowingStatus.Borrowed;
                 }
                 else if (anyLost)
                 {
