@@ -53,7 +53,7 @@ public class WalletController : ControllerBase
 
     // POST: api/wallets - member tạo ví, balance mặc định = 0
     [HttpPost]
-    [Authorize]
+    [Authorize(Roles ="1")]
     public async Task<ActionResult<WalletResponse>> Create(WalletCreateRequest request)
     {
         var memberId = GetMemberIdFromClaims();
@@ -88,7 +88,7 @@ public class WalletController : ControllerBase
 
     // PUT: api/wallets/5 - chỉ owner hoặc manager được sửa name/description
     [HttpPut("{id:long}")]
-    [Authorize]
+    [Authorize(Roles = "1")]
     public async Task<ActionResult<WalletResponse>> Update(
         long id,
         WalletUpdateRequest request)
@@ -131,7 +131,7 @@ public class WalletController : ControllerBase
 
     // DELETE: api/wallets/5 - chỉ owner hoặc manager được xoá, và ví chưa có transaction
     [HttpDelete("{id:long}")]
-    [Authorize]
+    [Authorize(Roles = "1")]
     public async Task<IActionResult> Delete(long id)
     {
         var memberId = GetMemberIdFromClaims();

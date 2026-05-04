@@ -236,25 +236,25 @@ namespace STOMS.Service.Services.Implementations
             long teamLeaderMemberId)
         {
             if (sessionId <= 0)
-                throw new ArgumentException("SessionId không hợp lệ.");
+                throw new ArgumentException("Mã buổi không hợp lệ.");
             if (teamLeaderMemberId <= 0)
-                throw new ArgumentException("TeamLeaderMemberId không hợp lệ.");
+                throw new ArgumentException("Mã thành viên không hợp lệ.");
             if (string.IsNullOrWhiteSpace(reason))
-                throw new ArgumentException("Reason không được để trống.");
+                throw new ArgumentException("Lý do không thể phân công không được để trống.");
 
             var normalizedReason = reason.Trim();
             if (normalizedReason.Length > 2000)
-                throw new ArgumentException("Reason vượt quá ký tự cho phép (tối đa 2000).");
+                throw new ArgumentException("Lý do không thể phân công vượt quá ký tự cho phép (tối đa 2000).");
 
             var teamLeader = await UnitOfWork.MemberRepository.GetByIdAsync(teamLeaderMemberId);
             if (teamLeader == null)
-                throw new ArgumentException("Team leader không tồn tại.");
+                throw new ArgumentException("Trưởng nhóm không tồn tại.");
             if (teamLeader.User == null || teamLeader.User.RoleId != (short)StaffRole.TeamLeader)
                 throw new ArgumentException("Bạn không có quyền gửi thông báo này.");
 
             var session = await UnitOfWork.SessionRepository.GetByIdAsync(sessionId);
             if (session == null)
-                throw new ArgumentException($"Session với Id {sessionId} không tồn tại.");
+                throw new ArgumentException($"Mã buổi với mã {sessionId} không tồn tại.");
 
           
             var allowedStatuses = new List<short>
@@ -272,7 +272,7 @@ namespace STOMS.Service.Services.Implementations
             if (!hasAssignableAssignmentsByLeader)
             {
                 throw new ArgumentException(
-                    "Chỉ được gửi khi session có assignment trạng thái Pending/Rejected/Cancelled do chính team leader này phân công.");
+                    "Chỉ được gửi khi buổi có phân công trạng thái Chờ phân công/Bị từ chối/Bị hủy do chính trưởng nhóm này phân công.");
             }
 
             var managers = await UnitOfWork.MemberRepository.GetMembersByRoleAsync((short)StaffRole.Manager);
@@ -282,7 +282,7 @@ namespace STOMS.Service.Services.Implementations
                 .ToList();
 
             if (!managerIds.Any())
-                throw new ArgumentException("Không tìm thấy manager để gửi thông báo.");
+                throw new ArgumentException("Không tìm thấy quản lý nào để gửi thông báo.");
 
             // Chống spam theo từng leader (mỗi leader chỉ được gửi 1 lần cho session này)
             var spamType = BuildSessionCannotAssignType(sessionId, teamLeaderMemberId);

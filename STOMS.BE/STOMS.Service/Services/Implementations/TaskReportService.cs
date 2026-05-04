@@ -308,7 +308,7 @@ namespace STOMS.Service.Services.Implementations
                     .Any(e => e.Status != (short)ExpenseStatus.Pending);
 
                 if (hasNonPending)
-                    throw new ArgumentException("Chỉ được xoá task khi tất cả expense đang ở trạng thái Pending.");
+                    throw new ArgumentException("Chỉ được xoá task khi tất cả expense đang ở trạng thái Chờ duyệt.");
             }
 
             // Xoá expenses trước
@@ -359,16 +359,17 @@ namespace STOMS.Service.Services.Implementations
 
             // ===== CHECK REQUEST COMPLETED =====
             if (entity.Request != null && entity.Request.Status == (short)RequestStatus.Completed  && VietnamTimeHelper.Now() - entity.Request.UpdatedAt > TimeSpan.FromHours(48))
-                throw new ArgumentException("Không thể chỉnh sửa yêu cầu sau 48 giờ kể từ khi hoàn thành.");
+                throw new ArgumentException("Không thể chỉnh sửa sau 48 giờ kể từ khi yêu cầu hoàn thành.");
 
             // ===== CHECK EXPENSE =====
             if (entity.Expenses != null && entity.Expenses.Any())
             {
                 var hasInvalidExpense = entity.Expenses
-                    .Any(e => e.Status == (short)(ExpenseStatus.Approved));
+                    .Any(e => e.Status == (short)(ExpenseStatus.Approved)
+                                   && e.Status != (short)ExpenseStatus.Rejected);
 
                 if (hasInvalidExpense)
-                    throw new ArgumentException("Chỉ được sửa khi tất cả khoản chi đang ở trạng thái Đang chờ  hoặc Đã từ chối.");
+                    throw new ArgumentException("Chỉ được sửa khi tất cả khoản chi đang ở trạng thái Chờ Duyệt hoặc Từ chối.");
             }
 
             // ===== VALIDATE INPUT (tránh null/EF lỗi mặc định) =====
