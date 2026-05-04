@@ -121,7 +121,7 @@ public class WalletService : CrudService<Wallet, WalletBM>, IWalletService
             return null;
 
         if (!isManager && wallet.MemberId != memberId)
-            throw new UnauthorizedAccessException("Bạn không có quyền cập nhật ví này.");
+            throw new UnauthorizedAccessException("Bạn không có quyền cập nhật quỹ này.");
 
         wallet.WalletName = walletName.Trim();
         wallet.Description = description?.Trim();
@@ -148,10 +148,10 @@ public class WalletService : CrudService<Wallet, WalletBM>, IWalletService
             return false;
 
         if (!isManager && wallet.MemberId != memberId)
-            throw new UnauthorizedAccessException("Bạn không có quyền xoá ví này.");
+            throw new UnauthorizedAccessException("Bạn không có quyền xoá quỹ này.");
 
         if (wallet.Transactions != null && wallet.Transactions.Count > 0)
-            throw new ArgumentException("Không thể xoá ví đã có giao dịch.");
+            throw new ArgumentException("Không thể xoá quỹ đã có giao dịch.");
 
         UnitOfWork.WalletRepository.Delete(wallet);
         await UnitOfWork.SaveChangesAsync();
