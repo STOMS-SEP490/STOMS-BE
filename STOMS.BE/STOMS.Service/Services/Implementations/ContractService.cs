@@ -67,16 +67,23 @@ namespace STOMS.Service.Services.Implementations
             if (model.CreatedByMemberId <= 0)
                 throw new ArgumentException("Mã người tạo là bắt buộc");
 
-            if (model.SessionId <= 0)
-                throw new ArgumentException("Mã phiên không phù hợp");
-
+            // Validate SessionId (check HasValue TRƯỚC)
             if (!model.SessionId.HasValue)
-                throw new ArgumentException("Mã phiên là bắt buộc");
+                throw new ArgumentException("Mã buổi là bắt buộc");
+
+            if (model.SessionId.Value <= 0)
+                throw new ArgumentException("Mã buổi không phù hợp");
+
             var sessionId = model.SessionId.Value;
 
+            // Validate Amount
             if (!model.Amount.HasValue)
                 throw new ArgumentException("Số tiền là bắt buộc");
 
+            if (model.Amount.Value < 0)
+                throw new ArgumentException("Số tiền phải ≥ 0");
+
+            // Validate ContractCode
             if (string.IsNullOrWhiteSpace(model.ContractCode))
                 throw new ArgumentException("Mã hợp đồng là bắt buộc");
 
@@ -85,10 +92,6 @@ namespace STOMS.Service.Services.Implementations
             // Validate Length ≤ 255
             if (model.ContractCode.Length > 255)
                 throw new ArgumentException("Mã hợp đồng tối đa 255 ký tự");
-
-            // Validate Amount
-            if (model.Amount.HasValue && model.Amount < 0)
-                throw new ArgumentException("Số tiền phải ≥ 0");
 
             // Validate Duplicate ContractCode
             var codeExists = await UnitOfWork.ContractRepository.IsContractCodeExistsAsync(model.ContractCode);
@@ -105,19 +108,19 @@ namespace STOMS.Service.Services.Implementations
             var session = await UnitOfWork.SessionRepository.GetByIdAsync(sessionId);
 
             if (session == null)
-                throw new ArgumentException("Mã phiên không tồn tại");
+                throw new ArgumentException("Mã buổi không tồn tại");
 
             // Check Session đã kết thúc chưa
             if (session.Status != (short)SessionStatus.Completed)
                 throw new ArgumentException(
-                    "Phiên chưa kết thúc, không thể tạo hợp đồng");
+                    "buổi chưa kết thúc, không thể tạo hợp đồng");
 
             // Check Assignment tồn tại
             var assigned = await UnitOfWork.AssignmentRepository.IsStaffAssignedToSessionAsync(sessionId, member.MemberId);
 
             if (!assigned)
                 throw new ArgumentException(
-                    "Thành viên chưa được phân công cho phiên này");
+                    "Thành viên chưa được phân công cho buổi này");
 
             // Check Attendance
             var attended = await UnitOfWork.AttendanceRepository.HasCompletedAttendanceAsync(sessionId, member.MemberId);
@@ -131,8 +134,7 @@ namespace STOMS.Service.Services.Implementations
 
             if (contractExists)
                 throw new ArgumentException(
-                    "Thành viên đã có hợp đồng cho phiên này");
-
+                    "Thành viên đã có hợp đồng cho buổi này");
 
             //  Default value
             model.IsPaid = false;
