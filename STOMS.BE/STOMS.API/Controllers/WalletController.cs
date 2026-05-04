@@ -4,6 +4,7 @@ using Microsoft.AspNetCore.Mvc;
 using STOMS.API.Models.RequestModel;
 using STOMS.API.Models.ResponseModel;
 using STOMS.Service.BussinessModel;
+using STOMS.Service.Common;
 using STOMS.Service.Services.Interfaces;
 
 namespace STOMS.API.Controllers;
@@ -27,6 +28,7 @@ public class WalletController : ControllerBase
 
     // GET: api/wallets/filter
     [HttpGet("filter")]
+    [Authorize]
     public async Task<ActionResult<PagedResponse<WalletResponse>>> GetFilter([FromQuery] WalletFilterRequest request)
     {
         var filter = _mapper.Map<WalletBM>(request);
@@ -41,6 +43,7 @@ public class WalletController : ControllerBase
 
     // GET: api/wallets/1
     [HttpGet("{id:long}")]
+    [Authorize]
     public async Task<ActionResult<WalletResponse>> GetById(long id)
     {
         var detail = await _service.GetDetailAsync(id);
@@ -175,13 +178,13 @@ public class WalletController : ControllerBase
             return Unauthorized();
 
         if (request == null)
-            return BadRequest("Body yêu cầu không được để trống.");
+            return BadRequest(new { message = "Body yêu cầu không được để trống." });
 
         if (request.Amount <= 0)
-            return BadRequest("Số tiền đóng góp phải lớn hơn 0.");
+            return BadRequest(new { message = "Số tiền đóng góp phải lớn hơn 0." });
 
-        if (request.PaymentImg == null)
-            return BadRequest("Vui lòng upload ảnh thanh toán.");
+        if (request.PaymentImg == null || request.PaymentImg.Length == 0)
+            return BadRequest(new { message = "Vui lòng upload ảnh thanh toán." });
 
         try
         {
@@ -198,13 +201,17 @@ public class WalletController : ControllerBase
 
             return Ok(_mapper.Map<ContributionResponse>(created));
         }
+        catch (NotFoundException ex)
+        {
+            return NotFound(new { message = ex.Message });
+        }
         catch (UnauthorizedAccessException)
         {
             return Forbid();
         }
         catch (ArgumentException ex)
         {
-            return BadRequest(ex.Message);
+            return BadRequest(new { message = ex.Message });
         }
     }
 

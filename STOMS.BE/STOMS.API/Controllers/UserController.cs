@@ -4,6 +4,7 @@ using Microsoft.AspNetCore.Mvc;
 using STOMS.API.Models.RequestModel;
 using STOMS.API.Models.ResponseModel;
 using STOMS.Service.BussinessModel;
+using STOMS.Service.Common;
 using STOMS.Service.Services.Interfaces;
 
 namespace STOMS.API.Controllers
@@ -123,10 +124,11 @@ namespace STOMS.API.Controllers
                     tokenUserId.Value
                 );
 
-                if (updated == null)
-                    return NotFound();
-
                 return Ok(_mapper.Map<UserResponse>(updated));
+            }
+            catch (NotFoundException ex)
+            {
+                return NotFound(ex.Message);
             }
             catch (ArgumentException ex)
             {

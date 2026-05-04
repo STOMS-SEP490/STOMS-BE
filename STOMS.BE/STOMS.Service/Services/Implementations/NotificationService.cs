@@ -6,6 +6,7 @@ using Microsoft.AspNetCore.SignalR;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.Logging;
+using STOMS.Service.Common;
 using STOMS.Service.SignalR;
 using STOMS.Repository.Models;
 using STOMS.Repository.Repositories.Interfaces;
@@ -62,7 +63,7 @@ namespace STOMS.Service.Services.Implementations
             var repo = UnitOfWork.NotificationRepository;
             var notification = await repo.GetByIdAsync(notificationId, trackChanges: true);
             if (notification == null)
-                throw new ArgumentException($"Notification với Id {notificationId} không tồn tại.");
+                throw new NotFoundException($"Notification với Id {notificationId} không tồn tại.");
 
             if (notification.MemberId != memberId)
                 throw new UnauthorizedAccessException("Bạn không có quyền cập nhật notification này.");

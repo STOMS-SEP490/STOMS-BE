@@ -28,6 +28,10 @@ public class FaceRecognitionService : IFaceRecognitionService
         var session = await _unitOfWork.SessionRepository.GetByIdAsync(sessionId)
             ?? throw new NotFoundException("Buổi không tồn tại.");
 
+        var today = VietnamTimeHelper.Now().Date;
+        if (today > session.EndAt.Date)
+            throw new ArgumentException("Không thể nhận diện khuôn mặt vì buổi này đã qua ngày kết thúc.");
+
         var member = await _unitOfWork.MemberRepository.GetByIdAsync(memberId)
             ?? throw new NotFoundException("Thành viên không tồn tại.");
 

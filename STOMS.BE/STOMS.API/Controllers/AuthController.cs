@@ -18,18 +18,15 @@ namespace STOMS.API.Controllers
         private static readonly EmailAddressAttribute EmailValidator = new EmailAddressAttribute();
 
         private readonly IUserService _userService;
-        private readonly IAuditLogService _auditLogService;
         private readonly IAuthService _authService;
         private readonly IMapper _mapper;
 
         public AuthController(
             IUserService userService,
-            IAuditLogService auditLogService,
             IAuthService authService,
             IMapper mapper)
         {
             _userService = userService;
-            _auditLogService = auditLogService;
             _authService = authService;
             _mapper = mapper;
         }
@@ -279,27 +276,6 @@ namespace STOMS.API.Controllers
                 ExpiresAt = expiresAt
             };
 
-            return Ok(response);
-        }
-
-        // GET: api/auth/audit-logs
-        [HttpGet("audit-logs")]
-        [Authorize(Roles = "1")]
-        public async Task<ActionResult<PagedResponse<AuditLogResponse>>> GetAuditLogs([FromQuery] AuditLogFilterRequest request)
-        {
-            var userId = GetUserIdFromClaims();
-            if (userId == null)
-                return Unauthorized();
-
-            request.UserId = userId;
-
-            var filter = _mapper.Map<AuditLogBM>(request);
-            var paged = await _auditLogService.GetPagedFilteredAsync(
-                filter,
-                request.PageNumber,
-                request.PageSize);
-
-            var response = _mapper.Map<PagedResponse<AuditLogResponse>>(paged);
             return Ok(response);
         }
 

@@ -234,6 +234,11 @@ app.UseExceptionHandler(appError =>
             context.Response.StatusCode = StatusCodes.Status401Unauthorized;
             await context.Response.WriteAsJsonAsync(new { message = exception.Message });
         }
+        else if (exception is EmailDeliveryFailedException)
+        {
+            context.Response.StatusCode = StatusCodes.Status503ServiceUnavailable;
+            await context.Response.WriteAsJsonAsync(new { message = exception.Message });
+        }
         else if (exception is ArgumentException)
         {
             context.Response.StatusCode = StatusCodes.Status400BadRequest;

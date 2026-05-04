@@ -3,6 +3,7 @@ using STOMS.Repository.Models;
 using STOMS.Repository.Repositories.Interfaces;
 using STOMS.Repository.UnitOfWork;
 using STOMS.Service.BussinessModel;
+using STOMS.Service.Services.Common;
 using STOMS.Service.Services.Helpers;
 using STOMS.Service.Services.Interfaces;
 using System;
@@ -24,6 +25,14 @@ public class WalletService : CrudService<Wallet, WalletBM>, IWalletService
 
     protected override IEntityRepository<Wallet> GetRepository()
         => UnitOfWork.WalletRepository;
+
+    public override async Task<PagedResult<WalletBM>> GetPagedFilteredAsync(
+        WalletBM filter, int pageNumber, int pageSize)
+    {
+        if (pageNumber <= 0) pageNumber = 1;
+        if (pageSize <= 0) pageSize = 10;
+        return await base.GetPagedFilteredAsync(filter, pageNumber, pageSize);
+    }
 
     public async Task<WalletDetailBM?> GetDetailAsync(long id)
     {

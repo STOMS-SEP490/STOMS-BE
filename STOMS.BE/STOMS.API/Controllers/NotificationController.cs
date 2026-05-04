@@ -4,6 +4,7 @@ using Microsoft.AspNetCore.Mvc;
 using STOMS.API.Models.RequestModel;
 using STOMS.API.Models.ResponseModel;
 using STOMS.Service.BussinessModel;
+using STOMS.Service.Common;
 using STOMS.Service.Services.Interfaces;
 
 namespace STOMS.API.Controllers
@@ -164,6 +165,10 @@ namespace STOMS.API.Controllers
             {
                 var result = await _service.MarkAsReadAsync(id, memberId.Value);
                 return Ok(_mapper.Map<NotificationResponse>(result));
+            }
+            catch (NotFoundException ex)
+            {
+                return NotFound(new { message = ex.Message });
             }
             catch (UnauthorizedAccessException)
             {

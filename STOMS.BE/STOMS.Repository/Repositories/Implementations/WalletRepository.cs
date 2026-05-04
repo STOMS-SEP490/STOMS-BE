@@ -21,7 +21,6 @@ public class WalletRepository : EntityRepository<Wallet>, IWalletRepository
     {
         var query = _dbContext.Wallets
             .AsNoTracking()
-            .Include(x => x.Member)
             .AsQueryable();
 
         if (filter != null)
