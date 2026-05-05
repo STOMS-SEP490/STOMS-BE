@@ -196,6 +196,8 @@ namespace STOMS.API.Controllers
         }
 
         // PUT: api/assignments/busy
+        // Cho phép TeamLeader (2), Teacher (4), TA (5) đánh dấu bận.
+        // roleId trong token là activeRoleId nên check đúng tư cách đang đăng nhập.
         [HttpPut("busy")]
         [Authorize(Roles = "2,4,5")]
         public async Task<ActionResult<AssignmentResponse>> Busy(

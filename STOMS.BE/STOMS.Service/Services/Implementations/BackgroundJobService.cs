@@ -172,6 +172,229 @@ public class BackgroundJobService : IBackgroundJobService
             }
         }
 
+        // ─── 0b) AUTO CANCEL: Approved / Assigning / AssignmentRejected tới giờ ──
+        // Session đã được duyệt hoặc đang phân công nhưng tới giờ bắt đầu mà chưa triển khai được
+        var staleSessions = await _unitOfWork.SessionRepository.GetSessionsForAutoProcessAsync(
+            s => (s.Status == (short)SessionStatus.Approved ||
+                  s.Status == (short)SessionStatus.Assigning ||
+                  s.Status == (short)SessionStatus.AssignmentRejected) &&
+                 s.StartAt <= now);
+
+        if (staleSessions.Count > 0)
+        {
+            await using var txStale = await _unitOfWork.BeginTransactionAsync();
+            try
+            {
+                foreach (var session in staleSessions)
+                {
+                    session.Status = (short)SessionStatus.Cancelled;
+                    session.UpdatedAt = now;
+                    _unitOfWork.SessionRepository.Update(session);
+
+                    // Cancel tất cả assignment chưa bị cancel
+                    foreach (var assignment in session.Assignments)
+                        assignment.Status = (short)AssignmentStatus.Cancelled;
+
+                    // Cancel reservation equipment
+                    if (session.Reservation?.EquipmentReservations != null)
+                    {
+                        foreach (var equipment in session.Reservation.EquipmentReservations)
+                            equipment.IsTemporarilyCancelled = true;
+                    }
+
+                    // Delete attendances
+                    var attendances = await _unitOfWork.AttendanceRepository
+                        .GetBySessionIdAsync(session.SessionId);
+                    if (attendances.Any())
+                        _unitOfWork.AttendanceRepository.DeleteRange(attendances);
+                }
+
+                await _unitOfWork.SaveChangesAsync();
+
+                // Cập nhật request status cho các request bị ảnh hưởng
+                var staleRequestIds = staleSessions.Select(s => s.RequestId).Distinct().ToList();
+                foreach (var requestId in staleRequestIds)
+                {
+                    var requestEntity = await _unitOfWork.RequestRepository
+                        .GetByIdWithSessionsAsync(requestId);
+                    if (requestEntity == null) continue;
+
+                    var allSessions = requestEntity.Sessions;
+                    var futureSessions = allSessions
+                        .Where(s => s.StartAt > now && s.Status != (short)SessionStatus.Cancelled)
+                        .ToList();
+
+                    if (!futureSessions.Any())
+                    {
+                        var hasStarted = allSessions.Any(s =>
+                            s.Status == (short)SessionStatus.Ongoing ||
+                            s.Status == (short)SessionStatus.Completed);
+                        requestEntity.Status = hasStarted
+                            ? (short)RequestStatus.Completed
+                            : (short)RequestStatus.Cancelled;
+                        requestEntity.UpdatedAt = now;
+                    }
+                }
+
+                await _unitOfWork.SaveChangesAsync();
+                await txStale.CommitAsync();
+            }
+            catch (Exception ex)
+            {
+                await txStale.RollbackAsync();
+                _logger.LogError(ex, "ProcessSessionStatuses step 0b (AutoCancel stale) failed — rolled back.");
+            }
+
+            // Notifications
+            try
+            {
+                var managers = await _unitOfWork.MemberRepository
+                    .GetMembersByRoleAsync((short)StaffRole.Manager);
+                var managerIds = managers.Select(m => m.MemberId).ToList();
+
+                foreach (var group in staleSessions.GroupBy(s => s.RequestId))
+                {
+                    var groupSessions = group.ToList();
+                    var notifyIds = new HashSet<long>();
+
+                    foreach (var session in groupSessions)
+                    {
+                        if (session.Request?.ProgramCoordinatorId != null)
+                            notifyIds.Add(session.Request.ProgramCoordinatorId.Value);
+
+                        if (session.Assignments != null)
+                        {
+                            foreach (var a in session.Assignments)
+                            {
+                                if (a.StaffMemberId.HasValue) notifyIds.Add(a.StaffMemberId.Value);
+                                if (a.AssignedByMemberId.HasValue) notifyIds.Add(a.AssignedByMemberId.Value);
+                            }
+                        }
+                    }
+                    foreach (var mid in managerIds) notifyIds.Add(mid);
+
+                    var first = groupSessions.FirstOrDefault();
+                    var requestCode = first?.Request?.RequestCode ?? "N/A";
+                    string sessionType = first?.SubjectSessionId.HasValue == true ? "Buổi học"
+                        : first?.EventSessionId.HasValue == true ? "Buổi sự kiện" : "Buổi";
+
+                    var sessionNums = string.Join(", ", groupSessions.OrderBy(s => s.SessionNo).Select(s => $"thứ {s.SessionNo}"));
+                    var msg = groupSessions.Count == 1
+                        ? $"{sessionType} thứ {first!.SessionNo} (yêu cầu {requestCode}) đã bị hệ thống tự động huỷ do chưa hoàn tất phân công trước giờ bắt đầu."
+                        : $"Các {sessionType.ToLower()} {sessionNums} (yêu cầu {requestCode}) đã bị hệ thống tự động huỷ do chưa hoàn tất phân công trước giờ bắt đầu.";
+                    var title = groupSessions.Count == 1 ? $"{sessionType} bị huỷ tự động" : $"Các {sessionType.ToLower()} bị huỷ tự động";
+
+                    await TrySendPushAsync(notifyIds.ToList(), "SESSION", title, msg);
+                }
+            }
+            catch (Exception ex)
+            {
+                _logger.LogWarning(ex, "ProcessSessionStatuses step 0b — notification phase failed.");
+            }
+        }
+
+        // ─── 0c) AUTO REJECT: Pending tới giờ mà chưa được duyệt ────────────
+        var pendingSessions = await _unitOfWork.SessionRepository.GetSessionsForAutoProcessAsync(
+            s => s.Status == (short)SessionStatus.Pending &&
+                 s.StartAt <= now);
+
+        if (pendingSessions.Count > 0)
+        {
+            await using var txPending = await _unitOfWork.BeginTransactionAsync();
+            try
+            {
+                foreach (var session in pendingSessions)
+                {
+                    session.Status = (short)SessionStatus.Rejected;
+                    session.UpdatedAt = now;
+                    _unitOfWork.SessionRepository.Update(session);
+                    // Pending session không có assignment/reservation được duyệt → không cần cancel
+                }
+
+                await _unitOfWork.SaveChangesAsync();
+
+                // Cập nhật request status
+                // - Tất cả session Rejected → Request Rejected
+                // - Có ít nhất 1 Cancelled, còn lại Rejected → Request Cancelled
+                // - Còn session chưa kết thúc → giữ nguyên
+                var pendingRequestIds = pendingSessions.Select(s => s.RequestId).Distinct().ToList();
+                foreach (var requestId in pendingRequestIds)
+                {
+                    var requestEntity = await _unitOfWork.RequestRepository
+                        .GetByIdWithSessionsAsync(requestId);
+                    if (requestEntity == null) continue;
+
+                    var allSessions = requestEntity.Sessions;
+
+                    // Còn session đang active (chưa kết thúc/hủy/reject) → không đổi request status
+                    var hasActiveSessions = allSessions.Any(s =>
+                        s.Status != (short)SessionStatus.Rejected &&
+                        s.Status != (short)SessionStatus.Cancelled &&
+                        s.Status != (short)SessionStatus.Completed);
+                    if (hasActiveSessions) continue;
+
+                    var hasCompleted = allSessions.Any(s => s.Status == (short)SessionStatus.Completed);
+                    var hasCancelled = allSessions.Any(s => s.Status == (short)SessionStatus.Cancelled);
+                    var allRejected = allSessions.All(s => s.Status == (short)SessionStatus.Rejected);
+
+                    if (hasCompleted)
+                        requestEntity.Status = (short)RequestStatus.Completed;
+                    else if (allRejected)
+                        requestEntity.Status = (short)RequestStatus.Rejected;
+                    else if (hasCancelled)
+                        requestEntity.Status = (short)RequestStatus.Cancelled;
+
+                    requestEntity.UpdatedAt = now;
+                }
+
+                await _unitOfWork.SaveChangesAsync();
+                await txPending.CommitAsync();
+            }
+            catch (Exception ex)
+            {
+                await txPending.RollbackAsync();
+                _logger.LogError(ex, "ProcessSessionStatuses step 0c (AutoReject pending) failed — rolled back.");
+            }
+
+            // Notifications
+            try
+            {
+                var managers = await _unitOfWork.MemberRepository
+                    .GetMembersByRoleAsync((short)StaffRole.Manager);
+                var managerIds = managers.Select(m => m.MemberId).ToList();
+
+                foreach (var group in pendingSessions.GroupBy(s => s.RequestId))
+                {
+                    var groupSessions = group.ToList();
+                    var notifyIds = new HashSet<long>();
+
+                    foreach (var session in groupSessions)
+                    {
+                        if (session.Request?.ProgramCoordinatorId != null)
+                            notifyIds.Add(session.Request.ProgramCoordinatorId.Value);
+                    }
+                    foreach (var mid in managerIds) notifyIds.Add(mid);
+
+                    var first = groupSessions.FirstOrDefault();
+                    var requestCode = first?.Request?.RequestCode ?? "N/A";
+                    string sessionType = first?.SubjectSessionId.HasValue == true ? "Buổi học"
+                        : first?.EventSessionId.HasValue == true ? "Buổi sự kiện" : "Buổi";
+
+                    var sessionNums = string.Join(", ", groupSessions.OrderBy(s => s.SessionNo).Select(s => $"thứ {s.SessionNo}"));
+                    var msg = groupSessions.Count == 1
+                        ? $"{sessionType} thứ {first!.SessionNo} (yêu cầu {requestCode}) đã bị hệ thống tự động từ chối do chưa được duyệt trước giờ bắt đầu."
+                        : $"Các {sessionType.ToLower()} {sessionNums} (yêu cầu {requestCode}) đã bị hệ thống tự động từ chối do chưa được duyệt trước giờ bắt đầu.";
+                    var title = groupSessions.Count == 1 ? $"{sessionType} bị từ chối tự động" : $"Các {sessionType.ToLower()} bị từ chối tự động";
+
+                    await TrySendPushAsync(notifyIds.ToList(), "SESSION", title, msg);
+                }
+            }
+            catch (Exception ex)
+            {
+                _logger.LogWarning(ex, "ProcessSessionStatuses step 0c — notification phase failed.");
+            }
+        }
+
         // ─── 1) ASSIGNED → ONGOING khi StartAt <= now ────────────────────────
         var assignedSessions = await _unitOfWork.SessionRepository.GetAssignedSessionsToStartAsync(now);
 

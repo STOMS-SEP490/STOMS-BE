@@ -41,7 +41,7 @@ namespace STOMS.API.Controllers
 
             // Teacher/TA: chỉ xem request có session mà mình tham gia (dựa trên Assignments.StaffMemberId).
             var roleId = GetRoleIdFromClaims();
-            if (roleId is 4 or 5)
+            if (roleId == (long)StaffRole.Teacher || roleId == (long)StaffRole.Ta)
             {
                 var memberId = GetMemberIdFromClaims();
                 if (memberId == null)
@@ -96,15 +96,11 @@ namespace STOMS.API.Controllers
         [Authorize(Roles = "1,3")]
         public async Task<ActionResult<RequestResponse>> Create(RequestCreateRequest? request)
         {
-            var roleClaim = User.FindFirst("roleId")?.Value;
             var memberClaim = User.FindFirst("memberId")?.Value;
 
-            if (string.IsNullOrEmpty(roleClaim) || string.IsNullOrEmpty(memberClaim))
+            if (string.IsNullOrEmpty(memberClaim))
                 return Unauthorized(new { message = "Token không hợp lệ." });
 
-            if (roleClaim != "1" && roleClaim != "3")
-                return StatusCode(403, "Chỉ role 1 hoặc 3 mới được tạo Request.");
-                
             if (!long.TryParse(memberClaim, out var memberId))
                 return Unauthorized(new { message = "Id thành viên không hợp lệ." });
 
@@ -260,15 +256,11 @@ namespace STOMS.API.Controllers
             long id,
             RequestUpdateRequest request)
         {
-            var roleClaim = User.FindFirst("roleId")?.Value;
             var memberClaim = User.FindFirst("memberId")?.Value;
 
-            if (string.IsNullOrEmpty(roleClaim) || string.IsNullOrEmpty(memberClaim))
+            if (string.IsNullOrEmpty(memberClaim))
                 return Unauthorized(new { message = "Token không hợp lệ." });
 
-            if (roleClaim != "1" && roleClaim != "3")
-                return StatusCode(403, new { message = "Chỉ Quản lý và Điều phối viên mới được sửa yêu cầu." });
-                
             if (!long.TryParse(memberClaim, out var memberId))
                 return Unauthorized(new { message = "Id thành viên không hợp lệ." });
 
