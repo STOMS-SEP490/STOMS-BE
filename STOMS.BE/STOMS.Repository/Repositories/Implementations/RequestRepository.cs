@@ -548,14 +548,28 @@ namespace STOMS.Repository.Repositories.Implementations
 
                         ||
 
-                        // 2. Dùng qua Course chứa Subject
+                        // 2. Dùng qua Course chứa Subject (CourseSubject phải active)
                         (r.CourseId != null &&
                          _dbContext.CourseSubjects
-                            .Any(cs => cs.CourseId == r.CourseId && cs.SubjectId == subjectId)
+                            .Any(cs => cs.CourseId == r.CourseId && cs.SubjectId == subjectId && cs.IsActive)
                          &&
                          r.Sessions.Any())
                     )
                 );
+        }
+
+        public async Task<bool> IsEventSessionInUseAsync(long eventSessionId)
+        {
+            return await _dbContext.Requests.AnyAsync(r =>
+                // ===== ĐANG ACTIVE =====
+                (r.Status == 1 ||
+                 r.Status == 3 ||
+                 r.Status == 4 ||
+                 r.Status == 5)
+                &&
+                // ===== DÙNG EVENTSESSION =====
+                r.Sessions.Any(s => s.EventSessionId == eventSessionId)
+            );
         }
 
         public async Task<Request?> GetByIdWithSessionsAsync(long requestId)

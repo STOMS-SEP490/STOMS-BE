@@ -148,6 +148,11 @@ namespace STOMS.Service.Services.Implementations
                 if (await UnitOfWork.RequestRepository.ExistsBySubjectIdAsync(existing.SubjectId.Value))
                     throw new ArgumentException("Môn học đã được thực hiện ở các yêu cầu. Không thể xóa buổi học.");
 
+                // ===== CHECK PHẢI CÒN ÍT NHẤT 1 SESSION =====
+                var sessionCount = await UnitOfWork.SubjectSessionRepository.CountSessionBySubjectIdAsync(existing.SubjectId.Value);
+                if (sessionCount <= 1)
+                    throw new ArgumentException("Không thể xóa buổi học cuối cùng. Môn học phải có ít nhất một buổi học.");
+
                 // (OPTIONAL - chuẩn hơn nếu bạn có)
                 // if (await UnitOfWork.SubjectSessionRepository.IsSessionInUseAsync(id))
                 //     throw new ArgumentException("Session đã được sử dụng. Không thể xóa.");
