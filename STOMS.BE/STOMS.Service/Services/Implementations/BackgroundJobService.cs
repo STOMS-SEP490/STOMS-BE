@@ -125,8 +125,8 @@ public class BackgroundJobService : IBackgroundJobService
                         {
                             foreach (var assignment in session.Assignments)
                             {
-                                if (assignment.StaffMemberId.HasValue)
-                                    notifyIds.Add(assignment.StaffMemberId.Value);
+                                //if (assignment.StaffMemberId.HasValue)
+                                //    notifyIds.Add(assignment.StaffMemberId.Value);
                                 if (assignment.AssignedByMemberId.HasValue)
                                     notifyIds.Add(assignment.AssignedByMemberId.Value);
                             }
