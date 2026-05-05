@@ -117,5 +117,12 @@ GetPagedWithDetailsAsync(
                 .ToListAsync();
         }
 
+        public async Task<int> CountSessionByEventIdAsync(long eventId)
+        {
+            return await _dbContext.EventSessions
+                .AsNoTracking()
+                .CountAsync(es => es.EventId == eventId);
+        }
+
     }
 }

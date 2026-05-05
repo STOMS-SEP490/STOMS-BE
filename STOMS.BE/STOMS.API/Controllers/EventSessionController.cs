@@ -1,4 +1,5 @@
 using AutoMapper;
+using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using STOMS.API.Models.RequestModel;
 using STOMS.API.Models.ResponseModel;
@@ -24,6 +25,8 @@ namespace STOMS.API.Controllers
 
         // GET: api/event-sessions/filter
         [HttpGet("filter")]
+        [Authorize]
+
         public async Task<ActionResult<PagedResponse<EventSessionResponse>>> GetFilter([FromQuery] EventSessionFilterRequest request)
         {
             var filter = _mapper.Map<EventSessionBM>(request);
@@ -38,6 +41,8 @@ namespace STOMS.API.Controllers
 
         // GET: api/event-sessions/1
         [HttpGet("{id:long}")]
+        [Authorize]
+
         public async Task<ActionResult<EventSessionResponse>> GetById(long id)
         {
             var item = await _service.GetByIdAsync(id, includeDetails: true);
@@ -50,6 +55,8 @@ namespace STOMS.API.Controllers
 
         // POST: api/event-sessions
         [HttpPost]
+        [Authorize(Roles = "1")]
+
         public async Task<ActionResult<EventSessionResponse>> Create(EventSessionCreateRequest request)
         {
             var created = await _service.CreateAsync(
@@ -65,6 +72,7 @@ namespace STOMS.API.Controllers
 
         // PUT: api/event-sessions/5
         [HttpPut("{id:long}")]
+        [Authorize(Roles = "1")]
         public async Task<ActionResult<EventSessionResponse>> Update(
             long id,
             EventSessionUpdateRequest request)
@@ -81,6 +89,7 @@ namespace STOMS.API.Controllers
 
         // DELETE: api/event-sessions/5
         [HttpDelete("{id:long}")]
+        [Authorize(Roles = "1")]
         public async Task<IActionResult> Delete(long id)
         {
             var ok = await _service.DeleteAsync(id);
