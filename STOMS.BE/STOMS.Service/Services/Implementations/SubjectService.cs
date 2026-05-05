@@ -274,7 +274,7 @@ namespace STOMS.Service.Services.Implementations
         public async Task<SubjectBM> DeactivateAsync(long id, long memberId)
         {
             if (id <= 0)
-                throw new ArgumentException("Id môn học không hợp lệ.");
+                throw new ArgumentException("Mã môn học không hợp lệ.");
 
             var existing = await GetRepository().GetByIdAsync(id, trackChanges: true);
             if (existing == null)
@@ -286,28 +286,74 @@ namespace STOMS.Service.Services.Implementations
             if (await UnitOfWork.RequestRepository.IsSubjectInUseAsync(id))
                 throw new ArgumentException("Môn học đang được thực hiện ở các buổi. Không thể vô hiệu hóa.");
 
-            // Deactivate Subject
-            existing.IsActive = false;
-            existing.UpdatedAt = VietnamTimeHelper.Now();
-            GetRepository().Update(existing);
+            await using var transaction = await UnitOfWork.BeginTransactionAsync();
+            try
+            {
+                // ===== STEP 1: LẤY DANH SÁCH COURSE BỊ ẢNH HƯỞNG =====
+                var affectedCourseIds = await UnitOfWork.CourseSubjectRepository.GetAffectedCourseIdsBySubjectIdAsync(id);
 
-            // Deactivate all CourseSubject (Course–Subject many-to-many) for this subject
-            var affectedCourses = await UnitOfWork.CourseSubjectRepository.DeactivateAllBySubjectIdAsync(id);
+                // ===== STEP 2: DEACTIVATE SUBJECT =====
+                existing.IsActive = false;
+                existing.UpdatedAt = VietnamTimeHelper.Now();
+                GetRepository().Update(existing);
 
-            // ===== AUDIT LOG =====
-            var member = await UnitOfWork.MemberRepository.GetByIdWithDetailsAsync(memberId);
-            var actorName = member?.FullName ?? "Unknown";
+                // ===== STEP 3: DEACTIVATE ALL COURSESUBJECT =====
+                var affectedCourseSubjects = await UnitOfWork.CourseSubjectRepository.DeactivateAllBySubjectIdAsync(id);
 
-            await UnitOfWork.AuditLogRepository.AddAuditLogAsync(
-                member?.UserId ?? throw new NotFoundException("UserId không tồn tại."),
-                (short)AuditEntityType.Subject,
-                "DEACTIVATE_SUBJECT",
-                $"{actorName} đã vô hiệu hóa subject \"{existing.SubjectName}\" (ID: {existing.SubjectId}), ảnh hưởng {affectedCourses} khóa học",
-                existing.SubjectId
-            );
+                await UnitOfWork.SaveChangesAsync();
 
-            await UnitOfWork.SaveChangesAsync();
-            return await GetByIdAsync(id);
+                // ===== STEP 4: CHECK VÀ DEACTIVATE COURSE NẾU CẦN =====
+                var deactivatedCourses = new List<long>();
+                foreach (var courseId in affectedCourseIds)
+                {
+                    // Kiểm tra xem Course còn CourseSubject active nào không
+                    var hasActiveSubjects = await UnitOfWork.CourseSubjectRepository.HasActiveSubjectsAsync(courseId);
+                    if (!hasActiveSubjects)
+                    {
+                        // Không còn subject active nào → Deactivate Course
+                        var course = await UnitOfWork.CourseRepository.GetByIdAsync(courseId, trackChanges: true);
+                        if (course != null && course.IsActive)
+                        {
+                            course.IsActive = false;
+                            course.UpdatedAt = VietnamTimeHelper.Now();
+                            UnitOfWork.CourseRepository.Update(course);
+                            deactivatedCourses.Add(courseId);
+                        }
+                    }
+                }
+
+                await UnitOfWork.SaveChangesAsync();
+
+                // ===== AUDIT LOG =====
+                var member = await UnitOfWork.MemberRepository.GetByIdWithDetailsAsync(memberId);
+                var actorName = member?.FullName ?? "Unknown";
+
+                var logMessage = $"{actorName} đã vô hiệu hóa subject \"{existing.SubjectName}\" (ID: {existing.SubjectId}), " +
+                                $"ảnh hưởng {affectedCourseSubjects} liên kết khóa học";
+
+                if (deactivatedCourses.Count > 0)
+                {
+                    logMessage += $", tự động vô hiệu hóa {deactivatedCourses.Count} khóa học (IDs: {string.Join(", ", deactivatedCourses)})";
+                }
+
+                await UnitOfWork.AuditLogRepository.AddAuditLogAsync(
+                    member?.UserId ?? throw new NotFoundException("UserId không tồn tại."),
+                    (short)AuditEntityType.Subject,
+                    "DEACTIVATE_SUBJECT",
+                    logMessage,
+                    existing.SubjectId
+                );
+
+                await UnitOfWork.SaveChangesAsync();
+                await transaction.CommitAsync();
+
+                return await GetByIdAsync(id);
+            }
+            catch
+            {
+                await transaction.RollbackAsync();
+                throw;
+            }
         }
 
         public async Task<SubjectBM> ActivateAsync(long id, long memberId)

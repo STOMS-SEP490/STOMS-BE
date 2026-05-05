@@ -10,5 +10,6 @@ namespace STOMS.Repository.Repositories.Interfaces
     public interface IEventSessionRepository : IEntityRepository<EventSession>
     {
         Task<IReadOnlyList<EventSession>> GetByEventOrderedAsync(long eventId);
+        Task<int> CountSessionByEventIdAsync(long eventId);
     }
 }
