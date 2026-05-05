@@ -234,6 +234,71 @@ public class BackgroundJobService : IBackgroundJobService
                             : (short)RequestStatus.Cancelled;
                         requestEntity.UpdatedAt = now;
                     }
+                    else
+                    {
+                        var allAssignedOrCancelled = allSessions.All(s =>
+                            s.Status == (short)SessionStatus.Assigned ||
+                            s.Status == (short)SessionStatus.Cancelled);
+
+                        var allAssigningOrCancelled = allSessions.All(s =>
+                            s.Status == (short)SessionStatus.Assigning ||
+                            s.Status == (short)SessionStatus.Cancelled);
+
+                        if (allAssignedOrCancelled)
+                        {
+                            requestEntity.Status = (short)RequestStatus.Published;
+                            requestEntity.UpdatedAt = now;
+                            // ===== NOTIFICATION: REQUEST PUBLISHED =====
+                            try
+                            {
+                                // ===== NOTIFY ALL STAFF IN THIS REQUEST =====
+                                var sessions = await _unitOfWork.SessionRepository
+                                    .GetAllAsync(s => s.RequestId == requestEntity.RequestId);
+
+                                var sessionIds = sessions.Select(s => s.SessionId).ToList();
+
+                                var assignments = await _unitOfWork.AssignmentRepository
+                                    .GetAllAsync(a => sessionIds.Contains(a.SessionId)
+                                                   && a.Status == (short)AssignmentStatus.Approved
+                                                   && a.StaffMemberId.HasValue);
+
+                                var staffIds = assignments
+                                    .Select(a => a.StaffMemberId.Value)
+                                    .Distinct()
+                                    .ToList();
+
+                                if (staffIds.Any())
+                                {
+                                    await _notificationService.SendPushToMembersAsync(
+                                        memberIds: staffIds,
+                                        type: "ASSIGNMENT",
+                                        title: "Bạn có lịch phân công mới",
+                                        message: $"Bạn có lịch phân công mới từ yêu cầu {requestEntity.RequestCode}. Vui lòng kiểm tra và báo bận trước 2 ngày diễn ra!"
+                                    );
+                                }
+
+                                if (requestEntity.ProgramCoordinatorId.HasValue)
+                                {
+                                    await _notificationService.SendPushToMembersAsync(
+                                        memberIds: new List<long> { requestEntity.ProgramCoordinatorId.Value },
+                                        type: "REQUEST",
+                                        title: "Yêu cầu đã sẵn sàng",
+                                        message:
+                                            $"Yêu cầu ({requestEntity.RequestCode}) đã được phân công đầy đủ và sẵn sàng triển khai!."
+                                    );
+                                }
+                            }
+                            catch (Exception ex)
+                            {
+                                // log nếu cần
+                            }
+                        }
+                        else if (allAssigningOrCancelled)
+                        {
+                            requestEntity.Status = (short)RequestStatus.Assigning;
+                            requestEntity.UpdatedAt = now;
+                        }
+                    }
                 }
 
                 await _unitOfWork.SaveChangesAsync();
