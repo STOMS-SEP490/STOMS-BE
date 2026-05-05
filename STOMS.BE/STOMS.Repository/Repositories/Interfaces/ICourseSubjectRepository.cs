@@ -33,5 +33,11 @@ namespace STOMS.Repository.Repositories.Interfaces
 
         /// <summary>Lấy danh sách SubjectId (đang active) theo CourseId.</summary>
         Task<IReadOnlyList<long>> GetActiveSubjectIdsByCourseIdAsync(long courseId);
+
+        /// <summary>Lấy danh sách CourseId bị ảnh hưởng khi deactivate một Subject.</summary>
+        Task<IReadOnlyList<long>> GetAffectedCourseIdsBySubjectIdAsync(long subjectId);
+
+        /// <summary>Kiểm tra xem Course còn CourseSubject active nào không.</summary>
+        Task<bool> HasActiveSubjectsAsync(long courseId);
     }
 }

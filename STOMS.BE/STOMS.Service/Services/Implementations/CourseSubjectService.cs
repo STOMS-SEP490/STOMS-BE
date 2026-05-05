@@ -32,9 +32,14 @@ namespace STOMS.Service.Services.Implementations
             if (subjectIdList.Count == 0)
                 return Array.Empty<CourseSubjectBM>();
 
-            var courseExists = await UnitOfWork.CourseRepository.GetByIdAsync(courseId) != null;
-            if (!courseExists)
-                throw new ArgumentException("Course không tồn tại");
+            // ===== CHECK COURSE TỒN TẠI =====
+            var course = await UnitOfWork.CourseRepository.GetByIdAsync(courseId);
+            if (course == null)
+                throw new ArgumentException("Chương trình học không tồn tại");
+
+            // ===== CHECK COURSE ĐANG ĐƯỢC SỬ DỤNG =====
+            if (await UnitOfWork.RequestRepository.ExistsByCourseIdAsync(courseId))
+                throw new ArgumentException("Chương trình học đã được thực hiện ở các yêu cầu. Không thể thêm môn học.");
 
             await using IDbContextTransaction transaction = await UnitOfWork.BeginTransactionAsync();
             try
@@ -42,19 +47,23 @@ namespace STOMS.Service.Services.Implementations
                 var created = new List<CourseSubjectBM>();
                 foreach (var subjectId in subjectIdList)
                 {
-                    var subjectExists = await UnitOfWork.SubjectRepository.GetByIdAsync(subjectId) != null;
-                    if (!subjectExists)
-                        throw new ArgumentException($"SubjectId {subjectId} không tồn tại");
+                    // ===== CHECK SUBJECT TỒN TẠI =====
+                    var subject = await UnitOfWork.SubjectRepository.GetByIdAsync(subjectId);
+                    if (subject == null)
+                        throw new ArgumentException($"Môn học với mã {subjectId} không tồn tại");
 
                     var alreadyExists = await UnitOfWork.CourseSubjectRepository.ExistsByCourseAndSubjectAsync(courseId, subjectId);
                     if (alreadyExists)
-                        throw new ArgumentException($"Course đã có SubjectId {subjectId}");
+                        throw new ArgumentException($"Chương trình học đã có môn học mã {subjectId}");
+
+                    // ===== ISACTIVE: CHỈ TRUE KHI CẢ COURSE VÀ SUBJECT ĐỀU ACTIVE =====
+                    var isActive = course.IsActive && subject.IsActive;
 
                     var entity = new CourseSubject
                     {
                         CourseId = courseId,
                         SubjectId = subjectId,
-                        IsActive = true, // Trigger DB chỉ cộng duration/number_of_session vào course khi is_active = true
+                        IsActive = isActive, // true nếu cả 2 active, false nếu 1 trong 2 không active
                         CreatedAt = VietnamTimeHelper.Now()
                     };
                     await UnitOfWork.CourseSubjectRepository.AddAsync(entity);
@@ -99,14 +108,46 @@ namespace STOMS.Service.Services.Implementations
 
         public async Task<CourseSubjectBM> DeactivateAsync(long courseId, long subjectId)
         {
-            var existing = await UnitOfWork.CourseSubjectRepository.GetByCompositeKeyAsync(courseId, subjectId, trackChanges: true);
-            if (existing == null)
-                return default;
-            existing.IsActive = false;
-            GetRepository().Update(existing);
-            await UnitOfWork.SaveChangesAsync();
-            var updated = await UnitOfWork.CourseSubjectRepository.GetByCompositeKeyWithDetailsAsync(courseId, subjectId);
-            return _mapper.Map<CourseSubjectBM>(updated);
+            // ===== CHECK COURSE ĐANG ĐƯỢC SỬ DỤNG =====
+            if (await UnitOfWork.RequestRepository.IsCourseInUseAsync(courseId))
+                throw new ArgumentException("Không thể vô hiệu hóa. Chương trình học đang được thực hiện ở các yêu cầu.");
+
+            await using var transaction = await UnitOfWork.BeginTransactionAsync();
+            try
+            {
+                var existing = await UnitOfWork.CourseSubjectRepository.GetByCompositeKeyAsync(courseId, subjectId, trackChanges: true);
+                if (existing == null)
+                    return default;
+
+                existing.IsActive = false;
+                GetRepository().Update(existing);
+                await UnitOfWork.SaveChangesAsync();
+
+                // ===== CHECK VÀ DEACTIVATE COURSE NẾU CẦN =====
+                var hasActiveSubjects = await UnitOfWork.CourseSubjectRepository.HasActiveSubjectsAsync(courseId);
+                if (!hasActiveSubjects)
+                {
+                    // Không còn subject active nào → Deactivate Course
+                    var course = await UnitOfWork.CourseRepository.GetByIdAsync(courseId, trackChanges: true);
+                    if (course != null && course.IsActive)
+                    {
+                        course.IsActive = false;
+                        course.UpdatedAt = VietnamTimeHelper.Now();
+                        UnitOfWork.CourseRepository.Update(course);
+                        await UnitOfWork.SaveChangesAsync();
+                    }
+                }
+
+                await transaction.CommitAsync();
+
+                var updated = await UnitOfWork.CourseSubjectRepository.GetByCompositeKeyWithDetailsAsync(courseId, subjectId);
+                return _mapper.Map<CourseSubjectBM>(updated);
+            }
+            catch
+            {
+                await transaction.RollbackAsync();
+                throw;
+            }
         }
 
         public async Task<CourseSubjectBM> ActivateAsync(long courseId, long subjectId)
@@ -114,6 +155,29 @@ namespace STOMS.Service.Services.Implementations
             var existing = await UnitOfWork.CourseSubjectRepository.GetByCompositeKeyAsync(courseId, subjectId, trackChanges: true);
             if (existing == null)
                 return default;
+
+            // ===== CHECK COURSE ĐANG ĐƯỢC SỬ DỤNG =====
+            if (await UnitOfWork.RequestRepository.IsCourseInUseAsync(courseId))
+                throw new ArgumentException("Không thể kích hoạt. Chương trình học đang được thực hiện ở các yêu cầu.");
+
+            // ===== CHECK SUBJECT ĐANG ĐƯỢC SỬ DỤNG =====
+            if (await UnitOfWork.RequestRepository.IsSubjectInUseAsync(subjectId))
+                throw new ArgumentException("Không thể kích hoạt. Môn học đang được thực hiện ở các yêu cầu.");
+
+            // ===== CHECK COURSE ACTIVE =====
+            var course = await UnitOfWork.CourseRepository.GetByIdAsync(courseId);
+            if (course == null)
+                throw new ArgumentException("Chương trình học không tồn tại");
+            if (!course.IsActive)
+                throw new ArgumentException("Không thể kích hoạt. Chương trình học không còn hoạt động.");
+
+            // ===== CHECK SUBJECT ACTIVE =====
+            var subject = await UnitOfWork.SubjectRepository.GetByIdAsync(subjectId);
+            if (subject == null)
+                throw new ArgumentException("Môn học không tồn tại");
+            if (!subject.IsActive)
+                throw new ArgumentException("Không thể kích hoạt. Môn học không còn hoạt động.");
+
             existing.IsActive = true;
             GetRepository().Update(existing);
             await UnitOfWork.SaveChangesAsync();
@@ -127,12 +191,34 @@ namespace STOMS.Service.Services.Implementations
             if (idList.Count == 0)
                 return;
 
+            // ===== CHECK COURSE ĐANG ĐƯỢC SỬ DỤNG =====
+            if (await UnitOfWork.RequestRepository.IsCourseInUseAsync(courseId))
+                throw new ArgumentException("Không thể kích hoạt. Chương trình học đang được thực hiện ở các yêu cầu.");
+
+            // ===== CHECK COURSE ACTIVE =====
+            var course = await UnitOfWork.CourseRepository.GetByIdAsync(courseId);
+            if (course == null)
+                throw new ArgumentException("Chương trình học không tồn tại");
+            if (!course.IsActive)
+                throw new ArgumentException("Không thể kích hoạt. Chương trình học không còn hoạt động.");
+
             var entities = await UnitOfWork.CourseSubjectRepository.GetByCourseAndSubjectIdsAsync(courseId, idList);
             var hasChanges = false;
             foreach (var e in entities)
             {
                 if (e.IsActive)
                     continue;
+
+                // ===== CHECK SUBJECT ĐANG ĐƯỢC SỬ DỤNG =====
+                if (await UnitOfWork.RequestRepository.IsSubjectInUseAsync(e.SubjectId))
+                    throw new ArgumentException($"Không thể kích hoạt. Môn học với mã {e.SubjectId} đang được thực hiện ở các yêu cầu.");
+
+                // ===== CHECK SUBJECT ACTIVE =====
+                var subject = await UnitOfWork.SubjectRepository.GetByIdAsync(e.SubjectId);
+                if (subject == null)
+                    throw new ArgumentException($"Môn học với mã {e.SubjectId} không tồn tại");
+                if (!subject.IsActive)
+                    throw new ArgumentException($"Không thể kích hoạt. Môn học với mã {e.SubjectId} không còn hoạt động.");
 
                 e.IsActive = true;
                 GetRepository().Update(e);
@@ -149,20 +235,50 @@ namespace STOMS.Service.Services.Implementations
             if (idList.Count == 0)
                 return;
 
-            var entities = await UnitOfWork.CourseSubjectRepository.GetByCourseAndSubjectIdsAsync(courseId, idList);
-            var hasChanges = false;
-            foreach (var e in entities)
+            // ===== CHECK COURSE ĐANG ĐƯỢC SỬ DỤNG =====
+            if (await UnitOfWork.RequestRepository.IsCourseInUseAsync(courseId))
+                throw new ArgumentException("Không thể vô hiệu hóa. Chương trình học đang được thực hiện ở các yêu cầu.");
+
+            await using var transaction = await UnitOfWork.BeginTransactionAsync();
+            try
             {
-                if (!e.IsActive)
-                    continue;
+                var entities = await UnitOfWork.CourseSubjectRepository.GetByCourseAndSubjectIdsAsync(courseId, idList);
+                var hasChanges = false;
+                foreach (var e in entities)
+                {
+                    if (!e.IsActive)
+                        continue;
 
-                e.IsActive = false;
-                GetRepository().Update(e);
-                hasChanges = true;
+                    e.IsActive = false;
+                    GetRepository().Update(e);
+                    hasChanges = true;
+                }
+
+                if (hasChanges)
+                    await UnitOfWork.SaveChangesAsync();
+
+                // ===== CHECK VÀ DEACTIVATE COURSE NẾU CẦN =====
+                var hasActiveSubjects = await UnitOfWork.CourseSubjectRepository.HasActiveSubjectsAsync(courseId);
+                if (!hasActiveSubjects)
+                {
+                    // Không còn subject active nào → Deactivate Course
+                    var course = await UnitOfWork.CourseRepository.GetByIdAsync(courseId, trackChanges: true);
+                    if (course != null && course.IsActive)
+                    {
+                        course.IsActive = false;
+                        course.UpdatedAt = VietnamTimeHelper.Now();
+                        UnitOfWork.CourseRepository.Update(course);
+                        await UnitOfWork.SaveChangesAsync();
+                    }
+                }
+
+                await transaction.CommitAsync();
             }
-
-            if (hasChanges)
-                await UnitOfWork.SaveChangesAsync();
+            catch
+            {
+                await transaction.RollbackAsync();
+                throw;
+            }
         }
     }
 }

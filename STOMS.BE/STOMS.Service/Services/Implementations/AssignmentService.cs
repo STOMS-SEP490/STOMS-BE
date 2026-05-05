@@ -542,8 +542,9 @@ namespace STOMS.Service.Services.Implementations
                     // Kiểm tra trùng lịch với các assignment khác của cùng staff
                     await EnsureNoScheduleConflictAsync(assignment.StaffMemberId.Value, assignment.SessionId);
 
-                    // Bỏ qua nếu đã Approved hoặc Cancelled
+                    // Bỏ qua nếu đã Approved hoặc Cancelled, Rejected
                     if (assignment.Status == (short)AssignmentStatus.Approved ||
+                        assignment.Status == (short)AssignmentStatus.Rejected ||
                         assignment.Status == (short)AssignmentStatus.Cancelled)
                     {
                         continue;

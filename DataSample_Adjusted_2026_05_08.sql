@@ -70,7 +70,7 @@ INSERT INTO users (email, password_hash, is_active, role_id) VALUES
   ('pc1@fpt.edu.vn',            '$2a$11$PM6vMx/fzfKPtvIvHgFgQucrNNhWI4NDZx0WT82IPfAUsYzN3arxe', true, 3),
   ('pc2@fpt.edu.vn',            '$2a$11$PM6vMx/fzfKPtvIvHgFgQucrNNhWI4NDZx0WT82IPfAUsYzN3arxe', true, 3),
   ('tl.ai@fpt.edu.vn',          '$2a$11$PM6vMx/fzfKPtvIvHgFgQucrNNhWI4NDZx0WT82IPfAUsYzN3arxe', true, 2),
-  ('tl.dataiot@fpt.edu.vn',     '$2a$11$PM6vMx/fzfKPtvIvHgFgQucrNNhWI4NDZx0WT82IPfAUsYzN3arxe', true, 2),
+  ('hauhnse183392@fpt.edu.vn',     '$2a$11$PM6vMx/fzfKPtvIvHgFgQucrNNhWI4NDZx0WT82IPfAUsYzN3arxe', true, 2),
   ('teacher.ai1@fpt.edu.vn',    '$2a$11$PM6vMx/fzfKPtvIvHgFgQucrNNhWI4NDZx0WT82IPfAUsYzN3arxe', true, 4),
   ('teacher.ai2@fpt.edu.vn',    '$2a$11$PM6vMx/fzfKPtvIvHgFgQucrNNhWI4NDZx0WT82IPfAUsYzN3arxe', true, 4),
   ('teacher.ai3@fpt.edu.vn',    '$2a$11$PM6vMx/fzfKPtvIvHgFgQucrNNhWI4NDZx0WT82IPfAUsYzN3arxe', true, 4),
@@ -84,11 +84,11 @@ INSERT INTO users (email, password_hash, is_active, role_id) VALUES
   ('ta.ai3@fpt.edu.vn',         '$2a$11$PM6vMx/fzfKPtvIvHgFgQucrNNhWI4NDZx0WT82IPfAUsYzN3arxe', true, 5),
   ('ta.ai4@fpt.edu.vn',         '$2a$11$PM6vMx/fzfKPtvIvHgFgQucrNNhWI4NDZx0WT82IPfAUsYzN3arxe', true, 5),
   ('ta.ai5@fpt.edu.vn',         '$2a$11$PM6vMx/fzfKPtvIvHgFgQucrNNhWI4NDZx0WT82IPfAUsYzN3arxe', true, 5),
-  ('ta.iot1@fpt.edu.vn',        '$2a$11$PM6vMx/fzfKPtvIvHgFgQucrNNhWI4NDZx0WT82IPfAUsYzN3arxe', true, 5),
-  ('ta.iot2@fpt.edu.vn',        '$2a$11$PM6vMx/fzfKPtvIvHgFgQucrNNhWI4NDZx0WT82IPfAUsYzN3arxe', true, 5),
+  ('phuongmtse183227@fpt.edu.vn',        '$2a$11$PM6vMx/fzfKPtvIvHgFgQucrNNhWI4NDZx0WT82IPfAUsYzN3arxe', true, 5),
+  ('khoatdse183308@fpt.edu.vn',        '$2a$11$PM6vMx/fzfKPtvIvHgFgQucrNNhWI4NDZx0WT82IPfAUsYzN3arxe', true, 5),
   ('ta.iot3@fpt.edu.vn',        '$2a$11$PM6vMx/fzfKPtvIvHgFgQucrNNhWI4NDZx0WT82IPfAUsYzN3arxe', true, 5),
-  ('ta.iot4@fpt.edu.vn',        '$2a$11$PM6vMx/fzfKPtvIvHgFgQucrNNhWI4NDZx0WT82IPfAUsYzN3arxe', true, 5),
-  ('ta.iot5@fpt.edu.vn',        '$2a$11$PM6vMx/fzfKPtvIvHgFgQucrNNhWI4NDZx0WT82IPfAUsYzN3arxe', true, 5);
+  ('nhannbse183358@fpt.edu.vn',        '$2a$11$PM6vMx/fzfKPtvIvHgFgQucrNNhWI4NDZx0WT82IPfAUsYzN3arxe', true, 5),
+  ('tinptse183485@fpt.edu.vn',        '$2a$11$PM6vMx/fzfKPtvIvHgFgQucrNNhWI4NDZx0WT82IPfAUsYzN3arxe', true, 5);
 
 -- =========================
 -- C) TEAMS
@@ -103,13 +103,13 @@ INSERT INTO teams (team_name) VALUES
 --   - 4 = teacher => team_id phai NULL
 --   - 5 = ta; users.role_id = 2 (team leader) duoc map ve members.role_id = 5 theo yeu cau
 INSERT INTO members (user_id, email, role_id, team_id, avatar_url, full_name, phone, address, cin, bank_code, bank_name, tax_number) VALUES
-  (1,  'manager@fpt.edu.vn',      NULL, NULL, 'https://tudienwiki.com/wp-content/uploads/2015/12/Son-Tung-MTP1.jpg', 'Nguyen Van Minh', '0901000001', '1 Le Duan, Q1, TP.HCM',            '079201000001', '104567890123',  'Vietcombank', 82011100123),
+  (1,  'manager@fpt.edu.vn',      NULL, NULL, 'https://res.cloudinary.com/dx3fdlq2p/image/upload/v1777993299/phuonglhk_t1m0lk.jpg', 'Lâm Hữu Khánh Phương', '0901000001', '1 Le Duan, Q1, TP.HCM',            '079201000001', '104567890123',  'Vietcombank', 82011100123),
   (2,  'equipspr1@fpt.edu.vn',    NULL, NULL, 'https://tudienwiki.com/wp-content/uploads/2015/12/Son-Tung-MTP1.jpg', 'Tran Quoc Bao',   '0901000002', '5 Nguyen Hue, Q1, TP.HCM',         '079201000002', '104567890124',  'Vietcombank', 82011100125),
   (3,  'equipspr2@fpt.edu.vn',    NULL, NULL, 'https://tudienwiki.com/wp-content/uploads/2015/12/Son-Tung-MTP1.jpg', 'Nguyen Lan Anh',  '0901000003', '10 Dong Khoi, Q1, TP.HCM',         '079201000003', '19036789012345', 'Techcombank', 82011100127),
   (4,  'pc1@fpt.edu.vn',          NULL, NULL, 'https://tudienwiki.com/wp-content/uploads/2015/12/Son-Tung-MTP1.jpg', 'Nguyen Thi Hoa',  '0901111003', '56 Tran Hung Dao, Q1, TP.HCM',     '079201010003', '104567890125',  'Vietcombank', 82011100128),
   (5,  'pc2@fpt.edu.vn',          NULL, NULL, 'https://tudienwiki.com/wp-content/uploads/2015/12/Son-Tung-MTP1.jpg', 'Tran Minh Duc',   '0901111004', '78 Dinh Tien Hoang, BT, TP.HCM',   '079201010004', '271234567890',  'ACB',         82011100124),
   (6,  'tl.ai@fpt.edu.vn',        5,    1,    'https://tudienwiki.com/wp-content/uploads/2015/12/Son-Tung-MTP1.jpg', 'Le Anh Khoa',     '0901111001', '12 Nguyen Van Cu, Q5, TP.HCM',     '079201010001', '104567890126',  'Vietcombank', 92011100112),
-  (7,  'tl.dataiot@fpt.edu.vn',   5,    2,    'https://tudienwiki.com/wp-content/uploads/2015/12/Son-Tung-MTP1.jpg', 'Pham Thi Ngoc',   '0901111002', '34 Ly Thuong Kiet, Q10, TP.HCM',   '079201010002', '19036789012346', 'Techcombank', 14011100156),
+  (7,  'hauhnse183392@fpt.edu.vn',   5,    2,    'https://res.cloudinary.com/dx3fdlq2p/image/upload/v1776953518/Hau_1_v0oagk.jpg', 'Huỳnh Ngọc Hậu',   '0901111002', '34 Ly Thuong Kiet, Q10, TP.HCM',   '079201010002', '19036789012346', 'Techcombank', 14011100156),
 
   (8,  'teacher.ai1@fpt.edu.vn',   4,   NULL, 'https://tudienwiki.com/wp-content/uploads/2015/12/Son-Tung-MTP1.jpg', 'Vu Hoang Long',   '0901111005', '90 Cach Mang Thang 8, Q3, TP.HCM', '079201010005', '970422123456',  'MB Bank',     '8201110001'),
   (9,  'teacher.ai2@fpt.edu.vn',   4,   NULL, 'https://tudienwiki.com/wp-content/uploads/2015/12/Son-Tung-MTP1.jpg', 'Dang Thi Mai',    '0901111006', '11 Hoang Dieu, Q4, TP.HCM',        '079201010006', '581234567890',  'BIDV',        '8201110002'),
@@ -125,11 +125,11 @@ INSERT INTO members (user_id, email, role_id, team_id, avatar_url, full_name, ph
   (18, 'ta.ai3@fpt.edu.vn',       5,    1,    'https://photo-zmp3.zadn.vn/avatars/a/d/f/8/adf88c50c6c1b87a24063a6541a14849.jpg', 'To Minh Cuong',   '0901111015', '10 Xo Viet Nghe Tinh, BT, TP.HCM', '079201010015', '581234567891',  'BIDV',        8201110543),
   (19, 'ta.ai4@fpt.edu.vn',       5,    1,    'https://photo-zmp3.zadn.vn/avatars/a/d/f/8/adf88c50c6c1b87a24063a6541a14849.jpg', 'Nguyen Thi Dung', '0901111016', '21 Phan Van Tri, GV, TP.HCM',      '079201010016', '104567890130',  'Vietcombank', 8201110546),
   (20, 'ta.ai5@fpt.edu.vn',       5,    1,    'https://photo-zmp3.zadn.vn/avatars/a/d/f/8/adf88c50c6c1b87a24063a6541a14849.jpg', 'Luu Van Em',      '0901111017', '32 Le Quang Dinh, BT, TP.HCM',     '079201010017', '19036789012349', 'Techcombank', 8201110549),
-  (21, 'ta.iot1@fpt.edu.vn',      5,    2,    'https://res.cloudinary.com/dx3fdlq2p/image/upload/v1776953518/Hau_1_v0oagk.jpg', 'Huỳnh Ngọc Hậu',  '0901111018', '43 Nguyen Xi, BT, TP.HCM',         '079201010018', '970422123458',  'MB Bank',     8201110512),
-  (22, 'ta.iot2@fpt.edu.vn',      5,    2,    'https://res.cloudinary.com/dx3fdlq2p/image/upload/v1776952939/Khoa_g3cybd.jpg', 'Trương Đình Khoa',  '0901111019', '54 Bui Dinh Tuy, BT, TP.HCM',      '079201010019', '104567890131',  'Vietcombank', 8201110578),
-  (23, 'ta.iot3@fpt.edu.vn',      5,    2,    'https://res.cloudinary.com/dx3fdlq2p/image/upload/v1776952939/ph%C6%B0%C6%A1ng_dqakm4.jpg', 'Mai Trúc Phương',    '0901111020', '65 Chu Van An, BT, TP.HCM',        '079201010020', '271234567893',  'ACB',8201110579),
-  (24, 'ta.iot4@fpt.edu.vn',      5,    2,    'https://res.cloudinary.com/dx3fdlq2p/image/upload/v1776953861/Nh%C3%A2n_sknxnh.jpg', 'Nguyễn Bá Nhân',    '0901111021', '76 Ung Van Khiem, BT, TP.HCM',     '079201010021', '19036789012350', 'Techcombank', 8201110522),
-  (25, 'ta.iot5@fpt.edu.vn',      5,    2,    'https://res.cloudinary.com/dx3fdlq2p/image/upload/v1777003709/T_uumab3.jpg', 'Phạm Trung Tín',      '0901111022', '87 Pham Van Dong, GV, TP.HCM',     '079201010022', '104567890132',  'Vietcombank', 8201110576);
+  (21, 'phuongmtse183227@fpt.edu.vn',      5,    2,    'https://res.cloudinary.com/dx3fdlq2p/image/upload/v1776952939/ph%C6%B0%C6%A1ng_dqakm4.jpg', 'Mai Trúc Phương',  '0901111018', '43 Nguyen Xi, BT, TP.HCM',         '079201010018', '970422123458',  'MB Bank',     8201110512),
+  (22, 'khoatdse183308@fpt.edu.vn',      5,    2,    'https://res.cloudinary.com/dx3fdlq2p/image/upload/v1776952939/Khoa_g3cybd.jpg', 'Trương Đình Khoa',  '0901111019', '54 Bui Dinh Tuy, BT, TP.HCM',      '079201010019', '104567890131',  'Vietcombank', 8201110578),
+  (23, 'ta.iot3@fpt.edu.vn',      5,    2,    'https://res.cloudinary.com/dx3fdlq2p/image/upload/v1777993517/nguyen_jzrnkd.jpg', 'Trần Trung Nguyên',    '0901111020', '65 Chu Van An, BT, TP.HCM',        '079201010020', '271234567893',  'ACB',8201110579),
+  (24, 'nhannbse183358@fpt.edu.vn',      5,    2,    'https://res.cloudinary.com/dx3fdlq2p/image/upload/v1776953861/Nh%C3%A2n_sknxnh.jpg', 'Nguyễn Bá Nhân',    '0901111021', '76 Ung Van Khiem, BT, TP.HCM',     '079201010021', '19036789012350', 'Techcombank', 8201110522),
+  (25, 'tinptse183485@fpt.edu.vn',      5,    2,    'https://res.cloudinary.com/dx3fdlq2p/image/upload/v1777003709/T_uumab3.jpg', 'Phạm Trung Tín',      '0901111022', '87 Pham Van Dong, GV, TP.HCM',     '079201010022', '104567890132',  'Vietcombank', 8201110576);
 
 UPDATE teams SET leader_member_id = 6 WHERE team_id = 1;
 UPDATE teams SET leader_member_id = 7 WHERE team_id = 2;
