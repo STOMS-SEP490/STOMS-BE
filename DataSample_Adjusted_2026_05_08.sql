@@ -325,12 +325,12 @@ INSERT INTO event_session_skills (event_session_id, skill_id, is_active) VALUES
 --        6=mBot2 - Makeblock, 7=Máy in 3D, 8=Drone lập trình, 9=Frog Can Talk
 --        10=Soccer Drone, 11=Tay robot đánh cờ, 12=Stemifi Strawbee, 13=UKit, 14=Ottobit
 -- =========================
-INSERT INTO categories (category_id, category_name, description) VALUES
-(1, 'Robot giáo dục', 'Các loại robot phục vụ giảng dạy và trình diễn công nghệ'),
-(2, 'Thiết bị thực tế ảo (VR/AR)', 'Thiết bị thực tế ảo hỗ trợ trải nghiệm học tập'),
-(3, 'Drone & điều khiển bay', 'Thiết bị bay và mô hình điều khiển drone'),
-(4, 'Công nghệ in 3D', 'Thiết bị in 3D phục vụ thiết kế và chế tạo'),
-(5, 'Nền tảng & bộ kit STEM', 'Các nền tảng và bộ kit hỗ trợ học tập STEM');
+INSERT INTO categories ( category_name, description) VALUES
+('Robot giáo dục', 'Các loại robot phục vụ giảng dạy và trình diễn công nghệ'),
+('Thiết bị thực tế ảo (VR/AR)', 'Thiết bị thực tế ảo hỗ trợ trải nghiệm học tập'),
+('Drone & điều khiển bay', 'Thiết bị bay và mô hình điều khiển drone'),
+('Công nghệ in 3D', 'Thiết bị in 3D phục vụ thiết kế và chế tạo'),
+('Nền tảng & bộ kit STEM', 'Các nền tảng và bộ kit hỗ trợ học tập STEM');
 
 INSERT INTO equipment (category_id, sponsored_by, equipment_name, equipment_code, handover_minute, status, description, img_link) VALUES
 (1,'FPTU','Robot Yanshee','EQ-002','https://cdn.thuvienphapluat.vn/uploads/khoinghiep/2025/10/27/ban-giao.png',1,'Robot humanoid giáo dục tích hợp AI','https://res.cloudinary.com/dx3fdlq2p/image/upload/v1776267912/UBTECH-Yanshee_jt9tdp.jpg'),
