@@ -267,8 +267,8 @@ namespace STOMS.Service.Services.Implementations
                         if (borrowStart < reservation.StartAt || borrowEnd > reservation.EndAt)
                         {
                             throw new ArgumentException(
-                                $"Thời gian mượn ({borrowStart:dd/MM/yyyy HH:mm} - {borrowEnd:dd/MM/yyyy HH:mm}) " +
-                                $"phải nằm trong thời gian đơn yêu cầu thiết bị ({reservation.StartAt:dd/MM/yyyy HH:mm} - {reservation.EndAt:dd/MM/yyyy HH:mm}) " +
+                                $"Thời gian mượn " +
+                                $"phải nằm trong thời gian ({reservation.StartAt:dd/MM/yyyy HH:mm} - {reservation.EndAt:dd/MM/yyyy HH:mm}) " +
                                 $"của đơn yêu cầu thiết bị có mã {reservation.ReservationId}.");
                         }
 
