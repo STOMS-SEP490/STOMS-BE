@@ -270,11 +270,6 @@ RecurringJob.AddOrUpdate<IBackgroundJobService>(
     svc => svc.ProcessSessionStatusesAsync(),
     "*/5 * * * *"); // every 5 minutes
 
-//RecurringJob.AddOrUpdate<IBackgroundJobService>(
-//    "process-borrowing-statuses",
-//    svc => svc.ProcessBorrowingStatusesAsync(),
-//    "0 */12 * * *"); // every 12 hours
-
 // Borrowing - giờ hành chính
 RecurringJob.AddOrUpdate<IBackgroundJobService>(
     "process-borrowing-statuses-business-hours",
@@ -297,9 +292,5 @@ RecurringJob.AddOrUpdate<IBackgroundJobService>(
     svc => svc.NotifySessionsAndReservationsTodayAsync(),
     "0 0 * * *"   // 0 phút, 0 giờ → 12:00 đêm mỗi ngày
 );
-//RecurringJob.AddOrUpdate<IBackgroundJobService>(
-//    "sessions-and-reservations-daily",
-//    svc => svc.NotifySessionsAndReservationsTodayAsync(),
-//    "*/30 8-21 * * *");
 
 app.Run();
