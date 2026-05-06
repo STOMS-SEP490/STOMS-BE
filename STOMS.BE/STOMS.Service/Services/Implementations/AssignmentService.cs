@@ -815,7 +815,9 @@ namespace STOMS.Service.Services.Implementations
                                             .Select(a => a.StaffMemberId.Value)
                                             .Distinct()
                                             .ToList();
+                                        var managers = await UnitOfWork.MemberRepository.GetMembersByRoleAsync((short)StaffRole.Manager);
 
+                                        var managerIds = managers.Select(m => m.MemberId).ToList();
                                         if (staffIds.Any())
                                         {
                                             await _notificationService.SendPushToMembersAsync(
@@ -830,6 +832,16 @@ namespace STOMS.Service.Services.Implementations
                                         {
                                             await _notificationService.SendPushToMembersAsync(
                                                 memberIds: new List<long> { request.ProgramCoordinatorId.Value },
+                                                type: "REQUEST",
+                                                title: "Yêu cầu đã sẵn sàng",
+                                                message:
+                                                    $"Yêu cầu ({request.RequestCode}) đã được phân công đầy đủ và sẵn sàng triển khai!."
+                                            );
+                                        }
+                                        if (managerIds.Any())
+                                        {
+                                            await _notificationService.SendPushToMembersAsync(
+                                                memberIds: managerIds,
                                                 type: "REQUEST",
                                                 title: "Yêu cầu đã sẵn sàng",
                                                 message:

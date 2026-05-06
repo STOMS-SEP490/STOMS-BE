@@ -25,6 +25,7 @@ namespace STOMS.API.Controllers
 
         // GET: api/categories/filter
         [HttpGet("filter")]
+        [Authorize]
         public async Task<ActionResult<PagedResponse<CategoryResponse>>> GetFilter([FromQuery] CategoryFilterRequest request)
         {
             var filter = _mapper.Map<CategoryBM>(request);
@@ -39,6 +40,7 @@ namespace STOMS.API.Controllers
 
         // GET: api/categories/1
         [HttpGet("{id:long}")]
+        [Authorize]
         public async Task<ActionResult<CategoryResponse>> GetById(long id)
         {
             var item = await _service.GetByIdAsync(id, includeDetails: true);
@@ -61,7 +63,7 @@ namespace STOMS.API.Controllers
 
             if (request == null)
                 return BadRequest(new { message = "Request không hợp lệ" });
-            var created = await _service.CreateAsync(
+            var created = await _service.CreateAsync(   
                 _mapper.Map<CategoryBM>(request), userId.Value);
 
             var response = _mapper.Map<CategoryResponse>(created);

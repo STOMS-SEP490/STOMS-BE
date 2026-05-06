@@ -1,4 +1,5 @@
 using AutoMapper;
+using DocumentFormat.OpenXml.Wordprocessing;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Logging;
 using STOMS.Repository.Models;
@@ -125,8 +126,8 @@ public class BackgroundJobService : IBackgroundJobService
                         {
                             foreach (var assignment in session.Assignments)
                             {
-                                if (assignment.StaffMemberId.HasValue)
-                                    notifyIds.Add(assignment.StaffMemberId.Value);
+                                //if (assignment.StaffMemberId.HasValue)
+                                //    notifyIds.Add(assignment.StaffMemberId.Value);
                                 if (assignment.AssignedByMemberId.HasValue)
                                     notifyIds.Add(assignment.AssignedByMemberId.Value);
                             }
@@ -234,6 +235,93 @@ public class BackgroundJobService : IBackgroundJobService
                             : (short)RequestStatus.Cancelled;
                         requestEntity.UpdatedAt = now;
                     }
+                    else
+                    {
+                        var allAssignedOrCancelled = allSessions.All(s =>
+                            s.Status == (short)SessionStatus.Assigned ||
+                            s.Status == (short)SessionStatus.Cancelled);
+
+                        var allAssigningOrCancelled = allSessions.All(s =>
+                            s.Status == (short)SessionStatus.Assigning ||
+                            s.Status == (short)SessionStatus.Cancelled);
+                        var managers = await _unitOfWork.MemberRepository.GetMembersByRoleAsync((short)StaffRole.Manager);
+
+                        var managerIds = managers.Select(m => m.MemberId).ToList();
+                        if (allAssignedOrCancelled)
+                        {
+                            requestEntity.Status = (short)RequestStatus.Published;
+                            requestEntity.UpdatedAt = now;
+                            // ===== NOTIFICATION: REQUEST PUBLISHED =====
+                            try
+                            {
+                                // ===== NOTIFY ALL STAFF IN THIS REQUEST =====
+                                var sessions = await _unitOfWork.SessionRepository
+                                    .GetAllAsync(s => s.RequestId == requestEntity.RequestId);
+
+                                var sessionIds = sessions.Select(s => s.SessionId).ToList();
+
+                                var assignments = await _unitOfWork.AssignmentRepository
+                                    .GetAllAsync(a => sessionIds.Contains(a.SessionId)
+                                                   && a.Status == (short)AssignmentStatus.Approved
+                                                   && a.StaffMemberId.HasValue);
+
+                                var staffIds = assignments
+                                    .Select(a => a.StaffMemberId.Value)
+                                    .Distinct()
+                                    .ToList();
+                                
+                                if (staffIds.Any())
+                                {
+                                    await _notificationService.SendPushToMembersAsync(
+                                        memberIds: staffIds,
+                                        type: "ASSIGNMENT",
+                                        title: "Bạn có lịch phân công mới",
+                                        message: $"Bạn có lịch phân công mới từ yêu cầu {requestEntity.RequestCode}. Vui lòng kiểm tra và báo bận trước 2 ngày diễn ra!"
+                                    );
+                                }
+
+                                if (requestEntity.ProgramCoordinatorId.HasValue)
+                                {
+                                    await _notificationService.SendPushToMembersAsync(
+                                        memberIds: new List<long> { requestEntity.ProgramCoordinatorId.Value },
+                                        type: "REQUEST",
+                                        title: "Yêu cầu đã sẵn sàng",
+                                        message:
+                                            $"Yêu cầu ({requestEntity.RequestCode}) đã được phân công đầy đủ và sẵn sàng triển khai!."
+                                    );
+                                }
+
+                                if (managerIds.Any())
+                                {
+                                    await _notificationService.SendPushToMembersAsync(
+                                        memberIds: managerIds,
+                                        type: "REQUEST",
+                                        title: "Yêu cầu đã sẵn sàng",
+                                        message:
+                                            $"Yêu cầu ({requestEntity.RequestCode}) đã được phân công đầy đủ và sẵn sàng triển khai!."
+                                    );
+                                }
+                            }
+                            catch (Exception ex)
+                            {
+                                // log nếu cần
+                            }
+                        }
+                        else if (allAssigningOrCancelled)
+                        {
+                            requestEntity.Status = (short)RequestStatus.Assigning;
+                            requestEntity.UpdatedAt = now;
+                            if (managerIds.Any())
+                            {
+                                await _notificationService.SendPushToMembersAsync(
+                                    managerIds,
+                                    "ASSIGNMENT",
+                                    "Hoàn tất phân công",
+                                    $"Tất cả các buổi trong yêu cầu {requestEntity.RequestCode} đã được phân công. Bạn hãy vào phê duyệt nhé!"
+                                );
+                            }
+                        }
+                    }
                 }
 
                 await _unitOfWork.SaveChangesAsync();
@@ -294,6 +382,8 @@ public class BackgroundJobService : IBackgroundJobService
         }
 
         // ─── 0c) AUTO REJECT: Pending tới giờ mà chưa được duyệt ────────────
+        // Nếu có bất kỳ session nào của request vẫn Pending khi tới giờ bắt đầu
+        // → reject toàn bộ session của request đó + reject request + notify PC
         var pendingSessions = await _unitOfWork.SessionRepository.GetSessionsForAutoProcessAsync(
             s => s.Status == (short)SessionStatus.Pending &&
                  s.StartAt <= now);
@@ -303,47 +393,29 @@ public class BackgroundJobService : IBackgroundJobService
             await using var txPending = await _unitOfWork.BeginTransactionAsync();
             try
             {
-                foreach (var session in pendingSessions)
-                {
-                    session.Status = (short)SessionStatus.Rejected;
-                    session.UpdatedAt = now;
-                    _unitOfWork.SessionRepository.Update(session);
-                    // Pending session không có assignment/reservation được duyệt → không cần cancel
-                }
-
-                await _unitOfWork.SaveChangesAsync();
-
-                // Cập nhật request status
-                // - Tất cả session Rejected → Request Rejected
-                // - Có ít nhất 1 Cancelled, còn lại Rejected → Request Cancelled
-                // - Còn session chưa kết thúc → giữ nguyên
+                // Lấy danh sách requestId bị ảnh hưởng
                 var pendingRequestIds = pendingSessions.Select(s => s.RequestId).Distinct().ToList();
+
                 foreach (var requestId in pendingRequestIds)
                 {
                     var requestEntity = await _unitOfWork.RequestRepository
                         .GetByIdWithSessionsAsync(requestId);
                     if (requestEntity == null) continue;
 
-                    var allSessions = requestEntity.Sessions;
+                    // Reject toàn bộ session của request (trừ những session đã Completed/Ongoing)
+                    foreach (var session in requestEntity.Sessions)
+                    {
+                        if (session.Status == (short)SessionStatus.Completed ||
+                            session.Status == (short)SessionStatus.Ongoing)
+                            continue;
 
-                    // Còn session đang active (chưa kết thúc/hủy/reject) → không đổi request status
-                    var hasActiveSessions = allSessions.Any(s =>
-                        s.Status != (short)SessionStatus.Rejected &&
-                        s.Status != (short)SessionStatus.Cancelled &&
-                        s.Status != (short)SessionStatus.Completed);
-                    if (hasActiveSessions) continue;
+                        session.Status = (short)SessionStatus.Rejected;
+                        session.UpdatedAt = now;
+                        _unitOfWork.SessionRepository.Update(session);
+                    }
 
-                    var hasCompleted = allSessions.Any(s => s.Status == (short)SessionStatus.Completed);
-                    var hasCancelled = allSessions.Any(s => s.Status == (short)SessionStatus.Cancelled);
-                    var allRejected = allSessions.All(s => s.Status == (short)SessionStatus.Rejected);
-
-                    if (hasCompleted)
-                        requestEntity.Status = (short)RequestStatus.Completed;
-                    else if (allRejected)
-                        requestEntity.Status = (short)RequestStatus.Rejected;
-                    else if (hasCancelled)
-                        requestEntity.Status = (short)RequestStatus.Cancelled;
-
+                    // Reject request
+                    requestEntity.Status = (short)RequestStatus.Rejected;
                     requestEntity.UpdatedAt = now;
                 }
 
@@ -356,37 +428,23 @@ public class BackgroundJobService : IBackgroundJobService
                 _logger.LogError(ex, "ProcessSessionStatuses step 0c (AutoReject pending) failed — rolled back.");
             }
 
-            // Notifications
+            // Notifications — chỉ notify PC của từng request
             try
             {
-                var managers = await _unitOfWork.MemberRepository
-                    .GetMembersByRoleAsync((short)StaffRole.Manager);
-                var managerIds = managers.Select(m => m.MemberId).ToList();
-
                 foreach (var group in pendingSessions.GroupBy(s => s.RequestId))
                 {
                     var groupSessions = group.ToList();
-                    var notifyIds = new HashSet<long>();
-
-                    foreach (var session in groupSessions)
-                    {
-                        if (session.Request?.ProgramCoordinatorId != null)
-                            notifyIds.Add(session.Request.ProgramCoordinatorId.Value);
-                    }
-                    foreach (var mid in managerIds) notifyIds.Add(mid);
-
                     var first = groupSessions.FirstOrDefault();
-                    var requestCode = first?.Request?.RequestCode ?? "N/A";
-                    string sessionType = first?.SubjectSessionId.HasValue == true ? "Buổi học"
-                        : first?.EventSessionId.HasValue == true ? "Buổi sự kiện" : "Buổi";
+                    if (first?.Request?.ProgramCoordinatorId == null) continue;
 
-                    var sessionNums = string.Join(", ", groupSessions.OrderBy(s => s.SessionNo).Select(s => $"thứ {s.SessionNo}"));
-                    var msg = groupSessions.Count == 1
-                        ? $"{sessionType} thứ {first!.SessionNo} (yêu cầu {requestCode}) đã bị hệ thống tự động từ chối do chưa được duyệt trước giờ bắt đầu."
-                        : $"Các {sessionType.ToLower()} {sessionNums} (yêu cầu {requestCode}) đã bị hệ thống tự động từ chối do chưa được duyệt trước giờ bắt đầu.";
-                    var title = groupSessions.Count == 1 ? $"{sessionType} bị từ chối tự động" : $"Các {sessionType.ToLower()} bị từ chối tự động";
+                    var requestCode = first.Request.RequestCode ?? "N/A";
 
-                    await TrySendPushAsync(notifyIds.ToList(), "SESSION", title, msg);
+                    await TrySendPushAsync(
+                        new List<long> { first.Request.ProgramCoordinatorId.Value },
+                        "REQUEST",
+                        "Đơn yêu cầu bị từ chối tự động",
+                        $"Đơn yêu cầu {requestCode} đã bị hủy do chưa được duyệt trong thời gian yêu cầu."
+                    );
                 }
             }
             catch (Exception ex)

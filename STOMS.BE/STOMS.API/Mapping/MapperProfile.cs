@@ -88,7 +88,8 @@ namespace STOMS.API.Mapping
             opt => opt.MapFrom(src => src.Sessions));
 
             // Category
-            CreateMap<CategoryCreateRequest, CategoryBM>().ReverseMap();
+            CreateMap<CategoryCreateRequest, CategoryBM>()
+      .ForMember(dest => dest.CategoryId, opt => opt.Ignore());
             CreateMap<CategoryUpdateRequest, CategoryBM>().ReverseMap();
             CreateMap<CategoryFilterRequest, CategoryBM>().ReverseMap();
             CreateMap<CategoryBM, CategoryResponse>()
