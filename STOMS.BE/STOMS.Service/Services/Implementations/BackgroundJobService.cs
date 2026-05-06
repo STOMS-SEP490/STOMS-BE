@@ -1,4 +1,5 @@
 using AutoMapper;
+using DocumentFormat.OpenXml.Wordprocessing;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Logging;
 using STOMS.Repository.Models;
@@ -243,7 +244,9 @@ public class BackgroundJobService : IBackgroundJobService
                         var allAssigningOrCancelled = allSessions.All(s =>
                             s.Status == (short)SessionStatus.Assigning ||
                             s.Status == (short)SessionStatus.Cancelled);
+                        var managers = await _unitOfWork.MemberRepository.GetMembersByRoleAsync((short)StaffRole.Manager);
 
+                        var managerIds = managers.Select(m => m.MemberId).ToList();
                         if (allAssignedOrCancelled)
                         {
                             requestEntity.Status = (short)RequestStatus.Published;
@@ -266,7 +269,7 @@ public class BackgroundJobService : IBackgroundJobService
                                     .Select(a => a.StaffMemberId.Value)
                                     .Distinct()
                                     .ToList();
-
+                                
                                 if (staffIds.Any())
                                 {
                                     await _notificationService.SendPushToMembersAsync(
@@ -287,6 +290,17 @@ public class BackgroundJobService : IBackgroundJobService
                                             $"Yêu cầu ({requestEntity.RequestCode}) đã được phân công đầy đủ và sẵn sàng triển khai!."
                                     );
                                 }
+
+                                if (managerIds.Any())
+                                {
+                                    await _notificationService.SendPushToMembersAsync(
+                                        memberIds: managerIds,
+                                        type: "REQUEST",
+                                        title: "Yêu cầu đã sẵn sàng",
+                                        message:
+                                            $"Yêu cầu ({requestEntity.RequestCode}) đã được phân công đầy đủ và sẵn sàng triển khai!."
+                                    );
+                                }
                             }
                             catch (Exception ex)
                             {
@@ -297,6 +311,15 @@ public class BackgroundJobService : IBackgroundJobService
                         {
                             requestEntity.Status = (short)RequestStatus.Assigning;
                             requestEntity.UpdatedAt = now;
+                            if (managerIds.Any())
+                            {
+                                await _notificationService.SendPushToMembersAsync(
+                                    managerIds,
+                                    "ASSIGNMENT",
+                                    "Hoàn tất phân công",
+                                    $"Tất cả các buổi trong yêu cầu {requestEntity.RequestCode} đã được phân công. Bạn hãy vào phê duyệt nhé!"
+                                );
+                            }
                         }
                     }
                 }
