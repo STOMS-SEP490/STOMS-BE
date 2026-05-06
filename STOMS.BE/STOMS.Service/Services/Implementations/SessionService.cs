@@ -636,7 +636,8 @@ namespace STOMS.Service.Services.Implementations
                         .Where(x => x.StartAt > now && x.Status != (short)SessionStatus.Cancelled)
                         .ToList();
 
-                    var hasStartedSession = sessionsOfRequest.Any(s =>
+					var managerIds = managers.Select(m => m.MemberId).ToList();
+					var hasStartedSession = sessionsOfRequest.Any(s =>
                         s.Status == (short)SessionStatus.Ongoing ||
                         s.Status == (short)SessionStatus.Completed);
                     // ===== APPLY =====
@@ -666,12 +667,77 @@ namespace STOMS.Service.Services.Implementations
                         {
                             requestEntity.Status = (short)RequestStatus.Published;
                             requestEntity.UpdatedAt = now;
-                        }
+
+							// ===== NOTIFICATION: REQUEST PUBLISHED =====
+							try
+							{
+								// ===== NOTIFY ALL STAFF IN THIS REQUEST =====
+								var listSessions = await UnitOfWork.SessionRepository
+									.GetAllAsync(s => s.RequestId == requestEntity.RequestId);
+
+								var sessionIds = sessions.Select(s => s.SessionId).ToList();
+
+								var assignments = await UnitOfWork.AssignmentRepository
+									.GetAllAsync(a => sessionIds.Contains(a.SessionId)
+												   && a.Status == (short)AssignmentStatus.Approved
+												   && a.StaffMemberId.HasValue);
+
+								var staffIds = assignments
+									.Select(a => a.StaffMemberId.Value)
+									.Distinct()
+									.ToList();
+
+								if (staffIds.Any())
+								{
+									await _notificationService.SendPushToMembersAsync(
+										memberIds: staffIds,
+										type: "ASSIGNMENT",
+										title: "Bạn có lịch phân công mới",
+										message: $"Bạn có lịch phân công mới từ yêu cầu {requestEntity.RequestCode}. Vui lòng kiểm tra và báo bận trước 2 ngày diễn ra!"
+									);
+								}
+
+								if (requestEntity.ProgramCoordinatorId.HasValue)
+								{
+									await _notificationService.SendPushToMembersAsync(
+										memberIds: new List<long> { requestEntity.ProgramCoordinatorId.Value },
+										type: "REQUEST",
+										title: "Yêu cầu đã sẵn sàng",
+										message:
+											$"Yêu cầu ({requestEntity.RequestCode}) đã được phân công đầy đủ và sẵn sàng triển khai!."
+									);
+								}
+
+								if (managerIds.Any())
+								{
+									await _notificationService.SendPushToMembersAsync(
+										memberIds: managerIds,
+										type: "REQUEST",
+										title: "Yêu cầu đã sẵn sàng",
+										message:
+											$"Yêu cầu ({requestEntity.RequestCode}) đã được phân công đầy đủ và sẵn sàng triển khai!."
+									);
+								}
+							}
+							catch (Exception ex)
+							{
+								// log nếu cần
+							}
+						}
                         else if (allAssigningOrCancelled)
                         {
                             requestEntity.Status = (short)RequestStatus.Assigning;
                             requestEntity.UpdatedAt = now;
-                        }
+							if (managerIds.Any())
+							{
+								await _notificationService.SendPushToMembersAsync(
+									managerIds,
+									"ASSIGNMENT",
+									"Hoàn tất phân công",
+									$"Tất cả các buổi trong yêu cầu {requestEntity.RequestCode} đã được phân công. Bạn hãy vào phê duyệt nhé!"
+								);
+							}
+						}
                     }
                 }
 
