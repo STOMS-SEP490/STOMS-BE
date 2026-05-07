@@ -991,9 +991,7 @@ INSERT INTO task_reports (member_id, request_id, session_id, title, description,
   (16, 1, 2, 'Bao cao TA - AI First S2', 'Ho tro tai lieu in va huong dan chia nhom.',
    '2026-05-05 08:00:00','2026-05-05 10:00:00','2026-05-05 11:10:00'),
 
-  (8,  1, 3, 'Bao cao GV - AI First S3', 'Hoan tat mini lesson plan va trinh bay nhom.',
-   '2026-05-06 08:00:00','2026-05-06 10:00:00','2026-05-06 11:00:00'),
-  (16, 1, 3, 'Bao cao TA - AI First S3', 'Thu hoi tai lieu va ho tro tong ket cuoi buoi.',
+  (8, 1, 3, 'Bao cao TA - AI First S3', 'Thu hoi tai lieu va ho tro tong ket cuoi buoi.',
    '2026-05-06 08:00:00','2026-05-06 10:00:00','2026-05-06 11:10:00'),
 
   (10, 9, 19,'Bao cao GV - Teachable Machine S1', 'Hoc sinh huan luyen mo hinh hinh anh thanh cong.',
@@ -1041,25 +1039,19 @@ INSERT INTO expenses (
    'https://inkythuatso.com/uploads/thumbnails/800/2023/03/hinh-anh-chuyen-tien-thanh-cong-vi-momo-2-07-12-32-54.jpg',
    1,'2026-05-05 11:40:00',NULL, 2,'2026-05-05 11:20:00'),
 
-  (5, NULL, 90000,'Mua bang dinh de dan poster demo cho AI First S3',
-   NULL,
-   NULL,NULL,
-   'Khoan chi nay can bo sung hinh anh thanh toan hop le.',
-   3,'2026-05-06 11:20:00'),
-
-  (6, 4, 100000,'Mua vat tu phu tro cho AI First S3',
+  (5, 4, 100000,'Mua vat tu phu tro cho AI First S3',
    'https://inkythuatso.com/uploads/thumbnails/800/2023/03/hinh-anh-chuyen-tien-thanh-cong-vi-momo-2-07-12-32-54.jpg',
    1,'2026-05-06 11:50:00',NULL, 2,'2026-05-06 11:30:00'),
 
-  (7, 5, 200000,'Van chuyen thiet bi den Phan Dang Luu S1',
+  (6, 5, 200000,'Van chuyen thiet bi den Phan Dang Luu S1',
    'https://inkythuatso.com/uploads/thumbnails/800/2023/03/hinh-anh-chuyen-tien-thanh-cong-vi-momo-2-07-12-32-54.jpg',
    1,'2026-05-04 16:30:00',NULL, 2,'2026-05-04 16:10:00'),
 
-  (10, 6, 100000,'Mua nuoc uong cho team Teachable Machine S2',
+  (9, 6, 100000,'Mua nuoc uong cho team Teachable Machine S2',
    'https://inkythuatso.com/uploads/thumbnails/800/2023/03/hinh-anh-chuyen-tien-thanh-cong-vi-momo-2-07-12-32-54.jpg',
    1,'2026-05-05 16:30:00',NULL, 2,'2026-05-05 16:10:00'),
 
-  (8, NULL, 150000,'Mua bo mau in them cho hoc sinh Teachable Machine S1',
+  (7, NULL, 150000,'Mua bo mau in them cho hoc sinh Teachable Machine S1',
    NULL, NULL, NULL, NULL, 1,'2026-05-04 16:15:00');
 
 INSERT INTO contributions (member_id, transaction_id, amount, description, payment_img, created_at) VALUES
