@@ -334,17 +334,17 @@ INSERT INTO categories ( category_name, description) VALUES
 
 INSERT INTO equipment (category_id, sponsored_by, equipment_name, equipment_code, handover_minute, status, description, img_link) VALUES
 (1,'FPTU','Robot Yanshee','EQ-002','https://cdn.thuvienphapluat.vn/uploads/khoinghiep/2025/10/27/ban-giao.png',1,'Robot humanoid giáo dục tích hợp AI','https://res.cloudinary.com/dx3fdlq2p/image/upload/v1776267912/UBTECH-Yanshee_jt9tdp.jpg'),
-(2,'FPTU','VR Meta Quest 3','EQ-003','https://cdn.thuvienphapluat.vn/uploads/khoinghiep/2025/10/27/ban-giao.png',1,'Thiết bị VR trải nghiệm hệ mặt trời','https://res.cloudinary.com/dx3fdlq2p/image/upload/v1776268216/IMG_1372_zc6bek.jpg'),
-(1,'FPTU','Robot Alpha 1S','EQ-004','https://cdn.thuvienphapluat.vn/uploads/khoinghiep/2025/10/27/ban-giao.png',1,'Robot học lập trình và AI','https://res.cloudinary.com/dx3fdlq2p/image/upload/v1776273128/IMG_1394_1_og23tq.jpg'),
-(1,'FPTU','Robot Alpha Mini','EQ-005','https://cdn.thuvienphapluat.vn/uploads/khoinghiep/2025/10/27/ban-giao.png',1,'Robot học lập trình IoT và AI','https://res.cloudinary.com/dx3fdlq2p/image/upload/v1776268216/IMG_1549_q4inw9.jpg'),
+(2,'FPTU','VR Meta Quest 3','EQ-003','https://cdn.thuvienphapluat.vn/uploads/khoinghiep/2025/10/27/ban-giao.png',1,'Thiết bị VR trải nghiệm hệ mặt trời','https://res.cloudinary.com/dx3fdlq2p/image/upload/v1778131171/IMG_1372_zc6bek_1_gce11p.jpg'),
+(1,'FPTU','Robot Alpha 1S','EQ-004','https://cdn.thuvienphapluat.vn/uploads/khoinghiep/2025/10/27/ban-giao.png',1,'Robot học lập trình và AI','https://res.cloudinary.com/dx3fdlq2p/image/upload/v1778131268/IMG_1394_1_og23tq_1_1_1_tomupo.jpg'),
+(1,'FPTU','Robot Alpha Mini','EQ-005','https://cdn.thuvienphapluat.vn/uploads/khoinghiep/2025/10/27/ban-giao.png',1,'Robot học lập trình IoT và AI','https://res.cloudinary.com/dx3fdlq2p/image/upload/v1778131195/IMG_1549_q4inw9_1_dhugyy.jpg'),
 (1,'FPTU','Robot trống tích hợp AI','EQ-006','https://cdn.thuvienphapluat.vn/uploads/khoinghiep/2025/10/27/ban-giao.png',1,'Robot tích hợp AI trình diễn','https://res.cloudinary.com/dx3fdlq2p/image/upload/v1776268214/99e05347-42ae-47a4-92a7-69fa78b0d339_nr0uhd.jpg'),
-(1,'FPTU','mBot2 - Makeblock','EQ-007','https://cdn.thuvienphapluat.vn/uploads/khoinghiep/2025/10/27/ban-giao.png',1,'Robot STEM cho học sinh','https://res.cloudinary.com/dx3fdlq2p/image/upload/v1776273253/IMG_1577_1_qbzew3.jpg'),
+(1,'FPTU','mBot2 - Makeblock','EQ-007','https://cdn.thuvienphapluat.vn/uploads/khoinghiep/2025/10/27/ban-giao.png',1,'Robot STEM cho học sinh','https://res.cloudinary.com/dx3fdlq2p/image/upload/v1778130961/IMG_1577_1_qbzew3_1_1_1_r3fqu3.jpg'),
 (4,'FPTU','Máy in 3D','EQ-008','https://cdn.thuvienphapluat.vn/uploads/khoinghiep/2025/10/27/ban-giao.png',1,'Thiết bị in mô hình 3D','https://res.cloudinary.com/dx3fdlq2p/image/upload/v1776268213/20250925_131111_pbpqj3.jpg'),
 (3,'FPTU','Drone lập trình','EQ-009','https://cdn.thuvienphapluat.vn/uploads/khoinghiep/2025/10/27/ban-giao.png',1,'Drone học lập trình và cảm biến','https://res.cloudinary.com/dx3fdlq2p/image/upload/v1776273287/IMG_2296_1_ht9opc.png'),
-(5,'FPTU','Frog Can Talk','EQ-010','https://cdn.thuvienphapluat.vn/uploads/khoinghiep/2025/10/27/ban-giao.png',1,'Thiết bị STEM tương tác âm thanh','https://res.cloudinary.com/dx3fdlq2p/image/upload/v1776273403/IMG_2313_1_ekgsxm.png'),
+(5,'FPTU','Frog Can Talk','EQ-010','https://cdn.thuvienphapluat.vn/uploads/khoinghiep/2025/10/27/ban-giao.png',1,'Thiết bị STEM tương tác âm thanh','https://res.cloudinary.com/dx3fdlq2p/image/upload/v1778130236/copy_of_img_2313_1_ekgsxm_23e692.png'),
 (3,'FPTU','Soccer Drone','EQ-011','https://cdn.thuvienphapluat.vn/uploads/khoinghiep/2025/10/27/ban-giao.png',1,'Drone mô phỏng thi đấu bóng đá','https://res.cloudinary.com/dx3fdlq2p/image/upload/v1776268214/dronesoccer2_rpznwf.webp'),
 (1,'FPTU','Tay robot đánh cờ','EQ-012','https://cdn.thuvienphapluat.vn/uploads/khoinghiep/2025/10/27/ban-giao.png',1,'Robot chơi cờ bằng AI',NULL),
-(5,'FPTU','Stemifi Strawbee','EQ-013','https://cdn.thuvienphapluat.vn/uploads/khoinghiep/2025/10/27/ban-giao.png',1,'Nền tảng STEM mô phỏng 3D','https://res.cloudinary.com/dx3fdlq2p/image/upload/v1776273572/Untitled-1_1_1_svb9eu.png'),
+(5,'FPTU','Stemifi Strawbee','EQ-013','https://cdn.thuvienphapluat.vn/uploads/khoinghiep/2025/10/27/ban-giao.png',1,'Nền tảng STEM mô phỏng 3D','https://res.cloudinary.com/dx3fdlq2p/image/upload/v1778130393/copy_of_untitled-1_1_1_svb9eu_97b523.png'),
 (5,'FPTU','UKit','EQ-014','https://cdn.thuvienphapluat.vn/uploads/khoinghiep/2025/10/27/ban-giao.png',1,'Bộ kit robot lắp ráp','https://res.cloudinary.com/dx3fdlq2p/image/upload/v1776268214/images_mpokfe.jpg'),
 (5,'FPTU','Ottobit','EQ-015','https://cdn.thuvienphapluat.vn/uploads/khoinghiep/2025/10/27/ban-giao.png',1,'Nền tảng STEM lập trình đa ngôn ngữ','https://res.cloudinary.com/dx3fdlq2p/image/upload/v1776268215/z7217815033032_0a8bba0f47810992f3bafb5e8f9a15cf_f13psh.jpg');
 
@@ -849,7 +849,7 @@ INSERT INTO attendance (
    6, NULL);
 
 -- =========================================================
--- W) BORROWINGS & EQUIPMENT_BORROWINGS
+-- W) BORROWINGS & EQUIPMENT_BORROWINGS_BORROWINGS
 -- Luong nghiep vu:
 -- - Manager tao reservation truoc cho session
 -- - Equipment supervisor xac nhan tung thiet bi trong equipment_reservations
