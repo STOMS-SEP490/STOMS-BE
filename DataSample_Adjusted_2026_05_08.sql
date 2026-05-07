@@ -231,7 +231,7 @@ INSERT INTO subject_skills (subject_id, skill_id, is_active) VALUES
 -- M) EVENTS
 -- =========================
 INSERT INTO events (event_code, event_name, is_active, description) VALUES
-  ('EVT-TECHDAY-2026',  'Ngày hội trải nghiệm công nghệ 2026', true,'Ngay hoi trai nghiem cong nghe voi cac khu demo robot, drone, VR va lop hoc thu danh cho hoc sinh.'),
+  ('EVT-TECHDAY-2026',  'Ngày hội trải nghiệm 2026', true,'Ngay hoi trai nghiem cong nghe voi cac khu demo robot, drone, VR va lop hoc thu danh cho hoc sinh.'),
   ('EVT-STEMDAY-2026',  'Ngày hội STEM sáng tạo 2026',         true,'Ngay hoi STEM ket hop workshop, thuc hanh bo kit, in 3D va trinh dien san pham sang tao.'),
   ('EVT-ADMISSION-2026','Ngày hội tư vấn tuyển sinh công nghệ 2026', true,'Su kien gioi thieu nganh hoc cong nghe, trai nghiem mon hoc mau va tu van tuyen sinh 1-1.');
 
@@ -300,7 +300,6 @@ INSERT INTO subject_sessions (title, description, subject_id, duration, session_
 INSERT INTO event_sessions (title, description, event_id, duration, session_no) VALUES
   ('Tech Day - Khai mạc & demo robot',           'Khai mac su kien va trinh dien cac robot giao duc, robot humanoid va tay robot tuong tac.', 1, '1 hour 30 minutes', 1),
   ('Tech Day - Trải nghiệm drone, VR',           'Khach tham du trai nghiem drone lap trinh, soccer drone va khong gian VR Meta Quest 3.', 1, '2 hours', 2),
-  ('Tech Day - Lớp học thử AI & Microbit',       'To chuc cac lop hoc thu ngan ve AI, Teachable Machine va Microbit cho hoc sinh.', 1, '2 hours', 3),
   ('STEM Day - Trình diễn robot và drone',       'Trinh dien mBot2, Alpha Mini, Yanshee, tay robot danh co va cac bai demo drone cong nghe.', 2, '2 hours', 1),
   ('STEM Day - Workshop trải nghiệm STEM',       'Workshop trai nghiem lap trinh micro:bit, bo kit STEM, cam bien va mo hinh tuong tac.', 2, '2 hours 30 minutes', 2),
   ('STEM Day - Showcase in 3D & sản phẩm học sinh', 'Trung bay may in 3D, mo hinh in mau va san pham STEM/AI do hoc sinh thuc hien.', 2, '2 hours', 3),
@@ -309,14 +308,14 @@ INSERT INTO event_sessions (title, description, event_id, duration, session_no) 
   ('Admission Day - Tư vấn tuyển sinh 1-1',      'Khu tu van 1-1 giai dap ve nganh hoc, hoc bong, co hoi nghe nghiep va dinh huong phu huynh-hoc sinh.', 3, '2 hours', 3);
 
 INSERT INTO event_session_topics (event_session_id, topic_id, is_active) VALUES
-  (1,7,true),(2,7,true),(3,1,true),(3,5,true),
-  (4,7,true),(5,5,true),(6,3,true),
-  (7,6,true),(8,4,true),(8,7,true),(9,6,true);
+  (1,7,true),(2,7,true),
+  (3,7,true),(4,5,true),(5,3,true),
+  (6,6,true),(7,4,true),(7,7,true),(8,6,true);
 
 INSERT INTO event_session_skills (event_session_id, skill_id, is_active) VALUES
-  (1,12,true),(2,12,true),(3,1,true),(3,8,true),
-  (4,12,true),(5,9,true),(5,11,true),(6,5,true),
-  (7,10,true),(8,6,true),(8,12,true),(9,10,true);
+  (1,12,true),(2,12,true),
+  (3,12,true),(4,9,true),(4,11,true),(5,5,true),
+  (6,10,true),(7,6,true),(7,12,true),(8,10,true);
 
 -- =========================
 -- P) CATEGORIES & EQUIPMENT
