@@ -185,7 +185,15 @@ namespace STOMS.Service.Services.Implementations
                 sessions = await UnitOfWork.SessionRepository.GetByIdsAsync(model.SessionIds);
 
                 if (sessions.Count != model.SessionIds.Count)
-                    throw new ArgumentException("Có phiên không tồn tại");
+                    throw new ArgumentException("Có buổi không tồn tại");
+
+                // Chỉ cho phép session ở trạng thái Assigned
+                var invalidSessions = sessions
+                    .Where(s => s.Status != (short)SessionStatus.Assigned)
+                    .ToList();
+
+                if (invalidSessions.Any())
+                    throw new ArgumentException("Chỉ được thao tác với buổi đang ở trạng thái Duyệt phân công");
 
             }
 
@@ -246,12 +254,12 @@ namespace STOMS.Service.Services.Implementations
                         wrongSessionReservations.Select(x =>
                             $"Thiết bị: {x.Equipment.EquipmentCode} | " +
                             $"Mã yêu cầu thiết bị : {x.ReservationId} | " +
-                            $"Cho các phiên: {string.Join(",", x.Reservation.Sessions.Select(s => s.SessionId))} | " +
+                            $"Cho các buổi: {string.Join(",", x.Reservation.Sessions.Select(s => s.SessionId))} | " +
                             $"Khoảng thời gian: {x.Reservation.StartAt:yyyy-MM-dd HH:mm} - {x.Reservation.EndAt:yyyy-MM-dd HH:mm}"
                         ));
 
                     throw new ArgumentException(
-                        $"Thiết bị đã được đặt cho phiên khác:\n{message}");
+                        $"Thiết bị đã được đặt cho buổi khác:\n{message}");
                 }
 
                 foreach (var session in sessions)
@@ -338,8 +346,8 @@ namespace STOMS.Service.Services.Implementations
                         var conflict = conflicts.First();
 
                         var sessionInfo = conflict.Reservation.Sessions.Any()
-                            ? $"cho các phiên có mã: {string.Join(", ", conflict.Reservation.Sessions.Select(s => s.SessionId))}"
-                            : "không có phiên";
+                            ? $"cho các buổi có mã: {string.Join(", ", conflict.Reservation.Sessions.Select(s => s.SessionId))}"
+                            : "không có buổi";
 
                         throw new ArgumentException(
                             $"Thiết bị {conflict.Equipment.EquipmentCode} đã được đặt trong đơn yêu cầu thiết bị có mã {conflict.ReservationId} " +
