@@ -146,6 +146,7 @@ namespace STOMS.Service.Services.Implementations
                 foreach (var att in attendancesToDelegate)
                 {
                     att.AttendanceByMemberId = actingMemberId;
+                    UnitOfWork.AttendanceRepository.Update(att);
                 }
 
 
@@ -208,6 +209,7 @@ namespace STOMS.Service.Services.Implementations
                 foreach (var att in attendancesToDelegate)
                 {
                     att.AttendanceByMemberId = delegateToMemberId;
+                    UnitOfWork.AttendanceRepository.Update(att);
                 }
 
 
