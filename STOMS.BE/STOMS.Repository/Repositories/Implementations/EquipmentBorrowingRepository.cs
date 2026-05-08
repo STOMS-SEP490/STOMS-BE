@@ -124,5 +124,14 @@ namespace STOMS.Repository.Repositories.Implementations
                     b.Borrowing.ReturnedDueDate > startAt)
                 .ToListAsync();
         }
+
+        public async Task<IReadOnlyList<EquipmentBorrowing>> GetByBorrowingIdAsync(long borrowingId)
+        {
+            return await _dbContext.EquipmentBorrowings
+                .AsNoTracking()
+                .Include(eb => eb.Equipment)
+                .Where(eb => eb.BorrowingId == borrowingId)
+                .ToListAsync();
+        }
     }
 }
