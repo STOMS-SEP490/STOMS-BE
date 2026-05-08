@@ -676,7 +676,7 @@ public class BackgroundJobService : IBackgroundJobService
 
             await TrySendPushAsync(notifyIds.ToList(), "BORROWING",
                 "Sắp đến hạn trả thiết bị",
-                $"Đơn mượn #{borrowing.BorrowingId} sẽ hết hạn lúc {borrowing.ReturnedDueDate:HH:mm dd/MM}. Vui lòng chuẩn bị hoàn trả.");
+                $"Phiếu mượn #{borrowing.BorrowingId} sẽ hết hạn lúc {borrowing.ReturnedDueDate:HH:mm dd/MM}. Vui lòng chuẩn bị hoàn trả.");
         }
 
         // ─── Borrowed → Overdue khi ReturnedDueDate < now ────────────────────
@@ -688,18 +688,76 @@ public class BackgroundJobService : IBackgroundJobService
         if (!borrowed.Any())
             return;
 
+        // Lấy Equipment Supervisor 1 lần
+        var equipmentSupervisors = await _unitOfWork.MemberRepository
+            .GetMembersByRoleAsync((short)StaffRole.EquipmentSupervisor);
+        var equipmentSupervisorIds = equipmentSupervisors
+            .Select(m => m.MemberId)
+            .Distinct()
+            .ToList();
+
         foreach (var borrowing in borrowed)
         {
             borrowing.Status = (short)BorrowingStatus.Overdue;
             _unitOfWork.BorrowingRepository.Update(borrowing);
 
+            // ===== LẤY DANH SÁCH THIẾT BỊ QUÁ HẠN =====
+            var overdueEquipmentBorrowings = await _unitOfWork.EquipmentBorrowingRepository
+                .GetByBorrowingIdAsync(borrowing.BorrowingId);
+
+            var overdueEquipmentIds = overdueEquipmentBorrowings
+                .Where(eb => eb.Status == (short)EquipmentBorrowingStatus.Borrowed) // Chưa trả
+                .Select(eb => eb.EquipmentId)
+                .ToList();
+
+            // ===== XỬ LÝ RESERVATION TƯƠNG LAI CỦA THIẾT BỊ QUÁ HẠN =====
+            foreach (var equipmentId in overdueEquipmentIds)
+            {
+                var equipment = await _unitOfWork.EquipmentRepository.GetByIdAsync(equipmentId);
+                if (equipment == null) continue;
+
+                // Lấy reservation tương lai của thiết bị này
+                var futureReservations = await _unitOfWork.EquipmentReservationRepository
+                    .GetFutureReservationsAsync(equipmentId, now);
+
+                foreach (var er in futureReservations)
+                {
+                    // Chỉ cancel những reservation đang active (IsTemporarilyCancelled = false)
+                    if (er.IsTemporarilyCancelled != false)
+                        continue;
+
+                    // Chuyển sang chờ xác nhận
+                    er.IsTemporarilyCancelled = null;
+
+                
+                    // ===== NOTIFICATION CHO EQUIPMENT SUPERVISOR =====
+                    if (equipmentSupervisorIds.Any())
+                    {
+                        var sessions = er.Reservation?.Sessions?.ToList() ?? new List<Session>();
+                        var sessionInfo = sessions.Any()
+                            ? string.Join("; ", sessions.Select(s => $"Buổi {s.SessionNo} ({s.Request?.RequestCode ?? "N/A"})"))
+                            : "không có buổi cụ thể";
+
+                        await TrySendPushAsync(
+                            equipmentSupervisorIds,
+                            "RESERVATION",
+                            "Đơn yêu cầu thiết bị cần xác nhận lại",
+                            $"Đơn yêu cầu thiết bị ({sessionInfo}) đang chờ xác nhận lại do thiết bị {equipment.EquipmentCode} " +
+                            $"bị quá hạn trả từ phiếu mượn #{borrowing.BorrowingId}. " +
+                            $"Vui lòng kiểm tra và xác nhận lại tình trạng đơn."
+                        );
+                    }
+                }
+            }
+
+            // ===== NOTIFICATION CHO NGƯỜI MƯỢN VÀ NGƯỜI CHO MƯỢN =====
             var notifyIds = new HashSet<long>();
             if (borrowing.BorrowedByMemberId > 0) notifyIds.Add(borrowing.BorrowedByMemberId);
             if (borrowing.LentByMemberId > 0) notifyIds.Add(borrowing.LentByMemberId);
 
             await TrySendPushAsync(notifyIds.ToList(), "BORROWING",
-                "Đơn mượn đã quá hạn trả",
-                $"Đơn mượn #{borrowing.BorrowingId} đã hết hạn trả. Vui lòng kiểm tra và xử lý gấp!");
+                "Phiếu mượn đã quá hạn trả",
+                $"Phiếu mượn #{borrowing.BorrowingId} đã hết hạn trả. Vui lòng kiểm tra và xử lý gấp!");
         }
 
         await _unitOfWork.SaveChangesAsync();
