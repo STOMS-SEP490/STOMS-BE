@@ -164,6 +164,8 @@ INSERT INTO skills (skill_name, description, is_active) VALUES
 -- =========================
 -- G) MEMBER_SKILLS
 INSERT INTO member_skills (member_id, skill_id, is_active) VALUES
+  (1,  1, true),(1,  2, true),(1, 3, true),(1, 4, true),(1, 5, true),
+  (1,  6, true),(1,  7, true),(1, 8, true),(1, 9, true),(1, 11, true),(1, 12, true),
   (6,  1, true),(6,  2, true),(6, 10, true),(6, 11, true),(6, 12, true),
   (7,  5, true),(7,  8, true),(7,  9, true),(7, 11, true),(7, 12, true),
   (8,  1, true),(8,  2, true),(8,  3, true),(8, 11, true),
@@ -233,7 +235,7 @@ INSERT INTO subject_skills (subject_id, skill_id, is_active) VALUES
 INSERT INTO events (event_code, event_name, is_active, description) VALUES
   ('EVT-TECHDAY-2026',  'Ngày hội trải nghiệm 2026', true,'Ngay hoi trai nghiem cong nghe voi cac khu demo robot, drone, VR va lop hoc thu danh cho hoc sinh.'),
   ('EVT-STEMDAY-2026',  'Ngày hội STEM sáng tạo 2026',         true,'Ngay hoi STEM ket hop workshop, thuc hanh bo kit, in 3D va trinh dien san pham sang tao.'),
-  ('EVT-ADMISSION-2026','Ngày hội tư vấn tuyển sinh công nghệ 2026', true,'Su kien gioi thieu nganh hoc cong nghe, trai nghiem mon hoc mau va tu van tuyen sinh 1-1.');
+  ('EVT-ADMISSION-2026','Ngày hội tư vấn tuyển sinh công nghệ 2026', true,'Su kien gioi thieu nganh hoc cong nghane, trai nghiem mon hoc mau va tu van tuyen sinh 1-1.');
 
 -- =========================
 -- N) SUBJECT_SESSIONS
@@ -308,12 +310,12 @@ INSERT INTO event_sessions (title, description, event_id, duration, session_no) 
   ('Admission Day - Tư vấn tuyển sinh 1-1',      'Khu tu van 1-1 giai dap ve nganh hoc, hoc bong, co hoi nghe nghiep va dinh huong phu huynh-hoc sinh.', 3, '2 hours', 3);
 
 INSERT INTO event_session_topics (event_session_id, topic_id, is_active) VALUES
-  (1,7,true),(2,7,true),
+  (1,7,true),(1,6,true),(1,5,true),(2,6,true),(2,5,true),(2,7,true),
   (3,7,true),(4,5,true),(5,3,true),
   (6,6,true),(7,4,true),(7,7,true),(8,6,true);
 
 INSERT INTO event_session_skills (event_session_id, skill_id, is_active) VALUES
-  (1,12,true),(2,12,true),
+  (1,12,true),(1,9,true),(1,10,true),(1,11,true),(2,12,true),(2,9,true),(2,10,true),(2,11,true),
   (3,12,true),(4,9,true),(4,11,true),(5,5,true),
   (6,10,true),(7,6,true),(7,12,true),(8,10,true);
 
