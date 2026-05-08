@@ -259,7 +259,7 @@ public class BackgroundJobService : IBackgroundJobService
                                     .GetAllAsync(s => s.RequestId == requestEntity.RequestId);
 
                                 var sessionIds = sessions.Select(s => s.SessionId).ToList();
-
+                                                                                                                                                                    
                                 var assignments = await _unitOfWork.AssignmentRepository
                                     .GetAllAsync(a => sessionIds.Contains(a.SessionId)
                                                    && a.Status == (short)AssignmentStatus.Approved
