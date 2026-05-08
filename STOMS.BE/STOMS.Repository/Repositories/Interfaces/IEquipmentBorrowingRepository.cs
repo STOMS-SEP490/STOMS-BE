@@ -17,5 +17,7 @@ namespace STOMS.Repository.Repositories.Interfaces
      DateTime startAt,
      DateTime endAt);
 
+        Task<IReadOnlyList<EquipmentBorrowing>> GetByBorrowingIdAsync(long borrowingId);
+
     }
 }

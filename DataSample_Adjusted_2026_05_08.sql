@@ -106,7 +106,7 @@ INSERT INTO members (user_id, email, role_id, team_id, avatar_url, full_name, ph
   (1,  'manager@fpt.edu.vn',      NULL, NULL, 'https://res.cloudinary.com/dx3fdlq2p/image/upload/v1777993299/phuonglhk_t1m0lk.jpg', 'Lâm Hữu Khánh Phương', '0901000001', '1 Le Duan, Q1, TP.HCM',            '079201000001', '104567890123',  'Vietcombank', 82011100123),
   (2,  'equipspr1@fpt.edu.vn',    NULL, NULL, 'https://tudienwiki.com/wp-content/uploads/2015/12/Son-Tung-MTP1.jpg', 'Tran Quoc Bao',   '0901000002', '5 Nguyen Hue, Q1, TP.HCM',         '079201000002', '104567890124',  'Vietcombank', 82011100125),
   (3,  'equipspr2@fpt.edu.vn',    NULL, NULL, 'https://tudienwiki.com/wp-content/uploads/2015/12/Son-Tung-MTP1.jpg', 'Nguyen Lan Anh',  '0901000003', '10 Dong Khoi, Q1, TP.HCM',         '079201000003', '19036789012345', 'Techcombank', 82011100127),
-  (4,  'pc1@fpt.edu.vn',          NULL, NULL, 'https://tudienwiki.com/wp-content/uploads/2015/12/Son-Tung-MTP1.jpg', 'Nguyen Thi Hoa',  '0901111003', '56 Tran Hung Dao, Q1, TP.HCM',     '079201010003', '104567890125',  'Vietcombank', 82011100128),
+  (4,  'pc1@fpt.edu.vn',          NULL, NULL, 'https://res.cloudinary.com/dx3fdlq2p/image/upload/v1778167808/z7800134980882_cda88aacf17a5ccc3008a9355cd786c8_f5idbo.jpg', 'Nguyen Thi Hoa',  '0901111003', '56 Tran Hung Dao, Q1, TP.HCM',     '079201010003', '104567890125',  'Vietcombank', 82011100128),
   (5,  'pc2@fpt.edu.vn',          NULL, NULL, 'https://tudienwiki.com/wp-content/uploads/2015/12/Son-Tung-MTP1.jpg', 'Tran Minh Duc',   '0901111004', '78 Dinh Tien Hoang, BT, TP.HCM',   '079201010004', '271234567890',  'ACB',         82011100124),
   (6,  'tl.ai@fpt.edu.vn',        5,    1,    'https://tudienwiki.com/wp-content/uploads/2015/12/Son-Tung-MTP1.jpg', 'Le Anh Khoa',     '0901111001', '12 Nguyen Van Cu, Q5, TP.HCM',     '079201010001', '104567890126',  'Vietcombank', 92011100112),
   (7,  'hauhnse183392@fpt.edu.vn',   5,    2,    'https://res.cloudinary.com/dx3fdlq2p/image/upload/v1776953518/Hau_1_v0oagk.jpg', 'Huỳnh Ngọc Hậu',   '0901111002', '34 Ly Thuong Kiet, Q10, TP.HCM',   '079201010002', '19036789012346', 'Techcombank', 14011100156),
@@ -164,6 +164,8 @@ INSERT INTO skills (skill_name, description, is_active) VALUES
 -- =========================
 -- G) MEMBER_SKILLS
 INSERT INTO member_skills (member_id, skill_id, is_active) VALUES
+  (1,  1, true),(1,  2, true),(1, 3, true),(1, 4, true),(1, 5, true),
+  (1,  6, true),(1,  7, true),(1, 8, true),(1, 9, true),(1, 11, true),(1, 12, true),
   (6,  1, true),(6,  2, true),(6, 10, true),(6, 11, true),(6, 12, true),
   (7,  5, true),(7,  8, true),(7,  9, true),(7, 11, true),(7, 12, true),
   (8,  1, true),(8,  2, true),(8,  3, true),(8, 11, true),
@@ -231,9 +233,9 @@ INSERT INTO subject_skills (subject_id, skill_id, is_active) VALUES
 -- M) EVENTS
 -- =========================
 INSERT INTO events (event_code, event_name, is_active, description) VALUES
-  ('EVT-TECHDAY-2026',  'Ngày hội trải nghiệm công nghệ 2026', true,'Ngay hoi trai nghiem cong nghe voi cac khu demo robot, drone, VR va lop hoc thu danh cho hoc sinh.'),
+  ('EVT-TECHDAY-2026',  'Ngày hội trải nghiệm 2026', true,'Ngay hoi trai nghiem cong nghe voi cac khu demo robot, drone, VR va lop hoc thu danh cho hoc sinh.'),
   ('EVT-STEMDAY-2026',  'Ngày hội STEM sáng tạo 2026',         true,'Ngay hoi STEM ket hop workshop, thuc hanh bo kit, in 3D va trinh dien san pham sang tao.'),
-  ('EVT-ADMISSION-2026','Ngày hội tư vấn tuyển sinh công nghệ 2026', true,'Su kien gioi thieu nganh hoc cong nghe, trai nghiem mon hoc mau va tu van tuyen sinh 1-1.');
+  ('EVT-ADMISSION-2026','Ngày hội tư vấn tuyển sinh công nghệ 2026', true,'Su kien gioi thieu nganh hoc cong nghane, trai nghiem mon hoc mau va tu van tuyen sinh 1-1.');
 
 -- =========================
 -- N) SUBJECT_SESSIONS
@@ -300,7 +302,6 @@ INSERT INTO subject_sessions (title, description, subject_id, duration, session_
 INSERT INTO event_sessions (title, description, event_id, duration, session_no) VALUES
   ('Tech Day - Khai mạc & demo robot',           'Khai mac su kien va trinh dien cac robot giao duc, robot humanoid va tay robot tuong tac.', 1, '1 hour 30 minutes', 1),
   ('Tech Day - Trải nghiệm drone, VR',           'Khach tham du trai nghiem drone lap trinh, soccer drone va khong gian VR Meta Quest 3.', 1, '2 hours', 2),
-  ('Tech Day - Lớp học thử AI & Microbit',       'To chuc cac lop hoc thu ngan ve AI, Teachable Machine va Microbit cho hoc sinh.', 1, '2 hours', 3),
   ('STEM Day - Trình diễn robot và drone',       'Trinh dien mBot2, Alpha Mini, Yanshee, tay robot danh co va cac bai demo drone cong nghe.', 2, '2 hours', 1),
   ('STEM Day - Workshop trải nghiệm STEM',       'Workshop trai nghiem lap trinh micro:bit, bo kit STEM, cam bien va mo hinh tuong tac.', 2, '2 hours 30 minutes', 2),
   ('STEM Day - Showcase in 3D & sản phẩm học sinh', 'Trung bay may in 3D, mo hinh in mau va san pham STEM/AI do hoc sinh thuc hien.', 2, '2 hours', 3),
@@ -309,14 +310,14 @@ INSERT INTO event_sessions (title, description, event_id, duration, session_no) 
   ('Admission Day - Tư vấn tuyển sinh 1-1',      'Khu tu van 1-1 giai dap ve nganh hoc, hoc bong, co hoi nghe nghiep va dinh huong phu huynh-hoc sinh.', 3, '2 hours', 3);
 
 INSERT INTO event_session_topics (event_session_id, topic_id, is_active) VALUES
-  (1,7,true),(2,7,true),(3,1,true),(3,5,true),
-  (4,7,true),(5,5,true),(6,3,true),
-  (7,6,true),(8,4,true),(8,7,true),(9,6,true);
+  (1,7,true),(1,6,true),(1,5,true),(2,6,true),(2,5,true),(2,7,true),
+  (3,7,true),(4,5,true),(5,3,true),
+  (6,6,true),(7,4,true),(7,7,true),(8,6,true);
 
 INSERT INTO event_session_skills (event_session_id, skill_id, is_active) VALUES
-  (1,12,true),(2,12,true),(3,1,true),(3,8,true),
-  (4,12,true),(5,9,true),(5,11,true),(6,5,true),
-  (7,10,true),(8,6,true),(8,12,true),(9,10,true);
+  (1,12,true),(1,9,true),(1,10,true),(1,11,true),(2,12,true),(2,9,true),(2,10,true),(2,11,true),
+  (3,12,true),(4,9,true),(4,11,true),(5,5,true),
+  (6,10,true),(7,6,true),(7,12,true),(8,10,true);
 
 -- =========================
 -- P) CATEGORIES & EQUIPMENT
@@ -334,17 +335,17 @@ INSERT INTO categories ( category_name, description) VALUES
 
 INSERT INTO equipment (category_id, sponsored_by, equipment_name, equipment_code, handover_minute, status, description, img_link) VALUES
 (1,'FPTU','Robot Yanshee','EQ-002','https://cdn.thuvienphapluat.vn/uploads/khoinghiep/2025/10/27/ban-giao.png',1,'Robot humanoid giáo dục tích hợp AI','https://res.cloudinary.com/dx3fdlq2p/image/upload/v1776267912/UBTECH-Yanshee_jt9tdp.jpg'),
-(2,'FPTU','VR Meta Quest 3','EQ-003','https://cdn.thuvienphapluat.vn/uploads/khoinghiep/2025/10/27/ban-giao.png',1,'Thiết bị VR trải nghiệm hệ mặt trời','https://res.cloudinary.com/dx3fdlq2p/image/upload/v1776268216/IMG_1372_zc6bek.jpg'),
-(1,'FPTU','Robot Alpha 1S','EQ-004','https://cdn.thuvienphapluat.vn/uploads/khoinghiep/2025/10/27/ban-giao.png',1,'Robot học lập trình và AI','https://res.cloudinary.com/dx3fdlq2p/image/upload/v1776273128/IMG_1394_1_og23tq.jpg'),
-(1,'FPTU','Robot Alpha Mini','EQ-005','https://cdn.thuvienphapluat.vn/uploads/khoinghiep/2025/10/27/ban-giao.png',1,'Robot học lập trình IoT và AI','https://res.cloudinary.com/dx3fdlq2p/image/upload/v1776268216/IMG_1549_q4inw9.jpg'),
+(2,'FPTU','VR Meta Quest 3','EQ-003','https://cdn.thuvienphapluat.vn/uploads/khoinghiep/2025/10/27/ban-giao.png',1,'Thiết bị VR trải nghiệm hệ mặt trời','https://res.cloudinary.com/dx3fdlq2p/image/upload/v1778131171/IMG_1372_zc6bek_1_gce11p.jpg'),
+(1,'FPTU','Robot Alpha 1S','EQ-004','https://cdn.thuvienphapluat.vn/uploads/khoinghiep/2025/10/27/ban-giao.png',1,'Robot học lập trình và AI','https://res.cloudinary.com/dx3fdlq2p/image/upload/v1778131268/IMG_1394_1_og23tq_1_1_1_tomupo.jpg'),
+(1,'FPTU','Robot Alpha Mini','EQ-005','https://cdn.thuvienphapluat.vn/uploads/khoinghiep/2025/10/27/ban-giao.png',1,'Robot học lập trình IoT và AI','https://res.cloudinary.com/dx3fdlq2p/image/upload/v1778131195/IMG_1549_q4inw9_1_dhugyy.jpg'),
 (1,'FPTU','Robot trống tích hợp AI','EQ-006','https://cdn.thuvienphapluat.vn/uploads/khoinghiep/2025/10/27/ban-giao.png',1,'Robot tích hợp AI trình diễn','https://res.cloudinary.com/dx3fdlq2p/image/upload/v1776268214/99e05347-42ae-47a4-92a7-69fa78b0d339_nr0uhd.jpg'),
-(1,'FPTU','mBot2 - Makeblock','EQ-007','https://cdn.thuvienphapluat.vn/uploads/khoinghiep/2025/10/27/ban-giao.png',1,'Robot STEM cho học sinh','https://res.cloudinary.com/dx3fdlq2p/image/upload/v1776273253/IMG_1577_1_qbzew3.jpg'),
+(1,'FPTU','mBot2 - Makeblock','EQ-007','https://cdn.thuvienphapluat.vn/uploads/khoinghiep/2025/10/27/ban-giao.png',1,'Robot STEM cho học sinh','https://res.cloudinary.com/dx3fdlq2p/image/upload/v1778130961/IMG_1577_1_qbzew3_1_1_1_r3fqu3.jpg'),
 (4,'FPTU','Máy in 3D','EQ-008','https://cdn.thuvienphapluat.vn/uploads/khoinghiep/2025/10/27/ban-giao.png',1,'Thiết bị in mô hình 3D','https://res.cloudinary.com/dx3fdlq2p/image/upload/v1776268213/20250925_131111_pbpqj3.jpg'),
 (3,'FPTU','Drone lập trình','EQ-009','https://cdn.thuvienphapluat.vn/uploads/khoinghiep/2025/10/27/ban-giao.png',1,'Drone học lập trình và cảm biến','https://res.cloudinary.com/dx3fdlq2p/image/upload/v1776273287/IMG_2296_1_ht9opc.png'),
-(5,'FPTU','Frog Can Talk','EQ-010','https://cdn.thuvienphapluat.vn/uploads/khoinghiep/2025/10/27/ban-giao.png',1,'Thiết bị STEM tương tác âm thanh','https://res.cloudinary.com/dx3fdlq2p/image/upload/v1776273403/IMG_2313_1_ekgsxm.png'),
+(5,'FPTU','Frog Can Talk','EQ-010','https://cdn.thuvienphapluat.vn/uploads/khoinghiep/2025/10/27/ban-giao.png',1,'Thiết bị STEM tương tác âm thanh','https://res.cloudinary.com/dx3fdlq2p/image/upload/v1778130236/copy_of_img_2313_1_ekgsxm_23e692.png'),
 (3,'FPTU','Soccer Drone','EQ-011','https://cdn.thuvienphapluat.vn/uploads/khoinghiep/2025/10/27/ban-giao.png',1,'Drone mô phỏng thi đấu bóng đá','https://res.cloudinary.com/dx3fdlq2p/image/upload/v1776268214/dronesoccer2_rpznwf.webp'),
 (1,'FPTU','Tay robot đánh cờ','EQ-012','https://cdn.thuvienphapluat.vn/uploads/khoinghiep/2025/10/27/ban-giao.png',1,'Robot chơi cờ bằng AI',NULL),
-(5,'FPTU','Stemifi Strawbee','EQ-013','https://cdn.thuvienphapluat.vn/uploads/khoinghiep/2025/10/27/ban-giao.png',1,'Nền tảng STEM mô phỏng 3D','https://res.cloudinary.com/dx3fdlq2p/image/upload/v1776273572/Untitled-1_1_1_svb9eu.png'),
+(5,'FPTU','Stemifi Strawbee','EQ-013','https://cdn.thuvienphapluat.vn/uploads/khoinghiep/2025/10/27/ban-giao.png',1,'Nền tảng STEM mô phỏng 3D','https://res.cloudinary.com/dx3fdlq2p/image/upload/v1778130393/copy_of_untitled-1_1_1_svb9eu_97b523.png'),
 (5,'FPTU','UKit','EQ-014','https://cdn.thuvienphapluat.vn/uploads/khoinghiep/2025/10/27/ban-giao.png',1,'Bộ kit robot lắp ráp','https://res.cloudinary.com/dx3fdlq2p/image/upload/v1776268214/images_mpokfe.jpg'),
 (5,'FPTU','Ottobit','EQ-015','https://cdn.thuvienphapluat.vn/uploads/khoinghiep/2025/10/27/ban-giao.png',1,'Nền tảng STEM lập trình đa ngôn ngữ','https://res.cloudinary.com/dx3fdlq2p/image/upload/v1776268215/z7217815033032_0a8bba0f47810992f3bafb5e8f9a15cf_f13psh.jpg');
 
@@ -849,7 +850,7 @@ INSERT INTO attendance (
    6, NULL);
 
 -- =========================================================
--- W) BORROWINGS & EQUIPMENT_BORROWINGS
+-- W) BORROWINGS & EQUIPMENT_BORROWINGS_BORROWINGS
 -- Luong nghiep vu:
 -- - Manager tao reservation truoc cho session
 -- - Equipment supervisor xac nhan tung thiet bi trong equipment_reservations
@@ -991,9 +992,7 @@ INSERT INTO task_reports (member_id, request_id, session_id, title, description,
   (16, 1, 2, 'Bao cao TA - AI First S2', 'Ho tro tai lieu in va huong dan chia nhom.',
    '2026-05-05 08:00:00','2026-05-05 10:00:00','2026-05-05 11:10:00'),
 
-  (8,  1, 3, 'Bao cao GV - AI First S3', 'Hoan tat mini lesson plan va trinh bay nhom.',
-   '2026-05-06 08:00:00','2026-05-06 10:00:00','2026-05-06 11:00:00'),
-  (16, 1, 3, 'Bao cao TA - AI First S3', 'Thu hoi tai lieu va ho tro tong ket cuoi buoi.',
+  (8, 1, 3, 'Bao cao TA - AI First S3', 'Thu hoi tai lieu va ho tro tong ket cuoi buoi.',
    '2026-05-06 08:00:00','2026-05-06 10:00:00','2026-05-06 11:10:00'),
 
   (10, 9, 19,'Bao cao GV - Teachable Machine S1', 'Hoc sinh huan luyen mo hinh hinh anh thanh cong.',
@@ -1041,25 +1040,19 @@ INSERT INTO expenses (
    'https://inkythuatso.com/uploads/thumbnails/800/2023/03/hinh-anh-chuyen-tien-thanh-cong-vi-momo-2-07-12-32-54.jpg',
    1,'2026-05-05 11:40:00',NULL, 2,'2026-05-05 11:20:00'),
 
-  (5, NULL, 90000,'Mua bang dinh de dan poster demo cho AI First S3',
-   NULL,
-   NULL,NULL,
-   'Khoan chi nay can bo sung hinh anh thanh toan hop le.',
-   3,'2026-05-06 11:20:00'),
-
-  (6, 4, 100000,'Mua vat tu phu tro cho AI First S3',
+  (5, 4, 100000,'Mua vat tu phu tro cho AI First S3',
    'https://inkythuatso.com/uploads/thumbnails/800/2023/03/hinh-anh-chuyen-tien-thanh-cong-vi-momo-2-07-12-32-54.jpg',
    1,'2026-05-06 11:50:00',NULL, 2,'2026-05-06 11:30:00'),
 
-  (7, 5, 200000,'Van chuyen thiet bi den Phan Dang Luu S1',
+  (6, 5, 200000,'Van chuyen thiet bi den Phan Dang Luu S1',
    'https://inkythuatso.com/uploads/thumbnails/800/2023/03/hinh-anh-chuyen-tien-thanh-cong-vi-momo-2-07-12-32-54.jpg',
    1,'2026-05-04 16:30:00',NULL, 2,'2026-05-04 16:10:00'),
 
-  (10, 6, 100000,'Mua nuoc uong cho team Teachable Machine S2',
+  (9, 6, 100000,'Mua nuoc uong cho team Teachable Machine S2',
    'https://inkythuatso.com/uploads/thumbnails/800/2023/03/hinh-anh-chuyen-tien-thanh-cong-vi-momo-2-07-12-32-54.jpg',
    1,'2026-05-05 16:30:00',NULL, 2,'2026-05-05 16:10:00'),
 
-  (8, NULL, 150000,'Mua bo mau in them cho hoc sinh Teachable Machine S1',
+  (7, NULL, 150000,'Mua bo mau in them cho hoc sinh Teachable Machine S1',
    NULL, NULL, NULL, NULL, 1,'2026-05-04 16:15:00');
 
 INSERT INTO contributions (member_id, transaction_id, amount, description, payment_img, created_at) VALUES

@@ -1238,15 +1238,15 @@ namespace STOMS.Service.Services.Implementations
                     if (canFulfillTeachers)
                         warningParts.Add($"Có đủ {teachersRequired} giảng viên");
                     else
-                        warningParts.Add($"THIẾU giảng viên: Yêu cầu {teachersRequired} nhưng chỉ có {availableTeacherCount} khả dụng");
+                        warningParts.Add($"Thiếu giảng viên: Yêu cầu {teachersRequired} nhưng chỉ có {availableTeacherCount} khả dụng");
                 }
 
                 if (tasRequired > 0)
                 {
                     if (canFulfillTas)
-                        warningParts.Add($"Có đủ {tasRequired} trợ giảng");
+                        warningParts.Add($"Có đủ {tasRequired} sinh viên");
                     else
-                        warningParts.Add($"THIẾU trợ giảng: Yêu cầu {tasRequired} nhưng tổng cộng chỉ có {totalAvailableTas} khả dụng từ tất cả nhóm");
+                        warningParts.Add($"Thiếu sinh viên: Yêu cầu {tasRequired} nhưng tổng cộng chỉ có {totalAvailableTas} khả dụng từ tất cả nhóm");
                 }
 
                 var warningMessage = string.Join(". ", warningParts) + ".";
