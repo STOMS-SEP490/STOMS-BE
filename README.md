@@ -1,4 +1,4 @@
-# 🏢 STOMS — Student Organization Management System (Back-End)
+# 🏢 STOMS — STEM–AI Teaching Operations Management System (Back-End)
 
 > A centralized RESTful API platform for managing all operations of a student organization — members, training sessions, events, equipment, finance, attendance with face recognition, and real-time notifications.
 
