@@ -6,7 +6,7 @@
 
 ## 📖 About the Project
 
-**STOMS (Student Organization Management System)** is a full-scale back-end system built with ASP.NET Core 8 as a Capstone Project (SEP490) at FPT University. It provides a comprehensive API for managing the internal operations of a student organization, covering:
+**STOMS (STEM–AI Teaching Operations Management System)** is a full-scale back-end system built with ASP.NET Core 8 as a Capstone Project (SEP490) at FPT University. It provides a comprehensive API for managing the internal operations of a student organization, covering:
 
 - Member management with role-based access control
 - Training session and event scheduling with full lifecycle management
